@@ -1309,7 +1309,7 @@ export type AssignInput = {
   dependencies?: InputMaybe<Array<ResolvedDependencyInput>>;
   /** How long the task is expected to take, in seconds. Not set, the implementation's estimate (else an hour) for a scheduled task. */
   durationSeconds?: InputMaybe<Scalars['Int']['input']>;
-  /** Whether the task, and what it calls, is dropped a while after it ends (the server's ephemeral retention) and left out of the task lists, for previews. If it returned a stored structure its row stays, without its history. */
+  /** Whether the task, and what it calls, is dropped a while after it ends (the server's ephemeral retention) and never offered for replay. For previews. If it returned a stored structure its row stays, without its history. */
   ephemeral?: InputMaybe<Scalars['Boolean']['input']>;
   /** The hooks of the task. This is used to identify the task in the system. */
   hooks?: InputMaybe<Array<HookInput>>;
@@ -1321,7 +1321,7 @@ export type AssignInput = {
   maxResumes?: InputMaybe<Scalars['Int']['input']>;
   /** Hold the task back until then: it is persisted now but only dispatched once due. A time in the past (or none) dispatches immediately. */
   notBefore?: InputMaybe<Scalars['DateTime']['input']>;
-  /** What to do with the task should its agent be lost while it runs: FAIL, RESUME (workflows) or RESTART (idempotent actions). Not set, a workflow resumes from what it recorded and anything else ends LOST. */
+  /** What to do with the task should its agent be lost while it runs: FAIL, RESUME (workflows) or RESTART (anything else, from the start). Not set, a workflow resumes from what it recorded and anything else ends LOST. */
   onLost?: InputMaybe<OnLost>;
   /** Whether the work the agents ask for under this task waits for a person: ASK (the default) holds every child an agent assigns until someone approves it, AUTO runs it without asking (auto-mode). Honoured on a root only: a child always takes its parent's. */
   policy?: InputMaybe<TaskPolicy>;
@@ -2442,6 +2442,8 @@ export type CreateScheduleInput = {
   /** Run slots missed while takt was down or a run was open, late and in order, instead of skipping them. */
   catchUp?: Scalars['Boolean']['input'];
   cron?: InputMaybe<Scalars['String']['input']>;
+  /** Who its runs use for the dependencies of its target, as an assign names them. What does not resolve itself has to be chosen here, as nobody is asked when it fires. */
+  dependencies?: InputMaybe<Array<ResolvedDependencyInput>>;
   description?: InputMaybe<Scalars['String']['input']>;
   enabled?: Scalars['Boolean']['input'];
   /** No run is planned after this moment. */
@@ -2560,6 +2562,8 @@ export type CreateTriggerInput = {
   conditions?: InputMaybe<Scalars['AnyDefault']['input']>;
   /** Fire at most once per object within this many seconds: the first signal fires, later ones are rejected. */
   debounceSeconds?: InputMaybe<Scalars['Int']['input']>;
+  /** Who its runs use for the dependencies of its target, as an assign names them. What does not resolve itself has to be chosen here, as nobody is asked when it fires. */
+  dependencies?: InputMaybe<Array<ResolvedDependencyInput>>;
   description?: InputMaybe<Scalars['String']['input']>;
   enabled?: Scalars['Boolean']['input'];
   /** Nothing fires after this moment. */
@@ -2919,12 +2923,6 @@ export enum Effects {
   Unknown = 'UNKNOWN'
 }
 
-/** Empty a slot filled with a label. */
-export type EmptySlotInput = {
-  slot: Scalars['ID']['input'];
-  task?: InputMaybe<Scalars['ID']['input']>;
-};
-
 /** A formula for how long an implementation runs, in seconds. The action query filters and sorts by it. */
 export type EstimatedRuntime = {
   __typename?: 'EstimatedRuntime';
@@ -2973,14 +2971,6 @@ export type ExportWiregramInput = {
   name: Scalars['String']['input'];
   schedules?: InputMaybe<Array<Scalars['ID']['input']>>;
   triggers?: InputMaybe<Array<Scalars['ID']['input']>>;
-};
-
-/** Fill a slot with something nobody tells apart ('tips'): a label, not a thing. */
-export type FillSlotInput = {
-  label: Scalars['String']['input'];
-  note?: InputMaybe<Scalars['String']['input']>;
-  slot: Scalars['ID']['input'];
-  task?: InputMaybe<Scalars['ID']['input']>;
 };
 
 export type FinishMediaUploadInput = {
@@ -3389,7 +3379,7 @@ export type ImplementationInput = {
   needsToken?: Scalars['Boolean']['input'];
   /** The optimistics of the definition. This is used to optimistically set state values when the action is assigned, to provide a better user experience. */
   optimistics?: InputMaybe<Array<OptimisticInput>>;
-  /** Where its dependencies must be before it runs: a thing in a slot, a slot filled. Unmet holds the task until a person sees to it. */
+  /** Where its things must be before it runs: each in a slot. Unmet holds the task until a person sees to it. */
   placeRequires?: InputMaybe<Array<PlaceRequirementInput>>;
   /** The downstream service(s) the provenance token should be scoped to (the token's `aud`). If omitted, Rekuest derives the audience from the structures the assignment acts on. */
   provenanceAudience?: InputMaybe<Array<Scalars['String']['input']>>;
@@ -4082,16 +4072,12 @@ export type Mutation = {
   doItMyself: Agent;
   /** Edit a blok as one new revision on top of the head the editor read: on the blok itself (an editor of the blok), or through a materialization, with its bindings there (an assistant beside it). A provided blok is forked first. With dryRun, every check runs and nothing is kept. */
   editBlok: BlokEdit;
-  /** Empty a slot of its labels. */
-  emptySlot: Slot;
   /** Ensure agent record exists or is up to date. */
   ensureAgent: Agent;
   /** Your own agent as a person (kind HUMAN), created if missing: work given to it waits in your inbox. It comes with review and to-do. */
   ensureHumanAgent: Agent;
   /** Write existing schedules and triggers down as a wiregram document, to import elsewhere. Changes nothing. */
   exportWiregram: Scalars['AnyDefault']['output'];
-  /** Fill a slot with something nobody tells apart ('tips'): a label, not a thing. A second occupant is flagged, never refused. */
-  fillSlot: Occupancy;
   /** Finalize a media upload after the client has written the object */
   finishMediaUpload: MediaStore;
   /** Fire a trigger on a stored signal by hand (a replay). The run is created whether or not the signal satisfies the trigger, and logged as a firing of its own. */
@@ -4466,12 +4452,6 @@ export type MutationEditBlokArgs = {
 
 
 /** Root mutation type for executing write operations on the API. */
-export type MutationEmptySlotArgs = {
-  input: EmptySlotInput;
-};
-
-
-/** Root mutation type for executing write operations on the API. */
 export type MutationEnsureAgentArgs = {
   input: AgentInput;
 };
@@ -4480,12 +4460,6 @@ export type MutationEnsureAgentArgs = {
 /** Root mutation type for executing write operations on the API. */
 export type MutationExportWiregramArgs = {
   input: ExportWiregramInput;
-};
-
-
-/** Root mutation type for executing write operations on the API. */
-export type MutationFillSlotArgs = {
-  input: FillSlotInput;
 };
 
 
@@ -4806,23 +4780,12 @@ export type MutationUpdateTriggerArgs = {
   input: UpdateTriggerInput;
 };
 
-/** A slot filled with something nobody tells apart ('tips'): a label, not a thing. */
-export type Occupancy = {
-  __typename?: 'Occupancy';
-  /** When it was emptied; null while it fills the slot. */
-  emptiedAt?: Maybe<Scalars['DateTime']['output']>;
-  filledAt: Scalars['DateTime']['output'];
-  id: Scalars['ID']['output'];
-  label: Scalars['String']['output'];
-  note?: Maybe<Scalars['String']['output']>;
-};
-
 export type OffsetPaginationInput = {
   limit?: InputMaybe<Scalars['Int']['input']>;
   offset?: Scalars['Int']['input'];
 };
 
-/** What an assign asks for should its task's agent be lost while it runs. FAIL: it ends LOST. RESUME: a workflow is sent again with what it recorded and goes on (refused for anything else). RESTART: it is run again from the start (refused unless the action is declared idempotent or pure). Not set, a workflow resumes and anything else ends LOST. */
+/** What an assign asks for should its task's agent be lost while it runs. FAIL: it ends LOST. RESUME: a workflow is sent again with what it recorded and goes on (refused for anything else). RESTART: it is run again from the start (refused for a workflow). Whether a repeat is fine is the caller's judgement. Not set, a workflow resumes and anything else ends LOST. */
 export enum OnLost {
   Fail = 'FAIL',
   Restart = 'RESTART',
@@ -4940,18 +4903,16 @@ export type PinMaterializedBlokRevisionInput = {
   revision?: InputMaybe<Scalars['ID']['input']>;
 };
 
-/** Where something must be before an implementation runs: a thing in a slot (AT), a slot filled (FILLED). Unmet holds the task. */
+/** Where something must be before an implementation runs: a thing in a slot (AT). Unmet holds the task. */
 export type PlaceRequirementInput = {
-  /** AT: the thing `thing` is in the slot; FILLED: the slot is filled with `label` */
+  /** AT: the thing `thing` is in the slot */
   kind: Scalars['String']['input'];
-  /** FILLED: what fills it */
-  label?: InputMaybe<Scalars['String']['input']>;
   /** Whose slot: a dependency key, or `self` (the agent that runs it) */
   owner: Scalars['String']['input'];
   /** The slot's name */
   slot: Scalars['String']['input'];
-  /** AT: the dependency key of the thing */
-  thing?: InputMaybe<Scalars['String']['input']>;
+  /** The dependency key of the thing */
+  thing: Scalars['String']['input'];
 };
 
 /** Where someone left an agent in a space: its pose, the same for every viewer. */
@@ -6506,6 +6467,8 @@ export type Schedule = {
   createdAt: Scalars['DateTime']['output'];
   /** A five-field cron line, read in `timezone` (exclusive with intervalSeconds). */
   cron?: Maybe<Scalars['String']['output']>;
+  /** Who its runs use for the dependencies of its target: [{key, mapped_agents: [{key, agent, ...}], auto_resolve}]. */
+  dependencies: Scalars['AnyDefault']['output'];
   /** What the schedule is for. */
   description?: Maybe<Scalars['String']['output']>;
   /** A disabled schedule creates no runs. */
@@ -6991,7 +6954,7 @@ export type SliderAssignWidgetInput = {
   step?: InputMaybe<Scalars['Float']['input']>;
 };
 
-/** One place to put one thing (RFC-2): an area of an agent or a thing, never a room. A slot holds one occupant, a thing or a label; more is flagged. */
+/** One place to put one thing (RFC-2): an area of an agent or a thing, never a room. A slot holds one thing; more is flagged. */
 export type Slot = {
   __typename?: 'Slot';
   /** Where a thing's base centre goes, fixed in its owner's frame (a contract: never moved by its owner): a 4x4 affine matrix, row-major, in meters with Y up. Null: it moves with its owner (`anchor`), so no route ends there. */
@@ -7001,7 +6964,7 @@ export type Slot = {
   /** The point of its owner's scene blok (an `Anchor`) to draw it at. Never trusted: the server does not know where it is. */
   anchor?: Maybe<Scalars['String']['output']>;
   createdAt: Scalars['DateTime']['output'];
-  /** Whether more than one occupant is in it. */
+  /** Whether more than one thing is in it. */
   crowded: Scalars['Boolean']['output'];
   /** Declared by its agent's app, which replaces it when it registers. */
   declared: Scalars['Boolean']['output'];
@@ -7009,8 +6972,6 @@ export type Slot = {
   dynamic: Scalars['Boolean']['output'];
   /** [x, y, z] in meters: its box, centred on its origin and rising from it. Null: a point. */
   extent?: Maybe<Array<Scalars['Float']['output']>>;
-  /** What fills it now, when a label does. */
-  fill?: Maybe<Occupancy>;
   id: Scalars['ID']['output'];
   /** Set while a task brings something there: the lock it has on it. */
   lock?: Maybe<Lock>;
@@ -8471,6 +8432,8 @@ export type Trigger = {
   createdAt: Scalars['DateTime']['output'];
   /** Fires at most once per object within this many seconds. */
   debounceSeconds?: Maybe<Scalars['Int']['output']>;
+  /** Who its runs use for the dependencies of its target: [{key, mapped_agents: [{key, agent, ...}], auto_resolve}]. */
+  dependencies: Scalars['AnyDefault']['output'];
   /** What the trigger is for. */
   description?: Maybe<Scalars['String']['output']>;
   /** A disabled trigger fires nothing. */
@@ -8654,6 +8617,8 @@ export type UpdateScheduleInput = {
   args?: InputMaybe<Scalars['Args']['input']>;
   catchUp?: InputMaybe<Scalars['Boolean']['input']>;
   cron?: InputMaybe<Scalars['String']['input']>;
+  /** Who its runs use for the dependencies of its target, as an assign names them. What does not resolve itself has to be chosen here, as nobody is asked when it fires. Omitted: as it is. */
+  dependencies?: InputMaybe<Array<ResolvedDependencyInput>>;
   description?: InputMaybe<Scalars['String']['input']>;
   enabled?: InputMaybe<Scalars['Boolean']['input']>;
   endsAt?: InputMaybe<Scalars['DateTime']['input']>;
@@ -8689,6 +8654,8 @@ export type UpdateTriggerInput = {
   args?: InputMaybe<Scalars['Args']['input']>;
   conditions?: InputMaybe<Scalars['AnyDefault']['input']>;
   debounceSeconds?: InputMaybe<Scalars['Int']['input']>;
+  /** Who its runs use for the dependencies of its target, as an assign names them. What does not resolve itself has to be chosen here, as nobody is asked when it fires. Omitted: as it is. */
+  dependencies?: InputMaybe<Array<ResolvedDependencyInput>>;
   description?: InputMaybe<Scalars['String']['input']>;
   enabled?: InputMaybe<Scalars['Boolean']['input']>;
   endsAt?: InputMaybe<Scalars['DateTime']['input']>;
@@ -8988,11 +8955,11 @@ export type ModelBlokFragment = { __typename?: 'Blok', id: string, name: string,
 
 export type ListScheduleFragment = { __typename?: 'Schedule', id: string, name: string, enabled: boolean, policy: TaskPolicy, cron?: string | null, intervalSeconds?: number | null, timezone: string, consecutiveFailures: number, lastError?: string | null, description?: string | null, runCount: number, lastRunAt?: any | null, lastErrorAt?: any | null, exhausted: boolean, endsAt?: any | null, maxRuns?: number | null, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string } | null, nextRun?: { __typename?: 'Task', id: string, notBefore?: any | null, latestEventKind: TaskEventKind, isDone: boolean } | null };
 
-export type DetailScheduleFragment = { __typename?: 'Schedule', args: any, interface?: string | null, ephemeralRuns: boolean, overlap: ScheduleOverlap, catchUp: boolean, lastFiredAt?: any | null, upcoming: Array<any>, wireKey?: string | null, createdAt: any, updatedAt: any, id: string, name: string, enabled: boolean, policy: TaskPolicy, cron?: string | null, intervalSeconds?: number | null, timezone: string, consecutiveFailures: number, lastError?: string | null, description?: string | null, runCount: number, lastRunAt?: any | null, lastErrorAt?: any | null, exhausted: boolean, endsAt?: any | null, maxRuns?: number | null, wiregram?: { __typename?: 'Wiregram', id: string, name: string } | null, caller: { __typename?: 'Caller', id: string, user: { __typename?: 'User', id: string, sub: string } }, runs: Array<{ __typename?: 'Task', id: string, reference?: string | null, latestEventKind: TaskEventKind, isDone: boolean, finishedAt?: any | null, createdAt: any, latestProgress?: number | null, latestMessage?: string | null, latestReturns?: any | null, action: { __typename?: 'Action', id: string, name: string, logo?: { __typename?: 'Blok', id: string, hash: string } | null, returns: Array<{ __typename?: 'ReturnPort', key: string, identifier?: any | null, kind: PortKind }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, agent?: { __typename?: 'Agent', id: string, name: string } | null, events: Array<{ __typename?: 'TaskEvent', id: string, kind: TaskEventKind, progress?: number | null, message?: string | null, createdAt: any }> }>, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string } | null, nextRun?: { __typename?: 'Task', id: string, notBefore?: any | null, latestEventKind: TaskEventKind, isDone: boolean } | null };
+export type DetailScheduleFragment = { __typename?: 'Schedule', args: any, dependencies: any, interface?: string | null, ephemeralRuns: boolean, overlap: ScheduleOverlap, catchUp: boolean, lastFiredAt?: any | null, upcoming: Array<any>, wireKey?: string | null, createdAt: any, updatedAt: any, id: string, name: string, enabled: boolean, policy: TaskPolicy, cron?: string | null, intervalSeconds?: number | null, timezone: string, consecutiveFailures: number, lastError?: string | null, description?: string | null, runCount: number, lastRunAt?: any | null, lastErrorAt?: any | null, exhausted: boolean, endsAt?: any | null, maxRuns?: number | null, wiregram?: { __typename?: 'Wiregram', id: string, name: string } | null, caller: { __typename?: 'Caller', id: string, user: { __typename?: 'User', id: string, sub: string } }, runs: Array<{ __typename?: 'Task', id: string, reference?: string | null, latestEventKind: TaskEventKind, isDone: boolean, finishedAt?: any | null, createdAt: any, latestProgress?: number | null, latestMessage?: string | null, latestReturns?: any | null, action: { __typename?: 'Action', id: string, name: string, logo?: { __typename?: 'Blok', id: string, hash: string } | null, returns: Array<{ __typename?: 'ReturnPort', key: string, identifier?: any | null, kind: PortKind }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, agent?: { __typename?: 'Agent', id: string, name: string } | null, events: Array<{ __typename?: 'TaskEvent', id: string, kind: TaskEventKind, progress?: number | null, message?: string | null, createdAt: any }> }>, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string } | null, nextRun?: { __typename?: 'Task', id: string, notBefore?: any | null, latestEventKind: TaskEventKind, isDone: boolean } | null };
 
 export type ListTriggerFragment = { __typename?: 'Trigger', id: string, name: string, enabled: boolean, policy: TaskPolicy, identifier: string, kind: SignalKind, port: string, conditions: any, consecutiveFailures: number, lastError?: string | null, description?: string | null, runCount: number, lastRunAt?: any | null, lastErrorAt?: any | null, exhausted: boolean, endsAt?: any | null, maxRuns?: number | null, debounceSeconds?: number | null, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string } | null };
 
-export type DetailTriggerFragment = { __typename?: 'Trigger', args: any, interface?: string | null, lastFiredAt?: any | null, createdAt: any, updatedAt: any, wireKey?: string | null, id: string, name: string, enabled: boolean, policy: TaskPolicy, identifier: string, kind: SignalKind, port: string, conditions: any, consecutiveFailures: number, lastError?: string | null, description?: string | null, runCount: number, lastRunAt?: any | null, lastErrorAt?: any | null, exhausted: boolean, endsAt?: any | null, maxRuns?: number | null, debounceSeconds?: number | null, caller: { __typename?: 'Caller', id: string, user: { __typename?: 'User', id: string, sub: string } }, wiregram?: { __typename?: 'Wiregram', id: string, name: string } | null, firings: Array<{ __typename?: 'Firing', id: string, outcome: FiringOutcome, reason?: string | null, replay: boolean, createdAt: any, trigger: { __typename?: 'Trigger', id: string, name: string }, signal: { __typename?: 'Signal', id: string, identifier: string, object: string, kind: SignalKind, occurredAt?: any | null, receivedAt: any }, task?: { __typename?: 'Task', id: string, reference?: string | null, latestEventKind: TaskEventKind, isDone: boolean, finishedAt?: any | null, createdAt: any, latestProgress?: number | null, latestMessage?: string | null, latestReturns?: any | null, action: { __typename?: 'Action', id: string, name: string, logo?: { __typename?: 'Blok', id: string, hash: string } | null, returns: Array<{ __typename?: 'ReturnPort', key: string, identifier?: any | null, kind: PortKind }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, agent?: { __typename?: 'Agent', id: string, name: string } | null, events: Array<{ __typename?: 'TaskEvent', id: string, kind: TaskEventKind, progress?: number | null, message?: string | null, createdAt: any }> } | null }>, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string } | null };
+export type DetailTriggerFragment = { __typename?: 'Trigger', args: any, dependencies: any, interface?: string | null, lastFiredAt?: any | null, createdAt: any, updatedAt: any, wireKey?: string | null, id: string, name: string, enabled: boolean, policy: TaskPolicy, identifier: string, kind: SignalKind, port: string, conditions: any, consecutiveFailures: number, lastError?: string | null, description?: string | null, runCount: number, lastRunAt?: any | null, lastErrorAt?: any | null, exhausted: boolean, endsAt?: any | null, maxRuns?: number | null, debounceSeconds?: number | null, caller: { __typename?: 'Caller', id: string, user: { __typename?: 'User', id: string, sub: string } }, wiregram?: { __typename?: 'Wiregram', id: string, name: string } | null, firings: Array<{ __typename?: 'Firing', id: string, outcome: FiringOutcome, reason?: string | null, replay: boolean, createdAt: any, trigger: { __typename?: 'Trigger', id: string, name: string }, signal: { __typename?: 'Signal', id: string, identifier: string, object: string, kind: SignalKind, occurredAt?: any | null, receivedAt: any }, task?: { __typename?: 'Task', id: string, reference?: string | null, latestEventKind: TaskEventKind, isDone: boolean, finishedAt?: any | null, createdAt: any, latestProgress?: number | null, latestMessage?: string | null, latestReturns?: any | null, action: { __typename?: 'Action', id: string, name: string, logo?: { __typename?: 'Blok', id: string, hash: string } | null, returns: Array<{ __typename?: 'ReturnPort', key: string, identifier?: any | null, kind: PortKind }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, agent?: { __typename?: 'Agent', id: string, name: string } | null, events: Array<{ __typename?: 'TaskEvent', id: string, kind: TaskEventKind, progress?: number | null, message?: string | null, createdAt: any }> } | null }>, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string } | null };
 
 export type ListSignalFragment = { __typename?: 'Signal', id: string, identifier: string, kind: SignalKind, object: string, serviceName: string, descriptors: any, occurredAt?: any | null, receivedAt: any, processedAt?: any | null, service?: { __typename?: 'Service', id: string, name: string } | null, causingTask?: { __typename?: 'Task', id: string, action: { __typename?: 'Action', id: string, name: string } } | null, runs: Array<{ __typename?: 'Task', id: string, action: { __typename?: 'Action', id: string, name: string }, trigger?: { __typename?: 'Trigger', id: string, name: string } | null }> };
 
@@ -9143,15 +9110,15 @@ export type ListMemoryShelveFragment = { __typename?: 'MemoryShelve', id: string
 
 export type PlacementFragment = { __typename?: 'Placement', id: string, name: string, affineMatrix?: any | null, agent: { __typename?: 'Agent', id: string } };
 
-export type SpacePlacementFragment = { __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, state: string, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }>, fill?: { __typename?: 'Occupancy', id: string } | null }> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean } | null };
+export type SpacePlacementFragment = { __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, state: string, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }> }> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean } | null };
 
-export type StageSlotFragment = { __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }>, fill?: { __typename?: 'Occupancy', id: string } | null };
+export type StageSlotFragment = { __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }> };
 
 export type AgentPlacementFragment = { __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null };
 
 export type ListPlacementFragment = { __typename?: 'Placement', id: string, name: string, affineMatrix?: any | null };
 
-export type StageAgentFragment = { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }>, fill?: { __typename?: 'Occupancy', id: string } | null }> };
+export type StageAgentFragment = { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }> }> };
 
 export type StringAssignWidgetFragment = { __typename: 'StringAssignWidget', kind: AssignWidgetKind, followValue?: string | null, placeholder?: string | null, asParagraph?: boolean | null };
 
@@ -9245,7 +9212,7 @@ export type ListShortcutFragment = { __typename?: 'Shortcut', id: string, name: 
 
 export type ShortcutPinFragment = { __typename?: 'Shortcut', id: string, pinned: boolean };
 
-export type SpaceFragment = { __typename?: 'Space', id: string, name: string, reference?: string | null, placements: Array<{ __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, state: string, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }>, fill?: { __typename?: 'Occupancy', id: string } | null }> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean } | null }> };
+export type SpaceFragment = { __typename?: 'Space', id: string, name: string, reference?: string | null, placements: Array<{ __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, state: string, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }> }> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean } | null }> };
 
 export type ListSpaceFragment = { __typename?: 'Space', id: string, name: string, reference?: string | null };
 
@@ -9323,9 +9290,9 @@ export type TestResultFragment = { __typename?: 'TestResult', id: string, passed
 
 export type ListTestResultFragment = { __typename?: 'TestResult', id: string, passed: boolean, implementation: { __typename?: 'Implementation', id: string, interface: string, agent: { __typename?: 'Agent', name: string } }, tester: { __typename?: 'Implementation', id: string, interface: string, agent: { __typename?: 'Agent', name: string } }, case: { __typename?: 'TestCase', id: string } };
 
-export type ThingAgentFragment = { __typename?: 'Agent', id: string, name: string, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, description?: string | null, model?: string | null, madeFrom?: string | null, createdAt: any, source?: { __typename?: 'ThingSource', print?: string | null, vendor?: string | null, part?: string | null } | null } | null, resource?: { __typename?: 'Resource', id: string, capacity: number } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> }>, placements: Array<{ __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null }> };
+export type ThingAgentFragment = { __typename?: 'Agent', id: string, name: string, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, description?: string | null, model?: string | null, madeFrom?: string | null, createdAt: any, source?: { __typename?: 'ThingSource', print?: string | null, vendor?: string | null, part?: string | null } | null } | null, resource?: { __typename?: 'Resource', id: string, capacity: number } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> }>, placements: Array<{ __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null }> };
 
-export type ThingSlotFragment = { __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> };
+export type ThingSlotFragment = { __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> };
 
 export type MyBookingFragment = { __typename?: 'Booking', id: string, start: any, end: any, answer?: string | null, answerReason?: string | null, mustConfirm: boolean, task: { __typename?: 'Task', id: string, action: { __typename?: 'Action', id: string, name: string }, caller?: { __typename?: 'Caller', id: string, user: { __typename?: 'User', sub: string } } | null } };
 
@@ -9510,14 +9477,14 @@ export type CreateScheduleMutationVariables = Exact<{
 }>;
 
 
-export type CreateScheduleMutation = { __typename?: 'Mutation', createSchedule: { __typename?: 'Schedule', args: any, interface?: string | null, ephemeralRuns: boolean, overlap: ScheduleOverlap, catchUp: boolean, lastFiredAt?: any | null, upcoming: Array<any>, wireKey?: string | null, createdAt: any, updatedAt: any, id: string, name: string, enabled: boolean, policy: TaskPolicy, cron?: string | null, intervalSeconds?: number | null, timezone: string, consecutiveFailures: number, lastError?: string | null, description?: string | null, runCount: number, lastRunAt?: any | null, lastErrorAt?: any | null, exhausted: boolean, endsAt?: any | null, maxRuns?: number | null, wiregram?: { __typename?: 'Wiregram', id: string, name: string } | null, caller: { __typename?: 'Caller', id: string, user: { __typename?: 'User', id: string, sub: string } }, runs: Array<{ __typename?: 'Task', id: string, reference?: string | null, latestEventKind: TaskEventKind, isDone: boolean, finishedAt?: any | null, createdAt: any, latestProgress?: number | null, latestMessage?: string | null, latestReturns?: any | null, action: { __typename?: 'Action', id: string, name: string, logo?: { __typename?: 'Blok', id: string, hash: string } | null, returns: Array<{ __typename?: 'ReturnPort', key: string, identifier?: any | null, kind: PortKind }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, agent?: { __typename?: 'Agent', id: string, name: string } | null, events: Array<{ __typename?: 'TaskEvent', id: string, kind: TaskEventKind, progress?: number | null, message?: string | null, createdAt: any }> }>, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string } | null, nextRun?: { __typename?: 'Task', id: string, notBefore?: any | null, latestEventKind: TaskEventKind, isDone: boolean } | null } };
+export type CreateScheduleMutation = { __typename?: 'Mutation', createSchedule: { __typename?: 'Schedule', args: any, dependencies: any, interface?: string | null, ephemeralRuns: boolean, overlap: ScheduleOverlap, catchUp: boolean, lastFiredAt?: any | null, upcoming: Array<any>, wireKey?: string | null, createdAt: any, updatedAt: any, id: string, name: string, enabled: boolean, policy: TaskPolicy, cron?: string | null, intervalSeconds?: number | null, timezone: string, consecutiveFailures: number, lastError?: string | null, description?: string | null, runCount: number, lastRunAt?: any | null, lastErrorAt?: any | null, exhausted: boolean, endsAt?: any | null, maxRuns?: number | null, wiregram?: { __typename?: 'Wiregram', id: string, name: string } | null, caller: { __typename?: 'Caller', id: string, user: { __typename?: 'User', id: string, sub: string } }, runs: Array<{ __typename?: 'Task', id: string, reference?: string | null, latestEventKind: TaskEventKind, isDone: boolean, finishedAt?: any | null, createdAt: any, latestProgress?: number | null, latestMessage?: string | null, latestReturns?: any | null, action: { __typename?: 'Action', id: string, name: string, logo?: { __typename?: 'Blok', id: string, hash: string } | null, returns: Array<{ __typename?: 'ReturnPort', key: string, identifier?: any | null, kind: PortKind }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, agent?: { __typename?: 'Agent', id: string, name: string } | null, events: Array<{ __typename?: 'TaskEvent', id: string, kind: TaskEventKind, progress?: number | null, message?: string | null, createdAt: any }> }>, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string } | null, nextRun?: { __typename?: 'Task', id: string, notBefore?: any | null, latestEventKind: TaskEventKind, isDone: boolean } | null } };
 
 export type UpdateScheduleMutationVariables = Exact<{
   input: UpdateScheduleInput;
 }>;
 
 
-export type UpdateScheduleMutation = { __typename?: 'Mutation', updateSchedule: { __typename?: 'Schedule', args: any, interface?: string | null, ephemeralRuns: boolean, overlap: ScheduleOverlap, catchUp: boolean, lastFiredAt?: any | null, upcoming: Array<any>, wireKey?: string | null, createdAt: any, updatedAt: any, id: string, name: string, enabled: boolean, policy: TaskPolicy, cron?: string | null, intervalSeconds?: number | null, timezone: string, consecutiveFailures: number, lastError?: string | null, description?: string | null, runCount: number, lastRunAt?: any | null, lastErrorAt?: any | null, exhausted: boolean, endsAt?: any | null, maxRuns?: number | null, wiregram?: { __typename?: 'Wiregram', id: string, name: string } | null, caller: { __typename?: 'Caller', id: string, user: { __typename?: 'User', id: string, sub: string } }, runs: Array<{ __typename?: 'Task', id: string, reference?: string | null, latestEventKind: TaskEventKind, isDone: boolean, finishedAt?: any | null, createdAt: any, latestProgress?: number | null, latestMessage?: string | null, latestReturns?: any | null, action: { __typename?: 'Action', id: string, name: string, logo?: { __typename?: 'Blok', id: string, hash: string } | null, returns: Array<{ __typename?: 'ReturnPort', key: string, identifier?: any | null, kind: PortKind }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, agent?: { __typename?: 'Agent', id: string, name: string } | null, events: Array<{ __typename?: 'TaskEvent', id: string, kind: TaskEventKind, progress?: number | null, message?: string | null, createdAt: any }> }>, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string } | null, nextRun?: { __typename?: 'Task', id: string, notBefore?: any | null, latestEventKind: TaskEventKind, isDone: boolean } | null } };
+export type UpdateScheduleMutation = { __typename?: 'Mutation', updateSchedule: { __typename?: 'Schedule', args: any, dependencies: any, interface?: string | null, ephemeralRuns: boolean, overlap: ScheduleOverlap, catchUp: boolean, lastFiredAt?: any | null, upcoming: Array<any>, wireKey?: string | null, createdAt: any, updatedAt: any, id: string, name: string, enabled: boolean, policy: TaskPolicy, cron?: string | null, intervalSeconds?: number | null, timezone: string, consecutiveFailures: number, lastError?: string | null, description?: string | null, runCount: number, lastRunAt?: any | null, lastErrorAt?: any | null, exhausted: boolean, endsAt?: any | null, maxRuns?: number | null, wiregram?: { __typename?: 'Wiregram', id: string, name: string } | null, caller: { __typename?: 'Caller', id: string, user: { __typename?: 'User', id: string, sub: string } }, runs: Array<{ __typename?: 'Task', id: string, reference?: string | null, latestEventKind: TaskEventKind, isDone: boolean, finishedAt?: any | null, createdAt: any, latestProgress?: number | null, latestMessage?: string | null, latestReturns?: any | null, action: { __typename?: 'Action', id: string, name: string, logo?: { __typename?: 'Blok', id: string, hash: string } | null, returns: Array<{ __typename?: 'ReturnPort', key: string, identifier?: any | null, kind: PortKind }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, agent?: { __typename?: 'Agent', id: string, name: string } | null, events: Array<{ __typename?: 'TaskEvent', id: string, kind: TaskEventKind, progress?: number | null, message?: string | null, createdAt: any }> }>, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string } | null, nextRun?: { __typename?: 'Task', id: string, notBefore?: any | null, latestEventKind: TaskEventKind, isDone: boolean } | null } };
 
 export type DeleteScheduleMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -9538,14 +9505,14 @@ export type CreateTriggerMutationVariables = Exact<{
 }>;
 
 
-export type CreateTriggerMutation = { __typename?: 'Mutation', createTrigger: { __typename?: 'Trigger', args: any, interface?: string | null, lastFiredAt?: any | null, createdAt: any, updatedAt: any, wireKey?: string | null, id: string, name: string, enabled: boolean, policy: TaskPolicy, identifier: string, kind: SignalKind, port: string, conditions: any, consecutiveFailures: number, lastError?: string | null, description?: string | null, runCount: number, lastRunAt?: any | null, lastErrorAt?: any | null, exhausted: boolean, endsAt?: any | null, maxRuns?: number | null, debounceSeconds?: number | null, caller: { __typename?: 'Caller', id: string, user: { __typename?: 'User', id: string, sub: string } }, wiregram?: { __typename?: 'Wiregram', id: string, name: string } | null, firings: Array<{ __typename?: 'Firing', id: string, outcome: FiringOutcome, reason?: string | null, replay: boolean, createdAt: any, trigger: { __typename?: 'Trigger', id: string, name: string }, signal: { __typename?: 'Signal', id: string, identifier: string, object: string, kind: SignalKind, occurredAt?: any | null, receivedAt: any }, task?: { __typename?: 'Task', id: string, reference?: string | null, latestEventKind: TaskEventKind, isDone: boolean, finishedAt?: any | null, createdAt: any, latestProgress?: number | null, latestMessage?: string | null, latestReturns?: any | null, action: { __typename?: 'Action', id: string, name: string, logo?: { __typename?: 'Blok', id: string, hash: string } | null, returns: Array<{ __typename?: 'ReturnPort', key: string, identifier?: any | null, kind: PortKind }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, agent?: { __typename?: 'Agent', id: string, name: string } | null, events: Array<{ __typename?: 'TaskEvent', id: string, kind: TaskEventKind, progress?: number | null, message?: string | null, createdAt: any }> } | null }>, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string } | null } };
+export type CreateTriggerMutation = { __typename?: 'Mutation', createTrigger: { __typename?: 'Trigger', args: any, dependencies: any, interface?: string | null, lastFiredAt?: any | null, createdAt: any, updatedAt: any, wireKey?: string | null, id: string, name: string, enabled: boolean, policy: TaskPolicy, identifier: string, kind: SignalKind, port: string, conditions: any, consecutiveFailures: number, lastError?: string | null, description?: string | null, runCount: number, lastRunAt?: any | null, lastErrorAt?: any | null, exhausted: boolean, endsAt?: any | null, maxRuns?: number | null, debounceSeconds?: number | null, caller: { __typename?: 'Caller', id: string, user: { __typename?: 'User', id: string, sub: string } }, wiregram?: { __typename?: 'Wiregram', id: string, name: string } | null, firings: Array<{ __typename?: 'Firing', id: string, outcome: FiringOutcome, reason?: string | null, replay: boolean, createdAt: any, trigger: { __typename?: 'Trigger', id: string, name: string }, signal: { __typename?: 'Signal', id: string, identifier: string, object: string, kind: SignalKind, occurredAt?: any | null, receivedAt: any }, task?: { __typename?: 'Task', id: string, reference?: string | null, latestEventKind: TaskEventKind, isDone: boolean, finishedAt?: any | null, createdAt: any, latestProgress?: number | null, latestMessage?: string | null, latestReturns?: any | null, action: { __typename?: 'Action', id: string, name: string, logo?: { __typename?: 'Blok', id: string, hash: string } | null, returns: Array<{ __typename?: 'ReturnPort', key: string, identifier?: any | null, kind: PortKind }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, agent?: { __typename?: 'Agent', id: string, name: string } | null, events: Array<{ __typename?: 'TaskEvent', id: string, kind: TaskEventKind, progress?: number | null, message?: string | null, createdAt: any }> } | null }>, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string } | null } };
 
 export type UpdateTriggerMutationVariables = Exact<{
   input: UpdateTriggerInput;
 }>;
 
 
-export type UpdateTriggerMutation = { __typename?: 'Mutation', updateTrigger: { __typename?: 'Trigger', args: any, interface?: string | null, lastFiredAt?: any | null, createdAt: any, updatedAt: any, wireKey?: string | null, id: string, name: string, enabled: boolean, policy: TaskPolicy, identifier: string, kind: SignalKind, port: string, conditions: any, consecutiveFailures: number, lastError?: string | null, description?: string | null, runCount: number, lastRunAt?: any | null, lastErrorAt?: any | null, exhausted: boolean, endsAt?: any | null, maxRuns?: number | null, debounceSeconds?: number | null, caller: { __typename?: 'Caller', id: string, user: { __typename?: 'User', id: string, sub: string } }, wiregram?: { __typename?: 'Wiregram', id: string, name: string } | null, firings: Array<{ __typename?: 'Firing', id: string, outcome: FiringOutcome, reason?: string | null, replay: boolean, createdAt: any, trigger: { __typename?: 'Trigger', id: string, name: string }, signal: { __typename?: 'Signal', id: string, identifier: string, object: string, kind: SignalKind, occurredAt?: any | null, receivedAt: any }, task?: { __typename?: 'Task', id: string, reference?: string | null, latestEventKind: TaskEventKind, isDone: boolean, finishedAt?: any | null, createdAt: any, latestProgress?: number | null, latestMessage?: string | null, latestReturns?: any | null, action: { __typename?: 'Action', id: string, name: string, logo?: { __typename?: 'Blok', id: string, hash: string } | null, returns: Array<{ __typename?: 'ReturnPort', key: string, identifier?: any | null, kind: PortKind }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, agent?: { __typename?: 'Agent', id: string, name: string } | null, events: Array<{ __typename?: 'TaskEvent', id: string, kind: TaskEventKind, progress?: number | null, message?: string | null, createdAt: any }> } | null }>, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string } | null } };
+export type UpdateTriggerMutation = { __typename?: 'Mutation', updateTrigger: { __typename?: 'Trigger', args: any, dependencies: any, interface?: string | null, lastFiredAt?: any | null, createdAt: any, updatedAt: any, wireKey?: string | null, id: string, name: string, enabled: boolean, policy: TaskPolicy, identifier: string, kind: SignalKind, port: string, conditions: any, consecutiveFailures: number, lastError?: string | null, description?: string | null, runCount: number, lastRunAt?: any | null, lastErrorAt?: any | null, exhausted: boolean, endsAt?: any | null, maxRuns?: number | null, debounceSeconds?: number | null, caller: { __typename?: 'Caller', id: string, user: { __typename?: 'User', id: string, sub: string } }, wiregram?: { __typename?: 'Wiregram', id: string, name: string } | null, firings: Array<{ __typename?: 'Firing', id: string, outcome: FiringOutcome, reason?: string | null, replay: boolean, createdAt: any, trigger: { __typename?: 'Trigger', id: string, name: string }, signal: { __typename?: 'Signal', id: string, identifier: string, object: string, kind: SignalKind, occurredAt?: any | null, receivedAt: any }, task?: { __typename?: 'Task', id: string, reference?: string | null, latestEventKind: TaskEventKind, isDone: boolean, finishedAt?: any | null, createdAt: any, latestProgress?: number | null, latestMessage?: string | null, latestReturns?: any | null, action: { __typename?: 'Action', id: string, name: string, logo?: { __typename?: 'Blok', id: string, hash: string } | null, returns: Array<{ __typename?: 'ReturnPort', key: string, identifier?: any | null, kind: PortKind }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, agent?: { __typename?: 'Agent', id: string, name: string } | null, events: Array<{ __typename?: 'TaskEvent', id: string, kind: TaskEventKind, progress?: number | null, message?: string | null, createdAt: any }> } | null }>, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string } | null } };
 
 export type DeleteTriggerMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -9830,7 +9797,7 @@ export type SavePlacementMutationVariables = Exact<{
 }>;
 
 
-export type SavePlacementMutation = { __typename?: 'Mutation', savePlacement: { __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, state: string, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }>, fill?: { __typename?: 'Occupancy', id: string } | null }> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean } | null } };
+export type SavePlacementMutation = { __typename?: 'Mutation', savePlacement: { __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, state: string, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }> }> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean } | null } };
 
 export type ResetPlacementMutationVariables = Exact<{
   input: ResetPlacementInput;
@@ -9865,14 +9832,14 @@ export type CreateThingMutationVariables = Exact<{
 }>;
 
 
-export type CreateThingMutation = { __typename?: 'Mutation', createThing: { __typename?: 'Agent', id: string, name: string, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, description?: string | null, model?: string | null, madeFrom?: string | null, createdAt: any, source?: { __typename?: 'ThingSource', print?: string | null, vendor?: string | null, part?: string | null } | null } | null, resource?: { __typename?: 'Resource', id: string, capacity: number } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> }>, placements: Array<{ __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null }> } };
+export type CreateThingMutation = { __typename?: 'Mutation', createThing: { __typename?: 'Agent', id: string, name: string, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, description?: string | null, model?: string | null, madeFrom?: string | null, createdAt: any, source?: { __typename?: 'ThingSource', print?: string | null, vendor?: string | null, part?: string | null } | null } | null, resource?: { __typename?: 'Resource', id: string, capacity: number } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> }>, placements: Array<{ __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null }> } };
 
 export type UpdateThingMutationVariables = Exact<{
   input: UpdateThingInput;
 }>;
 
 
-export type UpdateThingMutation = { __typename?: 'Mutation', updateThing: { __typename?: 'Agent', id: string, name: string, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, description?: string | null, model?: string | null, madeFrom?: string | null, createdAt: any, source?: { __typename?: 'ThingSource', print?: string | null, vendor?: string | null, part?: string | null } | null } | null, resource?: { __typename?: 'Resource', id: string, capacity: number } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> }>, placements: Array<{ __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null }> } };
+export type UpdateThingMutation = { __typename?: 'Mutation', updateThing: { __typename?: 'Agent', id: string, name: string, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, description?: string | null, model?: string | null, madeFrom?: string | null, createdAt: any, source?: { __typename?: 'ThingSource', print?: string | null, vendor?: string | null, part?: string | null } | null } | null, resource?: { __typename?: 'Resource', id: string, capacity: number } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> }>, placements: Array<{ __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null }> } };
 
 export type AnswerBookingMutationVariables = Exact<{
   input: AnswerBookingInput;
@@ -9886,21 +9853,7 @@ export type CreateSlotMutationVariables = Exact<{
 }>;
 
 
-export type CreateSlotMutation = { __typename?: 'Mutation', createSlot: { __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> } };
-
-export type FillSlotMutationVariables = Exact<{
-  input: FillSlotInput;
-}>;
-
-
-export type FillSlotMutation = { __typename?: 'Mutation', fillSlot: { __typename?: 'Occupancy', id: string, label: string } };
-
-export type EmptySlotMutationVariables = Exact<{
-  input: EmptySlotInput;
-}>;
-
-
-export type EmptySlotMutation = { __typename?: 'Mutation', emptySlot: { __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> } };
+export type CreateSlotMutation = { __typename?: 'Mutation', createSlot: { __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> } };
 
 export type RegisterModuleMutationVariables = Exact<{
   input: RegisterModuleInput;
@@ -10176,7 +10129,7 @@ export type ScheduleQueryVariables = Exact<{
 }>;
 
 
-export type ScheduleQuery = { __typename?: 'Query', schedule: { __typename?: 'Schedule', args: any, interface?: string | null, ephemeralRuns: boolean, overlap: ScheduleOverlap, catchUp: boolean, lastFiredAt?: any | null, upcoming: Array<any>, wireKey?: string | null, createdAt: any, updatedAt: any, id: string, name: string, enabled: boolean, policy: TaskPolicy, cron?: string | null, intervalSeconds?: number | null, timezone: string, consecutiveFailures: number, lastError?: string | null, description?: string | null, runCount: number, lastRunAt?: any | null, lastErrorAt?: any | null, exhausted: boolean, endsAt?: any | null, maxRuns?: number | null, wiregram?: { __typename?: 'Wiregram', id: string, name: string } | null, caller: { __typename?: 'Caller', id: string, user: { __typename?: 'User', id: string, sub: string } }, runs: Array<{ __typename?: 'Task', id: string, reference?: string | null, latestEventKind: TaskEventKind, isDone: boolean, finishedAt?: any | null, createdAt: any, latestProgress?: number | null, latestMessage?: string | null, latestReturns?: any | null, action: { __typename?: 'Action', id: string, name: string, logo?: { __typename?: 'Blok', id: string, hash: string } | null, returns: Array<{ __typename?: 'ReturnPort', key: string, identifier?: any | null, kind: PortKind }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, agent?: { __typename?: 'Agent', id: string, name: string } | null, events: Array<{ __typename?: 'TaskEvent', id: string, kind: TaskEventKind, progress?: number | null, message?: string | null, createdAt: any }> }>, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string } | null, nextRun?: { __typename?: 'Task', id: string, notBefore?: any | null, latestEventKind: TaskEventKind, isDone: boolean } | null } };
+export type ScheduleQuery = { __typename?: 'Query', schedule: { __typename?: 'Schedule', args: any, dependencies: any, interface?: string | null, ephemeralRuns: boolean, overlap: ScheduleOverlap, catchUp: boolean, lastFiredAt?: any | null, upcoming: Array<any>, wireKey?: string | null, createdAt: any, updatedAt: any, id: string, name: string, enabled: boolean, policy: TaskPolicy, cron?: string | null, intervalSeconds?: number | null, timezone: string, consecutiveFailures: number, lastError?: string | null, description?: string | null, runCount: number, lastRunAt?: any | null, lastErrorAt?: any | null, exhausted: boolean, endsAt?: any | null, maxRuns?: number | null, wiregram?: { __typename?: 'Wiregram', id: string, name: string } | null, caller: { __typename?: 'Caller', id: string, user: { __typename?: 'User', id: string, sub: string } }, runs: Array<{ __typename?: 'Task', id: string, reference?: string | null, latestEventKind: TaskEventKind, isDone: boolean, finishedAt?: any | null, createdAt: any, latestProgress?: number | null, latestMessage?: string | null, latestReturns?: any | null, action: { __typename?: 'Action', id: string, name: string, logo?: { __typename?: 'Blok', id: string, hash: string } | null, returns: Array<{ __typename?: 'ReturnPort', key: string, identifier?: any | null, kind: PortKind }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, agent?: { __typename?: 'Agent', id: string, name: string } | null, events: Array<{ __typename?: 'TaskEvent', id: string, kind: TaskEventKind, progress?: number | null, message?: string | null, createdAt: any }> }>, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string } | null, nextRun?: { __typename?: 'Task', id: string, notBefore?: any | null, latestEventKind: TaskEventKind, isDone: boolean } | null } };
 
 export type ScheduleEnabledQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -10206,7 +10159,7 @@ export type TriggerQueryVariables = Exact<{
 }>;
 
 
-export type TriggerQuery = { __typename?: 'Query', trigger: { __typename?: 'Trigger', args: any, interface?: string | null, lastFiredAt?: any | null, createdAt: any, updatedAt: any, wireKey?: string | null, id: string, name: string, enabled: boolean, policy: TaskPolicy, identifier: string, kind: SignalKind, port: string, conditions: any, consecutiveFailures: number, lastError?: string | null, description?: string | null, runCount: number, lastRunAt?: any | null, lastErrorAt?: any | null, exhausted: boolean, endsAt?: any | null, maxRuns?: number | null, debounceSeconds?: number | null, caller: { __typename?: 'Caller', id: string, user: { __typename?: 'User', id: string, sub: string } }, wiregram?: { __typename?: 'Wiregram', id: string, name: string } | null, firings: Array<{ __typename?: 'Firing', id: string, outcome: FiringOutcome, reason?: string | null, replay: boolean, createdAt: any, trigger: { __typename?: 'Trigger', id: string, name: string }, signal: { __typename?: 'Signal', id: string, identifier: string, object: string, kind: SignalKind, occurredAt?: any | null, receivedAt: any }, task?: { __typename?: 'Task', id: string, reference?: string | null, latestEventKind: TaskEventKind, isDone: boolean, finishedAt?: any | null, createdAt: any, latestProgress?: number | null, latestMessage?: string | null, latestReturns?: any | null, action: { __typename?: 'Action', id: string, name: string, logo?: { __typename?: 'Blok', id: string, hash: string } | null, returns: Array<{ __typename?: 'ReturnPort', key: string, identifier?: any | null, kind: PortKind }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, agent?: { __typename?: 'Agent', id: string, name: string } | null, events: Array<{ __typename?: 'TaskEvent', id: string, kind: TaskEventKind, progress?: number | null, message?: string | null, createdAt: any }> } | null }>, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string } | null } };
+export type TriggerQuery = { __typename?: 'Query', trigger: { __typename?: 'Trigger', args: any, dependencies: any, interface?: string | null, lastFiredAt?: any | null, createdAt: any, updatedAt: any, wireKey?: string | null, id: string, name: string, enabled: boolean, policy: TaskPolicy, identifier: string, kind: SignalKind, port: string, conditions: any, consecutiveFailures: number, lastError?: string | null, description?: string | null, runCount: number, lastRunAt?: any | null, lastErrorAt?: any | null, exhausted: boolean, endsAt?: any | null, maxRuns?: number | null, debounceSeconds?: number | null, caller: { __typename?: 'Caller', id: string, user: { __typename?: 'User', id: string, sub: string } }, wiregram?: { __typename?: 'Wiregram', id: string, name: string } | null, firings: Array<{ __typename?: 'Firing', id: string, outcome: FiringOutcome, reason?: string | null, replay: boolean, createdAt: any, trigger: { __typename?: 'Trigger', id: string, name: string }, signal: { __typename?: 'Signal', id: string, identifier: string, object: string, kind: SignalKind, occurredAt?: any | null, receivedAt: any }, task?: { __typename?: 'Task', id: string, reference?: string | null, latestEventKind: TaskEventKind, isDone: boolean, finishedAt?: any | null, createdAt: any, latestProgress?: number | null, latestMessage?: string | null, latestReturns?: any | null, action: { __typename?: 'Action', id: string, name: string, logo?: { __typename?: 'Blok', id: string, hash: string } | null, returns: Array<{ __typename?: 'ReturnPort', key: string, identifier?: any | null, kind: PortKind }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, agent?: { __typename?: 'Agent', id: string, name: string } | null, events: Array<{ __typename?: 'TaskEvent', id: string, kind: TaskEventKind, progress?: number | null, message?: string | null, createdAt: any }> } | null }>, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string } | null } };
 
 export type ListSignalsQueryVariables = Exact<{
   filters?: InputMaybe<SignalFilter>;
@@ -10302,7 +10255,7 @@ export type AutomationPinOptionsQueryVariables = Exact<{
 }>;
 
 
-export type AutomationPinOptionsQuery = { __typename?: 'Query', implementations: Array<{ __typename?: 'Implementation', id: string, interface: string, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean } }> };
+export type AutomationPinOptionsQuery = { __typename?: 'Query', implementations: Array<{ __typename?: 'Implementation', id: string, interface: string, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean }, dependencies: Array<{ __typename?: 'Dependency', id: string, key: string, description?: string | null, appFilter?: string | null, versionFilter?: string | null, autoResolvable: boolean, optional: boolean, minViableInstances?: number | null, maxViableInstances?: number | null, singular: boolean, locks: Array<string>, thing?: { __typename?: 'ThingDesign', label?: string | null, extent?: Array<number> | null } | null, slots: Array<{ __typename?: 'DependencySlot', name: string, family: boolean, demanded: boolean, extent?: Array<number> | null }>, actionDependencies: Array<{ __typename?: 'ActionDependency', key: string, demand?: { __typename?: 'ActionDemand', key?: string | null, hash?: any | null } | null }>, stateDependencies: Array<{ __typename?: 'StateDependency', key: string, demand?: { __typename?: 'StateDemand', key?: string | null } | null }> }> }> };
 
 export type MatchingSignalCountQueryVariables = Exact<{
   kind: SignalKind;
@@ -10783,21 +10736,21 @@ export type SpaceQueryVariables = Exact<{
 }>;
 
 
-export type SpaceQuery = { __typename?: 'Query', space: { __typename?: 'Space', id: string, name: string, reference?: string | null, placements: Array<{ __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, state: string, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }>, fill?: { __typename?: 'Occupancy', id: string } | null }> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean } | null }> } };
+export type SpaceQuery = { __typename?: 'Query', space: { __typename?: 'Space', id: string, name: string, reference?: string | null, placements: Array<{ __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, state: string, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }> }> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean } | null }> } };
 
 export type SpaceByReferenceQueryVariables = Exact<{
   room: Scalars['String']['input'];
 }>;
 
 
-export type SpaceByReferenceQuery = { __typename?: 'Query', spaceByReference?: { __typename?: 'Space', id: string, name: string, reference?: string | null, placements: Array<{ __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, state: string, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }>, fill?: { __typename?: 'Occupancy', id: string } | null }> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean } | null }> } | null };
+export type SpaceByReferenceQuery = { __typename?: 'Query', spaceByReference?: { __typename?: 'Space', id: string, name: string, reference?: string | null, placements: Array<{ __typename?: 'Placement', id: string, name: string, role: string, affineMatrix?: any | null, state: string, agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }> }> }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean } | null }> } | null };
 
 export type StageAgentQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
 
 
-export type StageAgentQuery = { __typename?: 'Query', agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }>, fill?: { __typename?: 'Occupancy', id: string } | null }> } };
+export type StageAgentQuery = { __typename?: 'Query', agent: { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, model?: string | null, dynamicSlots: boolean } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, extent?: Array<number> | null, seatTolerance?: number | null, dynamic: boolean, placements: Array<{ __typename?: 'Placement', id: string, agent: { __typename?: 'Agent', id: string } }> }> } };
 
 export type SpaceBodiesQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -10980,7 +10933,7 @@ export type ThingsQueryVariables = Exact<{
 }>;
 
 
-export type ThingsQuery = { __typename?: 'Query', agents: Array<{ __typename?: 'Agent', id: string, name: string, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, description?: string | null, model?: string | null, madeFrom?: string | null, createdAt: any, source?: { __typename?: 'ThingSource', print?: string | null, vendor?: string | null, part?: string | null } | null } | null, resource?: { __typename?: 'Resource', id: string, capacity: number } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> }>, placements: Array<{ __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null }> }> };
+export type ThingsQuery = { __typename?: 'Query', agents: Array<{ __typename?: 'Agent', id: string, name: string, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, description?: string | null, model?: string | null, madeFrom?: string | null, createdAt: any, source?: { __typename?: 'ThingSource', print?: string | null, vendor?: string | null, part?: string | null } | null } | null, resource?: { __typename?: 'Resource', id: string, capacity: number } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> }>, placements: Array<{ __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null }> }> };
 
 export type MyBookingsQueryVariables = Exact<{
   openOnly?: Scalars['Boolean']['input'];
@@ -10994,7 +10947,7 @@ export type ThingAgentQueryVariables = Exact<{
 }>;
 
 
-export type ThingAgentQuery = { __typename?: 'Query', agent: { __typename?: 'Agent', id: string, name: string, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, description?: string | null, model?: string | null, madeFrom?: string | null, createdAt: any, source?: { __typename?: 'ThingSource', print?: string | null, vendor?: string | null, part?: string | null } | null } | null, resource?: { __typename?: 'Resource', id: string, capacity: number } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, fill?: { __typename?: 'Occupancy', id: string, label: string } | null, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> }>, placements: Array<{ __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null }> } };
+export type ThingAgentQuery = { __typename?: 'Query', agent: { __typename?: 'Agent', id: string, name: string, kind: AgentKind, placeable: boolean, extent?: Array<number> | null, defaultBlok?: { __typename?: 'MaterializedBlok', id: string } | null, thing?: { __typename?: 'Thing', id: string, label?: string | null, description?: string | null, model?: string | null, madeFrom?: string | null, createdAt: any, source?: { __typename?: 'ThingSource', print?: string | null, vendor?: string | null, part?: string | null } | null } | null, resource?: { __typename?: 'Resource', id: string, capacity: number } | null, slots: Array<{ __typename?: 'Slot', id: string, name: string, affineMatrix?: any | null, dynamic: boolean, extent?: Array<number> | null, seatTolerance?: number | null, declared: boolean, crowded: boolean, placements: Array<{ __typename?: 'Placement', id: string, misfit: Array<string>, agent: { __typename?: 'Agent', id: string, name: string } }> }>, placements: Array<{ __typename?: 'Placement', id: string, name: string, state: string, affineMatrix?: any | null, space: { __typename?: 'Space', id: string, name: string, reference?: string | null }, on?: { __typename?: 'Agent', id: string, name: string } | null, slot?: { __typename?: 'Slot', id: string, name: string, dynamic: boolean } | null, movingTo?: { __typename?: 'Slot', id: string, name: string } | null }> } };
 
 export type ThingMovesQueryVariables = Exact<{
   agent: Scalars['ID']['input'];
@@ -12485,6 +12438,7 @@ export const DetailScheduleFragmentDoc = gql`
     fragment DetailSchedule on Schedule {
   ...ListSchedule
   args
+  dependencies
   interface
   ephemeralRuns
   overlap
@@ -12569,6 +12523,7 @@ export const DetailTriggerFragmentDoc = gql`
     fragment DetailTrigger on Trigger {
   ...ListTrigger
   args
+  dependencies
   interface
   lastFiredAt
   createdAt
@@ -14299,9 +14254,6 @@ export const StageSlotFragmentDoc = gql`
       id
     }
   }
-  fill {
-    id
-  }
 }
     `;
 export const StageAgentFragmentDoc = gql`
@@ -15064,10 +15016,6 @@ export const ThingSlotFragmentDoc = gql`
   seatTolerance
   declared
   crowded
-  fill {
-    id
-    label
-  }
   placements {
     id
     misfit
@@ -15927,21 +15875,6 @@ export const CreateSlotDocument = gql`
   }
 }
     ${ThingSlotFragmentDoc}`;
-export const FillSlotDocument = gql`
-    mutation FillSlot($input: FillSlotInput!) {
-  fillSlot(input: $input) {
-    id
-    label
-  }
-}
-    `;
-export const EmptySlotDocument = gql`
-    mutation EmptySlot($input: EmptySlotInput!) {
-  emptySlot(input: $input) {
-    ...ThingSlot
-  }
-}
-    ${ThingSlotFragmentDoc}`;
 export const RegisterModuleDocument = gql`
     mutation RegisterModule($input: RegisterModuleInput!) {
   registerModule(input: $input) {
@@ -16456,9 +16389,12 @@ export const AutomationPinOptionsDocument = gql`
       name
       connected
     }
+    dependencies {
+      ...ListDependency
+    }
   }
 }
-    `;
+    ${ListDependencyFragmentDoc}`;
 export const MatchingSignalCountDocument = gql`
     query MatchingSignalCount($kind: SignalKind!, $identifier: String!, $conditions: AnyDefault) {
   matchingSignalCount(
@@ -17891,12 +17827,6 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     CreateSlot(variables: CreateSlotMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<CreateSlotMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<CreateSlotMutation>({ document: CreateSlotDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'CreateSlot', 'mutation', variables);
-    },
-    FillSlot(variables: FillSlotMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<FillSlotMutation> {
-      return withWrapper((wrappedRequestHeaders) => client.request<FillSlotMutation>({ document: FillSlotDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'FillSlot', 'mutation', variables);
-    },
-    EmptySlot(variables: EmptySlotMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<EmptySlotMutation> {
-      return withWrapper((wrappedRequestHeaders) => client.request<EmptySlotMutation>({ document: EmptySlotDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'EmptySlot', 'mutation', variables);
     },
     RegisterModule(variables: RegisterModuleMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<RegisterModuleMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<RegisterModuleMutation>({ document: RegisterModuleDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'RegisterModule', 'mutation', variables);

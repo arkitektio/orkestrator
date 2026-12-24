@@ -308,7 +308,7 @@ export const StagedPlacement = ({
               slot={slot}
               target={stage.target === slot.id}
               label={stage.showSlots ? slot.name : undefined}
-              taken={slot.placements.length > 0 || !!slot.fill}
+              taken={slot.placements.length > 0}
             />
           </InSlot>
         ))}

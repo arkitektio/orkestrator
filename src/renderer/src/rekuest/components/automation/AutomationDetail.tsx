@@ -1,10 +1,12 @@
 import { RekuestWiregram } from "@/core/linkers";
+import { StructureDisplay } from "@/core/smart/display/StructureDisplay";
 import Timestamp from "@/core/ui/timestamp";
 import { TaskPolicy, useDetailActionQuery } from "@/rekuest/api/graphql";
 import { Zap } from "lucide-react";
 import { AutomationState } from "@/rekuest/lib/automationStatus";
 import { TaskArgValue } from "../task/TaskEventLog";
 import { AutomationStatus } from "./AutomationStatus";
+import { pinsFromRule } from "./builder/initial";
 
 /** A rule's page header: its name at reading size, where it stands beside it, the error under it. */
 export const RuleHeader = ({
@@ -100,6 +102,31 @@ export const PolicyRow = ({ rule }: { rule: { policy: TaskPolicy } }) => (
     )}
   </RuleRow>
 );
+
+/** Who its runs use, as chosen with the rule. No row when they all resolve themselves. */
+export const WithRow = ({ rule }: { rule: { dependencies?: unknown } }) => {
+  const chosen = pinsFromRule(rule.dependencies).filter((entry) => entry.mappedAgents.length > 0);
+  if (chosen.length === 0) return null;
+  return (
+    <RuleRow label="With">
+      <ul className="flex flex-col gap-1">
+        {chosen.map((entry) => (
+          <li key={entry.key} className="flex flex-wrap items-center gap-x-2">
+            <span className="text-muted-foreground">{entry.key}</span>
+            {entry.mappedAgents.map((mapped) => (
+              <StructureDisplay
+                key={mapped.agent}
+                identifier="@rekuest/agent"
+                id={mapped.agent}
+                variant="inline"
+              />
+            ))}
+          </li>
+        ))}
+      </ul>
+    </RuleRow>
+  );
+};
 
 /** The wiregram a rule was imported with. No row for a rule made here. */
 export const FromRow = ({

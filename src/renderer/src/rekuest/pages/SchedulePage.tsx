@@ -24,6 +24,7 @@ import {
   RuleRow,
   RuleRows,
   UntilRow,
+  WithRow,
 } from "../components/automation/AutomationDetail";
 import { initialFromSchedule } from "../components/automation/builder/initial";
 import { RunsTable } from "../components/automation/RunsTable";
@@ -190,6 +191,7 @@ export const SchedulePage = asDetailQueryRoute(useScheduleQuery, ({ data, refetc
               "Any app that implements it"
             )}
           </RuleRow>
+          <WithRow rule={schedule} />
           {schedule.caller.user.sub && (
             <RuleRow label="Runs as">
               <StructureDisplay identifier="@lok/user" id={schedule.caller.user.sub} variant="inline" />

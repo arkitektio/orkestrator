@@ -23,6 +23,7 @@ import {
   RuleRow,
   RuleRows,
   UntilRow,
+  WithRow,
 } from "../components/automation/AutomationDetail";
 import { initialFromTrigger } from "../components/automation/builder/initial";
 import { FiringsTable } from "../components/automation/FiringsTable";
@@ -156,6 +157,7 @@ export const TriggerPage = asDetailQueryRoute(useTriggerQuery, ({ data }) => {
               "Any app that implements it"
             )}
           </RuleRow>
+          <WithRow rule={trigger} />
           {trigger.caller.user.sub && (
             <RuleRow label="Runs as">
               <StructureDisplay identifier="@lok/user" id={trigger.caller.user.sub} variant="inline" />

@@ -165,6 +165,10 @@ query AutomationPinOptions($action: ID!) {
       name
       connected
     }
+    # who a rule on it has to choose
+    dependencies {
+      ...ListDependency
+    }
   }
 }
 

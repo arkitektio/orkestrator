@@ -1,23 +1,18 @@
 import { RekuestAgent, RekuestSpace } from "@/core/linkers";
 import { QueryError } from "@/core/layout/fallbacks/ErrorPage";
 import { PageLayout } from "@/core/layout/PageLayout";
-import { reportErrorAs } from "@/core/notify";
 import { Button } from "@/core/ui/button";
 import { CARD_FRAME_SIZE, CardFrame, type CardFact } from "@/core/ui/card-frame";
 import { FilterPicker } from "@/core/ui/filter-bar";
-import { Input } from "@/core/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/core/ui/popover";
 import { parseAsString, useQueryState } from "@/core/util/hooks/use-search-param-state";
 import { cn } from "@/core/util/utils";
 import { Box, LayoutGrid, MapPin, Plus, Printer, Ruler, ShoppingCart, Tag, Users } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   type ThingAgentFragment,
   type ThingSlotFragment,
-  ThingsDocument,
-  useEmptySlotMutation,
-  useFillSlotMutation,
   useThingsQuery,
 } from "../api/graphql";
 import { REKUEST_HELP } from "../help";
@@ -33,15 +28,9 @@ const fitOf = (slot: ThingSlotFragment) =>
       ? `seats ${mm(slot.extent)} ± ${(slot.seatTolerance * 1000).toFixed(1)} mm`
       : `takes what fits in ${mm(slot.extent)}`;
 
-/** What is in a slot: the things placed in it and the label filling it. One is right; more is flagged. */
-const occupantsOf = (slot: ThingSlotFragment) => [...slot.placements.map((placement) => placement.agent.name), ...(slot.fill ? [slot.fill.label] : [])];
-
-/** One slot of a thing: what is in it, flagged when crowded or a misfit; fill it with a label or empty it. */
+/** One slot of a thing: what is in it, flagged when crowded or a misfit. */
 const SlotChip = ({ slot }: { slot: ThingSlotFragment }) => {
-  const [label, setLabel] = useState("");
-  const [fill, { loading: filling }] = useFillSlotMutation({ refetchQueries: [ThingsDocument] });
-  const [empty, { loading: emptying }] = useEmptySlotMutation({ refetchQueries: [ThingsDocument] });
-  const occupants = occupantsOf(slot);
+  const occupants = slot.placements.map((placement) => placement.agent.name);
   const misfits = [...new Set(slot.placements.flatMap((placement) => placement.misfit))];
   const flagged = slot.crowded || misfits.length > 0;
   return (
@@ -67,29 +56,7 @@ const SlotChip = ({ slot }: { slot: ThingSlotFragment }) => {
             .filter(Boolean)
             .join(" · ")}
         </div>
-        {flagged && <div className="text-xs text-warning">{[slot.crowded ? "More than one occupant" : null, ...misfits].filter(Boolean).join(" · ")}</div>}
-        <form
-          className="flex gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void fill({ variables: { input: { slot: slot.id, label: label.trim() } } }).catch(reportErrorAs("Couldn't fill the slot"));
-          }}
-        >
-          <Input value={label} onChange={(event) => setLabel(event.target.value)} placeholder="tips" className="h-8" />
-          <Button type="submit" size="sm" disabled={filling || !label.trim()}>
-            Fill
-          </Button>
-        </form>
-        {slot.fill && (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={emptying}
-            onClick={() => void empty({ variables: { input: { slot: slot.id } } }).catch(reportErrorAs("Couldn't empty the slot"))}
-          >
-            Empty ({slot.fill.label})
-          </Button>
-        )}
+        {flagged && <div className="text-xs text-warning">{[slot.crowded ? "More than one thing" : null, ...misfits].filter(Boolean).join(" · ")}</div>}
       </PopoverContent>
     </Popover>
   );

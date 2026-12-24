@@ -46,9 +46,6 @@ fragment StageSlot on Slot {
       id
     }
   }
-  fill {
-    id
-  }
 }
 
 fragment AgentPlacement on Placement {

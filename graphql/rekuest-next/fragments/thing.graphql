@@ -37,7 +37,7 @@ fragment ThingAgent on Agent {
   }
 }
 
-# One place on a thing for one occupant: a thing placed in it, or a label filling it.
+# One place on a thing for one other thing.
 fragment ThingSlot on Slot {
   id
   name
@@ -48,10 +48,6 @@ fragment ThingSlot on Slot {
   seatTolerance
   declared
   crowded
-  fill {
-    id
-    label
-  }
   placements {
     id
     misfit

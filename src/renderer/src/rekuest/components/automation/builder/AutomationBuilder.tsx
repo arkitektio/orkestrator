@@ -4,6 +4,7 @@ import { describeError } from "@/core/notify";
 import { RekuestSchedule, RekuestTrigger } from "@/core/linkers";
 import { usePortForm } from "@arkitektio/bsx/ports/engine/usePortForm";
 import { useWidgetRegistry } from "@arkitektio/bsx/ports/engine/WidgetsContext";
+import { awaitsPick, toPins } from "@arkitektio/bsx/ports/dependencies/tree";
 import { ArgsContainer } from "@arkitektio/bsx/ports/widgets/ArgsContainer";
 import { Button } from "@/core/ui/button";
 import {
@@ -31,6 +32,7 @@ import {
   PortKind,
   ScheduleOverlap,
   TaskPolicy,
+  useAutomationPinOptionsQuery,
   useCreateScheduleMutation,
   useCreateTriggerMutation,
   useDetailActionQuery,
@@ -56,12 +58,14 @@ import {
 } from "@/rekuest/lib/triggerConditions";
 import { AlarmClock, ChevronRight, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import { ActionPicker } from "../ActionPicker";
 import { ConditionsEditor } from "../ConditionsEditor";
 import { PinSelect } from "../PinSelect";
 import { SchedulePanel } from "../SchedulePanel";
 import { AutomationInitial, Pin, SignalWhen } from "./initial";
+import { RuleDependencies, type RuleDependenciesForm } from "./RuleDependencies";
 import { SignalPicker } from "./SignalPicker";
 
 /** An ISO instant as a `datetime-local` value (local time, to the minute), and back. */
@@ -254,6 +258,9 @@ export const AutomationBuilder = ({
   const [conditions, setConditions] = useState<ConditionDraft[]>(initial.conditions ?? []);
   const [chosenPort, setChosenPort] = useState(initial.port);
   const [pin, setPin] = useState<Pin | null>(initial.pin ?? null);
+  const runsWith: RuleDependenciesForm = useForm({
+    defaultValues: { dependencies: initial.dependencies ?? [] },
+  });
   const [name, setName] = useState(initial.name ?? "");
   const [enabled, setEnabled] = useState(initial.enabled ?? true);
   // Off (ASK, the server's default): what a run asks other actions to do waits for approval.
@@ -284,6 +291,22 @@ export const AutomationBuilder = ({
 
   const actionQuery = useDetailActionQuery({ variables: { id: action ?? "" }, skip: !action });
   const detail = action && actionQuery.data?.action.id === action ? actionQuery.data.action : undefined;
+  const pinOptions = useAutomationPinOptionsQuery({ variables: { action: action ?? "" }, skip: !action });
+  const implementations = pinOptions.data?.implementations ?? [];
+  const pinned = pin
+    ? implementations.find((i) => i.agent.id === pin.agent && i.interface === pin.interface)
+    : undefined;
+  // Nobody can be asked when it fires, so what does not resolve itself is picked here, for the
+  // one implementation that uses it.
+  const needsPin =
+    !pin &&
+    implementations.length > 0 &&
+    implementations.every((i) => i.dependencies.some((d) => awaitsPick(d, undefined)));
+  /** Another implementation names its dependencies its own way: nothing picked carries over. */
+  const changePin = (next: Pin | null) => {
+    setPin(next);
+    runsWith.reset({ dependencies: [] });
+  };
   const declarationQuery = useSignalDeclarationsQuery({ skip: kind !== "signal" });
   const declarations = declarationQuery.data?.signalDeclarations ?? [];
   const declaration = when
@@ -360,6 +383,14 @@ export const AutomationBuilder = ({
     setFailure(null);
     clear();
     if (!detail || !action) return;
+    const dependencies = pinned ? toPins(runsWith.getValues("dependencies")) : [];
+    const waiting = (pinned?.dependencies ?? []).filter((d) =>
+      awaitsPick(d, dependencies.find((entry) => entry.key === d.key)),
+    );
+    if (waiting.length > 0) {
+      setFailure(`Pick who ${waiting.map((d) => d.key).join(", ")} is: nobody is asked when it runs.`);
+      return;
+    }
     const finalName = name.trim() || defaultName;
     // Sent on every save, null where empty: an edit clears what was removed.
     const shared = {
@@ -372,6 +403,8 @@ export const AutomationBuilder = ({
       maxRuns: positiveInt(maxRuns),
       agent: pin?.agent ?? null,
       interface: pin?.interface ?? null,
+      // An existing pin that could not be read keeps who was chosen.
+      ...(pin && !pinned ? {} : { dependencies }),
     };
     try {
       if (kind === "clock") {
@@ -520,7 +553,7 @@ export const AutomationBuilder = ({
                       identifier={kind === "signal" ? when?.identifier : undefined}
                       onPick={(next) => {
                         // a pin names an implementation of the action it was chosen for
-                        if (next !== action) setPin(null);
+                        if (next !== action) changePin(null);
                         setAction(next);
                         setPickingAction(false);
                       }}
@@ -605,7 +638,15 @@ export const AutomationBuilder = ({
 
               {ready && detail && action && (
                 <Section label="Where">
-                  <PinSelect action={action} value={pin} onChange={setPin} />
+                  <PinSelect action={action} value={pin} onChange={changePin} />
+                  {needsPin && (
+                    <p className="text-xs text-muted-foreground">
+                      It uses devices or things you have to pick: choose where it runs first.
+                    </p>
+                  )}
+                  {pinned && (
+                    <RuleDependencies key={pinned.id} implementation={pinned} form={runsWith} />
+                  )}
                   <Input
                     className="h-8"
                     value={name}
@@ -724,7 +765,7 @@ export const AutomationBuilder = ({
             </Button>
             <Button
               type="submit"
-              disabled={isSubmitting || !ready || (kind === "clock" && !checkedCadence.ok)}
+              disabled={isSubmitting || !ready || needsPin || (kind === "clock" && !checkedCadence.ok)}
             >
               {existing ? "Save" : "Create automation"}
             </Button>

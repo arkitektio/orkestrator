@@ -3,6 +3,8 @@ import { AutomationKind } from "@/rekuest/lib/automation";
 import { CadenceDraft, cadenceFromSchedule } from "@/rekuest/lib/cron";
 import { ConditionDraft, fromWireConditions } from "@/rekuest/lib/triggerConditions";
 
+import { toPins, type ResolvedDependencyInput } from "@arkitektio/bsx/ports/dependencies/tree";
+
 export type SignalWhen = { identifier: string; kind: SignalKind };
 
 export type Pin = { agent: string; interface: string };
@@ -26,6 +28,8 @@ export type AutomationInitial = {
   conditions?: ConditionDraft[];
   port?: string;
   pin?: Pin | null;
+  /** Who its runs use for the dependencies of the pinned implementation. */
+  dependencies?: ResolvedDependencyInput[];
   description?: string | null;
   /** When the rule stops by itself: a date, a number of runs, or neither. */
   endsAt?: string | null;
@@ -49,6 +53,27 @@ const limitsOf = (rule: Limits) => ({
 const pinOf = (rule: { agent?: { id: string } | null; interface?: string | null }): Pin | null =>
   rule.agent && rule.interface ? { agent: rule.agent.id, interface: rule.interface } : null;
 
+type StoredDependency = {
+  key: string;
+  auto_resolve?: boolean;
+  mapped_agents?: (Omit<ResolvedDependencyInput["mappedAgents"][number], "dependencies"> & {
+    dependencies?: StoredDependency[] | null;
+  })[];
+};
+
+/** A rule's stored `dependencies` as the picker's pins. */
+export const pinsFromRule = (stored: unknown): ResolvedDependencyInput[] =>
+  toPins(
+    ((stored ?? []) as StoredDependency[]).map((entry) => ({
+      key: entry.key,
+      autoResolve: entry.auto_resolve ?? false,
+      mappedAgents: (entry.mapped_agents ?? []).map((mapped) => ({
+        ...mapped,
+        dependencies: pinsFromRule(mapped.dependencies),
+      })),
+    })),
+  );
+
 const argsOf = (args: unknown): Record<string, unknown> =>
   args && typeof args === "object" ? (args as Record<string, unknown>) : {};
 
@@ -57,6 +82,7 @@ export const initialFromSchedule = (schedule: {
   enabled: boolean;
   policy?: TaskPolicy;
   args?: unknown;
+  dependencies?: unknown;
   cron?: string | null;
   intervalSeconds?: number | null;
   timezone: string;
@@ -79,6 +105,7 @@ export const initialFromSchedule = (schedule: {
   cadence: cadenceFromSchedule(schedule),
   ephemeralRuns: schedule.ephemeralRuns,
   pin: pinOf(schedule),
+  dependencies: pinsFromRule(schedule.dependencies),
   ...limitsOf(schedule),
   allowOverlap: schedule.overlap === ScheduleOverlap.Allow,
   catchUp: schedule.catchUp ?? false,
@@ -89,6 +116,7 @@ export const initialFromTrigger = (trigger: {
   enabled: boolean;
   policy?: TaskPolicy;
   args?: unknown;
+  dependencies?: unknown;
   identifier: string;
   kind: SignalKind;
   port: string;
@@ -111,6 +139,7 @@ export const initialFromTrigger = (trigger: {
   conditions: fromWireConditions(trigger.conditions),
   port: trigger.port,
   pin: pinOf(trigger),
+  dependencies: pinsFromRule(trigger.dependencies),
   ...limitsOf(trigger),
   debounceSeconds: trigger.debounceSeconds ?? null,
 });

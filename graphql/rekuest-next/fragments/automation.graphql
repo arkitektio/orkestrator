@@ -37,6 +37,8 @@ fragment ListSchedule on Schedule {
 fragment DetailSchedule on Schedule {
   ...ListSchedule
   args
+  # who its runs use, chosen with the rule
+  dependencies
   interface
   ephemeralRuns
   overlap
@@ -95,6 +97,7 @@ fragment ListTrigger on Trigger {
 fragment DetailTrigger on Trigger {
   ...ListTrigger
   args
+  dependencies
   interface
   lastFiredAt
   createdAt

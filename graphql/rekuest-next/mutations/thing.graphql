@@ -22,16 +22,3 @@ mutation CreateSlot($input: CreateSlotInput!) {
     ...ThingSlot
   }
 }
-
-mutation FillSlot($input: FillSlotInput!) {
-  fillSlot(input: $input) {
-    id
-    label
-  }
-}
-
-mutation EmptySlot($input: EmptySlotInput!) {
-  emptySlot(input: $input) {
-    ...ThingSlot
-  }
-}

@@ -1646,7 +1646,7 @@ input AssignInput {
   durationSeconds: Int = null
 
   """
-  Whether the task, and what it calls, is dropped a while after it ends (the server's ephemeral retention) and left out of the task lists, for previews. If it returned a stored structure its row stays, without its history.
+  Whether the task, and what it calls, is dropped a while after it ends (the server's ephemeral retention) and never offered for replay. For previews. If it returned a stored structure its row stays, without its history.
   """
   ephemeral: Boolean = null
 
@@ -1676,7 +1676,7 @@ input AssignInput {
   notBefore: DateTime = null
 
   """
-  What to do with the task should its agent be lost while it runs: FAIL, RESUME (workflows) or RESTART (idempotent actions). Not set, a workflow resumes from what it recorded and anything else ends LOST.
+  What to do with the task should its agent be lost while it runs: FAIL, RESUME (workflows) or RESTART (anything else, from the start). Not set, a workflow resumes from what it recorded and anything else ends LOST.
   """
   onLost: OnLost = null
 
@@ -3296,6 +3296,11 @@ input CreateScheduleInput {
   """
   catchUp: Boolean! = false
   cron: String = null
+
+  """
+  Who its runs use for the dependencies of its target, as an assign names them. What does not resolve itself has to be chosen here, as nobody is asked when it fires.
+  """
+  dependencies: [ResolvedDependencyInput!] = null
   description: String = null
   enabled: Boolean! = true
 
@@ -3474,6 +3479,11 @@ input CreateTriggerInput {
   Fire at most once per object within this many seconds: the first signal fires, later ones are rejected.
   """
   debounceSeconds: Int = null
+
+  """
+  Who its runs use for the dependencies of its target, as an assign names them. What does not resolve itself has to be chosen here, as nobody is asked when it fires.
+  """
+  dependencies: [ResolvedDependencyInput!] = null
   description: String = null
   enabled: Boolean! = true
 
@@ -4019,12 +4029,6 @@ A stored vector, as `<model id>:<comma-separated floats>` -- e.g. `potion-base-8
 """
 scalar Embedding
 
-"""Empty a slot filled with a label."""
-input EmptySlotInput {
-  slot: ID!
-  task: ID = null
-}
-
 """
 A formula for how long an implementation runs, in seconds. The action query filters and sorts by it.
 """
@@ -4096,16 +4100,6 @@ input ExportWiregramInput {
   name: String!
   schedules: [ID!] = null
   triggers: [ID!] = null
-}
-
-"""
-Fill a slot with something nobody tells apart ('tips'): a label, not a thing.
-"""
-input FillSlotInput {
-  label: String!
-  note: String = null
-  slot: ID!
-  task: ID = null
 }
 
 input FinishMediaUploadInput {
@@ -4712,7 +4706,7 @@ input ImplementationInput {
   optimistics: [OptimisticInput!] = null
 
   """
-  Where its dependencies must be before it runs: a thing in a slot, a slot filled. Unmet holds the task until a person sees to it.
+  Where its things must be before it runs: each in a slot. Unmet holds the task until a person sees to it.
   """
   placeRequires: [PlaceRequirementInput!] = null
 
@@ -5752,9 +5746,6 @@ type Mutation {
   """
   editBlok(input: EditBlokInput!): BlokEdit!
 
-  """Empty a slot of its labels."""
-  emptySlot(input: EmptySlotInput!): Slot!
-
   """Ensure agent record exists or is up to date."""
   ensureAgent(input: AgentInput!): Agent!
 
@@ -5767,11 +5758,6 @@ type Mutation {
   Write existing schedules and triggers down as a wiregram document, to import elsewhere. Changes nothing.
   """
   exportWiregram(input: ExportWiregramInput!): AnyDefault!
-
-  """
-  Fill a slot with something nobody tells apart ('tips'): a label, not a thing. A second occupant is flagged, never refused.
-  """
-  fillSlot(input: FillSlotInput!): Occupancy!
 
   """Finalize a media upload after the client has written the object"""
   finishMediaUpload(input: FinishMediaUploadInput!): MediaStore!
@@ -5991,25 +5977,13 @@ type Mutation {
   updateTrigger(input: UpdateTriggerInput!): Trigger!
 }
 
-"""
-A slot filled with something nobody tells apart ('tips'): a label, not a thing.
-"""
-type Occupancy {
-  """When it was emptied; null while it fills the slot."""
-  emptiedAt: DateTime
-  filledAt: DateTime!
-  id: ID!
-  label: String!
-  note: String
-}
-
 input OffsetPaginationInput {
   limit: Int
   offset: Int! = 0
 }
 
 """
-What an assign asks for should its task's agent be lost while it runs. FAIL: it ends LOST. RESUME: a workflow is sent again with what it recorded and goes on (refused for anything else). RESTART: it is run again from the start (refused unless the action is declared idempotent or pure). Not set, a workflow resumes and anything else ends LOST.
+What an assign asks for should its task's agent be lost while it runs. FAIL: it ends LOST. RESUME: a workflow is sent again with what it recorded and goes on (refused for anything else). RESTART: it is run again from the start (refused for a workflow). Whether a repeat is fine is the caller's judgement. Not set, a workflow resumes and anything else ends LOST.
 """
 enum OnLost {
   FAIL
@@ -6155,16 +6129,11 @@ input PinMaterializedBlokRevisionInput {
 }
 
 """
-Where something must be before an implementation runs: a thing in a slot (AT), a slot filled (FILLED). Unmet holds the task.
+Where something must be before an implementation runs: a thing in a slot (AT). Unmet holds the task.
 """
 input PlaceRequirementInput {
-  """
-  AT: the thing `thing` is in the slot; FILLED: the slot is filled with `label`
-  """
+  """AT: the thing `thing` is in the slot"""
   kind: String!
-
-  """FILLED: what fills it"""
-  label: String = null
 
   """Whose slot: a dependency key, or `self` (the agent that runs it)"""
   owner: String!
@@ -6172,8 +6141,8 @@ input PlaceRequirementInput {
   """The slot's name"""
   slot: String!
 
-  """AT: the dependency key of the thing"""
-  thing: String = null
+  """The dependency key of the thing"""
+  thing: String!
 }
 
 """
@@ -7567,6 +7536,11 @@ type Schedule {
   """
   cron: String
 
+  """
+  Who its runs use for the dependencies of its target: [{key, mapped_agents: [{key, agent, ...}], auto_resolve}].
+  """
+  dependencies: AnyDefault!
+
   """What the schedule is for."""
   description: String
 
@@ -8249,7 +8223,7 @@ input SliderAssignWidgetInput {
 }
 
 """
-One place to put one thing (RFC-2): an area of an agent or a thing, never a room. A slot holds one occupant, a thing or a label; more is flagged.
+One place to put one thing (RFC-2): an area of an agent or a thing, never a room. A slot holds one thing; more is flagged.
 """
 type Slot {
   """
@@ -8266,7 +8240,7 @@ type Slot {
   anchor: String
   createdAt: DateTime!
 
-  """Whether more than one occupant is in it."""
+  """Whether more than one thing is in it."""
   crowded: Boolean!
 
   """Declared by its agent's app, which replaces it when it registers."""
@@ -8281,9 +8255,6 @@ type Slot {
   [x, y, z] in meters: its box, centred on its origin and rising from it. Null: a point.
   """
   extent: [Float!]
-
-  """What fills it now, when a label does."""
-  fill: Occupancy
   id: ID!
 
   """Set while a task brings something there: the lock it has on it."""
@@ -10113,6 +10084,11 @@ type Trigger {
   """Fires at most once per object within this many seconds."""
   debounceSeconds: Int
 
+  """
+  Who its runs use for the dependencies of its target: [{key, mapped_agents: [{key, agent, ...}], auto_resolve}].
+  """
+  dependencies: AnyDefault!
+
   """What the trigger is for."""
   description: String
 
@@ -10340,6 +10316,11 @@ input UpdateScheduleInput {
   args: Args = null
   catchUp: Boolean = null
   cron: String = null
+
+  """
+  Who its runs use for the dependencies of its target, as an assign names them. What does not resolve itself has to be chosen here, as nobody is asked when it fires. Omitted: as it is.
+  """
+  dependencies: [ResolvedDependencyInput!] = null
   description: String
   enabled: Boolean = null
   endsAt: DateTime
@@ -10379,6 +10360,11 @@ input UpdateTriggerInput {
   args: Args = null
   conditions: AnyDefault = null
   debounceSeconds: Int
+
+  """
+  Who its runs use for the dependencies of its target, as an assign names them. What does not resolve itself has to be chosen here, as nobody is asked when it fires. Omitted: as it is.
+  """
+  dependencies: [ResolvedDependencyInput!] = null
   description: String
   enabled: Boolean = null
   endsAt: DateTime
