@@ -1,4 +1,6 @@
-import { memo, useMemo, useState } from "react";
+import { createContext, memo, useContext, useMemo, useState } from "react";
+import { Popover, PopoverAnchor } from "@/core/ui/popover";
+import { PlanButton } from "@/mikro/components/recorded/RecordingPlan";
 import { selectionsFor } from "../../platform/model/worldSelections";
 import type { AxisCoords } from "@/mikro/lib/coords/axisPath";
 import { channelNames } from "@/mikro/components/recorded/recordedGroups";
@@ -22,6 +24,7 @@ import {
   type PanelAnchor,
 } from "./AnchorMetadata";
 import { matchAnchor, pointCoverage } from "./anchorVisibility";
+import { ProbedPlan } from "./ProbedPlan";
 import { RecordedReadout } from "./RecordedReadout";
 
 /**
@@ -40,7 +43,8 @@ import { RecordedReadout } from "./RecordedReadout";
  * the layer selected in the Layers tab, otherwise the probe's own target.
  *
  * A dataset may instead have a RECORDING, said once and over its axes;
- * `RecordedReadout` works out what it comes to at the same places.
+ * `RecordedReadout` works out what it comes to at the same places, and
+ * `ProbedPlan` shows all of it as code beside the sidebar.
  *
  * `GetLensAnchors` (the heavy microscope state) mounts per probed layer and
  * only while this tab is open; the scene's thin projection draws meanwhile.
@@ -58,9 +62,23 @@ const channelsOf = (layer: LayerState, anchors: readonly PanelAnchor[]) => {
   return named?.axis === layer.intensityAxis ? named?.names : undefined;
 };
 
-const SectionTitle = ({ children }: { children: React.ReactNode }) => (
-  <span className="block truncate text-[10px] font-medium text-foreground/60">{children}</span>
-);
+/** Which layer's recording is open as code. Kept here: the sections below come and go with the probe. */
+const OpenPlan = createContext<{ layerId: string | null; toggle: (layerId: string) => void }>({
+  layerId: null,
+  toggle: () => {},
+});
+
+const SectionTitle = ({ layer, recorded }: { layer: LayerState; recorded: boolean }) => {
+  const { layerId, toggle } = useContext(OpenPlan);
+  return (
+    <div className="flex min-w-0 items-center gap-1">
+      <span className="min-w-0 truncate text-[10px] font-medium text-foreground/60">
+        Metadata · {layerDisplayLabel(layer)}
+      </span>
+      {recorded && <PlanButton aria-expanded={layerId === layer.id} onClick={() => toggle(layer.id)} />}
+    </div>
+  );
+};
 
 const captionOf = (readings: readonly Reading[]) => <ReadingDots readings={readings} />;
 
@@ -110,7 +128,7 @@ const LayerProbeMetadata = ({
 
   return (
     <div className="flex min-w-0 flex-col gap-1.5 text-[10px] text-foreground/85">
-      <SectionTitle>Metadata · {layerDisplayLabel(layer)}</SectionTitle>
+      <SectionTitle layer={layer} recorded={Boolean(recorded?.recording?.blocks.length)} />
       {recorded && (
         <RecordedReadout
           layer={layer}
@@ -163,7 +181,7 @@ const ActiveLayerMetadata = memo(({ layer }: { layer: LayerState }) => {
   if (anchors.length === 0 && !recorded) return null;
   return (
     <div className="flex min-w-0 flex-col gap-1.5 text-foreground/85">
-      <SectionTitle>Metadata · {layerDisplayLabel(layer)}</SectionTitle>
+      <SectionTitle layer={layer} recorded={Boolean(recorded?.recording?.blocks.length)} />
       {recorded && (
         <RecordedReadout
           layer={layer}
@@ -262,12 +280,35 @@ export const ProbeMetadata = () => {
     return [...groups.entries()];
   }, [points, liveProbe, liveLayer, dimSelections, worldSelections, layerAxisInstants]);
 
-  if (byLayer.length === 0) return <ActiveLayer />;
+  const [planned, setPlanned] = useState<string | null>(null);
+  const plan = useMemo(
+    () => ({
+      layerId: planned,
+      toggle: (layerId: string) => setPlanned((open) => (open === layerId ? null : layerId)),
+    }),
+    [planned],
+  );
+  const close = () => setPlanned(null);
+
   return (
-    <>
-      {byLayer.map(([layerId, readings]) => (
-        <ProbedLayer key={layerId} layerId={layerId} readings={readings} />
-      ))}
-    </>
+    <OpenPlan.Provider value={plan}>
+      <Popover open={planned !== null} onOpenChange={(open) => !open && close()}>
+        <PopoverAnchor asChild>
+          <div className="flex min-w-0 flex-col gap-3">
+            {byLayer.length === 0 && <ActiveLayer />}
+            {byLayer.map(([layerId, readings]) => (
+              <ProbedLayer key={layerId} layerId={layerId} readings={readings} />
+            ))}
+          </div>
+        </PopoverAnchor>
+        {planned !== null && (
+          <ProbedPlan
+            layerId={planned}
+            readings={byLayer.find(([layerId]) => layerId === planned)?.[1] ?? NO_PLACES}
+            onClose={close}
+          />
+        )}
+      </Popover>
+    </OpenPlan.Provider>
   );
 };

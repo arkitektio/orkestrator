@@ -237,7 +237,7 @@ export const turnLength = ({ block, extent }: Placed, position: AxisCoords): num
   block.every ? secondsOf(block.every, position, extent) : null;
 
 /** The axes a value changes along. */
-const follows = (value: AxisValueLike): string[] => [
+export const follows = (value: AxisValueLike): string[] => [
   ...(value.axis != null ? [value.axis] : []),
   ...(value.axes ?? []),
   ...(value.values ?? []).flatMap(follows),

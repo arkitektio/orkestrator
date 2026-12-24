@@ -6,6 +6,7 @@ import type { RecordedLike } from "@/mikro/lib/recording/recordingAt";
 import { useDatasetRecording } from "@/mikro/lib/recording/useRecording";
 import { useMemo } from "react";
 import { RecordedBoxes } from "../recorded/RecordedBoxes";
+import { WholePlan } from "../recorded/RecordingPlan";
 import { channelNames, wholePositions } from "../recorded/recordedGroups";
 import { instrumentTitle } from "../instrument/instrumentFacts";
 import { GraphLightPathSpoke } from "../lightpath/LightPathSpoke";
@@ -114,7 +115,12 @@ const WholeRecording = ({
   anchors: readonly AcquisitionAnchorFragment[];
 }) => {
   const positions = useMemo(() => wholePositions(dataset, channelNames(anchors)), [dataset, anchors]);
-  return <RecordedBoxes dataset={dataset} positions={positions} />;
+  return (
+    <>
+      {dataset.recording && dataset.recording.blocks.length > 0 && <WholePlan dataset={dataset} />}
+      <RecordedBoxes dataset={dataset} positions={positions} />
+    </>
+  );
 };
 
 /**
