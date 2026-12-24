@@ -393,6 +393,35 @@ fragment RecordedCt on CtRecording {
   }
 }
 
+# An electrophysiology rig's parts and their wiring. Clamp and level are in the recording.
+fragment RecordedRig on RigRecording {
+  hardware {
+    components {
+      id
+      kind
+      label
+      manufacturer
+      model
+      ... on RigElectrode {
+        electrodeType
+        resistance
+        contacts
+        filling
+      }
+      ... on RigDigitizer {
+        bits
+      }
+      ... on RigCustomComponent {
+        customKind
+      }
+    }
+    connections {
+      source
+      target
+    }
+  }
+}
+
 # What a dataset was recorded with: one of these, by its kind.
 fragment RecordedParts on RecordedWith {
   id
@@ -408,5 +437,8 @@ fragment RecordedParts on RecordedWith {
   }
   ct {
     ...RecordedCt
+  }
+  rig {
+    ...RecordedRig
   }
 }

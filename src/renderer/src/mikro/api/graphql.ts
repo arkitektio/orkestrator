@@ -2502,7 +2502,7 @@ export type CameraSettingsInput = {
   binning?: InputMaybe<AxisValueInput>;
   /** (DETECTOR, CCD) How long it is blind after a photon */
   deadTime?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD) Its gain */
+  /** (DETECTOR, CCD, RIG_HEADSTAGE, RIG_AMPLIFIER) Its gain */
   gain?: InputMaybe<AxisValueInput>;
   /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<AxisValueInput>;
@@ -2516,7 +2516,7 @@ export type CameraSettingsInput = {
   part: Scalars['ID']['input'];
   /** (DETECTOR, CCD) How finely a photon's arrival was timed */
   timeResolution?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV' */
+  /** (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
   voltage?: InputMaybe<AxisValueInput>;
 };
 
@@ -3090,15 +3090,17 @@ export type ClaimInput = {
   value: AxisValueInput;
 };
 
-/** What a machine claims. INCIDENCE_ANGLE: How steeply the light met the sample, off the optical axis. SHEET_THICKNESS, FIELD_WIDTH: How thick and how wide it lit the sample. STRIPE_PERIOD: From one stripe to the next, at the sample. DOSE, DOSE_RATE: The electrons the specimen took, e.g. '40 e/angstrom**2', and per time, e.g. '5 e/angstrom**2/s'. CT_DOSE_INDEX: The volume CT dose index (CTDIvol), e.g. '12 mGy'. TUBE_CHARGE: The tube current-time product, e.g. '125 mA*s'. RECONSTRUCTION_KERNEL: As the scanner named it, e.g. 'B30f'. SLICE_THICKNESS: The nominal thickness of a slice; not from one slice to the next. OTHER: Whatever its `name` says */
+/** What a machine claims. INCIDENCE_ANGLE: How steeply the light met the sample, off the optical axis. SHEET_THICKNESS, FIELD_WIDTH: How thick and how wide it lit the sample. STRIPE_PERIOD: From one stripe to the next, at the sample. DOSE, DOSE_RATE: The electrons the specimen took, e.g. '40 e/angstrom**2', and per time, e.g. '5 e/angstrom**2/s'. CT_DOSE_INDEX: The volume CT dose index (CTDIvol), e.g. '12 mGy'. TUBE_CHARGE: The tube current-time product, e.g. '125 mA*s'. RECONSTRUCTION_KERNEL: As the scanner named it, e.g. 'B30f'. SLICE_THICKNESS: The nominal thickness of a slice; not from one slice to the next. SERIES_RESISTANCE, MEMBRANE_CAPACITANCE: What an amplifier measured of the cell, e.g. '12 Mohm' and '25 pF'. OTHER: Whatever its `name` says */
 export enum ClaimKind {
   CtDoseIndex = 'CT_DOSE_INDEX',
   Dose = 'DOSE',
   DoseRate = 'DOSE_RATE',
   FieldWidth = 'FIELD_WIDTH',
   IncidenceAngle = 'INCIDENCE_ANGLE',
+  MembraneCapacitance = 'MEMBRANE_CAPACITANCE',
   Other = 'OTHER',
   ReconstructionKernel = 'RECONSTRUCTION_KERNEL',
+  SeriesResistance = 'SERIES_RESISTANCE',
   SheetThickness = 'SHEET_THICKNESS',
   SliceThickness = 'SLICE_THICKNESS',
   StripePeriod = 'STRIPE_PERIOD',
@@ -5395,7 +5397,7 @@ export type CtTubeInput = {
 
 /** The fields CT_TUBE reads. Published for codegen; the wire type is the flat SettingsInput */
 export type CtTubeSettingsInput = {
-  /** (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA' */
+  /** (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA' */
   current?: InputMaybe<AxisValueInput>;
   /** (CT_TUBE) The size of its focal spot */
   focalSpot?: InputMaybe<AxisValueInput>;
@@ -5405,7 +5407,7 @@ export type CtTubeSettingsInput = {
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
   part: Scalars['ID']['input'];
-  /** (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV' */
+  /** (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
   voltage?: InputMaybe<AxisValueInput>;
 };
 
@@ -6245,7 +6247,7 @@ export type DetectorSettingsInput = {
   binning?: InputMaybe<AxisValueInput>;
   /** (DETECTOR, CCD) How long it is blind after a photon */
   deadTime?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD) Its gain */
+  /** (DETECTOR, CCD, RIG_HEADSTAGE, RIG_AMPLIFIER) Its gain */
   gain?: InputMaybe<AxisValueInput>;
   /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<AxisValueInput>;
@@ -6259,7 +6261,7 @@ export type DetectorSettingsInput = {
   part: Scalars['ID']['input'];
   /** (DETECTOR, CCD) How finely a photon's arrival was timed */
   timeResolution?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV' */
+  /** (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
   voltage?: InputMaybe<AxisValueInput>;
 };
 
@@ -7257,7 +7259,7 @@ export type EmIonColumnInput = {
 
 /** The fields EM_ION_COLUMN reads. Published for codegen; the wire type is the flat SettingsInput */
 export type EmIonColumnSettingsInput = {
-  /** (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA' */
+  /** (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA' */
   current?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
   kind: SettingsKind;
@@ -7265,7 +7267,7 @@ export type EmIonColumnSettingsInput = {
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
   part: Scalars['ID']['input'];
-  /** (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV' */
+  /** (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
   voltage?: InputMaybe<AxisValueInput>;
 };
 
@@ -7580,7 +7582,7 @@ export type EmSourceInput = {
 
 /** The fields EM_SOURCE reads. Published for codegen; the wire type is the flat SettingsInput */
 export type EmSourceSettingsInput = {
-  /** (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA' */
+  /** (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA' */
   current?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
   kind: SettingsKind;
@@ -7588,7 +7590,7 @@ export type EmSourceSettingsInput = {
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
   part: Scalars['ID']['input'];
-  /** (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV' */
+  /** (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
   voltage?: InputMaybe<AxisValueInput>;
 };
 
@@ -7620,7 +7622,7 @@ export type EmSpecimenSettingsInput = {
   part: Scalars['ID']['input'];
   /** (EM_SPECIMEN) What was taken off between one section and the next */
   sectionThickness?: InputMaybe<AxisValueInput>;
-  /** (SAMPLE, EM_SPECIMEN) Its temperature, or that around it */
+  /** (SAMPLE, EM_SPECIMEN, RIG_BATH) Its temperature, or that around it */
   temperature?: InputMaybe<AxisValueInput>;
 };
 
@@ -7699,11 +7701,11 @@ export type EmStageSettingsInput = {
   secondTilt?: InputMaybe<AxisValueInput>;
   /** (MIRROR, EM_STAGE, CT_GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at: a machine that says so makes a claim, in `stated` */
   tilt?: InputMaybe<AxisValueInput>;
-  /** (STAGE, EM_STAGE) Where it was along x, as the stage reads */
+  /** (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along x, as the stage reads */
   x?: InputMaybe<AxisValueInput>;
-  /** (STAGE, EM_STAGE) Where it was along y, as the stage reads */
+  /** (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along y, as the stage reads */
   y?: InputMaybe<AxisValueInput>;
-  /** (STAGE, EM_STAGE) Where it was along z, as the stage reads */
+  /** (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along z, as the stage reads */
   z?: InputMaybe<AxisValueInput>;
 };
 
@@ -10666,12 +10668,13 @@ export type InstrumentInput = {
   groups?: Array<ElementGroupInput>;
 };
 
-/** What sort of instrument recorded a dataset. LIGHT_PATH: A microscope, as what its light went through. MR: A magnetic resonance scanner and the sequence it played. EM: An electron microscope. CT: An X-ray computed tomography scanner */
+/** What sort of instrument recorded a dataset. LIGHT_PATH: A microscope, as what its light went through. MR: A magnetic resonance scanner and the sequence it played. EM: An electron microscope. CT: An X-ray computed tomography scanner. RIG: An electrophysiology rig */
 export enum InstrumentKind {
   Ct = 'CT',
   Em = 'EM',
   LightPath = 'LIGHT_PATH',
-  Mr = 'MR'
+  Mr = 'MR',
+  Rig = 'RIG'
 }
 
 /** What an instrument images or records with: OPTICAL is a light path (optikit states name it), MR, CT, EM and RIG are component graphs (mr, ct, em and rig states name them) */
@@ -21252,7 +21255,7 @@ export type ReadInput = {
   kind: BlockKind;
   /** (READ) When each readout really began, counted from the recording's `startedAt`, whatever is around it. It wins over what the blocks add up to */
   measuredAt?: InputMaybe<AxisValueInput>;
-  /** (READ) The id in `recordedWith` of what made the data: a detector, a receiving coil, or a readout of an MR sequence. Left out: not known which */
+  /** (READ) The id in `recordedWith` of what made the data: a detector, a receiving coil, a readout of an MR sequence, or an electrode or the headstage or amplifier behind it. Left out: not known which */
   part?: InputMaybe<Scalars['ID']['input']>;
   /** (HOLD, READ) What was held, one entry per part. A READ has those of its own part. A setting a block further in holds differently is overruled there */
   settings?: InputMaybe<Array<SettingsInput>>;
@@ -21792,6 +21795,8 @@ export type RecordedWith = {
   mr?: Maybe<MrRecording>;
   /** The hardware its elements are, by their names */
   parts: Array<Part>;
+  /** The electrophysiology rig. Null for any other instrument */
+  rig?: Maybe<RigRecording>;
 };
 
 /** What a dataset was recorded with: what was there and how it was connected. How it was set is in the `recording`. The member inputs annotated `@unionElementOf(union: "RecordedWithInput")` say which field each kind reads */
@@ -21806,6 +21811,8 @@ export type RecordedWithInput = {
   lightPath?: InputMaybe<LightPathInput>;
   /** (MR) The scanner and the sequence it played. Every step has an id: when it was played, and its flip angle, is in the `recording` */
   mr?: InputMaybe<MrRecordingInput>;
+  /** (RIG) The electrophysiology rig's parts */
+  rig?: InputMaybe<RigRecordingInput>;
 };
 
 /** How a dataset was recorded: what was held, repeated and read, and when. What nobody mentioned is not known; it was not necessarily off */
@@ -21851,7 +21858,7 @@ export type RecordingBlockInput = {
   ordered?: InputMaybe<Scalars['Boolean']['input']>;
   /** (LOOP) The axes it runs over, the slowest first, and which of their positions. Or, when the data does not show it, a `name` or `times` */
   over?: InputMaybe<Array<SliceInput>>;
-  /** (READ) The id in `recordedWith` of what made the data: a detector, a receiving coil, or a readout of an MR sequence. Left out: not known which */
+  /** (READ) The id in `recordedWith` of what made the data: a detector, a receiving coil, a readout of an MR sequence, or an electrode or the headstage or amplifier behind it. Left out: not known which */
   part?: InputMaybe<Scalars['ID']['input']>;
   /** (HOLD) What the light was for, where the light path does not say: DEPLETION */
   role?: InputMaybe<LightRole>;
@@ -22227,6 +22234,414 @@ export type RgbLayerPlacementValidityArgs = {
   within?: InputMaybe<Array<RegionInput>>;
 };
 
+/** An amplifier */
+export type RigAmplifier = RigComponent & {
+  __typename?: 'RigAmplifier';
+  id: Scalars['ID']['output'];
+  /** What it is */
+  kind: RigComponentKind;
+  /** A display label */
+  label?: Maybe<Scalars['String']['output']>;
+  /** Its maker */
+  manufacturer?: Maybe<Scalars['String']['output']>;
+  /** The maker's model name */
+  model?: Maybe<Scalars['String']['output']>;
+  /** Its serial number */
+  serialNumber?: Maybe<Scalars['String']['output']>;
+};
+
+/** The fields AMPLIFIER reads. Published for codegen; the wire type is the flat RigComponentInput */
+export type RigAmplifierInput = {
+  /** Its id in the recording, e.g. 'headstage-1' */
+  id: Scalars['ID']['input'];
+  /** What the part is. It fixes which of the fields below are read */
+  kind: RigComponentKind;
+  /** A display label */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name, e.g. 'MultiClamp 700B' */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The fields RIG_AMPLIFIER reads. Published for codegen; the wire type is the flat SettingsInput */
+export type RigAmplifierSettingsInput = {
+  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) What it held, and so what it left to the cell: VOLTAGE_CLAMP, CURRENT_CLAMP, ZERO_CURRENT */
+  clamp?: InputMaybe<AxisValueInput>;
+  /** (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA' */
+  current?: InputMaybe<AxisValueInput>;
+  /** (DETECTOR, CCD, RIG_HEADSTAGE, RIG_AMPLIFIER) Its gain */
+  gain?: InputMaybe<AxisValueInput>;
+  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) What is slower than this it took out of the signal, e.g. '300 Hz' */
+  highPass?: InputMaybe<AxisValueInput>;
+  /** What kind of part it is */
+  kind: SettingsKind;
+  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) What is faster than this it took out of the signal, e.g. '10 kHz' */
+  lowPass?: InputMaybe<AxisValueInput>;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) The share of the series resistance it made up for, 0-1 */
+  seriesCompensation?: InputMaybe<AxisValueInput>;
+  /** (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
+  voltage?: InputMaybe<AxisValueInput>;
+};
+
+/** What the cells lie in */
+export type RigBath = RigComponent & {
+  __typename?: 'RigBath';
+  id: Scalars['ID']['output'];
+  /** What it is */
+  kind: RigComponentKind;
+  /** A display label */
+  label?: Maybe<Scalars['String']['output']>;
+  /** Its maker */
+  manufacturer?: Maybe<Scalars['String']['output']>;
+  /** The maker's model name */
+  model?: Maybe<Scalars['String']['output']>;
+  /** Its serial number */
+  serialNumber?: Maybe<Scalars['String']['output']>;
+};
+
+/** The fields BATH reads. Published for codegen; the wire type is the flat RigComponentInput */
+export type RigBathInput = {
+  /** Its id in the recording, e.g. 'headstage-1' */
+  id: Scalars['ID']['input'];
+  /** What the part is. It fixes which of the fields below are read */
+  kind: RigComponentKind;
+  /** A display label */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name, e.g. 'MultiClamp 700B' */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The fields RIG_BATH reads. Published for codegen; the wire type is the flat SettingsInput */
+export type RigBathSettingsInput = {
+  /** What kind of part it is */
+  kind: SettingsKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+  /** (RIG_BATH) The solution that ran through it, as the lab names it */
+  solution?: InputMaybe<AxisValueInput>;
+  /** (SAMPLE, EM_SPECIMEN, RIG_BATH) Its temperature, or that around it */
+  temperature?: InputMaybe<AxisValueInput>;
+};
+
+/** One part of an electrophysiology rig */
+export type RigComponent = {
+  /** Its id in the recording */
+  id: Scalars['ID']['output'];
+  /** What it is */
+  kind: RigComponentKind;
+  /** A display label */
+  label?: Maybe<Scalars['String']['output']>;
+  /** Its maker */
+  manufacturer?: Maybe<Scalars['String']['output']>;
+  /** The maker's model name */
+  model?: Maybe<Scalars['String']['output']>;
+  /** Its serial number */
+  serialNumber?: Maybe<Scalars['String']['output']>;
+};
+
+/** One part of an electrophysiology rig, as a discriminated union: `kind` selects a member, and only that member's fields are read -- any other supplied field is rejected. CUSTOM takes a part no kind fits, with free settings. The member inputs annotated `@unionElementOf(union: "RigComponentInput")` say which fields each kind reads */
+export type RigComponentInput = {
+  /** (DIGITIZER) How many bits a sample has */
+  bits?: InputMaybe<Scalars['Int']['input']>;
+  /** (ELECTRODE) How many contacts it has */
+  contacts?: InputMaybe<Scalars['Int']['input']>;
+  /** (CUSTOM) What it is, e.g. 'puffer' */
+  customKind?: InputMaybe<Scalars['String']['input']>;
+  /** (CUSTOM) A free-form description */
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** (ELECTRODE) What sort it is */
+  electrodeType?: InputMaybe<RigElectrodeType>;
+  /** (ELECTRODE) The solution a pipette was filled with, as the lab names it */
+  filling?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the recording, e.g. 'headstage-1' */
+  id: Scalars['ID']['input'];
+  /** What the part is. It fixes which of the fields below are read */
+  kind: RigComponentKind;
+  /** A display label */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name, e.g. 'MultiClamp 700B' */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** (ELECTRODE) Its own resistance, before it touched a cell, e.g. '5 Mohm' */
+  resistance?: InputMaybe<Scalars['ElectricalResistance']['input']>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+  /** (CUSTOM) Its named settings, one value slot each */
+  settings?: InputMaybe<Array<SettingInput>>;
+};
+
+/** What a part of an electrophysiology rig is */
+export enum RigComponentKind {
+  Amplifier = 'AMPLIFIER',
+  Bath = 'BATH',
+  Custom = 'CUSTOM',
+  Digitizer = 'DIGITIZER',
+  Electrode = 'ELECTRODE',
+  Headstage = 'HEADSTAGE',
+  Stimulator = 'STIMULATOR'
+}
+
+/** A part no other kind fits */
+export type RigCustomComponent = RigComponent & {
+  __typename?: 'RigCustomComponent';
+  customKind: Scalars['String']['output'];
+  description?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  /** What it is */
+  kind: RigComponentKind;
+  /** A display label */
+  label?: Maybe<Scalars['String']['output']>;
+  /** Its maker */
+  manufacturer?: Maybe<Scalars['String']['output']>;
+  /** The maker's model name */
+  model?: Maybe<Scalars['String']['output']>;
+  /** Its serial number */
+  serialNumber?: Maybe<Scalars['String']['output']>;
+  settings: Array<Setting>;
+};
+
+/** The fields CUSTOM reads. Published for codegen; the wire type is the flat RigComponentInput */
+export type RigCustomComponentInput = {
+  /** (CUSTOM) What it is, e.g. 'puffer' */
+  customKind: Scalars['String']['input'];
+  /** (CUSTOM) A free-form description */
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the recording, e.g. 'headstage-1' */
+  id: Scalars['ID']['input'];
+  /** What the part is. It fixes which of the fields below are read */
+  kind: RigComponentKind;
+  /** A display label */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name, e.g. 'MultiClamp 700B' */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+  /** (CUSTOM) Its named settings, one value slot each */
+  settings?: InputMaybe<Array<SettingInput>>;
+};
+
+/** What turns the signal into numbers */
+export type RigDigitizer = RigComponent & {
+  __typename?: 'RigDigitizer';
+  bits?: Maybe<Scalars['Int']['output']>;
+  id: Scalars['ID']['output'];
+  /** What it is */
+  kind: RigComponentKind;
+  /** A display label */
+  label?: Maybe<Scalars['String']['output']>;
+  /** Its maker */
+  manufacturer?: Maybe<Scalars['String']['output']>;
+  /** The maker's model name */
+  model?: Maybe<Scalars['String']['output']>;
+  /** Its serial number */
+  serialNumber?: Maybe<Scalars['String']['output']>;
+};
+
+/** The fields DIGITIZER reads. Published for codegen; the wire type is the flat RigComponentInput */
+export type RigDigitizerInput = {
+  /** (DIGITIZER) How many bits a sample has */
+  bits?: InputMaybe<Scalars['Int']['input']>;
+  /** Its id in the recording, e.g. 'headstage-1' */
+  id: Scalars['ID']['input'];
+  /** What the part is. It fixes which of the fields below are read */
+  kind: RigComponentKind;
+  /** A display label */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name, e.g. 'MultiClamp 700B' */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The fields RIG_DIGITIZER reads. Published for codegen; the wire type is the flat SettingsInput */
+export type RigDigitizerSettingsInput = {
+  /** What kind of part it is */
+  kind: SettingsKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+};
+
+/** What touches the cell, or lies beside it */
+export type RigElectrode = RigComponent & {
+  __typename?: 'RigElectrode';
+  contacts?: Maybe<Scalars['Int']['output']>;
+  electrodeType?: Maybe<RigElectrodeType>;
+  filling?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  /** What it is */
+  kind: RigComponentKind;
+  /** A display label */
+  label?: Maybe<Scalars['String']['output']>;
+  /** Its maker */
+  manufacturer?: Maybe<Scalars['String']['output']>;
+  /** The maker's model name */
+  model?: Maybe<Scalars['String']['output']>;
+  resistance?: Maybe<Scalars['ElectricalResistance']['output']>;
+  /** Its serial number */
+  serialNumber?: Maybe<Scalars['String']['output']>;
+};
+
+/** The fields ELECTRODE reads. Published for codegen; the wire type is the flat RigComponentInput */
+export type RigElectrodeInput = {
+  /** (ELECTRODE) How many contacts it has */
+  contacts?: InputMaybe<Scalars['Int']['input']>;
+  /** (ELECTRODE) What sort it is */
+  electrodeType?: InputMaybe<RigElectrodeType>;
+  /** (ELECTRODE) The solution a pipette was filled with, as the lab names it */
+  filling?: InputMaybe<Scalars['String']['input']>;
+  /** Its id in the recording, e.g. 'headstage-1' */
+  id: Scalars['ID']['input'];
+  /** What the part is. It fixes which of the fields below are read */
+  kind: RigComponentKind;
+  /** A display label */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name, e.g. 'MultiClamp 700B' */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** (ELECTRODE) Its own resistance, before it touched a cell, e.g. '5 Mohm' */
+  resistance?: InputMaybe<Scalars['ElectricalResistance']['input']>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The fields RIG_ELECTRODE reads. Published for codegen; the wire type is the flat SettingsInput */
+export type RigElectrodeSettingsInput = {
+  /** What kind of part it is */
+  kind: SettingsKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+  /** (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along x, as the stage reads */
+  x?: InputMaybe<AxisValueInput>;
+  /** (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along y, as the stage reads */
+  y?: InputMaybe<AxisValueInput>;
+  /** (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along z, as the stage reads */
+  z?: InputMaybe<AxisValueInput>;
+};
+
+/** What sort of electrode it is. PATCH_PIPETTE: Glass, sealed to a membrane. SHARP: Glass, pushed through it. FIELD: One contact outside the cells. PROBE: A shank with many contacts. ARRAY: Contacts in the bottom of a dish. REFERENCE: What the others are measured against */
+export enum RigElectrodeType {
+  Array = 'ARRAY',
+  Field = 'FIELD',
+  PatchPipette = 'PATCH_PIPETTE',
+  Probe = 'PROBE',
+  Reference = 'REFERENCE',
+  Sharp = 'SHARP'
+}
+
+/** An electrophysiology rig in typed parts and their wiring */
+export type RigHardware = {
+  __typename?: 'RigHardware';
+  components: Array<RigComponent>;
+  connections: Array<DeviceConnection>;
+  groups: Array<DeviceComponentGroup>;
+};
+
+/** An electrophysiology rig in typed parts and their wiring */
+export type RigHardwareInput = {
+  components: Array<RigComponentInput>;
+  connections?: Array<DeviceConnectionInput>;
+  groups?: Array<DeviceComponentGroupInput>;
+};
+
+/** The first amplification, right at the electrode */
+export type RigHeadstage = RigComponent & {
+  __typename?: 'RigHeadstage';
+  id: Scalars['ID']['output'];
+  /** What it is */
+  kind: RigComponentKind;
+  /** A display label */
+  label?: Maybe<Scalars['String']['output']>;
+  /** Its maker */
+  manufacturer?: Maybe<Scalars['String']['output']>;
+  /** The maker's model name */
+  model?: Maybe<Scalars['String']['output']>;
+  /** Its serial number */
+  serialNumber?: Maybe<Scalars['String']['output']>;
+};
+
+/** The fields HEADSTAGE reads. Published for codegen; the wire type is the flat RigComponentInput */
+export type RigHeadstageInput = {
+  /** Its id in the recording, e.g. 'headstage-1' */
+  id: Scalars['ID']['input'];
+  /** What the part is. It fixes which of the fields below are read */
+  kind: RigComponentKind;
+  /** A display label */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name, e.g. 'MultiClamp 700B' */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The fields RIG_HEADSTAGE reads. Published for codegen; the wire type is the flat SettingsInput */
+export type RigHeadstageSettingsInput = {
+  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) What it held, and so what it left to the cell: VOLTAGE_CLAMP, CURRENT_CLAMP, ZERO_CURRENT */
+  clamp?: InputMaybe<AxisValueInput>;
+  /** (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA' */
+  current?: InputMaybe<AxisValueInput>;
+  /** (DETECTOR, CCD, RIG_HEADSTAGE, RIG_AMPLIFIER) Its gain */
+  gain?: InputMaybe<AxisValueInput>;
+  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) What is slower than this it took out of the signal, e.g. '300 Hz' */
+  highPass?: InputMaybe<AxisValueInput>;
+  /** What kind of part it is */
+  kind: SettingsKind;
+  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) What is faster than this it took out of the signal, e.g. '10 kHz' */
+  lowPass?: InputMaybe<AxisValueInput>;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) The share of the series resistance it made up for, 0-1 */
+  seriesCompensation?: InputMaybe<AxisValueInput>;
+  /** (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
+  voltage?: InputMaybe<AxisValueInput>;
+};
+
+/** The fields RIG reads. Published for codegen; the wire type is the flat RecordedWithInput */
+export type RigInstrumentInput = {
+  /** What sort of instrument */
+  kind: InstrumentKind;
+  /** (RIG) The electrophysiology rig's parts */
+  rig: RigRecordingInput;
+};
+
+/** The electrophysiology rig */
+export type RigRecording = {
+  __typename?: 'RigRecording';
+  /** The rig's parts */
+  hardware: RigHardware;
+};
+
+/** The electrophysiology rig a dataset was recorded with. How it was set -- clamp, holding level, bath temperature -- is in the `recording` */
+export type RigRecordingInput = {
+  hardware: RigHardwareInput;
+};
+
 /** The hardware truth: the recorded electrophysiology rig state pinned to a coordinate anchor */
 export type RigState = {
   __typename?: 'RigState';
@@ -22263,6 +22678,52 @@ export type RigStateInput = {
   mode?: InputMaybe<ClampMode>;
   seriesResistance?: InputMaybe<Scalars['ElectricalResistance']['input']>;
   temperature?: InputMaybe<Scalars['Temperature']['input']>;
+};
+
+/** What sends current through an electrode that does not record */
+export type RigStimulator = RigComponent & {
+  __typename?: 'RigStimulator';
+  id: Scalars['ID']['output'];
+  /** What it is */
+  kind: RigComponentKind;
+  /** A display label */
+  label?: Maybe<Scalars['String']['output']>;
+  /** Its maker */
+  manufacturer?: Maybe<Scalars['String']['output']>;
+  /** The maker's model name */
+  model?: Maybe<Scalars['String']['output']>;
+  /** Its serial number */
+  serialNumber?: Maybe<Scalars['String']['output']>;
+};
+
+/** The fields STIMULATOR reads. Published for codegen; the wire type is the flat RigComponentInput */
+export type RigStimulatorInput = {
+  /** Its id in the recording, e.g. 'headstage-1' */
+  id: Scalars['ID']['input'];
+  /** What the part is. It fixes which of the fields below are read */
+  kind: RigComponentKind;
+  /** A display label */
+  label?: InputMaybe<Scalars['String']['input']>;
+  /** Its maker */
+  manufacturer?: InputMaybe<Scalars['String']['input']>;
+  /** The maker's model name, e.g. 'MultiClamp 700B' */
+  model?: InputMaybe<Scalars['String']['input']>;
+  /** Its serial number */
+  serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The fields RIG_STIMULATOR reads. Published for codegen; the wire type is the flat SettingsInput */
+export type RigStimulatorSettingsInput = {
+  /** (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA' */
+  current?: InputMaybe<AxisValueInput>;
+  /** What kind of part it is */
+  kind: SettingsKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+  /** (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
+  voltage?: InputMaybe<AxisValueInput>;
 };
 
 /** How a role takes part: IN (taken in: the antibody, the fixative, the brains pooled, the egg; a helper when nothing is made from it), THROUGH (the subject, which carries on: the mouse injected, the slice stained, the patient operated on), OUT (made by the event: the slices cut, the pups) */
@@ -22482,7 +22943,7 @@ export type SampleSettingsInput = {
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
   part: Scalars['ID']['input'];
-  /** (SAMPLE, EM_SPECIMEN) Its temperature, or that around it */
+  /** (SAMPLE, EM_SPECIMEN, RIG_BATH) Its temperature, or that around it */
   temperature?: InputMaybe<AxisValueInput>;
 };
 
@@ -23456,6 +23917,8 @@ export type SettingsInput = {
   binning?: InputMaybe<AxisValueInput>;
   /** (EM_LENS) The camera length of a diffraction pattern */
   cameraLength?: InputMaybe<AxisValueInput>;
+  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) What it held, and so what it left to the cell: VOLTAGE_CLAMP, CURRENT_CLAMP, ZERO_CURRENT */
+  clamp?: InputMaybe<AxisValueInput>;
   /** (SAMPLE) The fraction of CO2 around it */
   co2?: InputMaybe<AxisValueInput>;
   /** (EM_LENS) The half-angle of the beam's cone at the specimen */
@@ -23464,7 +23927,7 @@ export type SettingsInput = {
   correctionCollar?: InputMaybe<AxisValueInput>;
   /** (EM_DETECTOR) Whether it counted single electrons */
   counting?: InputMaybe<AxisValueInput>;
-  /** (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA' */
+  /** (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA' */
   current?: InputMaybe<AxisValueInput>;
   /** (DETECTOR, CCD) How long it is blind after a photon */
   deadTime?: InputMaybe<AxisValueInput>;
@@ -23490,12 +23953,14 @@ export type SettingsInput = {
   focalSpot?: InputMaybe<AxisValueInput>;
   /** (OBJECTIVE) The focus drive, when the objective moves and not the stage */
   focus?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD) Its gain */
+  /** (DETECTOR, CCD, RIG_HEADSTAGE, RIG_AMPLIFIER) Its gain */
   gain?: InputMaybe<AxisValueInput>;
   /** (MR_DIFFUSE) How long each gradient lobe lasted (delta) */
   gradientDuration?: InputMaybe<AxisValueInput>;
   /** (MR_DIFFUSE) The time between the lobes' leading edges (big delta) */
   gradientSeparation?: InputMaybe<AxisValueInput>;
+  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) What is slower than this it took out of the signal, e.g. '300 Hz' */
+  highPass?: InputMaybe<AxisValueInput>;
   /** (SAMPLE) The relative humidity around it, 0-1 */
   humidity?: InputMaybe<AxisValueInput>;
   /** (MR_SEQUENCE) The resonance frequency imaged at */
@@ -23514,6 +23979,8 @@ export type SettingsInput = {
   iris?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
   kind: SettingsKind;
+  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) What is faster than this it took out of the signal, e.g. '10 kHz' */
+  lowPass?: InputMaybe<AxisValueInput>;
   /** (EM_LENS) The nominal magnification */
   magnification?: InputMaybe<AxisValueInput>;
   /** (MR_SEQUENCE) How many slices were excited at once */
@@ -23546,15 +24013,19 @@ export type SettingsInput = {
   secondTilt?: InputMaybe<AxisValueInput>;
   /** (EM_SPECIMEN) What was taken off between one section and the next */
   sectionThickness?: InputMaybe<AxisValueInput>;
+  /** (RIG_HEADSTAGE, RIG_AMPLIFIER) The share of the series resistance it made up for, 0-1 */
+  seriesCompensation?: InputMaybe<AxisValueInput>;
   /** (EM_DETECTOR) What it heard: TRANSMITTED, BRIGHT_FIELD, DARK_FIELD, HIGH_ANGLE_DARK_FIELD, DIFFRACTION, ENERGY_LOSS, SECONDARY, BACKSCATTERED, XRAY, CATHODOLUMINESCENCE, SPECIMEN_CURRENT */
   signal?: InputMaybe<AxisValueInput>;
   /** (CHANGER) The slot it was at, by its name */
   slot?: InputMaybe<AxisValueInput>;
+  /** (RIG_BATH) The solution that ran through it, as the lab names it */
+  solution?: InputMaybe<AxisValueInput>;
   /** (CT_GANTRY) From the X-ray source to the detector */
   sourceToDetector?: InputMaybe<AxisValueInput>;
   /** (CT_GANTRY) From the X-ray source to the rotation axis */
   sourceToIsocenter?: InputMaybe<AxisValueInput>;
-  /** (SAMPLE, EM_SPECIMEN) Its temperature, or that around it */
+  /** (SAMPLE, EM_SPECIMEN, RIG_BATH) Its temperature, or that around it */
   temperature?: InputMaybe<AxisValueInput>;
   /** (MR_EXCITE) The thickness excited: a slice, or a slab */
   thickness?: InputMaybe<AxisValueInput>;
@@ -23564,23 +24035,23 @@ export type SettingsInput = {
   timeResolution?: InputMaybe<AxisValueInput>;
   /** (FILTER) The fraction let through, 0-1 */
   transmission?: InputMaybe<AxisValueInput>;
-  /** (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV' */
+  /** (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
   voltage?: InputMaybe<AxisValueInput>;
   /** (LASER, LAMP) The wavelength it was tuned to */
   wavelength?: InputMaybe<AxisValueInput>;
   /** (EM_LENS) From the lens to the specimen */
   workingDistance?: InputMaybe<AxisValueInput>;
-  /** (STAGE, EM_STAGE) Where it was along x, as the stage reads */
+  /** (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along x, as the stage reads */
   x?: InputMaybe<AxisValueInput>;
-  /** (STAGE, EM_STAGE) Where it was along y, as the stage reads */
+  /** (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along y, as the stage reads */
   y?: InputMaybe<AxisValueInput>;
-  /** (STAGE, EM_STAGE) Where it was along z, as the stage reads */
+  /** (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along z, as the stage reads */
   z?: InputMaybe<AxisValueInput>;
   /** (SCANNER) The scan zoom */
   zoom?: InputMaybe<AxisValueInput>;
 };
 
-/** Which kind of part settings are of. Those of an MR scanner and the steps of its sequence, an electron microscope and a CT scanner begin with MR_, EM_ and CT_ */
+/** Which kind of part settings are of. Those of an MR scanner and the steps of its sequence, an electron microscope, a CT scanner and an electrophysiology rig begin with MR_, EM_, CT_ and RIG_ */
 export enum SettingsKind {
   Aperture = 'APERTURE',
   BeamSplitter = 'BEAM_SPLITTER',
@@ -23624,6 +24095,12 @@ export enum SettingsKind {
   PhasePlate = 'PHASE_PLATE',
   Pinhole = 'PINHOLE',
   Polarizer = 'POLARIZER',
+  RigAmplifier = 'RIG_AMPLIFIER',
+  RigBath = 'RIG_BATH',
+  RigDigitizer = 'RIG_DIGITIZER',
+  RigElectrode = 'RIG_ELECTRODE',
+  RigHeadstage = 'RIG_HEADSTAGE',
+  RigStimulator = 'RIG_STIMULATOR',
   Sample = 'SAMPLE',
   Scanner = 'SCANNER',
   Stage = 'STAGE',
@@ -24443,11 +24920,11 @@ export type StageSettingsInput = {
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
   part: Scalars['ID']['input'];
-  /** (STAGE, EM_STAGE) Where it was along x, as the stage reads */
+  /** (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along x, as the stage reads */
   x?: InputMaybe<AxisValueInput>;
-  /** (STAGE, EM_STAGE) Where it was along y, as the stage reads */
+  /** (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along y, as the stage reads */
   y?: InputMaybe<AxisValueInput>;
-  /** (STAGE, EM_STAGE) Where it was along z, as the stage reads */
+  /** (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along z, as the stage reads */
   z?: InputMaybe<AxisValueInput>;
 };
 
@@ -30118,6 +30595,8 @@ export type RecordedEmFragment = { __typename?: 'EmRecording', mode?: EmMode | n
 
 export type RecordedCtFragment = { __typename?: 'CtRecording', acquisition?: CtAcquisitionKind | null, contrastAgent?: string | null, reconstruction?: { __typename?: 'CtReconstruction', id: string, method?: CtReconstructionMethod | null } | null, hardware: { __typename?: 'CtHardware', components: Array<{ __typename?: 'CtCustomComponent', customKind: string, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtDetector', detectorType?: CtDetectorType | null, rows?: number | null, pixelSize?: Length | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtFilter', material?: string | null, thickness?: Length | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtGantry', bore?: Length | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtScanner', id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtTable', id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtTube', anode?: string | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null }> } };
 
+export type RecordedRigFragment = { __typename?: 'RigRecording', hardware: { __typename?: 'RigHardware', components: Array<{ __typename?: 'RigAmplifier', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'RigBath', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'RigCustomComponent', customKind: string, id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'RigDigitizer', bits?: number | null, id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'RigElectrode', electrodeType?: RigElectrodeType | null, resistance?: ElectricalResistance | null, contacts?: number | null, filling?: string | null, id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'RigHeadstage', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'RigStimulator', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null }>, connections: Array<{ __typename?: 'DeviceConnection', source: string, target: string }> } };
+
 export type RecordedPartsFragment = { __typename?: 'RecordedWith', id: string, kind: InstrumentKind, lightPath?: (
     { __typename?: 'LightPath' }
     & RecordedLightPathFragment
@@ -30130,6 +30609,9 @@ export type RecordedPartsFragment = { __typename?: 'RecordedWith', id: string, k
   ) | null, ct?: (
     { __typename?: 'CtRecording' }
     & RecordedCtFragment
+  ) | null, rig?: (
+    { __typename?: 'RigRecording' }
+    & RecordedRigFragment
   ) | null };
 
 export type RelationTypeRefFragment = { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<(
@@ -41584,6 +42066,35 @@ export const RecordedCtFragmentDoc = gql`
   }
 }
     `;
+export const RecordedRigFragmentDoc = gql`
+    fragment RecordedRig on RigRecording {
+  hardware {
+    components {
+      id
+      kind
+      label
+      manufacturer
+      model
+      ... on RigElectrode {
+        electrodeType
+        resistance
+        contacts
+        filling
+      }
+      ... on RigDigitizer {
+        bits
+      }
+      ... on RigCustomComponent {
+        customKind
+      }
+    }
+    connections {
+      source
+      target
+    }
+  }
+}
+    `;
 export const RecordedPartsFragmentDoc = gql`
     fragment RecordedParts on RecordedWith {
   id
@@ -41600,11 +42111,15 @@ export const RecordedPartsFragmentDoc = gql`
   ct {
     ...RecordedCt
   }
+  rig {
+    ...RecordedRig
+  }
 }
     ${RecordedLightPathFragmentDoc}
 ${RecordedMrFragmentDoc}
 ${RecordedEmFragmentDoc}
-${RecordedCtFragmentDoc}`;
+${RecordedCtFragmentDoc}
+${RecordedRigFragmentDoc}`;
 export const ListRelationFragmentDoc = gql`
     fragment ListRelation on Relation {
   id

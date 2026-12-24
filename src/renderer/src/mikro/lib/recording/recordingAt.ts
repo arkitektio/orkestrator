@@ -188,7 +188,9 @@ export const recordingAt = (
       for (const { id, listens } of recorded) if (listens && id !== detector) unused.add(id);
     }
 
-    const parts = all.flatMap((one): PartReading[] => {
+    // As they were told: the level a cell was held at, then the steps away from it.
+    const told = [...all].sort((a, b) => a.block - b.block);
+    const parts = told.flatMap((one): PartReading[] => {
       if (away.has(one.part) || (isInEffect(one) && unused.has(one.part))) return [];
       const settings = [...one.settings]
         // That it was in the beam goes without saying, unless it depends.

@@ -17,9 +17,12 @@ export const TimingDiagram = ({
   const lines = new Map<string, Span[]>();
   for (const span of spans) {
     const parts = span.parts.map((part) => names.get(part) ?? part).join(", ") || "recording";
-    const line = lines.get(parts);
+    // What a part was held at, and that it recorded meanwhile, are two lines.
+    const both = span.reads && spans.some((one) => !one.reads && one.parts.join() === span.parts.join());
+    const name = both ? "recording" : parts;
+    const line = lines.get(name);
     if (line) line.push(span);
-    else lines.set(parts, [span]);
+    else lines.set(name, [span]);
   }
   return (
     <div className="flex w-full flex-col gap-1">
@@ -44,6 +47,8 @@ export const TimingDiagram = ({
                   "absolute inset-y-0 min-w-px rounded-sm",
                   bar.reads ? "bg-primary" : "bg-foreground/50",
                   bar.reads && !bar.asked && "opacity-40",
+                  // One step right after another.
+                  bars.some((one) => one.end === bar.start) && "border-l border-background",
                 )}
                 style={{ left: `${share(bar.start)}%`, width: `${share(bar.end) - share(bar.start)}%` }}
               />

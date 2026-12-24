@@ -1,6 +1,7 @@
 import { CtSchematic } from "@/core/data/scene/metadata/schematics/CtSchematic";
 import { EmSchematic } from "@/core/data/scene/metadata/schematics/EmSchematic";
 import { MrSchematic } from "@/core/data/scene/metadata/schematics/MrSchematic";
+import { RigSchematic } from "@/core/data/scene/metadata/schematics/RigSchematic";
 import { LightPathSpoke } from "../lightpath/LightPathSpoke";
 import type { Drawing } from "./recordedDrawing";
 
@@ -15,5 +16,7 @@ export const RecordedDrawing = ({ drawing, title }: { drawing: Drawing; title?: 
       return <EmSchematic state={drawing.state} />;
     case "ct":
       return <CtSchematic state={drawing.state} parts={drawing.parts} />;
+    case "rig":
+      return <RigSchematic state={drawing.state} parts={drawing.parts} />;
   }
 };

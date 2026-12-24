@@ -1,4 +1,9 @@
-import type { RecordedCtFragment, RecordedEmFragment, RecordedMrFragment } from "@/mikro/api/graphql";
+import type {
+  RecordedCtFragment,
+  RecordedEmFragment,
+  RecordedMrFragment,
+  RecordedRigFragment,
+} from "@/mikro/api/graphql";
 
 /**
  * What a dataset was recorded with, as reading its recording needs it: whatever the
@@ -57,6 +62,7 @@ export type RecordedWithLike = {
   mr?: RecordedMrFragment | null;
   em?: RecordedEmFragment | null;
   ct?: RecordedCtFragment | null;
+  rig?: RecordedRigFragment | null;
 };
 
 /** Something a recording can be about, as a panel names it. */
@@ -79,7 +85,7 @@ const part = ({ id, label }: HasLabel, listens = false): RecordedPart => ({
 /** Every part, in the order it was met or played. */
 export const recordedParts = (recordedWith: RecordedWithLike | null | undefined): RecordedPart[] => {
   if (!recordedWith) return [];
-  const { lightPath, mr, em, ct } = recordedWith;
+  const { lightPath, mr, em, ct, rig } = recordedWith;
   if (lightPath) {
     return lightPath.elements.flatMap((place) =>
       [place, place.active, place.holds, ...(place.slots ?? []).map((slot) => slot.holds)].flatMap(
@@ -108,5 +114,7 @@ export const recordedParts = (recordedWith: RecordedWithLike | null | undefined)
       ...(ct.reconstruction ? [part(ct.reconstruction)] : []),
     ];
   }
+  // A headstage that records leaves its pipette in use: none of them only listens.
+  if (rig) return rig.hardware.components.map((one) => part(one));
   return [];
 };

@@ -159,6 +159,15 @@
       "TableDataset",
       "TableLens"
     ],
+    "RigComponent": [
+      "RigAmplifier",
+      "RigBath",
+      "RigCustomComponent",
+      "RigDigitizer",
+      "RigElectrode",
+      "RigHeadstage",
+      "RigStimulator"
+    ],
     "SampleStep": [
       "AnnotationSample",
       "ArraySample",

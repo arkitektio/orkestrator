@@ -1,11 +1,13 @@
 import type { CtStateLike } from "@/core/data/scene/metadata/schematics/ctScene";
 import type { EmPartLike, EmStateLike } from "@/core/data/scene/metadata/schematics/emScene";
 import type { MrStateLike, MrStepLike } from "@/core/data/scene/metadata/schematics/mrScene";
+import type { RigStateLike } from "@/core/data/scene/metadata/schematics/rigScene";
 import { fieldRows, type InspectSection } from "@/core/data/scene/metadata/schematics/SchematicInspector";
 import { plain, shown } from "@/core/data/scene/metadata/schematics/quantity";
 import type { ClaimKind } from "@/mikro/api/graphql";
 import type { AxisCoords } from "@/mikro/lib/coords/axisPath";
 import { began, isLoop, lasted, turnLength, up, walk, type Placed } from "@/mikro/lib/recording/blocks";
+import { isInEffect } from "@/mikro/lib/recording/reading";
 import type { RecordedWithLike } from "@/mikro/lib/recording/recorded";
 import {
   answerText,
@@ -20,14 +22,16 @@ import { recordedPathAt, settingDetails, settingRows } from "./recordedPath";
 
 /**
  * What a dataset was recorded with, as it was set at one position, ready to be
- * drawn: a light path, an MR scanner and its sequence, an electron microscope
- * or a CT scanner. All of it is worked out from the recording; none of it is stored.
+ * drawn: a light path, an MR scanner and its sequence, an electron microscope,
+ * a CT scanner or a patch-clamp rig. All of it is worked out from the
+ * recording; none of it is stored.
  */
 export type Drawing =
   | { kind: "light"; path: DrawnPath }
   | { kind: "mr"; state: MrStateLike; parts: InspectSection[] }
   | { kind: "em"; state: EmStateLike }
-  | { kind: "ct"; state: CtStateLike; parts: InspectSection[] };
+  | { kind: "ct"; state: CtStateLike; parts: InspectSection[] }
+  | { kind: "rig"; state: RigStateLike; parts: InspectSection[] };
 
 const textFor = (answer: Answer | null | undefined): string | null => {
   const said = answer?.scalar;
@@ -287,6 +291,55 @@ const emAt = ({ mode, hardware, specimen }: Em, reading: PositionReading): Drawi
   };
 };
 
+type Rig = NonNullable<RecordedWithLike["rig"]>;
+
+/** What reaches one cell. Anything else outside of it is no patch clamp, and is not drawn as one. */
+const ON_A_CELL: ReadonlySet<string> = new Set(["PATCH_PIPETTE", "SHARP"]);
+const AMPLIFIES: ReadonlySet<string> = new Set(["HEADSTAGE", "AMPLIFIER"]);
+
+/** What the signal went through after a part, itself included. */
+const behind = (part: string, connections: Rig["hardware"]["connections"]): Set<string> => {
+  const reached = new Set([part]);
+  for (const one of reached) {
+    for (const { source, target } of connections) if (source === one) reached.add(target);
+  }
+  return reached;
+};
+
+const rigAt = ({ hardware }: Rig, reading: PositionReading): Drawing | null => {
+  const { components, connections } = hardware;
+  const types = components.flatMap((one) =>
+    "electrodeType" in one && one.electrodeType ? [one.electrodeType] : [],
+  );
+  if (types.length > 0 && !types.some((type) => ON_A_CELL.has(type))) return null;
+
+  const recordedBy = reading.readout?.part;
+  const wired = recordedBy == null ? null : behind(recordedBy, connections);
+  const amplifiers = new Set(
+    components
+      .filter(({ id, kind }) => AMPLIFIES.has(kind) && (!wired || wired.has(id) || (wired.size === 1 && kind === "AMPLIFIER")))
+      .map((one) => one.id),
+  );
+  // The level it was held at throughout; of steps in turn, the first.
+  const held = (reading.readout?.held ?? [])
+    .filter((one) => amplifiers.has(one.part) && isInEffect(one))
+    .sort((a, b) => Number(b.relation === "AROUND") - Number(a.relation === "AROUND") || a.block - b.block);
+  const amplifier = (name: string) => held.find((one) => one.settings.has(name))?.settings.get(name);
+  const bath = reader(reading, components.find((one) => one.kind === "BATH")?.id);
+  return {
+    kind: "rig",
+    state: {
+      mode: textOf(amplifier("clamp")),
+      holdingPotential: textFor(amplifier("voltage")),
+      holdingCurrent: textFor(amplifier("current")),
+      seriesResistance: statedAs(reading, "SERIES_RESISTANCE"),
+      membraneCapacitance: statedAs(reading, "MEMBRANE_CAPACITANCE"),
+      temperature: bath.text("temperature"),
+    },
+    parts: components.map((one) => section(one, reading, one.kind === "BATH" ? "bath" : undefined)),
+  };
+};
+
 /** Null: nobody said what it was recorded with, or none of it was used there. */
 export const drawingAt = (
   { recordedWith }: RecordedLike,
@@ -300,6 +353,7 @@ export const drawingAt = (
   if (recordedWith?.mr) return mrAt(recordedWith.mr, reading, position);
   if (recordedWith?.em) return emAt(recordedWith.em, reading);
   if (recordedWith?.ct) return ctAt(recordedWith.ct, reading);
+  if (recordedWith?.rig) return rigAt(recordedWith.rig, reading);
   return null;
 };
 

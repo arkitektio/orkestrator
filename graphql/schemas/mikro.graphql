@@ -3397,7 +3397,7 @@ input CameraSettingsInput {
   """(DETECTOR, CCD) How long it is blind after a photon"""
   deadTime: AxisValueInput = null
 
-  """(DETECTOR, CCD) Its gain"""
+  """(DETECTOR, CCD, RIG_HEADSTAGE, RIG_AMPLIFIER) Its gain"""
   gain: AxisValueInput = null
 
   """
@@ -3421,7 +3421,7 @@ input CameraSettingsInput {
   timeResolution: AxisValueInput = null
 
   """
-  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
+  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
   """
   voltage: AxisValueInput = null
 }
@@ -4104,7 +4104,7 @@ input ClaimInput {
 }
 
 """
-What a machine claims. INCIDENCE_ANGLE: How steeply the light met the sample, off the optical axis. SHEET_THICKNESS, FIELD_WIDTH: How thick and how wide it lit the sample. STRIPE_PERIOD: From one stripe to the next, at the sample. DOSE, DOSE_RATE: The electrons the specimen took, e.g. '40 e/angstrom**2', and per time, e.g. '5 e/angstrom**2/s'. CT_DOSE_INDEX: The volume CT dose index (CTDIvol), e.g. '12 mGy'. TUBE_CHARGE: The tube current-time product, e.g. '125 mA*s'. RECONSTRUCTION_KERNEL: As the scanner named it, e.g. 'B30f'. SLICE_THICKNESS: The nominal thickness of a slice; not from one slice to the next. OTHER: Whatever its `name` says
+What a machine claims. INCIDENCE_ANGLE: How steeply the light met the sample, off the optical axis. SHEET_THICKNESS, FIELD_WIDTH: How thick and how wide it lit the sample. STRIPE_PERIOD: From one stripe to the next, at the sample. DOSE, DOSE_RATE: The electrons the specimen took, e.g. '40 e/angstrom**2', and per time, e.g. '5 e/angstrom**2/s'. CT_DOSE_INDEX: The volume CT dose index (CTDIvol), e.g. '12 mGy'. TUBE_CHARGE: The tube current-time product, e.g. '125 mA*s'. RECONSTRUCTION_KERNEL: As the scanner named it, e.g. 'B30f'. SLICE_THICKNESS: The nominal thickness of a slice; not from one slice to the next. SERIES_RESISTANCE, MEMBRANE_CAPACITANCE: What an amplifier measured of the cell, e.g. '12 Mohm' and '25 pF'. OTHER: Whatever its `name` says
 """
 enum ClaimKind {
   CT_DOSE_INDEX
@@ -4112,8 +4112,10 @@ enum ClaimKind {
   DOSE_RATE
   FIELD_WIDTH
   INCIDENCE_ANGLE
+  MEMBRANE_CAPACITANCE
   OTHER
   RECONSTRUCTION_KERNEL
+  SERIES_RESISTANCE
   SHEET_THICKNESS
   SLICE_THICKNESS
   STRIPE_PERIOD
@@ -7157,7 +7159,7 @@ The fields CT_TUBE reads. Published for codegen; the wire type is the flat Setti
 """
 input CtTubeSettingsInput {
   """
-  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA'
+  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA'
   """
   current: AxisValueInput = null
 
@@ -7174,7 +7176,7 @@ input CtTubeSettingsInput {
   part: ID!
 
   """
-  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
+  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
   """
   voltage: AxisValueInput = null
 }
@@ -8336,7 +8338,7 @@ input DetectorSettingsInput {
   """(DETECTOR, CCD) How long it is blind after a photon"""
   deadTime: AxisValueInput = null
 
-  """(DETECTOR, CCD) Its gain"""
+  """(DETECTOR, CCD, RIG_HEADSTAGE, RIG_AMPLIFIER) Its gain"""
   gain: AxisValueInput = null
 
   """
@@ -8360,7 +8362,7 @@ input DetectorSettingsInput {
   timeResolution: AxisValueInput = null
 
   """
-  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
+  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
   """
   voltage: AxisValueInput = null
 }
@@ -9697,7 +9699,7 @@ The fields EM_ION_COLUMN reads. Published for codegen; the wire type is the flat
 """
 input EmIonColumnSettingsInput {
   """
-  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA'
+  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA'
   """
   current: AxisValueInput = null
 
@@ -9711,7 +9713,7 @@ input EmIonColumnSettingsInput {
   part: ID!
 
   """
-  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
+  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
   """
   voltage: AxisValueInput = null
 }
@@ -10149,7 +10151,7 @@ The fields EM_SOURCE reads. Published for codegen; the wire type is the flat Set
 """
 input EmSourceSettingsInput {
   """
-  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA'
+  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA'
   """
   current: AxisValueInput = null
 
@@ -10163,7 +10165,7 @@ input EmSourceSettingsInput {
   part: ID!
 
   """
-  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
+  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
   """
   voltage: AxisValueInput = null
 }
@@ -10207,7 +10209,7 @@ input EmSpecimenSettingsInput {
   """(EM_SPECIMEN) What was taken off between one section and the next"""
   sectionThickness: AxisValueInput = null
 
-  """(SAMPLE, EM_SPECIMEN) Its temperature, or that around it"""
+  """(SAMPLE, EM_SPECIMEN, RIG_BATH) Its temperature, or that around it"""
   temperature: AxisValueInput = null
 }
 
@@ -10313,13 +10315,19 @@ input EmStageSettingsInput {
   """
   tilt: AxisValueInput = null
 
-  """(STAGE, EM_STAGE) Where it was along x, as the stage reads"""
+  """
+  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along x, as the stage reads
+  """
   x: AxisValueInput = null
 
-  """(STAGE, EM_STAGE) Where it was along y, as the stage reads"""
+  """
+  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along y, as the stage reads
+  """
   y: AxisValueInput = null
 
-  """(STAGE, EM_STAGE) Where it was along z, as the stage reads"""
+  """
+  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along z, as the stage reads
+  """
   z: AxisValueInput = null
 }
 
@@ -14359,13 +14367,14 @@ input InstrumentInput {
 }
 
 """
-What sort of instrument recorded a dataset. LIGHT_PATH: A microscope, as what its light went through. MR: A magnetic resonance scanner and the sequence it played. EM: An electron microscope. CT: An X-ray computed tomography scanner
+What sort of instrument recorded a dataset. LIGHT_PATH: A microscope, as what its light went through. MR: A magnetic resonance scanner and the sequence it played. EM: An electron microscope. CT: An X-ray computed tomography scanner. RIG: An electrophysiology rig
 """
 enum InstrumentKind {
   CT
   EM
   LIGHT_PATH
   MR
+  RIG
 }
 
 """
@@ -26349,7 +26358,7 @@ input ReadInput {
   measuredAt: AxisValueInput = null
 
   """
-  (READ) The id in `recordedWith` of what made the data: a detector, a receiving coil, or a readout of an MR sequence. Left out: not known which
+  (READ) The id in `recordedWith` of what made the data: a detector, a receiving coil, a readout of an MR sequence, or an electrode or the headstage or amplifier behind it. Left out: not known which
   """
   part: ID = null
 
@@ -27117,6 +27126,9 @@ type RecordedWith {
 
   """The hardware its elements are, by their names"""
   parts: [Part!]!
+
+  """The electrophysiology rig. Null for any other instrument"""
+  rig: RigRecording
 }
 
 """
@@ -27141,6 +27153,9 @@ input RecordedWithInput {
   (MR) The scanner and the sequence it played. Every step has an id: when it was played, and its flip angle, is in the `recording`
   """
   mr: MrRecordingInput = null
+
+  """(RIG) The electrophysiology rig's parts"""
+  rig: RigRecordingInput = null
 }
 
 """
@@ -27227,7 +27242,7 @@ input RecordingBlockInput {
   over: [SliceInput!] = null
 
   """
-  (READ) The id in `recordedWith` of what made the data: a detector, a receiving coil, or a readout of an MR sequence. Left out: not known which
+  (READ) The id in `recordedWith` of what made the data: a detector, a receiving coil, a readout of an MR sequence, or an electrode or the headstage or amplifier behind it. Left out: not known which
   """
   part: ID = null
 
@@ -27679,6 +27694,590 @@ type RgbLayer implements Layer {
   whiteBalance: [Float!]
 }
 
+"""An amplifier"""
+type RigAmplifier implements RigComponent {
+  id: ID!
+
+  """What it is"""
+  kind: RigComponentKind!
+
+  """A display label"""
+  label: String
+
+  """Its maker"""
+  manufacturer: String
+
+  """The maker's model name"""
+  model: String
+
+  """Its serial number"""
+  serialNumber: String
+}
+
+"""
+The fields AMPLIFIER reads. Published for codegen; the wire type is the flat RigComponentInput
+"""
+input RigAmplifierInput {
+  """Its id in the recording, e.g. 'headstage-1'"""
+  id: ID!
+
+  """What the part is. It fixes which of the fields below are read"""
+  kind: RigComponentKind!
+
+  """A display label"""
+  label: String = null
+
+  """Its maker"""
+  manufacturer: String = null
+
+  """The maker's model name, e.g. 'MultiClamp 700B'"""
+  model: String = null
+
+  """Its serial number"""
+  serialNumber: String = null
+}
+
+"""
+The fields RIG_AMPLIFIER reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input RigAmplifierSettingsInput {
+  """
+  (RIG_HEADSTAGE, RIG_AMPLIFIER) What it held, and so what it left to the cell: VOLTAGE_CLAMP, CURRENT_CLAMP, ZERO_CURRENT
+  """
+  clamp: AxisValueInput = null
+
+  """
+  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA'
+  """
+  current: AxisValueInput = null
+
+  """(DETECTOR, CCD, RIG_HEADSTAGE, RIG_AMPLIFIER) Its gain"""
+  gain: AxisValueInput = null
+
+  """
+  (RIG_HEADSTAGE, RIG_AMPLIFIER) What is slower than this it took out of the signal, e.g. '300 Hz'
+  """
+  highPass: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """
+  (RIG_HEADSTAGE, RIG_AMPLIFIER) What is faster than this it took out of the signal, e.g. '10 kHz'
+  """
+  lowPass: AxisValueInput = null
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """
+  (RIG_HEADSTAGE, RIG_AMPLIFIER) The share of the series resistance it made up for, 0-1
+  """
+  seriesCompensation: AxisValueInput = null
+
+  """
+  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
+  """
+  voltage: AxisValueInput = null
+}
+
+"""What the cells lie in"""
+type RigBath implements RigComponent {
+  id: ID!
+
+  """What it is"""
+  kind: RigComponentKind!
+
+  """A display label"""
+  label: String
+
+  """Its maker"""
+  manufacturer: String
+
+  """The maker's model name"""
+  model: String
+
+  """Its serial number"""
+  serialNumber: String
+}
+
+"""
+The fields BATH reads. Published for codegen; the wire type is the flat RigComponentInput
+"""
+input RigBathInput {
+  """Its id in the recording, e.g. 'headstage-1'"""
+  id: ID!
+
+  """What the part is. It fixes which of the fields below are read"""
+  kind: RigComponentKind!
+
+  """A display label"""
+  label: String = null
+
+  """Its maker"""
+  manufacturer: String = null
+
+  """The maker's model name, e.g. 'MultiClamp 700B'"""
+  model: String = null
+
+  """Its serial number"""
+  serialNumber: String = null
+}
+
+"""
+The fields RIG_BATH reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input RigBathSettingsInput {
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """(RIG_BATH) The solution that ran through it, as the lab names it"""
+  solution: AxisValueInput = null
+
+  """(SAMPLE, EM_SPECIMEN, RIG_BATH) Its temperature, or that around it"""
+  temperature: AxisValueInput = null
+}
+
+"""One part of an electrophysiology rig"""
+interface RigComponent {
+  """Its id in the recording"""
+  id: ID!
+
+  """What it is"""
+  kind: RigComponentKind!
+
+  """A display label"""
+  label: String
+
+  """Its maker"""
+  manufacturer: String
+
+  """The maker's model name"""
+  model: String
+
+  """Its serial number"""
+  serialNumber: String
+}
+
+"""
+One part of an electrophysiology rig, as a discriminated union: `kind` selects a member, and only that member's fields are read -- any other supplied field is rejected. CUSTOM takes a part no kind fits, with free settings. The member inputs annotated `@unionElementOf(union: "RigComponentInput")` say which fields each kind reads
+"""
+input RigComponentInput {
+  """(DIGITIZER) How many bits a sample has"""
+  bits: Int = null
+
+  """(ELECTRODE) How many contacts it has"""
+  contacts: Int = null
+
+  """(CUSTOM) What it is, e.g. 'puffer'"""
+  customKind: String = null
+
+  """(CUSTOM) A free-form description"""
+  description: String = null
+
+  """(ELECTRODE) What sort it is"""
+  electrodeType: RigElectrodeType = null
+
+  """
+  (ELECTRODE) The solution a pipette was filled with, as the lab names it
+  """
+  filling: String = null
+
+  """Its id in the recording, e.g. 'headstage-1'"""
+  id: ID!
+
+  """What the part is. It fixes which of the fields below are read"""
+  kind: RigComponentKind!
+
+  """A display label"""
+  label: String = null
+
+  """Its maker"""
+  manufacturer: String = null
+
+  """The maker's model name, e.g. 'MultiClamp 700B'"""
+  model: String = null
+
+  """
+  (ELECTRODE) Its own resistance, before it touched a cell, e.g. '5 Mohm'
+  """
+  resistance: ElectricalResistance = null
+
+  """Its serial number"""
+  serialNumber: String = null
+
+  """(CUSTOM) Its named settings, one value slot each"""
+  settings: [SettingInput!] = null
+}
+
+"""What a part of an electrophysiology rig is"""
+enum RigComponentKind {
+  AMPLIFIER
+  BATH
+  CUSTOM
+  DIGITIZER
+  ELECTRODE
+  HEADSTAGE
+  STIMULATOR
+}
+
+"""A part no other kind fits"""
+type RigCustomComponent implements RigComponent {
+  customKind: String!
+  description: String
+  id: ID!
+
+  """What it is"""
+  kind: RigComponentKind!
+
+  """A display label"""
+  label: String
+
+  """Its maker"""
+  manufacturer: String
+
+  """The maker's model name"""
+  model: String
+
+  """Its serial number"""
+  serialNumber: String
+  settings: [Setting!]!
+}
+
+"""
+The fields CUSTOM reads. Published for codegen; the wire type is the flat RigComponentInput
+"""
+input RigCustomComponentInput {
+  """(CUSTOM) What it is, e.g. 'puffer'"""
+  customKind: String!
+
+  """(CUSTOM) A free-form description"""
+  description: String = null
+
+  """Its id in the recording, e.g. 'headstage-1'"""
+  id: ID!
+
+  """What the part is. It fixes which of the fields below are read"""
+  kind: RigComponentKind!
+
+  """A display label"""
+  label: String = null
+
+  """Its maker"""
+  manufacturer: String = null
+
+  """The maker's model name, e.g. 'MultiClamp 700B'"""
+  model: String = null
+
+  """Its serial number"""
+  serialNumber: String = null
+
+  """(CUSTOM) Its named settings, one value slot each"""
+  settings: [SettingInput!] = null
+}
+
+"""What turns the signal into numbers"""
+type RigDigitizer implements RigComponent {
+  bits: Int
+  id: ID!
+
+  """What it is"""
+  kind: RigComponentKind!
+
+  """A display label"""
+  label: String
+
+  """Its maker"""
+  manufacturer: String
+
+  """The maker's model name"""
+  model: String
+
+  """Its serial number"""
+  serialNumber: String
+}
+
+"""
+The fields DIGITIZER reads. Published for codegen; the wire type is the flat RigComponentInput
+"""
+input RigDigitizerInput {
+  """(DIGITIZER) How many bits a sample has"""
+  bits: Int = null
+
+  """Its id in the recording, e.g. 'headstage-1'"""
+  id: ID!
+
+  """What the part is. It fixes which of the fields below are read"""
+  kind: RigComponentKind!
+
+  """A display label"""
+  label: String = null
+
+  """Its maker"""
+  manufacturer: String = null
+
+  """The maker's model name, e.g. 'MultiClamp 700B'"""
+  model: String = null
+
+  """Its serial number"""
+  serialNumber: String = null
+}
+
+"""
+The fields RIG_DIGITIZER reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input RigDigitizerSettingsInput {
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+}
+
+"""What touches the cell, or lies beside it"""
+type RigElectrode implements RigComponent {
+  contacts: Int
+  electrodeType: RigElectrodeType
+  filling: String
+  id: ID!
+
+  """What it is"""
+  kind: RigComponentKind!
+
+  """A display label"""
+  label: String
+
+  """Its maker"""
+  manufacturer: String
+
+  """The maker's model name"""
+  model: String
+  resistance: ElectricalResistance
+
+  """Its serial number"""
+  serialNumber: String
+}
+
+"""
+The fields ELECTRODE reads. Published for codegen; the wire type is the flat RigComponentInput
+"""
+input RigElectrodeInput {
+  """(ELECTRODE) How many contacts it has"""
+  contacts: Int = null
+
+  """(ELECTRODE) What sort it is"""
+  electrodeType: RigElectrodeType = null
+
+  """
+  (ELECTRODE) The solution a pipette was filled with, as the lab names it
+  """
+  filling: String = null
+
+  """Its id in the recording, e.g. 'headstage-1'"""
+  id: ID!
+
+  """What the part is. It fixes which of the fields below are read"""
+  kind: RigComponentKind!
+
+  """A display label"""
+  label: String = null
+
+  """Its maker"""
+  manufacturer: String = null
+
+  """The maker's model name, e.g. 'MultiClamp 700B'"""
+  model: String = null
+
+  """
+  (ELECTRODE) Its own resistance, before it touched a cell, e.g. '5 Mohm'
+  """
+  resistance: ElectricalResistance = null
+
+  """Its serial number"""
+  serialNumber: String = null
+}
+
+"""
+The fields RIG_ELECTRODE reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input RigElectrodeSettingsInput {
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """
+  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along x, as the stage reads
+  """
+  x: AxisValueInput = null
+
+  """
+  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along y, as the stage reads
+  """
+  y: AxisValueInput = null
+
+  """
+  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along z, as the stage reads
+  """
+  z: AxisValueInput = null
+}
+
+"""
+What sort of electrode it is. PATCH_PIPETTE: Glass, sealed to a membrane. SHARP: Glass, pushed through it. FIELD: One contact outside the cells. PROBE: A shank with many contacts. ARRAY: Contacts in the bottom of a dish. REFERENCE: What the others are measured against
+"""
+enum RigElectrodeType {
+  ARRAY
+  FIELD
+  PATCH_PIPETTE
+  PROBE
+  REFERENCE
+  SHARP
+}
+
+"""An electrophysiology rig in typed parts and their wiring"""
+type RigHardware {
+  components: [RigComponent!]!
+  connections: [DeviceConnection!]!
+  groups: [DeviceComponentGroup!]!
+}
+
+"""An electrophysiology rig in typed parts and their wiring"""
+input RigHardwareInput {
+  components: [RigComponentInput!]!
+  connections: [DeviceConnectionInput!]! = []
+  groups: [DeviceComponentGroupInput!]! = []
+}
+
+"""The first amplification, right at the electrode"""
+type RigHeadstage implements RigComponent {
+  id: ID!
+
+  """What it is"""
+  kind: RigComponentKind!
+
+  """A display label"""
+  label: String
+
+  """Its maker"""
+  manufacturer: String
+
+  """The maker's model name"""
+  model: String
+
+  """Its serial number"""
+  serialNumber: String
+}
+
+"""
+The fields HEADSTAGE reads. Published for codegen; the wire type is the flat RigComponentInput
+"""
+input RigHeadstageInput {
+  """Its id in the recording, e.g. 'headstage-1'"""
+  id: ID!
+
+  """What the part is. It fixes which of the fields below are read"""
+  kind: RigComponentKind!
+
+  """A display label"""
+  label: String = null
+
+  """Its maker"""
+  manufacturer: String = null
+
+  """The maker's model name, e.g. 'MultiClamp 700B'"""
+  model: String = null
+
+  """Its serial number"""
+  serialNumber: String = null
+}
+
+"""
+The fields RIG_HEADSTAGE reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input RigHeadstageSettingsInput {
+  """
+  (RIG_HEADSTAGE, RIG_AMPLIFIER) What it held, and so what it left to the cell: VOLTAGE_CLAMP, CURRENT_CLAMP, ZERO_CURRENT
+  """
+  clamp: AxisValueInput = null
+
+  """
+  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA'
+  """
+  current: AxisValueInput = null
+
+  """(DETECTOR, CCD, RIG_HEADSTAGE, RIG_AMPLIFIER) Its gain"""
+  gain: AxisValueInput = null
+
+  """
+  (RIG_HEADSTAGE, RIG_AMPLIFIER) What is slower than this it took out of the signal, e.g. '300 Hz'
+  """
+  highPass: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """
+  (RIG_HEADSTAGE, RIG_AMPLIFIER) What is faster than this it took out of the signal, e.g. '10 kHz'
+  """
+  lowPass: AxisValueInput = null
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """
+  (RIG_HEADSTAGE, RIG_AMPLIFIER) The share of the series resistance it made up for, 0-1
+  """
+  seriesCompensation: AxisValueInput = null
+
+  """
+  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
+  """
+  voltage: AxisValueInput = null
+}
+
+"""
+The fields RIG reads. Published for codegen; the wire type is the flat RecordedWithInput
+"""
+input RigInstrumentInput {
+  """What sort of instrument"""
+  kind: InstrumentKind!
+
+  """(RIG) The electrophysiology rig's parts"""
+  rig: RigRecordingInput!
+}
+
+"""The electrophysiology rig"""
+type RigRecording {
+  """The rig's parts"""
+  hardware: RigHardware!
+}
+
+"""
+The electrophysiology rig a dataset was recorded with. How it was set -- clamp, holding level, bath temperature -- is in the `recording`
+"""
+input RigRecordingInput {
+  hardware: RigHardwareInput!
+}
+
 """
 The hardware truth: the recorded electrophysiology rig state pinned to a coordinate anchor
 """
@@ -27723,6 +28322,73 @@ input RigStateInput {
   mode: ClampMode = null
   seriesResistance: ElectricalResistance = null
   temperature: Temperature = null
+}
+
+"""What sends current through an electrode that does not record"""
+type RigStimulator implements RigComponent {
+  id: ID!
+
+  """What it is"""
+  kind: RigComponentKind!
+
+  """A display label"""
+  label: String
+
+  """Its maker"""
+  manufacturer: String
+
+  """The maker's model name"""
+  model: String
+
+  """Its serial number"""
+  serialNumber: String
+}
+
+"""
+The fields STIMULATOR reads. Published for codegen; the wire type is the flat RigComponentInput
+"""
+input RigStimulatorInput {
+  """Its id in the recording, e.g. 'headstage-1'"""
+  id: ID!
+
+  """What the part is. It fixes which of the fields below are read"""
+  kind: RigComponentKind!
+
+  """A display label"""
+  label: String = null
+
+  """Its maker"""
+  manufacturer: String = null
+
+  """The maker's model name, e.g. 'MultiClamp 700B'"""
+  model: String = null
+
+  """Its serial number"""
+  serialNumber: String = null
+}
+
+"""
+The fields RIG_STIMULATOR reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input RigStimulatorSettingsInput {
+  """
+  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA'
+  """
+  current: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """
+  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
+  """
+  voltage: AxisValueInput = null
 }
 
 """
@@ -28061,7 +28727,7 @@ input SampleSettingsInput {
   """The part's id in `recordedWith`"""
   part: ID!
 
-  """(SAMPLE, EM_SPECIMEN) Its temperature, or that around it"""
+  """(SAMPLE, EM_SPECIMEN, RIG_BATH) Its temperature, or that around it"""
   temperature: AxisValueInput = null
 }
 
@@ -29396,6 +30062,11 @@ input SettingsInput {
   """(EM_LENS) The camera length of a diffraction pattern"""
   cameraLength: AxisValueInput = null
 
+  """
+  (RIG_HEADSTAGE, RIG_AMPLIFIER) What it held, and so what it left to the cell: VOLTAGE_CLAMP, CURRENT_CLAMP, ZERO_CURRENT
+  """
+  clamp: AxisValueInput = null
+
   """(SAMPLE) The fraction of CO2 around it"""
   co2: AxisValueInput = null
 
@@ -29409,7 +30080,7 @@ input SettingsInput {
   counting: AxisValueInput = null
 
   """
-  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA'
+  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA'
   """
   current: AxisValueInput = null
 
@@ -29459,7 +30130,7 @@ input SettingsInput {
   """
   focus: AxisValueInput = null
 
-  """(DETECTOR, CCD) Its gain"""
+  """(DETECTOR, CCD, RIG_HEADSTAGE, RIG_AMPLIFIER) Its gain"""
   gain: AxisValueInput = null
 
   """(MR_DIFFUSE) How long each gradient lobe lasted (delta)"""
@@ -29467,6 +30138,11 @@ input SettingsInput {
 
   """(MR_DIFFUSE) The time between the lobes' leading edges (big delta)"""
   gradientSeparation: AxisValueInput = null
+
+  """
+  (RIG_HEADSTAGE, RIG_AMPLIFIER) What is slower than this it took out of the signal, e.g. '300 Hz'
+  """
+  highPass: AxisValueInput = null
 
   """(SAMPLE) The relative humidity around it, 0-1"""
   humidity: AxisValueInput = null
@@ -29496,6 +30172,11 @@ input SettingsInput {
 
   """What kind of part it is"""
   kind: SettingsKind!
+
+  """
+  (RIG_HEADSTAGE, RIG_AMPLIFIER) What is faster than this it took out of the signal, e.g. '10 kHz'
+  """
+  lowPass: AxisValueInput = null
 
   """(EM_LENS) The nominal magnification"""
   magnification: AxisValueInput = null
@@ -29554,6 +30235,11 @@ input SettingsInput {
   sectionThickness: AxisValueInput = null
 
   """
+  (RIG_HEADSTAGE, RIG_AMPLIFIER) The share of the series resistance it made up for, 0-1
+  """
+  seriesCompensation: AxisValueInput = null
+
+  """
   (EM_DETECTOR) What it heard: TRANSMITTED, BRIGHT_FIELD, DARK_FIELD, HIGH_ANGLE_DARK_FIELD, DIFFRACTION, ENERGY_LOSS, SECONDARY, BACKSCATTERED, XRAY, CATHODOLUMINESCENCE, SPECIMEN_CURRENT
   """
   signal: AxisValueInput = null
@@ -29561,13 +30247,16 @@ input SettingsInput {
   """(CHANGER) The slot it was at, by its name"""
   slot: AxisValueInput = null
 
+  """(RIG_BATH) The solution that ran through it, as the lab names it"""
+  solution: AxisValueInput = null
+
   """(CT_GANTRY) From the X-ray source to the detector"""
   sourceToDetector: AxisValueInput = null
 
   """(CT_GANTRY) From the X-ray source to the rotation axis"""
   sourceToIsocenter: AxisValueInput = null
 
-  """(SAMPLE, EM_SPECIMEN) Its temperature, or that around it"""
+  """(SAMPLE, EM_SPECIMEN, RIG_BATH) Its temperature, or that around it"""
   temperature: AxisValueInput = null
 
   """(MR_EXCITE) The thickness excited: a slice, or a slab"""
@@ -29585,7 +30274,7 @@ input SettingsInput {
   transmission: AxisValueInput = null
 
   """
-  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
+  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
   """
   voltage: AxisValueInput = null
 
@@ -29595,13 +30284,19 @@ input SettingsInput {
   """(EM_LENS) From the lens to the specimen"""
   workingDistance: AxisValueInput = null
 
-  """(STAGE, EM_STAGE) Where it was along x, as the stage reads"""
+  """
+  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along x, as the stage reads
+  """
   x: AxisValueInput = null
 
-  """(STAGE, EM_STAGE) Where it was along y, as the stage reads"""
+  """
+  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along y, as the stage reads
+  """
   y: AxisValueInput = null
 
-  """(STAGE, EM_STAGE) Where it was along z, as the stage reads"""
+  """
+  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along z, as the stage reads
+  """
   z: AxisValueInput = null
 
   """(SCANNER) The scan zoom"""
@@ -29609,7 +30304,7 @@ input SettingsInput {
 }
 
 """
-Which kind of part settings are of. Those of an MR scanner and the steps of its sequence, an electron microscope and a CT scanner begin with MR_, EM_ and CT_
+Which kind of part settings are of. Those of an MR scanner and the steps of its sequence, an electron microscope, a CT scanner and an electrophysiology rig begin with MR_, EM_, CT_ and RIG_
 """
 enum SettingsKind {
   APERTURE
@@ -29654,6 +30349,12 @@ enum SettingsKind {
   PHASE_PLATE
   PINHOLE
   POLARIZER
+  RIG_AMPLIFIER
+  RIG_BATH
+  RIG_DIGITIZER
+  RIG_ELECTRODE
+  RIG_HEADSTAGE
+  RIG_STIMULATOR
   SAMPLE
   SCANNER
   STAGE
@@ -30777,13 +31478,19 @@ input StageSettingsInput {
   """The part's id in `recordedWith`"""
   part: ID!
 
-  """(STAGE, EM_STAGE) Where it was along x, as the stage reads"""
+  """
+  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along x, as the stage reads
+  """
   x: AxisValueInput = null
 
-  """(STAGE, EM_STAGE) Where it was along y, as the stage reads"""
+  """
+  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along y, as the stage reads
+  """
   y: AxisValueInput = null
 
-  """(STAGE, EM_STAGE) Where it was along z, as the stage reads"""
+  """
+  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along z, as the stage reads
+  """
   z: AxisValueInput = null
 }
 

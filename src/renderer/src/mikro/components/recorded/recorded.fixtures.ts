@@ -1,4 +1,4 @@
-import type { RecordedCtFragment, RecordedEmFragment, RecordedMrFragment } from "@/mikro/api/graphql";
+import type { RecordedCtFragment, RecordedEmFragment, RecordedMrFragment, RecordedRigFragment } from "@/mikro/api/graphql";
 import type { RecordedLike } from "@/mikro/lib/recording/recordingAt";
 import { along, block, hold, loop, of, ramp, read, recording } from "@/mikro/lib/recording/testing";
 
@@ -362,5 +362,54 @@ export const STED: RecordedLike = {
       ], { how: "TOGETHER", every: "10 microsecond" }),
     ]),
     { startedAt: "2026-12-01T10:00:00+00:00" },
+  ),
+};
+
+const rig = (kind: string, id: string, label: string, more: object = {}) => ({ id, kind, label, manufacturer: null, model: null, ...more });
+
+/** A patched cell stepped to a higher voltage from one sweep to the next, a drug from the third on. */
+export const PATCHED: RecordedLike = {
+  axisNames: ["sweep", "t"],
+  shape: [4, 20000],
+  recordedWith: {
+    rig: {
+      hardware: {
+        components: [
+          rig("ELECTRODE", "pipette", "Pipette", { __typename: "RigElectrode", electrodeType: "PATCH_PIPETTE", resistance: "5 MΩ" }),
+          rig("HEADSTAGE", "headstage", "Headstage"),
+          rig("AMPLIFIER", "amplifier", "MultiClamp 700B"),
+          rig("BATH", "bath", "Bath"),
+        ],
+        connections: [
+          { source: "pipette", target: "headstage" },
+          { source: "headstage", target: "amplifier" },
+        ],
+      },
+    } as unknown as RecordedRigFragment,
+  },
+  recording: recording(
+    hold(
+      [
+        of("RIG_AMPLIFIER", "amplifier", { clamp: "VOLTAGE_CLAMP", low_pass: "10 kilohertz" }),
+        of("RIG_BATH", "bath", { temperature: "32 degree_Celsius", solution: along("sweep", { texts: ["ACSF", "ACSF", "TTX", "TTX"] }) }),
+      ],
+      {},
+      [
+        loop(["sweep"], [
+          read("headstage", { gives: ["t"], duration: "1 second" }),
+          block("IN_TURN", [
+            hold([of("RIG_HEADSTAGE", "headstage", { voltage: "-70 millivolt" })], { duration: "100 millisecond" }),
+            hold([of("RIG_HEADSTAGE", "headstage", { voltage: ramp("sweep", "-60 millivolt", { step: "20 millivolt" }) })], { at: "100 millisecond", duration: "500 millisecond" }),
+            hold([of("RIG_HEADSTAGE", "headstage", { voltage: "-70 millivolt" })], { at: "600 millisecond", duration: "400 millisecond" }),
+          ]),
+        ], { how: "TOGETHER", every: "5 second" }),
+      ],
+    ),
+    {
+      stated: [
+        ["SERIES_RESISTANCE", "headstage", along("sweep", { numbers: [12, 12, 13, 15], unit: "megaohm" })],
+        ["MEMBRANE_CAPACITANCE", null, "25 picofarad"],
+      ],
+    },
   ),
 };

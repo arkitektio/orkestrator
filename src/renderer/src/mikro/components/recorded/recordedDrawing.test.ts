@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { buildCtScene } from "@/core/data/scene/metadata/schematics/ctScene";
 import { buildEmScene, inspectEm } from "@/core/data/scene/metadata/schematics/emScene";
 import type { IsoScene } from "@/core/data/scene/metadata/schematics/IsoSchematic";
+import { buildRigScene } from "@/core/data/scene/metadata/schematics/rigScene";
 import { buildSequenceLayout } from "@/core/data/scene/metadata/schematics/mrSequence";
-import { recordingAt, type RecordedLike } from "@/mikro/lib/recording/recordingAt";
+import { answerText, recordingAt, type RecordedLike } from "@/mikro/lib/recording/recordingAt";
 import { buildLightPath } from "../lightpath/lightPathModel";
-import { CONFOCAL, DWI, FIB_SEM, MPRAGE, PROJECTIONS, STED, STEM, TILT_SERIES } from "./recorded.fixtures";
+import { CONFOCAL, DWI, FIB_SEM, MPRAGE, PATCHED, PROJECTIONS, STED, STEM, TILT_SERIES } from "./recorded.fixtures";
 import { drawingAt, drawingKey, type Drawing } from "./recordedDrawing";
 
 const draw = <K extends Drawing["kind"]>(kind: K, dataset: RecordedLike, at: Record<string, number> = {}) => {
@@ -145,5 +146,28 @@ describe("a CT scanner from its recording", () => {
 describe("nothing recorded", () => {
   it("is no drawing", () => {
     expect(drawingAt({ ...CONFOCAL, recordedWith: null }, recordingAt(CONFOCAL, {})[0], {})).toBeNull();
+  });
+});
+
+describe("a patch-clamp rig from its recording", () => {
+  it("hangs what was held and measured where it belongs", () => {
+    const { state } = draw("rig", PATCHED, { sweep: 3 });
+    expect(state).toMatchObject({ mode: "VOLTAGE_CLAMP", holdingPotential: "-70 mV", seriesResistance: "15 MΩ" });
+    expect(texts(buildRigScene(state))).toEqual(
+      expect.arrayContaining(["VC · -70 mV", "Rs 15 MΩ", "Cm 25 pF", "32 °C"]),
+    );
+  });
+
+  it("lists every step of a sweep, in the order they were played", () => {
+    const [{ parts, unused }] = recordingAt(PATCHED, { sweep: 2 });
+    const steps = parts.filter((part) => part.id === "headstage").flatMap((part) => part.settings.map(answerText));
+    expect(steps).toEqual(["-70 mV", "-20 mV", "-70 mV"]);
+    expect(unused).toEqual([]);
+  });
+
+  it("draws no pipette for what is outside of the cells", () => {
+    const probe = structuredClone(PATCHED);
+    Object.assign(probe.recordedWith!.rig!.hardware.components[0], { electrodeType: "PROBE" });
+    expect(drawingAt(probe, recordingAt(probe, { sweep: 0 })[0], { sweep: 0 })).toBeNull();
   });
 });
