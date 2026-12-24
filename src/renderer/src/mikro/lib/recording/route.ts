@@ -1,5 +1,5 @@
 import type { ValueAnswer } from "./axisValue";
-import { isHold, isTold, type Placed } from "./blocks";
+import { isHold, type Placed } from "./blocks";
 import type { PathEdgeLike, PathLike, PieceLike, PlaceLike } from "./recorded";
 import { givesLight, isInEffect, type HeldPart, type Readout } from "./reading";
 
@@ -55,7 +55,7 @@ export const standingsFor = (placed: readonly Placed[], { held }: Readout) => {
   // Said to have given light somewhere, and so dark where it is not said to.
   const sources = new Set(
     placed
-      .filter((one) => isHold(one) && !isTold(one))
+      .filter((one) => isHold(one) && !one.described)
       .flatMap(({ block }) => (block.settings ?? []).filter(givesLight).map((one) => one.part)),
   );
 

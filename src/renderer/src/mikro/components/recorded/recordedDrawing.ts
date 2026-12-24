@@ -16,9 +16,9 @@ import {
   isLoop,
   isRead,
   lasted,
-  recordedIn,
   turnLength,
   up,
+  walk,
   type Placed,
   type RawAxisLike,
 } from "@/mikro/lib/recording/blocks";
@@ -143,7 +143,7 @@ const isSlice = (axis: string): boolean => axis === "z" || axis === "slice";
 const repeatedBy = (around: readonly Placed[]): Placed | undefined => {
   const loops = around.filter(isLoop);
   const excites = ({ block }: Placed) => block.role === "EXCITATION";
-  const exciting = loops.filter((one) => recordedIn(one).some(excites));
+  const exciting = loops.filter((one) => walk(one).some(excites));
   const acrossSlices = ({ block }: Placed) =>
     (block.over ?? []).length > 0 && (block.over ?? []).every(({ axis }) => isSlice(axis));
   const closest = exciting.findIndex((one) => !acrossSlices(one));
@@ -153,8 +153,8 @@ const repeatedBy = (around: readonly Placed[]): Placed | undefined => {
     const { over } = one.block;
     const isShown = (over ?? []).some(({ axis }) => !one.raw.has(axis));
     const inner = exciting[exciting.indexOf(one) - 1];
-    const prepares = recordedIn(one).some(
-      (hold) => isHold(hold) && hold.block.role != null && !recordedIn(inner).includes(hold),
+    const prepares = walk(one).some(
+      (hold) => isHold(hold) && hold.block.role != null && !walk(inner).includes(hold),
     );
     if (!isShown && prepares) return one;
   }
@@ -173,12 +173,12 @@ const repetitionOf = (reading: PositionReading, position: AxisCoords, echoTrain:
   const turn = repeatedBy(around) ?? around[around.length - 1];
   if (!readout || !turn) return { played: [], repetition: null, echo: null };
   const excites = ({ block }: Placed) => block.role === "EXCITATION";
-  const steps = recordedIn(turn).filter(
+  const steps = walk(turn).filter(
     (one) => one !== turn && (isRead(one) || (isHold(one) && one.block.role != null)),
   );
   const excitation = steps.find(excites);
   const echoOf = (read: Placed): number | null => {
-    const both = excitation && up(read).find((one) => recordedIn(one).includes(excitation));
+    const both = excitation && up(read).find((one) => walk(one).includes(excitation));
     return both ? untilRead(excitation, read, both, position, position, true) : null;
   };
   const middleOf = (one: Placed): number | null => {
@@ -239,7 +239,7 @@ const linesOf = ({ readout }: PositionReading) => {
   const inPlane = stepped.filter((one) => !across.includes(one));
   const train: RawAxisLike[] = [];
   for (const one of readout ? up(readout.read) : []) {
-    if (recordedIn(one).some(({ block }) => block.role === "EXCITATION")) break;
+    if (walk(one).some(({ block }) => block.role === "EXCITATION")) break;
     for (const { axis } of isLoop(one) ? (one.block.over ?? []) : []) {
       const lines = readout?.read.raw.get(axis);
       if (lines) train.push(lines);

@@ -12,7 +12,11 @@ import type { BlockLike, RawAxisLike, RecordingLike, SettingsLike } from "./bloc
 /** Recordings for tests, said as a tree and handed over as the list the server sends. */
 
 type Said = string | number | boolean | AxisValueLike;
-type Tree = { block: Omit<BlockLike, "index" | "where"> & Partial<Pick<BlockLike, "where">>; do: Tree[] };
+type Tree = {
+  block: Omit<BlockLike, "index" | "where"> & Partial<Pick<BlockLike, "where">>;
+  do: Tree[];
+  steps?: Tree[];
+};
 
 const QUANTITY = /^-?[\d.]+(e-?\d+)? [a-zA-Z]/;
 export const value = (said: Said): AxisValueLike => {
@@ -151,7 +155,7 @@ export const reconstruction = (
   do: inside,
 });
 
-/** How something was gone about: its steps, if any, are only told of. */
+/** Something that worked by itself: once, or while what is in its `do` ran. Its steps are only told of. */
 export const routine = (
   name: string,
   parts: string[],
@@ -160,14 +164,16 @@ export const routine = (
     description,
     found = [],
     duration,
+    steps = [],
     ...more
   }: Common & {
     where?: SliceLike[];
     description?: string;
     found?: SettingsLike[];
     duration?: string;
+    steps?: Tree[];
   } = {},
-  steps: Tree[] = [],
+  inside: Tree[] = [],
 ): Tree => ({
   block: {
     __typename: "RecordedRoutine",
@@ -179,12 +185,22 @@ export const routine = (
     found,
     duration: duration === undefined ? null : value(duration),
   },
-  do: steps,
+  do: inside,
+  steps,
 });
 
-const listed = ({ block, do: inside }: Tree, parent: number | null, blocks: BlockLike[]): BlockLike[] => {
+const listed = (tree: Tree, parent: number | null, blocks: BlockLike[]): BlockLike[] => {
   const index = blocks.length;
-  blocks.push({ where: [], ...block, index, parent });
+  const { block, do: inside, steps = [] } = tree;
+  const here: BlockLike = { where: [], ...block, index, parent };
+  blocks.push(here);
+  // As the server does: its steps come first.
+  const told = steps.map((one) => {
+    const { length } = blocks;
+    listed(one, index, blocks);
+    return length;
+  });
+  if (block.__typename === "RecordedRoutine") here.steps = told;
   for (const one of inside) listed(one, index, blocks);
   return blocks;
 };

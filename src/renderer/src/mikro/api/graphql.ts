@@ -2303,7 +2303,7 @@ export type BlockInput = {
   at?: InputMaybe<AxisValueInput>;
   /** (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. A RECONSTRUCTION around them says so by itself. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said */
   combined?: InputMaybe<Combination>;
-  /** (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made */
+  /** (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) The blocks in it. Those in a HOLD or a ROUTINE ran while it lasted. A ROUTINE without any ran once */
   do?: InputMaybe<Array<RecordingBlockInput>>;
   /** (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) How the blocks in `do` ran. Left out: UNKNOWN */
   how?: InputMaybe<BlockOrder>;
@@ -2313,7 +2313,7 @@ export type BlockInput = {
   where?: InputMaybe<Array<SliceInput>>;
 };
 
-/** A kind of block. LOOP: Repeats what is in it, over axes or a number of times. HOLD: Settings that were kept while everything in it ran, or for a time. READ: A detector making data. BLOCK: Only groups what is in it. RECONSTRUCTION: Around the reads that axes of the dataset were calculated from: the lines of an MR scan, the angles of a CT, the stripes of a SIM. ROUTINE: Describes how something was gone about, such as an autofocus; nothing is worked out from it */
+/** A kind of block. LOOP: Repeats what is in it, over axes or a number of times. HOLD: Settings that were kept while everything in it ran, or for a time. READ: A detector making data. BLOCK: Only groups what is in it. RECONSTRUCTION: Around the reads that axes of the dataset were calculated from: the lines of an MR scan, the angles of a CT, the stripes of a SIM. ROUTINE: Something that worked by itself: with nothing in it, it ran once, as an autofocus does; else it kept running while everything in it ran, as a focus lock does. What it did is a description, and nothing is worked out from it */
 export enum BlockKind {
   Block = 'BLOCK',
   Hold = 'HOLD',
@@ -10181,7 +10181,7 @@ export type HoldInput = {
   at?: InputMaybe<AxisValueInput>;
   /** (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. A RECONSTRUCTION around them says so by itself. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said */
   combined?: InputMaybe<Combination>;
-  /** (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made */
+  /** (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) The blocks in it. Those in a HOLD or a ROUTINE ran while it lasted. A ROUTINE without any ran once */
   do?: InputMaybe<Array<RecordingBlockInput>>;
   /** (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it; with nothing in it, nobody said how long */
   duration?: InputMaybe<AxisValueInput>;
@@ -12859,7 +12859,7 @@ export type LoopInput = {
   at?: InputMaybe<AxisValueInput>;
   /** (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. A RECONSTRUCTION around them says so by itself. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said */
   combined?: InputMaybe<Combination>;
-  /** (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made */
+  /** (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) The blocks in it. Those in a HOLD or a ROUTINE ran while it lasted. A ROUTINE without any ran once */
   do?: InputMaybe<Array<RecordingBlockInput>>;
   /** (LOOP) From the start of one turn to the start of the next, e.g. '30 s' */
   every?: InputMaybe<AxisValueInput>;
@@ -21667,7 +21667,7 @@ export type ReconstructionInput = {
   axes: Array<RawAxisInput>;
   /** (RECONSTRUCTION) What it corrected on the way, as the machine names it, e.g. 'DIS2D' */
   corrections?: InputMaybe<Array<Scalars['String']['input']>>;
-  /** (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made */
+  /** (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) The blocks in it. Those in a HOLD or a ROUTINE ran while it lasted. A ROUTINE without any ran once */
   do?: InputMaybe<Array<RecordingBlockInput>>;
   /** (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) How the blocks in `do` ran. Left out: UNKNOWN */
   how?: InputMaybe<BlockOrder>;
@@ -21866,7 +21866,7 @@ export type RecordedReconstruction = RecordedBlock & {
   where: Array<Slice>;
 };
 
-/** How something was gone about, such as an autofocus. Only a description: nothing the server says of a position is worked out from it, or from the blocks in it */
+/** Something that worked by itself: once, as an autofocus, or while everything in it ran, as a focus lock. What it did is only a description: nothing the server says of a position is worked out from it, or from its `steps` */
 export type RecordedRoutine = RecordedBlock & {
   __typename?: 'RecordedRoutine';
   /** When it began, counted from the start of what is around it. Of an MR sequence's pulses and readouts, the middle. Null: nobody said */
@@ -21877,7 +21877,7 @@ export type RecordedRoutine = RecordedBlock & {
   duration?: Maybe<AxisValue>;
   /** What it came up with. Empty: nobody said, or nothing */
   found: Array<HeldSettings>;
-  /** How the steps in it ran */
+  /** How the blocks in it ran */
   how: BlockOrder;
   /** Its place in the list */
   index: Scalars['Int']['output'];
@@ -21889,6 +21889,8 @@ export type RecordedRoutine = RecordedBlock & {
   parent?: Maybe<Scalars['Int']['output']>;
   /** The ids in `recordedWith` of everything that took part */
   parts: Array<Scalars['ID']['output']>;
+  /** Which of the blocks with it as their `parent` are how it worked, by `index`. The others ran while it did */
+  steps: Array<Scalars['Int']['output']>;
   /** Only at these positions; empty: at all */
   where: Array<Slice>;
 };
@@ -21957,13 +21959,13 @@ export type RecordingBlockInput = {
   corrections?: InputMaybe<Array<Scalars['String']['input']>>;
   /** (ROUTINE) How it was gone about, in your own words. Only of one that ran: a file that merely plans it does not say that it did */
   description?: InputMaybe<Scalars['String']['input']>;
-  /** (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made */
+  /** (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) The blocks in it. Those in a HOLD or a ROUTINE ran while it lasted. A ROUTINE without any ran once */
   do?: InputMaybe<Array<RecordingBlockInput>>;
   /** (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it; with nothing in it, nobody said how long */
   duration?: InputMaybe<AxisValueInput>;
   /** (LOOP) From the start of one turn to the start of the next, e.g. '30 s' */
   every?: InputMaybe<AxisValueInput>;
-  /** (ROUTINE) What it came up with, one entry per part. That is not how the part was set afterwards, which only a HOLD says */
+  /** (ROUTINE) What it came up with, one entry per part: a value that follows `t` for one that kept looking. That is not how the part was set afterwards, which only a HOLD says */
   found?: InputMaybe<Array<SettingsInput>>;
   /** (READ) The axes one readout makes at once: a camera's y and x, or the raw ones of a RECONSTRUCTION around it */
   gives?: InputMaybe<Array<Scalars['String']['input']>>;
@@ -21987,7 +21989,7 @@ export type RecordingBlockInput = {
   over?: InputMaybe<Array<SliceInput>>;
   /** (READ) The id in `recordedWith` of what made the data: a detector, a receiving coil, or an electrode or the headstage or amplifier behind it. Left out: not known which */
   part?: InputMaybe<Scalars['ID']['input']>;
-  /** (ROUTINE) The ids in `recordedWith` of everything that took part, at least one. What no part of the instrument did is not part of a recording */
+  /** (ROUTINE) The ids in `recordedWith` of everything that took part, at least one. That is not what the blocks in it name. What no part of the instrument did is not part of a recording */
   parts?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** (HOLD) What it was for: a laser's DEPLETION, where the light path does not say, or an MR pulse's INVERSION */
   role?: InputMaybe<HoldRole>;
@@ -21995,6 +21997,8 @@ export type RecordingBlockInput = {
   settings?: InputMaybe<Array<SettingsInput>>;
   /** (LOOP) When each turn began, counted from the loop's start. This or `every` */
   starts?: InputMaybe<AxisValueInput>;
+  /** (ROUTINE) How it worked, where that is known. What they held and read is not taken for how the data was made: that is in `do`. A BLOCK of them says their order */
+  steps?: InputMaybe<Array<RecordingBlockInput>>;
   /** (LOOP) How often a loop the data does not show ran */
   times?: InputMaybe<Scalars['Int']['input']>;
   /** (LOOP) The id in `recordedWith` of what each turn waited for: a gate, a heartbeat's trace. Its turns then keep no pace, and an `every` is their average */
@@ -22990,11 +22994,11 @@ export type RoutineInput = {
   at?: InputMaybe<AxisValueInput>;
   /** (ROUTINE) How it was gone about, in your own words. Only of one that ran: a file that merely plans it does not say that it did */
   description?: InputMaybe<Scalars['String']['input']>;
-  /** (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made */
+  /** (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) The blocks in it. Those in a HOLD or a ROUTINE ran while it lasted. A ROUTINE without any ran once */
   do?: InputMaybe<Array<RecordingBlockInput>>;
   /** (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it; with nothing in it, nobody said how long */
   duration?: InputMaybe<AxisValueInput>;
-  /** (ROUTINE) What it came up with, one entry per part. That is not how the part was set afterwards, which only a HOLD says */
+  /** (ROUTINE) What it came up with, one entry per part: a value that follows `t` for one that kept looking. That is not how the part was set afterwards, which only a HOLD says */
   found?: InputMaybe<Array<SettingsInput>>;
   /** (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) How the blocks in `do` ran. Left out: UNKNOWN */
   how?: InputMaybe<BlockOrder>;
@@ -23002,8 +23006,10 @@ export type RoutineInput = {
   kind: BlockKind;
   /** (LOOP) What a loop the data does not show is called. With `times`, values in it can follow it as they follow an axis. (ROUTINE) What it is called, e.g. 'Autofocus' */
   name: Scalars['String']['input'];
-  /** (ROUTINE) The ids in `recordedWith` of everything that took part, at least one. What no part of the instrument did is not part of a recording */
+  /** (ROUTINE) The ids in `recordedWith` of everything that took part, at least one. That is not what the blocks in it name. What no part of the instrument did is not part of a recording */
   parts: Array<Scalars['ID']['input']>;
+  /** (ROUTINE) How it worked, where that is known. What they held and read is not taken for how the data was made: that is in `do`. A BLOCK of them says their order */
+  steps?: InputMaybe<Array<RecordingBlockInput>>;
   /** Only at these positions, e.g. every fifth frame. `stop` is excluded. Left out: at all */
   where?: InputMaybe<Array<SliceInput>>;
 };
@@ -30771,7 +30777,7 @@ type RecordedBlock_RecordedReconstruction_Fragment = { __typename?: 'RecordedRec
     & AxisValue_SumValue_Fragment
   ) | null };
 
-type RecordedBlock_RecordedRoutine_Fragment = { __typename?: 'RecordedRoutine', how: BlockOrder, name?: string | null, parts: Array<string>, description?: string | null, index: number, parent?: number | null, kind: BlockKind, found: Array<(
+type RecordedBlock_RecordedRoutine_Fragment = { __typename?: 'RecordedRoutine', how: BlockOrder, name?: string | null, parts: Array<string>, steps: Array<number>, description?: string | null, index: number, parent?: number | null, kind: BlockKind, found: Array<(
     { __typename?: 'HeldSettings' }
     & StatedSettingsFragment
   )>, duration?: (
@@ -42145,6 +42151,7 @@ export const RecordedBlockFragmentDoc = gql`
     how
     name
     parts
+    steps
     description
     found {
       ...StatedSettings

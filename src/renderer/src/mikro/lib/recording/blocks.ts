@@ -23,8 +23,8 @@ import { convert } from "./units";
  * `recordkit/blocks.py`, worked out here. A loop repeats what is in it, a hold
  * keeps settings meanwhile, a read is a detector making data. A reconstruction is
  * around reads that axes of the dataset were calculated from: what was read has axes
- * of its own, known only in it. A routine only tells how something was gone about:
- * nothing in it counts as held or read.
+ * of its own, known only in it. A routine worked by itself: once, or while what is
+ * in it ran. Its steps only tell how, and nothing in them counts as held or read.
  */
 
 type Value = AxisValueLike | null;
@@ -90,6 +90,8 @@ export type BlockLike = {
   parts?: readonly string[];
   description?: string | null;
   found?: readonly SettingsLike[];
+  /** Which of the blocks in it are how it worked, by `index`. */
+  steps?: readonly number[];
 };
 
 export type RecordingLike = {
@@ -109,7 +111,12 @@ export type RecordingLike = {
 export type Placed = {
   block: BlockLike;
   parent: Placed | null;
+  /** What ran in it. */
   inside: Placed[];
+  /** Of a routine, how it worked: told apart from what ran in it. */
+  steps: Placed[];
+  /** It is only told of: a step of a routine, or in one. */
+  described: boolean;
   /** What is around it runs over these positions, less those its `where` leaves out. */
   around: Extent;
   /** What its own values and those in it run over: a loop adds its own. */
@@ -149,7 +156,19 @@ export const place = (blocks: readonly BlockLike[], dataset: Extent): Placed[] =
       const around = narrowed(parent?.extent ?? dataset, block.where);
       const looped = parent?.looped ?? new Set<string>();
       const { raw, calculated } = parent ?? { raw: new Map<string, RawAxisLike>(), calculated: {} };
-      const here: Placed = { block, parent, inside: [], around, extent: around, looped, raw, calculated };
+      const isStep = parent?.block.steps?.includes(block.index) ?? false;
+      const here: Placed = {
+        block,
+        parent,
+        inside: [],
+        steps: [],
+        described: isStep || (parent?.described ?? false),
+        around,
+        extent: around,
+        looped,
+        raw,
+        calculated,
+      };
       if (isLoop(here)) {
         const over = block.over ?? [];
         here.extent = narrowed(around, over);
@@ -175,25 +194,21 @@ export const place = (blocks: readonly BlockLike[], dataset: Extent): Placed[] =
           ),
         };
       }
-      parent?.inside.push(here);
+      (isStep ? parent?.steps : parent?.inside)?.push(here);
       byIndex.set(block.index, here);
       return here;
     });
 };
 
-/** Itself and everything in it, as listed. */
+/** Itself and what ran in it, as listed. The steps of a routine did not: they are how it worked. */
 export const walk = (here: Placed): Placed[] => [here, ...here.inside.flatMap(walk)];
 
 /** What is around it, the nearest first. */
 export const up = (here: Placed): Placed[] =>
   here.parent ? [here.parent, ...up(here.parent)] : [];
 
-/** Itself and what is in it, less the routines. */
-export const recordedIn = (here: Placed): Placed[] =>
-  isRoutine(here) ? [] : [here, ...here.inside.flatMap(recordedIn)];
-
-/** Whether it is only told of: a routine, or a step of one. */
-export const isTold = (here: Placed): boolean => isRoutine(here) || up(here).some(isRoutine);
+/** Whether it is a routine that kept running while others did: a focus lock, not an autofocus. */
+export const keptRunning = (here: Placed): boolean => isRoutine(here) && here.inside.length > 0;
 
 /** The positions it is about, calculated ones included. */
 export const covers = ({ extent, calculated }: Placed): Extent => ({ ...extent, ...calculated });
@@ -318,7 +333,9 @@ const turnOf = (here: Placed, position: AxisCoords, last: boolean): number | nul
 /** Whether it began with what is around it. */
 const isFirst = (here: Placed): boolean => {
   const { parent } = here;
-  if (!parent || parent.inside.length === 1) return true;
+  if (!parent) return true;
+  if (parent.steps.includes(here)) return parent.steps.length === 1;
+  if (parent.inside.length === 1) return true;
   const how = parent.block.how ?? "UNKNOWN";
   return how === "TOGETHER" || (how === "IN_TURN" && parent.inside[0] === here);
 };
@@ -345,8 +362,8 @@ export const began = (here: Placed, position: AxisCoords, timing: Timing = {}): 
     if (offset !== null && centred && (isHold(here) || isRead(here))) {
       offset -= (lasted(here, position) ?? 0) / 2;
     }
-    // That a routine is listed first does not say when it began.
-  } else offset = isFirst(here) && !isRoutine(here) ? 0 : null;
+    // That a routine which ran once is listed first does not say when it began.
+  } else offset = isFirst(here) && (!isRoutine(here) || keptRunning(here)) ? 0 : null;
   if (offset === null || !parent || parent === since) return offset;
   const around = began(parent, position, timing);
   const turn = around === null ? null : turnOf(parent, position, last);

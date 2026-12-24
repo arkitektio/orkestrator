@@ -6,7 +6,6 @@ import {
   isRead,
   isRoutine,
   isThere,
-  isTold,
   lasted,
   up,
   walk,
@@ -36,10 +35,8 @@ const repeatsBetween = (here: Placed, outer: Placed): boolean => {
 };
 
 /** What a diagram has a bar for: a routine has one, its steps have none. */
-const isDrawn = (here: Placed, position: AxisCoords): boolean => {
-  if (isRoutine(here)) return !up(here).some(isRoutine) && isThere(here, position);
-  return (isHold(here) || isRead(here)) && !isTold(here);
-};
+const isDrawn = (here: Placed, position: AxisCoords): boolean =>
+  isRoutine(here) ? isThere(here, position) : isHold(here) || isRead(here);
 
 /**
  * One turn of the nearest loop around a read, as its holds and reads stood in

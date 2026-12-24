@@ -209,12 +209,12 @@ describe("a routine", () => {
             z: { __typename: "ListValue", axes: ["t"], numbers: [907, 909, 911], unit: "micrometer" },
           }),
         ],
+        steps: [
+          hold([of("LASER", "red", { power: "1 milliwatt" })], {}, [
+            read("camera", { duration: "5 millisecond" }),
+          ]),
+        ],
       },
-      [
-        hold([of("LASER", "red", { power: "1 milliwatt" })], {}, [
-          read("camera", { duration: "5 millisecond" }),
-        ]),
-      ],
     );
     const taken = hold(
       [of("STAGE", "stage", { z: "905 micrometer" })],
@@ -290,11 +290,47 @@ describe("a routine", () => {
     const only: RecordedLike = {
       axisNames: ["y", "x"],
       shape: [4, 4],
-      recording: recording(routine("Shim", ["magnet"], {}, [read("coil")])),
+      recording: recording(routine("Shim", ["magnet"], { steps: [read("coil")] })),
     };
     const [{ readout, routines }] = recordingAt(only, {});
     expect(readout).toBeNull();
     expect(routines.map(({ name, parts }) => [name, parts])).toEqual([["Shim", ["magnet"]]]);
+  });
+
+  it("can keep running, and what ran meanwhile is as if it had not", () => {
+    const green = read("camera", { into: { c: 0 }, duration: "10 millisecond" });
+    const lit = hold([of("LASER", "red", { power: "5 milliwatt" })], {}, [green]);
+    const found = {
+      z: { __typename: "ListValue", axes: ["t"], numbers: [907, 909], unit: "micrometer" },
+    };
+    const scan = (locked: boolean): RecordedLike => ({
+      axisNames: ["c", "t", "y", "x"],
+      shape: [2, 2, 64, 64],
+      recording: recording(
+        loop(
+          ["t"],
+          [
+            locked
+              ? routine("Focus lock", ["stage"], { found: [of("STAGE", "stage", found)] }, [lit])
+              : lit,
+            read("camera", { into: { c: 1 } }),
+          ],
+          { how: "IN_TURN", every: "1 second" },
+        ),
+      ),
+    });
+    const answer = (locked: boolean) => {
+      const [{ parts, start, readout }] = recordingAt(scan(locked), { t: 1, c: 0 });
+      return [parts.map(({ id, settings }) => [id, settings.map(answerText)]), start, readout?.start];
+    };
+    expect(answer(true)).toEqual(answer(false));
+    expect(answer(true)).toEqual([[["red", ["5 mW"]]], null, 1]);
+
+    const [lock] = recordingAt(scan(true), { t: 1, c: 0 })[0].routines;
+    expect([lock.name, ranText(lock)]).toEqual(["Focus lock", "kept running"]);
+    expect(answerText(lock.found[0].settings[0])).toBe("909 µm");
+    // The other channel was read without it.
+    expect(recordingAt(scan(true), { t: 1, c: 1 })[0].routines).toEqual([]);
   });
 });
 

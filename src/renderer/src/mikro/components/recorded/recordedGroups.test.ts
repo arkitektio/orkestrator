@@ -132,6 +132,7 @@ describe("groupRecorded", () => {
       description: null,
       duration: null,
       found: [],
+      kept: false,
       earlier: null,
       needs: [],
     };

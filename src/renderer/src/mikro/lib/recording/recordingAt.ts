@@ -8,10 +8,10 @@ import {
   isReconstruction,
   isRoutine,
   isThere,
-  isTold,
+  keptRunning,
   place,
-  recordedIn,
   up,
+  walk,
   type Placed,
   type RawAxisLike,
   type RecordingLike,
@@ -86,7 +86,7 @@ export type Calculated = {
   corrections: string[];
 };
 
-/** How something was gone about, as the recording tells it: nothing here is how a part was set. */
+/** Something that worked by itself, as the recording tells it: nothing here is how a part was set. */
 export type RoutineReading = {
   block: number;
   name: string;
@@ -96,6 +96,8 @@ export type RoutineReading = {
   duration: Answer | null;
   /** What it came up with. */
   found: { part: string; settings: SettingReading[] }[];
+  /** It did not run once, but all the while. */
+  kept: boolean;
   /** It did not run for this position: the last time was this many earlier along an axis. */
   earlier: { axis: string; count: number } | null;
   /** Axes left open along which it ran for only some positions. */
@@ -242,8 +244,10 @@ export const recordingAt = (
   }));
 
   const routines = placed.flatMap((here): RoutineReading[] => {
-    if (!isRoutine(here) || up(here).some(isRoutine)) return [];
-    const ran = lastRun(here, position, extent);
+    if (!isRoutine(here) || here.described) return [];
+    const kept = keptRunning(here);
+    // One that kept running did so only for what is in it.
+    const ran = !kept || isThere(here, position) ? lastRun(here, position, extent) : null;
     if (!ran) return [];
     const { block } = here;
     const answer = (value: Parameters<typeof valueAt>[0]) =>
@@ -259,6 +263,7 @@ export const recordingAt = (
           part: nameOf(one.part),
           settings: one.settings.map(({ name, value }) => ({ name, answer: answer(value) })),
         })),
+        kept,
         earlier: ran.earlier,
         needs: Object.keys(extent).filter(
           (axis) => position[axis] === undefined && here.extent[axis].length !== extent[axis].length,
@@ -271,11 +276,12 @@ export const recordingAt = (
     ...pendingOf([], duration),
   ]);
 
-  if (!placed.some((one) => isRead(one) && !isTold(one))) {
+  if (!placed.some((one) => isRead(one) && !one.described)) {
     return [{ ...NOTHING_READ, routines, stated, pending: [...pendingOf(stated), ...toldPending] }];
   }
 
   const centred = isCentred(dataset);
+  const byIndex = new Map(placed.map((one) => [one.block.index, one]));
   return readoutsAt(placed, position, extent, centred).map((found) => {
     const all = found.held.map((one): HeldPart => ({
       ...one,
@@ -333,7 +339,7 @@ export const recordingAt = (
         const { combined: how, times } = one.block;
         if (!how) return [];
         if (isLoop(one)) return [{ how, of: times ?? null }];
-        const reads = recordedIn(one).filter(isRead).length;
+        const reads = walk(one).filter(isRead).length;
         return [{ how, of: reads > 1 ? reads : null }];
       }),
       calculated: up(found.read)
@@ -345,7 +351,11 @@ export const recordingAt = (
           corrections: [...(block.corrections ?? [])],
         })),
       parts,
-      routines,
+      // One that kept running did so for the reads in it, not for those next to it.
+      routines: routines.filter(({ block }) => {
+        const reads = walk(byIndex.get(block)!).filter(isRead);
+        return reads.length === 0 || reads.includes(found.read);
+      }),
       stated,
       // What had its turn before or after is listed with that.
       unused: [...unused]
@@ -461,10 +471,11 @@ export const calculatedRows = ({ axes, method, kernel, corrections }: Calculated
 export const combinedText = (combined: readonly Combined[]): string =>
   combined.map(({ how, of }) => `${of === null ? "" : `${of} `}${COMBINATIONS[how]}`).join(", ");
 
-/** Where a routine ran, if not for all of what is shown: "2 earlier along t". */
-export const ranText = ({ earlier, needs }: RoutineReading): string | null => {
+/** When a routine ran, if not once and for all of what is shown: "2 earlier along t". */
+export const ranText = ({ kept, earlier, needs }: RoutineReading): string | null => {
   if (earlier) return `${earlier.count} earlier along ${earlier.axis}`;
-  return needs.length > 0 ? `only for some of ${needs.join(", ")}` : null;
+  const some = needs.length > 0 ? `only for some of ${needs.join(", ")}` : null;
+  return kept ? ["kept running", some].filter(Boolean).join(", ") : some;
 };
 
 const TIMES: [number, string][] = [
