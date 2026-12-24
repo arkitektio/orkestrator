@@ -26,16 +26,15 @@ describe("useAssign", () => {
     apolloQuery.mockReset();
   });
 
-  it("assigns over the window's session, and reads the task once", async () => {
+  it("assigns over the window's session, and answers from its record", async () => {
     call.mockResolvedValue({
       type: "ASSIGNED",
       request: "r",
       reference: "ref",
       task: "42",
       created: true,
-      record: null,
+      record: { id: "42", is_done: true, latest_event_kind: "COMPLETED" },
     });
-    apolloQuery.mockResolvedValue({ data: { task: { id: "42", reference: "ref" } } });
     const { result } = renderHook(() => useAssign());
 
     const task = await result.current.assign({
@@ -50,8 +49,8 @@ describe("useAssign", () => {
       input: { action: "7", args: { myPort: 1 }, hooks: [], reference: "ref" },
       deadman: 60,
     });
-    expect(apolloQuery).toHaveBeenCalledWith(expect.objectContaining({ variables: { id: "42" } }));
-    expect(task).toEqual({ id: "42", reference: "ref" });
+    expect(apolloQuery).not.toHaveBeenCalled();
+    expect(task).toEqual({ id: "42", reference: "ref", isDone: true, latestEventKind: "COMPLETED" });
   });
 
   it("throws one readable error for a refusal and shows nothing itself", async () => {

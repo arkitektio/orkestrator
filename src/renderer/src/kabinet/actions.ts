@@ -13,6 +13,7 @@ import { Download, RefreshCw, Rocket, ScrollText, ShieldOff } from 'lucide-react
 import type { Service } from '@/core/connection/arkitekt/types'
 import { buildDeleteAction } from '@/core/smart/localactions/builders/deleteAction'
 import { Action } from '@/core/smart/localactions/LocalActionProvider'
+import { sessionOf } from '@/rekuest/session/calls'
 import { POD_IDENTIFIER, refreshPodLogs } from './lib/podLogs'
 
 const REPO_IDENTIFIER = '@kabinet/repo'
@@ -117,6 +118,7 @@ export const KABINET_ACTIONS: Record<string, Action> = {
       if (!rekuest) {
         throw new Error('Rekuest is needed to ask a backend for logs, and is not available')
       }
+      const session = sessionOf(services.rekuest)
       const pods = state.left.filter(
         (structure) => structure.identifier === POD_IDENTIFIER && structure.id
       )
@@ -124,7 +126,7 @@ export const KABINET_ACTIONS: Record<string, Action> = {
         throw new Error('No pod selected')
       }
       for (const [index, pod] of pods.entries()) {
-        await refreshPodLogs({ kabinet, rekuest, pod: String(pod.id), signal: abortSignal })
+        await refreshPodLogs({ kabinet, rekuest, session, pod: String(pod.id), signal: abortSignal })
         onProgress?.(((index + 1) / pods.length) * 100)
       }
     }

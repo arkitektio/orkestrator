@@ -4,11 +4,8 @@ import { useCallback } from "react";
 import { v4 as uuidv4 } from "uuid";
 import {
   TaskEventFragment,
+  TaskEventKind,
   AssignInput,
-  FullTaskDocument,
-  type FullTaskQuery,
-  type FullTaskQueryVariables,
-  PostmanTaskFragment,
 } from "../api/graphql";
 import { useRekuest } from "../api/hooks";
 import { hydrateAndInsertMyTask } from "../lib/taskCache";
@@ -27,12 +24,20 @@ import { statefulNeedsAgentError, toAssignError } from "../lib/assignError";
  */
 export type ActionAssignVariables = AssignInput;
 
+/** The task an assign made, as the session answered it; the rest of it is in the cache or a query. */
+export type AssignedTask = {
+  id: string;
+  reference: string;
+  isDone: boolean;
+  latestEventKind: TaskEventKind;
+};
+
 export type useActionReturn = {
   assign: (
     /** `deadman`: tie the run to this window (cancelled once it has been gone that many
      *  seconds). Only over the window's session; ignored without one. */
     variables: ActionAssignVariables & { deadman?: number | null },
-  ) => Promise<PostmanTaskFragment>;
+  ) => Promise<AssignedTask>;
 };
 
 export type useActionOptions = {
@@ -73,13 +78,12 @@ export const useAssign = (): useActionReturn => {
       deliverHeldEvents(answer.task);
       // Into my tasks (one read, shared with the tasks feed's create of it).
       if (answer.record) void hydrateAndInsertMyTask(apollo, toTaskChange(answer.record));
-      // The task as callers read it.
-      const read = await apollo.query<FullTaskQuery, FullTaskQueryVariables>({
-        query: FullTaskDocument,
-        variables: { id: answer.task },
-        fetchPolicy: "network-only",
-      });
-      return read.data.task;
+      return {
+        id: answer.task,
+        reference: answer.reference,
+        isDone: answer.record?.is_done ?? false,
+        latestEventKind: (answer.record?.latest_event_kind as TaskEventKind | undefined) ?? TaskEventKind.Queued,
+      };
     },
     [apollo, session],
   );

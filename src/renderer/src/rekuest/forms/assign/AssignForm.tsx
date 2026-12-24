@@ -18,7 +18,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip";
 import { cn } from "@/core/util/utils";
 import {
   ArgPortFragment,
-  PostmanTaskFragment,
   ResolvedDependencyInput,
 } from "@/rekuest/api/graphql";
 import { DependencyPicker } from "./DependencyPicker";
@@ -45,6 +44,7 @@ import { submitsOnlyByAccident } from "./startKeys";
 import { canTakeWork } from "@/rekuest/assign";
 import { useAssignForm } from "@arkitektio/bsx/ports/engine/useAssignForm";
 import type { AssignTarget, AssignTrack } from "./target";
+import type { AssignedTask } from "../../hooks/useAssign";
 import { useAssignTarget } from "./useAssignTarget";
 import { withDefaults } from "./withDefaults";
 
@@ -73,7 +73,7 @@ export type AssignFormProps = {
   /** Runs before the assign, and may refuse it by throwing (a replyer opens its room). */
   prepareArgs?: (args: Record<string, unknown>) => Promise<Record<string, unknown>>;
   track?: AssignTrack;
-  onAssigned?: (task: PostmanTaskFragment, reference: string) => void;
+  onAssigned?: (task: AssignedTask, reference: string) => void;
   /** The run did not start (shown in the form as well). */
   onError?: (error: unknown) => void;
   /** Left of the title (a back button). Dialog only. */

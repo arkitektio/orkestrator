@@ -145,7 +145,7 @@ const settledStatusOf = (task: TaskState): SettledStatus | null => {
 };
 
 /**
- * The assign mutation came back. It races the event stream: a fast replyer can
+ * The assign was answered. It races the event stream: a fast replyer can
  * finish before it resolves, so this only ever moves a pill forward — it gives
  * it its id, and settles it if the returned task has already ended.
  */

@@ -4,10 +4,10 @@ import {
   TaskEventKind,
   DetailImplementationFragment,
   LiveTaskFragment,
-  PostmanTaskFragment,
   useImplementationQuery,
 } from "../api/graphql";
 import {
+  type AssignedTask,
   ActionAssignVariables,
   useAssign,
   useCancelTask,
@@ -20,8 +20,8 @@ export type UseImplementationActionReturn = {
   error?: ApolloError;
   assign: (
     variables: ActionAssignVariables,
-  ) => Promise<PostmanTaskFragment>;
-  reassign: () => Promise<PostmanTaskFragment>;
+  ) => Promise<AssignedTask>;
+  reassign: () => Promise<AssignedTask>;
   cancel: () => void;
   latestTask?: LiveTaskFragment;
 };

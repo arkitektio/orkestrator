@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { AgentsDocument, AssignDocument, ListImplementationsDocument } from "@/rekuest/api/graphql";
+import { AgentsDocument, ListImplementationsDocument } from "@/rekuest/api/graphql";
 import { GetPodDocument, PodLatestLogsDocument, WatchPodLogsDocument } from "../api/graphql";
 import { logLines, logTone, pickLogAction, refreshPodLogs } from "./podLogs";
 
@@ -68,9 +68,9 @@ const clients = (options: {
       if (query === ListImplementationsDocument) return { data: { implementations: options.implementations } };
       throw new Error("unexpected query");
     }),
-    mutate: vi.fn(async () => ({ data: { assign: { id: "t1" } } })),
   };
-  return { kabinet, rekuest };
+  const session = { call: vi.fn(async () => ({ type: "ASSIGNED", task: "t1" })) };
+  return { kabinet, rekuest, session };
 };
 
 const slimReads = (kabinet: ReturnType<typeof clients>["kabinet"]) =>
@@ -78,16 +78,16 @@ const slimReads = (kabinet: ReturnType<typeof clients>["kabinet"]) =>
 
 describe("refreshPodLogs", () => {
   it("runs the log action on the pod and waits for the dump its subscription announces", async () => {
-    const { kabinet, rekuest } = clients({
+    const { kabinet, rekuest, session } = clients({
       implementations: [candidate("i1", "Refresh Logs")],
       dumps: ["t0"],
       announced: ["t1"],
     });
-    await refreshPodLogs({ kabinet: kabinet as never, rekuest: rekuest as never, pod: "p1", intervalMs: 60_000 });
-    expect(rekuest.mutate).toHaveBeenCalledTimes(1);
-    const sent = rekuest.mutate.mock.calls[0] as unknown as [{ mutation: unknown; variables: { input: Record<string, unknown> } }];
-    expect(sent[0].mutation).toBe(AssignDocument);
-    expect(sent[0].variables.input).toMatchObject({
+    await refreshPodLogs({ kabinet: kabinet as never, rekuest: rekuest as never, session: session as never, pod: "p1", intervalMs: 60_000 });
+    expect(session.call).toHaveBeenCalledTimes(1);
+    const sent = session.call.mock.calls[0] as unknown as [{ type: string; input: Record<string, unknown> }];
+    expect(sent[0].type).toBe("ASSIGN");
+    expect(sent[0].input).toMatchObject({
       implementation: "i1",
       args: { pod: { __identifier: "@kabinet/pod", object: "p1" } },
     });
@@ -96,31 +96,31 @@ describe("refreshPodLogs", () => {
   });
 
   it("finds a dump the subscription missed with a slim read", async () => {
-    const { kabinet, rekuest } = clients({
+    const { kabinet, rekuest, session } = clients({
       implementations: [candidate("i1", "Refresh Logs")],
       dumps: ["t0", "t1"],
     });
-    await refreshPodLogs({ kabinet: kabinet as never, rekuest: rekuest as never, pod: "p1", intervalMs: 1 });
+    await refreshPodLogs({ kabinet: kabinet as never, rekuest: rekuest as never, session: session as never, pod: "p1", intervalMs: 1 });
     expect(slimReads(kabinet)).toBe(2);
   });
 
   it("says so when the backend offers no log action, and runs nothing", async () => {
-    const { kabinet, rekuest } = clients({ implementations: [candidate("i1", "Restart")], dumps: [null] });
+    const { kabinet, rekuest, session } = clients({ implementations: [candidate("i1", "Restart")], dumps: [null] });
     await expect(
-      refreshPodLogs({ kabinet: kabinet as never, rekuest: rekuest as never, pod: "p1", intervalMs: 1 }),
+      refreshPodLogs({ kabinet: kabinet as never, rekuest: rekuest as never, session: session as never, pod: "p1", intervalMs: 1 }),
     ).rejects.toThrow("lab does not offer to read a pod's logs");
-    expect(rekuest.mutate).not.toHaveBeenCalled();
+    expect(session.call).not.toHaveBeenCalled();
   });
 
   it("refuses a disconnected agent and gives up when no dump arrives", async () => {
     const offline = clients({ implementations: [candidate("i1", "Refresh Logs", false)], dumps: [null] });
     await expect(
-      refreshPodLogs({ kabinet: offline.kabinet as never, rekuest: offline.rekuest as never, pod: "p1", intervalMs: 1 }),
+      refreshPodLogs({ kabinet: offline.kabinet as never, rekuest: offline.rekuest as never, session: offline.session as never, pod: "p1", intervalMs: 1 }),
     ).rejects.toThrow("not connected");
 
     const silent = clients({ implementations: [candidate("i1", "Refresh Logs")], dumps: ["t0"] });
     await expect(
-      refreshPodLogs({ kabinet: silent.kabinet as never, rekuest: silent.rekuest as never, pod: "p1", intervalMs: 1, timeoutMs: 20 }),
+      refreshPodLogs({ kabinet: silent.kabinet as never, rekuest: silent.rekuest as never, session: silent.session as never, pod: "p1", intervalMs: 1, timeoutMs: 20 }),
     ).rejects.toThrow("has not sent them yet");
   });
 });

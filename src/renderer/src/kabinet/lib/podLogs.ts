@@ -4,15 +4,14 @@ import {
   AgentsDocument,
   type AgentsQuery,
   type AgentsQueryVariables,
-  AssignDocument,
-  type AssignMutation,
-  type AssignMutationVariables,
   DemandKind,
   ListImplementationsDocument,
   type ListImplementationsQuery,
   type ListImplementationsQueryVariables,
   PortKind,
 } from "@/rekuest/api/graphql";
+import type { RekuestSession } from "@/rekuest/session/client";
+import { toWireAssignInput } from "@/rekuest/session/frames";
 import {
   GetPodDocument,
   type GetPodQuery,
@@ -145,13 +144,15 @@ const watchForDump = (options: {
 export const refreshPodLogs = async (options: {
   kabinet: ApolloClient<object>;
   rekuest: ApolloClient<object>;
+  /** The window's caller session: what the log action is assigned over. */
+  session: Pick<RekuestSession, "call">;
   pod: string;
   signal?: AbortSignal;
   /** How long to wait for the dump, and how often to look without the subscription. */
   timeoutMs?: number;
   intervalMs?: number;
 }): Promise<void> => {
-  const { kabinet, rekuest, signal, timeoutMs = 30_000, intervalMs = 5_000 } = options;
+  const { kabinet, rekuest, session, signal, timeoutMs = 30_000, intervalMs = 5_000 } = options;
 
   const { data: podData } = await kabinet.query<GetPodQuery, GetPodQueryVariables>({
     query: GetPodDocument,
@@ -208,17 +209,15 @@ export const refreshPodLogs = async (options: {
     timeoutMessage: () => `${action.agent.name} was asked for the logs, but has not sent them yet`,
   });
   try {
-    await rekuest.mutate<AssignMutation, AssignMutationVariables>({
-      mutation: AssignDocument,
-      variables: {
-        input: {
-          ...buildAssignInput({
-            args: { pod: { __identifier: POD_IDENTIFIER, object: options.pod } },
-            implementation: action.id,
-          }),
-          hooks: [],
-        },
-      },
+    await session.call({
+      type: "ASSIGN",
+      input: toWireAssignInput({
+        ...buildAssignInput({
+          args: { pod: { __identifier: POD_IDENTIFIER, object: options.pod } },
+          implementation: action.id,
+        }),
+        hooks: [],
+      }),
     });
   } catch (error) {
     watch.cancel();
