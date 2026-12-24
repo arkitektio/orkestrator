@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 import type { AxisType } from "@/mikro/api/graphql";
 import { recordingAt } from "./recordingAt";
-import { loop, raw, read, reconstruction, recording } from "./testing";
-import { knownAxes, turnName } from "./turn";
+import { hold, loop, raw, read, reconstruction, recording } from "./testing";
+import { channelsOf, knownAxes, turnName, turnsAround } from "./turn";
 
 type Tree = Parameters<typeof recording>[0];
 const KINDS: Record<string, `${AxisType}`> = {
@@ -10,7 +10,7 @@ const KINDS: Record<string, `${AxisType}`> = {
 };
 
 /** What a turn is called in a dataset of these axes, each 4 long unless it is said. */
-const named = (axes: string, tree: Tree, { kinds = true, sizes = {} as Record<string, number> } = {}) => {
+const named = (axes: string, tree: Tree, { kinds = true, sizes = {} as Record<string, number>, out = 0 } = {}) => {
   const axisNames = [...axes];
   const dataset = {
     axisNames,
@@ -18,7 +18,8 @@ const named = (axes: string, tree: Tree, { kinds = true, sizes = {} as Record<st
     intrinsicSystem: kinds ? { axes: axisNames.map((name) => ({ name, type: KINDS[name] })) } : null,
     recording: recording(tree),
   };
-  return turnName(recordingAt(dataset, {})[0].readout!.read, knownAxes(dataset));
+  const { read: made } = recordingAt(dataset, {})[0].readout!;
+  return turnName(turnsAround(made)[out], made, knownAxes(dataset));
 };
 const point = read("pmt", { gives: [] });
 const camera = read("camera");
@@ -60,5 +61,26 @@ it("only says along which axis where nobody gave it a kind", () => {
 });
 
 it("has no name where nothing repeats", () => {
-  expect(named("yx", camera)).toBeNull();
+  expect(named("yx", hold([], {}, [camera]))).toBeNull();
+});
+
+it("counts what the loops in between went through, further out", () => {
+  const scan = loop(["t", "z"], [loop(["y"], [loop(["x"], [point])])]);
+  expect([0, 1, 2].map((out) => named("tzyx", scan, { out }))).toEqual(["voxel", "line", "plane"]);
+});
+
+it("says of which channels several reads were", () => {
+  const axisNames = ["c", "y", "x"];
+  const of = (into: number[], size: number) => {
+    const dataset = {
+      axisNames,
+      shape: [size, 4, 4],
+      intrinsicSystem: { axes: axisNames.map((name) => ({ name, type: KINDS[name] })) },
+      recording: recording(loop([], into.map((c) => read("camera", { into: { c } })), { name: "all" })),
+    };
+    return channelsOf(turnsAround(recordingAt(dataset, { c: into[0] })[0].readout!.read)[0].inside, knownAxes(dataset));
+  };
+  expect(of([0, 1, 2, 3], 4)).toBe("all 4 channels");
+  expect(of([0, 1], 4)).toBe("2 channels");
+  expect(of([0], 1)).toBeNull();
 });

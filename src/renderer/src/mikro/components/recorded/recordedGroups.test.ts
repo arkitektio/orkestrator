@@ -182,6 +182,30 @@ describe("groupRecorded", () => {
     expect(timed(picture({ power: "1 milliwatt", wavelength: "920 nanometer" }))?.[0][1]).toBe(920);
     expect(timed(picture({ power: "0 milliwatt" }))).toBeUndefined();
     expect(timed(picture({ power: "1 milliwatt" }, [read("camera")]))).toBeUndefined();
+    const untimed = (dataset: RecordedLike) => {
+      const at = [{ reading: "live", channel: null, at: { t: 1 } }];
+      return groupRecorded(at, [shownAt(dataset, at[0].at, recordingAt(dataset, at[0].at))])[0].reads[0].untimed;
+    };
+    expect(untimed(picture({ power: "1 milliwatt" }))).toBe(false);
+    expect(untimed(picture({ power: "1 milliwatt" }, [read("camera")]))).toBe(true);
+  });
+
+  it("says of which channels a timing is only where they were made one after another", () => {
+    const shot = (c: number) => read("camera", { into: { c }, duration: "10 millisecond", at: `${c * 20} millisecond` });
+    const picture = (how: "IN_TURN" | "TOGETHER", at?: string): RecordedLike => ({
+      axisNames: ["c", "y", "x"],
+      shape: [2, 8, 8],
+      intrinsicSystem: { axes: [{ name: "c", type: "CHANNEL" }, { name: "y", type: "SPACE" }, { name: "x", type: "SPACE" }] },
+      recording: recording(
+        hold([of("LASER", "l", { power: "1 milliwatt" })], { how }, [
+          shot(0),
+          at === undefined ? shot(1) : read("other", { into: { c: 1 }, duration: "10 millisecond", at }),
+        ]),
+      ),
+    });
+    const timing = (dataset: RecordedLike) => shownAt(dataset, { c: 0 }, recordingAt(dataset, { c: 0 }))[0].timing;
+    expect(timing(picture("IN_TURN"))).toMatchObject({ turn: null, channels: "all 2 channels" });
+    expect(timing(picture("TOGETHER", "0 second"))).toMatchObject({ turn: null, channels: null });
   });
 });
 

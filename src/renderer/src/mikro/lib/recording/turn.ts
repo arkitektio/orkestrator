@@ -1,5 +1,5 @@
 import type { AxisType } from "@/mikro/api/graphql";
-import { isLoop, up, type Placed } from "./blocks";
+import { covers, isLoop, up, type Placed } from "./blocks";
 
 /** An axis of the dataset, how long it is, and of which kind: null where nobody loaded that. */
 export type KnownAxis = { name: string; size: number; type: `${AxisType}` | null };
@@ -18,10 +18,10 @@ export const knownAxes = (dataset: {
   }));
 };
 
-/** The nearest loop around a read, or, where nothing repeats, all of what was recorded. */
-export const turnAround = (read: Placed): Placed | undefined => {
+/** The loops around a read, the nearest first, and then all of what was recorded. */
+export const turnsAround = (read: Placed): Placed[] => {
   const around = up(read);
-  return around.find(isLoop) ?? around[around.length - 1];
+  return around.filter((one, index) => isLoop(one) || index === around.length - 1);
 };
 
 /** One position along axes of one of these kinds. */
@@ -32,14 +32,13 @@ const ONE_OF: Partial<Record<`${AxisType}`, string>> = {
 };
 
 /**
- * What one turn of the loop around a read made, in a word: a pixel, a line, a
- * frame. By the kinds of the axes the loop runs over, and how much of space each
- * read in it covers, never by what an axis is called. A loop over none of the
+ * What one turn of a loop around a read made, in a word: a pixel, a line, a
+ * frame. By the kinds of the axes the loop runs over, and how much of space the
+ * read covers in one, never by what an axis is called. A loop over none of the
  * dataset's axes has a name of its own. Null where nothing repeats.
  */
-export const turnName = (read: Placed, axes: readonly KnownAxis[]): string | null => {
-  const turn = turnAround(read);
-  if (!turn || !isLoop(turn)) return null;
+export const turnName = (turn: Placed, read: Placed, axes: readonly KnownAxis[]): string | null => {
+  if (!isLoop(turn)) return null;
   const { name } = turn.block;
   if (name != null) return name;
   const over = (turn.block.over ?? []).map((one) => one.axis);
@@ -53,8 +52,10 @@ export const turnName = (read: Placed, axes: readonly KnownAxis[]): string | nul
   const inSpace = looped.includes("SPACE");
   if (!inSpace && !looped.includes("TIME")) return steps;
 
+  const around = up(read);
+  const within = around.slice(0, around.indexOf(turn)).flatMap(({ block }) => (block.over ?? []).map((one) => one.axis));
   const made = new Set([
-    ...(read.block.gives ?? []).flatMap((axis) => read.raw.get(axis)?.becomes ?? [axis]),
+    ...[...(read.block.gives ?? []), ...within].flatMap((axis) => read.raw.get(axis)?.becomes ?? [axis]),
     ...(read.block.into ?? []).map((one) => one.axis),
   ]);
   const space = axes.filter(({ type, size }) => type === "SPACE" && size > 1);
@@ -64,4 +65,18 @@ export const turnName = (read: Placed, axes: readonly KnownAxis[]): string | nul
   if (covered === 1) return "line";
   if (!inSpace) return "time point";
   return space.length > 2 ? "voxel" : "pixel";
+};
+
+/** Which channels these reads made, where that is more than one: "all 4 channels". */
+export const channelsOf = (reads: readonly Placed[], axes: readonly KnownAxis[]): string | null => {
+  const axis = axes.find(({ type }) => type === "CHANNEL");
+  if (!axis) return null;
+  const made = new Set(
+    reads.flatMap((read) => {
+      const { first, step, length } = covers(read)[axis.name] ?? { first: 0, step: 1, length: axis.size };
+      return Array.from({ length }, (_, index) => first + step * index);
+    }),
+  );
+  if (made.size < 2) return null;
+  return made.size === axis.size ? `all ${made.size} channels` : `${made.size} channels`;
 };

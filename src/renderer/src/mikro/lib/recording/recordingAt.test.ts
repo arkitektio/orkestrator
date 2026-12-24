@@ -273,7 +273,7 @@ describe("a routine", () => {
   it("has a bar of its own in the timing of its turn, and only of that", () => {
     const cycle = (t: number) => {
       const { readout } = recordingAt(frames(true), { t })[0];
-      return cycleOf(readout!, { t }, false)?.map((span) => [span.routine, span.start, span.end]);
+      return cycleOf(readout!, { t }, false)?.spans.map((span) => [span.routine, span.start, span.end]);
     };
     expect(cycle(2)).toEqual([
       ["Autofocus", -2, -1],

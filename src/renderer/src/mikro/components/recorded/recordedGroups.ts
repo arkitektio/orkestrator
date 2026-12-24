@@ -11,7 +11,8 @@ import {
   type Statement,
 } from "@/mikro/lib/recording/recordingAt";
 import { cycleOf, type Span } from "@/mikro/lib/recording/timing";
-import { knownAxes, turnName } from "@/mikro/lib/recording/turn";
+import { up } from "@/mikro/lib/recording/blocks";
+import { channelsOf, knownAxes, turnName } from "@/mikro/lib/recording/turn";
 import { drawingAt, drawingKey, type Drawing } from "./drawingAt";
 import { nanometres, soldAs } from "./recordedPath";
 
@@ -72,10 +73,17 @@ export type Read = Pick<
   after: number | null;
   /** The axes left open along which it made only some positions. */
   needs: readonly string[];
+  /** Nobody said how long it, or anything around it, took. */
+  untimed: boolean;
 };
 
-/** One turn of the loop a read is in, and what it made: null where nothing repeats. */
-export type Timing = { turn: string | null; spans: Span[] };
+export type Timing = {
+  /** What one turn of the loop drawn made: null where nothing repeats. */
+  turn: string | null;
+  /** The channels it made one after another: null where it was one, or all at once. */
+  channels: string | null;
+  spans: Span[];
+};
 
 export type RecordedGroup<R> = {
   readings: R[];
@@ -102,7 +110,7 @@ type Section =
   | { kind: "unused"; unused: string[] };
 
 /** What one read of one position comes to, on screen. */
-type Shown = { answer: PositionReading; drawing: Drawing | null; timing: Timing | null };
+type Shown = { answer: PositionReading; drawing: Drawing | null; timing: Timing | null; untimed?: boolean };
 
 /** One turn as it ran, each source with its wavelength: as it was set, else as it is sold. */
 const timingAt = (dataset: RecordedLike, { readout, ever }: PositionReading, position: AxisCoords): Timing | null => {
@@ -110,12 +118,26 @@ const timingAt = (dataset: RecordedLike, { readout, ever }: PositionReading, pos
   if (!readout || dataset.recordedWith?.mr) return null;
   const sold = soldAs(dataset.recordedWith?.lightPath);
   const nmOf = (part: string) => nanometres(ever.get(part)?.get("wavelength")) ?? sold.get(part) ?? null;
-  const spans = cycleOf(readout, position, isCentred(dataset))?.map((span): Span => {
-    const { light } = span;
-    return light ? { ...span, light: { ...light, nm: light.nm ?? nmOf(light.part) } } : span;
-  });
-  return spans ? { turn: turnName(readout.read, knownAxes(dataset)), spans } : null;
+  const cycle = cycleOf(readout, position, isCentred(dataset));
+  if (!cycle) return null;
+  const axes = knownAxes(dataset);
+  const recorded = cycle.spans.filter(({ reads }) => reads);
+  const inTurn = recorded.some((one) => recorded.some((other) => other.start >= one.end));
+  return {
+    turn: turnName(cycle.turn, readout.read, axes),
+    channels: inTurn ? channelsOf(cycle.reads, axes) : null,
+    spans: cycle.spans.map((span): Span => {
+      const { light } = span;
+      return light ? { ...span, light: { ...light, nm: light.nm ?? nmOf(light.part) } } : span;
+    }),
+  };
 };
+
+/** Whether nobody said how long a read, or a turn of anything around it, took. */
+const isUntimed = (dataset: RecordedLike, { readout }: PositionReading): boolean =>
+  readout !== null &&
+  !dataset.recordedWith?.mr &&
+  ![readout.read, ...up(readout.read)].some(({ block }) => block.duration || block.every);
 
 /** Every reading of a position, with what is drawn of it. */
 export const shownAt = (
@@ -127,11 +149,12 @@ export const shownAt = (
     answer,
     drawing: drawingAt(dataset, answer, position),
     timing: timingAt(dataset, answer, position),
+    untimed: isUntimed(dataset, answer),
   }));
 
 const textOf = (answer: Answer | null) => answer && [answerText({ name: "", answer }), answer.knownBy, answer.reason];
 
-const sectionsOf = ({ answer, drawing, timing }: Shown): [string, Section][] => {
+const sectionsOf = ({ answer, drawing, timing, untimed = false }: Shown): [string, Section][] => {
   const sections: [string, Section][] = [];
   if (drawing) sections.push([`drawing|${drawingKey(drawing)}`, { kind: "drawing", drawing }]);
   if (timing) sections.push([`timing|${JSON.stringify(timing)}`, { kind: "timing", timing }]);
@@ -139,10 +162,10 @@ const sectionsOf = ({ answer, drawing, timing }: Shown): [string, Section][] => 
   if (readout) {
     const after = readout.start;
     const { needs } = readout;
-    const read: Read = { recordedBy, start, duration, repeats, combined, calculated, after, needs };
+    const read: Read = { recordedBy, start, duration, repeats, combined, calculated, after, needs, untimed };
     const several = repeats > 1 || combined.length > 0 || calculated.length > 0;
-    if (recordedBy !== null || after !== null || duration || several) {
-      const how = [repeats, combined, calculated, needs];
+    if (recordedBy !== null || after !== null || duration || several || untimed) {
+      const how = [repeats, combined, calculated, needs, untimed];
       const key = JSON.stringify([recordedBy, after, textOf(duration), how]);
       sections.push([`read|${key}`, { kind: "read", read }]);
     }

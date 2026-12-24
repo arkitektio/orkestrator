@@ -3,6 +3,7 @@ import { cn } from "@/core/util/utils";
 import { roleText, secondsText } from "@/mikro/lib/recording/recordingAt";
 import type { Span } from "@/mikro/lib/recording/timing";
 import { wavelengthToColor } from "../lightpath/lightPathModel";
+import { sourceName } from "./recordedPath";
 
 /** What was recorded is hatched, so that no colour is taken for that of a light. */
 const HATCHED = `repeating-linear-gradient(-45deg, ${[
@@ -20,14 +21,38 @@ const barColour = ({ light, reads, assumed }: Span) => {
   return colour && { background: colour };
 };
 
-/** One turn of the loop a read is in: a line per part, a bar while it was held or recorded, a source's in its colour. */
+const titleOf = (turn: string | null, channels: string | null): string => {
+  if (turn) return `Timing of one ${[turn, channels].filter(Boolean).join(", ")}`;
+  return `Timing of ${channels ?? "the recording"}`;
+};
+
+/** How long the read asked about took, beside its bar, or on it where there is no room. */
+const Took = ({ start, end, text }: { start: number; end: number; text: string }) => {
+  const beside = end < 75 ? { left: `${end}%` } : start > 25 ? { right: `${100 - start}%` } : null;
+  return (
+    <span
+      className={cn(
+        "absolute inset-y-0 flex items-center whitespace-nowrap px-1 text-[9px] leading-none text-foreground",
+        !beside && "left-1/2 -translate-x-1/2 rounded-sm bg-background/85",
+      )}
+      style={beside ?? undefined}
+    >
+      {text}
+    </span>
+  );
+};
+
+/** One turn of a loop a read is in: a line per part, a bar while it was held or recorded, a source's in its colour. */
 export const TimingDiagram = ({
   turn,
+  channels,
   spans,
   names,
 }: {
   /** What one turn made; null where nothing repeats. */
   turn: string | null;
+  /** The channels it made one after another; null where it was one, or all at once. */
+  channels: string | null;
   spans: readonly Span[];
   names: ReadonlyMap<string, string>;
 }) => {
@@ -37,7 +62,11 @@ export const TimingDiagram = ({
   // By part, not by name: two lasers of one name are two lines.
   const lines = new Map<string, { name: string; bars: Span[] }>();
   for (const span of spans) {
-    const parts = span.parts.map((part) => names.get(part) ?? part).join(", ") || "recording";
+    const nameOf = (part: string) => {
+      const name = names.get(part) ?? part;
+      return part === span.light?.part ? sourceName(name, span.light.nm) : name;
+    };
+    const parts = span.parts.map(nameOf).join(", ") || "recording";
     // What a part was held at, and that it recorded meanwhile, are two lines.
     const both =
       span.reads &&
@@ -52,7 +81,7 @@ export const TimingDiagram = ({
   }
   return (
     <div className="flex w-full flex-col gap-1">
-      <MetadataHeader>{turn ? `Timing of one ${turn}` : "Timing of the recording"}</MetadataHeader>
+      <MetadataHeader>{titleOf(turn, channels)}</MetadataHeader>
       {[...lines].map(([key, { name, bars }]) => (
         <div key={key} className="flex items-center gap-2">
           <span className="w-1/4 shrink-0 truncate text-right text-foreground/60" title={name}>
@@ -87,6 +116,16 @@ export const TimingDiagram = ({
                 }}
               />
             ))}
+            {bars
+              .filter((bar) => bar.asked)
+              .map((bar) => (
+                <Took
+                  key={bar.block}
+                  start={share(bar.start)}
+                  end={share(bar.end)}
+                  text={secondsText(bar.end - bar.start)}
+                />
+              ))}
           </div>
         </div>
       ))}

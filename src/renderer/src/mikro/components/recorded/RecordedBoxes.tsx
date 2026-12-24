@@ -167,7 +167,7 @@ const Routine = ({ routine }: { routine: RoutineReading }) => {
 };
 
 const Reads = ({ read }: { read: Read }) => {
-  const { recordedBy, start, after, duration, repeats, combined, calculated, needs } = read;
+  const { recordedBy, start, after, duration, repeats, combined, calculated, needs, untimed } = read;
   return (
     <div className="flex flex-col gap-1">
       <MetadataHeader>Recorded</MetadataHeader>
@@ -188,6 +188,7 @@ const Reads = ({ read }: { read: Read }) => {
           }
         />
       )}
+      {untimed && <MetadataRow label="how long" value="not in the file" />}
       {repeats > 1 && <MetadataRow label="repeated" value={`${repeats} times`} />}
       {combined.length > 0 && <MetadataRow label="reads" value={combinedText(combined)} />}
       {needs.length > 0 && <MetadataRow label="only some of" value={needs.join(", ")} />}

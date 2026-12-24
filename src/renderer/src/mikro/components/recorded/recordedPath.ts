@@ -100,6 +100,14 @@ export const nanometres = (answer: Answer | undefined): number | null => {
     : null;
 };
 
+/** A source by its name and its light, as an engine calls every line of it the same: "LED 390 nm". */
+export const sourceName = (name: string, nm: number | null): string => {
+  if (nm === null || name.includes(String(Math.floor(nm))) || name.includes(String(Math.round(nm)))) return name;
+  return `${name} ${Math.round(nm)} nm`;
+};
+
+const SOURCES: ReadonlySet<string> = new Set(["LASER", "LAMP"]);
+
 const middle = (min: number | null, max: number | null): number | null =>
   min === null || max === null ? null : (min + max) / 2;
 
@@ -132,11 +140,13 @@ const drawnElement = (
   }
   if (place.holds) around.push({ label: "carries", value: place.holds.label || place.holds.id });
   const claimed = claimRows(statedOf(stated, acting.id));
+  const nm = nanometres(said?.get("wavelength")) ?? toNanometers(acting.nominal?.wavelength);
+  const name = acting.label || acting.id;
   return {
     id,
-    label: acting.label || acting.id,
+    label: SOURCES.has(acting.kind) ? sourceName(name, nm) : name,
     kind: acting.kind as PartKind,
-    nm: nanometres(said?.get("wavelength")) ?? toNanometers(acting.nominal?.wavelength),
+    nm,
     band: bandOf(acting, said),
     pose: acting.pose ?? place.pose,
     details: [

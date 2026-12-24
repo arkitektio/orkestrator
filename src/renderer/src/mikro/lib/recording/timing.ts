@@ -14,10 +14,10 @@ import {
 import { valueAt } from "./axisValue";
 import { givesLight, type Readout } from "./reading";
 import { isZero } from "./route";
-import { turnAround } from "./turn";
+import { turnsAround } from "./turn";
 import { convert } from "./units";
 
-/** What ran in one turn of the loop a read is in, against time: what a timing diagram draws. */
+/** What ran in one turn of a loop a read is in, against time: what a timing diagram draws. */
 export type Span = {
   block: number;
   /** The parts it is of; empty for a read nobody named the detector of. */
@@ -96,19 +96,39 @@ const assumedIn = (here: Placed, turn: Placed, position: AxisCoords): string | n
   return said.find((answer) => answer?.knownBy === "ASSUMED")?.reason ?? null;
 };
 
+export type Cycle = {
+  /** The loop it is a turn of, or, where nothing repeats, the outermost block. */
+  turn: Placed;
+  spans: Span[];
+  /** The reads that have a bar. */
+  reads: Placed[];
+};
+
 /**
- * One turn of the nearest loop around a read, as its holds and reads stood in
- * it: only what is said to have begun, and lasted, at some time. A source that
- * was on around all of it, or around some of it, shone for as long as that,
- * unless it is said when in there it did: a pulse, whose power is held around.
- * Null where that is less than two things, or nobody said how long any took.
+ * One turn of the nearest loop around a read anybody said the times of: how long
+ * a pixel took, else a picture. As its holds and reads stood in it: only what is
+ * said to have begun, and lasted, at some time. A source that was on around all
+ * of it, or around some of it, shone for as long as that, unless it is said when
+ * in there it did: a pulse, whose power is held around. What was read over and
+ * over while something was held was read for as long as that. Null where all that
+ * is less than two things, or nobody said how long any took.
  */
-export const cycleOf = ({ read }: Readout, position: AxisCoords, centred: boolean): Span[] | null => {
-  const turn = turnAround(read);
-  if (!turn) return null;
-  const inTurn = walk(turn).filter(
-    (one) => one !== turn && isDrawn(one, position) && !repeatsBetween(one, turn),
-  );
+export const cycleOf = (readout: Readout, position: AxisCoords, centred: boolean): Cycle | null => {
+  const [nearest, ...further] = turnsAround(readout.read);
+  if (!nearest) return null;
+  const near = cycleIn(nearest, readout, position, centred);
+  if (near) return near;
+  for (const turn of further) {
+    const cycle = cycleIn(turn, readout, position, centred);
+    // Further out there is more than this read: its times say nothing without it.
+    if (cycle?.spans.some(({ asked }) => asked)) return cycle;
+  }
+  return null;
+};
+
+const cycleIn = (turn: Placed, { read }: Readout, position: AxisCoords, centred: boolean): Cycle | null => {
+  const drawn = walk(turn).filter((one) => one !== turn && isDrawn(one, position));
+  const inTurn = drawn.filter((one) => !repeatsBetween(one, turn));
   const times = new Map<Placed, Time>();
   for (const one of inTurn) {
     // What another channel's read is from is part of the turn as well.
@@ -117,6 +137,14 @@ export const cycleOf = ({ read }: Readout, position: AxisCoords, centred: boolea
     if (start === null || lasting === null) continue;
     times.set(one, { start, end: start + lasting, assumed: assumedIn(one, turn, position) });
   }
+  /** When it was read again and again: while the nearest block around it whose time is said was held. */
+  const throughout = (one: Placed): Time | undefined => {
+    const around = isRead(one) ? up(one) : [];
+    const holding = around.slice(0, around.indexOf(turn)).find((outer) => isHold(outer) && times.has(outer));
+    return holding && times.get(holding);
+  };
+  const timeOf = (one: Placed) => (inTurn.includes(one) ? times.get(one) : throughout(one));
+
   /** From the first to the last of these. */
   const across = (some: readonly Placed[]) => {
     const known = some.flatMap((one) => times.get(one) ?? []);
@@ -160,11 +188,12 @@ export const cycleOf = ({ read }: Readout, position: AxisCoords, centred: boolea
   const spans = [
     // The turn itself, where nothing repeats, is a hold like those around it.
     ...[turn, ...up(turn)].reverse().flatMap((one) => (isHold(one) ? shone(one, inTurn) : [])),
-    ...inTurn.flatMap((one) => {
-      const time = times.get(one);
+    ...drawn.flatMap((one) => {
+      const time = timeOf(one);
       if (time) return spansOf(one, time);
-      return isHold(one) ? shone(one, walk(one)) : [];
+      return isHold(one) && inTurn.includes(one) ? shone(one, walk(one)) : [];
     }),
   ];
-  return spans.length > 1 && spans.some(({ start, end }) => end > start) ? spans : null;
+  if (spans.length < 2 || !spans.some(({ start, end }) => end > start)) return null;
+  return { turn, spans, reads: drawn.filter((one) => isRead(one) && timeOf(one)) };
 };
