@@ -21,7 +21,8 @@ export const TimingDiagram = ({
   const from = Math.min(...spans.map((span) => span.start));
   const to = Math.max(...spans.map((span) => span.end));
   const share = (seconds: number) => ((seconds - from) / (to - from || 1)) * 100;
-  const lines = new Map<string, Span[]>();
+  // By part, not by name: two lasers of one name are two lines.
+  const lines = new Map<string, { name: string; bars: Span[] }>();
   for (const span of spans) {
     const parts = span.parts.map((part) => names.get(part) ?? part).join(", ") || "recording";
     // What a part was held at, and that it recorded meanwhile, are two lines.
@@ -31,15 +32,16 @@ export const TimingDiagram = ({
         (one) => !one.reads && !one.routine && one.parts.join() === span.parts.join(),
       );
     const name = span.routine ?? (both ? "recording" : parts);
-    const line = lines.get(name);
-    if (line) line.push(span);
-    else lines.set(name, [span]);
+    const key = span.routine ?? `${both}|${span.parts.join()}`;
+    const line = lines.get(key);
+    if (line) line.bars.push(span);
+    else lines.set(key, { name, bars: [span] });
   }
   return (
     <div className="flex w-full flex-col gap-1">
       <MetadataHeader>Timing of one turn</MetadataHeader>
-      {[...lines].map(([name, bars]) => (
-        <div key={name} className="flex items-center gap-2">
+      {[...lines].map(([key, { name, bars }]) => (
+        <div key={key} className="flex items-center gap-2">
           <span className="w-1/4 shrink-0 truncate text-right text-foreground/60" title={name}>
             {name}
           </span>

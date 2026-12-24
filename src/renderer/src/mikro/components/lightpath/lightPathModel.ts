@@ -120,8 +120,8 @@ export type LightPath = {
   /** Excitation and emission share the objective. */
   epi: boolean;
   /**
-   * It is lit from the side: by light that only excites, not through what it is seen through.
-   * What is seen then is other light, so nothing says it went straight through.
+   * It is lit from the side: by light that only excites, and is seen through an objective of its
+   * own. Seen through none, it is the light that went straight on, as in stimulated Raman.
    */
   aside: boolean;
 };
@@ -382,7 +382,8 @@ export const buildLightPath = (graph: DrawnPath): LightPath => {
   const through = new Set(elements.filter(({ arm }) => arm === "shared").map(({ id }) => id));
   const direct = edges.filter((edge) => pivots.has(edge.to) && reaches.has(edge.from) && !through.has(edge.from));
   const shone = direct.some((edge) => !edge.when) ? direct.filter((edge) => !edge.when) : direct;
-  const aside = shone.some((edge) => edge.phase === "illumination");
+  const looksThrough = elements.some(({ arm, kind }) => arm === "shared" && kind === "OBJECTIVE");
+  const aside = looksThrough && shone.some((edge) => edge.phase === "illumination");
   return { elements, beams: [...beams.values()], epi, aside };
 };
 

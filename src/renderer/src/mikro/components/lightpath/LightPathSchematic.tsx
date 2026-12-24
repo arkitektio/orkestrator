@@ -40,12 +40,33 @@ const MIN_ASPECT = 1.35;
 const MAX_ASPECT = 2.6;
 const PADDING = 0.3;
 
-/** On the stand's axis the next element is right below: a name goes beside. */
-const isBeside = (node: LayoutNode) => node.axis === "y" && node.entry.arm !== "side";
 const nameOf = ({ entry }: LayoutNode) => entry.element.label || KIND_LABEL[entry.kind];
-const nameAt = (node: LayoutNode): Point => {
+
+type NamePlace = "right" | "left" | "above" | "below";
+/** How a name is set off from the point it is written at. */
+const NAME_SHIFT: Record<NamePlace, string> = {
+  right: "-translate-y-1/2",
+  left: "-translate-x-full -translate-y-1/2",
+  above: "-translate-x-1/2 -translate-y-full",
+  below: "-translate-x-1/2",
+};
+/** Under its part, or beside it on the stand's axis, where the next one is right below: wherever no other part stands. */
+const namePlace = (node: LayoutNode, { nodes }: LightPathLayout): NamePlace => {
   const [u, v] = project(node.position);
-  return isBeside(node) ? [u + 0.62, v] : [u, v + 0.5];
+  const others = nodes
+    .filter((other) => other !== node)
+    .map((other) => project(other.position))
+    .map(([otherU, otherV]) => [otherU - u, otherV - v]);
+  if (node.axis === "y" && node.entry.arm !== "side") {
+    return others.some(([right, down]) => right > 0.3 && right < 1.6 && Math.abs(down) < 0.6) ? "left" : "right";
+  }
+  return others.some(([right, down]) => Math.abs(right) < 0.1 && down > 0 && down < 1.2) ? "above" : "below";
+};
+const nameAt = (node: LayoutNode, place: NamePlace): Point => {
+  const [u, v] = project(node.position);
+  if (place === "right") return [u + 0.62, v];
+  if (place === "left") return [u - 0.62, v];
+  return [u, place === "above" ? v - 0.55 : v + 0.5];
 };
 
 const frameOf = (layout: LightPathLayout): Frame =>
@@ -57,7 +78,11 @@ const frameOf = (layout: LightPathLayout): Frame =>
       ),
       ...layout.beams.flatMap((beam) => beam.points.map(project)),
     ],
-    layout.nodes.map((node) => ({ at: nameAt(node), text: nameOf(node), side: isBeside(node) ? "right" : "middle" })),
+    layout.nodes.map((node) => {
+      const place = namePlace(node, layout);
+      const side = place === "right" || place === "left" ? place : "middle";
+      return { at: nameAt(node, place), text: nameOf(node), side };
+    }),
     { minAspect: MIN_ASPECT, maxAspect: MAX_ASPECT, padding: PADDING },
   );
 
@@ -233,6 +258,7 @@ export const LightPathSchematic = ({
 
       {nodes.map((node) => {
         const [u, v] = project(node.position);
+        const place = namePlace(node, layout);
         return (
           <Tooltip key={node.id}>
             <TooltipTrigger asChild>
@@ -247,10 +273,10 @@ export const LightPathSchematic = ({
             <span
               className={cn(
                 "pointer-events-none absolute truncate whitespace-nowrap font-mono text-[9px] leading-none",
-                isBeside(node) ? "-translate-y-1/2" : "-translate-x-1/2",
+                NAME_SHIFT[place],
                 hovered === node.id ? "opacity-100" : node.entry.element.when ? "opacity-40" : "opacity-60",
               )}
-              style={{ ...at(nameAt(node)), maxWidth: LABEL_WIDTH }}
+              style={{ ...at(nameAt(node, place)), maxWidth: LABEL_WIDTH }}
             >
               {nameOf(node)}
             </span>

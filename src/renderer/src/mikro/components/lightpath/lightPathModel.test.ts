@@ -283,6 +283,40 @@ describe("a logical order, with no poses", () => {
     expect(at.a.position[0]).toBe(at.combine.position[0]);
   });
 
+  it("brings a laser in at the height of the part it joins", () => {
+    const { at } = laid(drawn(
+      { white: "LASER", sted: "LASER", aobs: "BEAM_SPLITTER", scanner: "SCANNER", objective: "OBJECTIVE", cell: "SAMPLE", apd: "DETECTOR" },
+      [
+        ["white", "aobs", "illumination"],
+        ["aobs", "scanner", "illumination"],
+        ["sted", "scanner", "illumination"],
+        ["scanner", "objective", "illumination"],
+        ["objective", "cell", "illumination"],
+        ["cell", "objective", "detection"],
+        ["objective", "scanner", "detection"],
+        ["scanner", "aobs", "detection"],
+        ["aobs", "apd", "detection"],
+      ],
+    ));
+    expect(at.white.position[1]).toBe(at.aobs.position[1]);
+    expect(at.sted.position[1]).toBe(at.scanner.position[1]);
+    expect(at.sted.position[1]).toBeGreaterThan(at.white.position[1]);
+  });
+
+  it("draws light that is seen through no objective of its own straight through", () => {
+    const { at } = laid(drawn(
+      { pump: "LASER", stokes: "LASER", objective: "OBJECTIVE", cell: "SAMPLE", diode: "DETECTOR" },
+      [
+        ["pump", "objective", "illumination"],
+        ["stokes", "objective", "illumination"],
+        ["objective", "cell", "illumination"],
+        ["cell", "diode", "detection"],
+      ],
+    ));
+    expect(at.objective).toMatchObject({ axis: "y", direction: -1 });
+    expect(at.objective.position[1]).toBeGreaterThan(at.cell.position[1]);
+  });
+
   it("starts a beam where it leaves the laser and ends it at the front of the camera", () => {
     const { at, beam } = laid(interferometer);
     const start = beam["laser->split"].points[0];

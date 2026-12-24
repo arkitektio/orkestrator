@@ -7,11 +7,12 @@ import type { LightPath, PartKind, PathBeam, PathElement, Phase } from "./lightP
  *
  * The parts are put in an order that explains them, on the stand of an
  * inverted microscope: the sample on the stage, the objective under it, the
- * illumination coming in from the left onto the cube, the detection leaving
- * to the right one level lower. Light that does not pass the objective comes
- * from above the stage when it is itself what is seen (transmitted light), and
- * from the side when it only excites (a light sheet). A branch that goes
- * around the sample stands beside the arm it left.
+ * illumination coming in from the left onto the cube, or higher up where it
+ * joins the axis above that, the detection leaving to the right one level
+ * lower. Light that does not pass the objective comes from above the stage
+ * when it is itself what is seen (transmitted light), and from the side when
+ * it only excites (a light sheet). A branch that goes around the sample stands
+ * beside the arm it left.
  *
  * Where a pose is on record for every element, they can be laid out by those
  * instead. That is asked for, never the default: true distances leave little
@@ -445,10 +446,24 @@ export const layoutLightPath = (path: LightPath, { byPose = false } = {}): Light
     }
   };
 
+  /** How high light comes in: at the cube, unless it joins the axis at a part above that. */
+  const joinsAt = (start: string): number => {
+    const met = new Set([start]);
+    const heights: number[] = [];
+    for (const id of met) {
+      for (const { phase, from, to } of path.beams) {
+        if (phase !== "illumination" || from !== id) continue;
+        if (illumination.some((entry) => entry.id === to)) met.add(to);
+        else if (shared.some((entry) => entry.id === to)) heights.push(positions.get(to)![1]);
+      }
+    }
+    return recordedFold && heights.length > 0 ? Math.min(...heights) : foldY;
+  };
+
   const direct = path.epi ? lightsDirectly(path) : new Set(illumination.map((entry) => entry.id));
   const above = !path.epi && !aside;
   /** One arm of what comes in: how many steps long, and how far its parts are off its middle. */
-  const placeArm = (entries: PathElement[], from: "cube" | "side" | "above") => {
+  const placeArm = (entries: PathElement[], from: "axis" | "side" | "above", height = foldY) => {
     // Light from above has the room beside it on the other side than an arm on the table.
     const turned = turnedOff(entries, path.beams, "illumination", from === "above" ? -1 : 1);
     const inLine = entries.filter((entry) => !turned.has(entry.id));
@@ -457,7 +472,7 @@ export const layoutLightPath = (path: LightPath, { byPose = false } = {}): Light
     for (const entry of inLine) {
       const rank = rankOf.get(entry.order)!;
       const lane = laneOf.get(entry.id)!;
-      if (from === "cube") place(entry, [-ARM_STEP * rank, foldY, lane], "x", 1);
+      if (from === "axis") place(entry, [-ARM_STEP * rank, height, lane], "x", 1);
       else if (from === "side") place(entry, [-ARM_STEP * (rank + 0.1), STAGE_Y, lane], "x", 1);
       else place(entry, [lane, STAGE_Y + ABOVE_STEP * rank, 0], "y", -1);
     }
@@ -465,9 +480,13 @@ export const layoutLightPath = (path: LightPath, { byPose = false } = {}): Light
     const reached = [...turned.values()].map(({ step }) => (step + TURNED_GAP) * ARM_STEP);
     return { steps: rankOf.size, widest: Math.max(0, ...[...laneOf.values()].map(Math.abs), ...reached) };
   };
+  const joining = Map.groupBy(
+    illumination.filter((entry) => !direct.has(entry.id)),
+    (entry) => joinsAt(entry.id),
+  );
   const arms = [
     placeArm(illumination.filter((entry) => direct.has(entry.id)), aside ? "side" : "above"),
-    placeArm(illumination.filter((entry) => !direct.has(entry.id)), "cube"),
+    ...[...joining].map(([height, entries]) => placeArm(entries, "axis", height)),
   ];
 
   // A mirror or splitter recorded first on the way out is what turns the light
