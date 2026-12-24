@@ -8,6 +8,7 @@ query RouteForecast($input: DependencyTreeInput!) {
       source
       target
       multi
+      missing
       total
       usable
       unmet

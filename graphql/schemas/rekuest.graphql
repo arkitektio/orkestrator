@@ -3827,12 +3827,12 @@ type DependencyTree {
   dependencies: [ResolvedAgentDependency!]!
 
   """
-  The routes it moves things along, under these bindings: a move along one that is unmet holds until a person sees to it (teaches it, clears the way). Never part of `satisfied`.
+  The routes it moves things along, under these bindings: its own and those of the workflows it calls. One that is `missing` keeps it from starting; a move along one that is otherwise unmet holds until a person sees to it (clears the way).
   """
   routes: [RouteForecast!]!
 
   """
-  Whether an assign with these overwrites would go through: nothing in the tree is unmet.
+  Whether an assign with these overwrites would go through: nothing in the tree is unmet, and no route is missing.
   """
   satisfied: Boolean!
 }
@@ -7390,6 +7390,9 @@ input RouteDeclarationInput {
   """A family of routes"""
   multi: Boolean! = false
 
+  """The run may start before anyone was taught it"""
+  optional: Boolean! = false
+
   """'<dependency>.<slot>'"""
   source: String!
 
@@ -7402,6 +7405,11 @@ A route an implementation declares, as a dry run would bind it: `usable` of `tot
 """
 type RouteForecast {
   key: String!
+
+  """
+  It keeps the run from starting: nobody was taught it yet, the way changed since, or its mover cannot reach it. A person as the mover needs no teaching.
+  """
+  missing: Boolean!
   mover: String!
   multi: Boolean!
   source: String!
@@ -7413,7 +7421,9 @@ type RouteForecast {
   teach: [RouteTeach!]!
   total: Int!
 
-  """Why moves along it will hold, per member."""
+  """
+  Why it cannot be used now, per member: a move along it will hold, unless it is `missing`.
+  """
   unmet: [String!]!
   usable: Int!
 }

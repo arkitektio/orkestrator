@@ -2786,9 +2786,9 @@ export type DependencyTree = {
   __typename?: 'DependencyTree';
   /** The implementation's dependencies, each with the agents it would bind and, below those, their own. */
   dependencies: Array<ResolvedAgentDependency>;
-  /** The routes it moves things along, under these bindings: a move along one that is unmet holds until a person sees to it (teaches it, clears the way). Never part of `satisfied`. */
+  /** The routes it moves things along, under these bindings: its own and those of the workflows it calls. One that is `missing` keeps it from starting; a move along one that is otherwise unmet holds until a person sees to it (clears the way). */
   routes: Array<RouteForecast>;
-  /** Whether an assign with these overwrites would go through: nothing in the tree is unmet. */
+  /** Whether an assign with these overwrites would go through: nothing in the tree is unmet, and no route is missing. */
   satisfied: Scalars['Boolean']['output'];
 };
 
@@ -6302,6 +6302,8 @@ export type RouteDeclarationInput = {
   mover: Scalars['String']['input'];
   /** A family of routes */
   multi?: Scalars['Boolean']['input'];
+  /** The run may start before anyone was taught it */
+  optional?: Scalars['Boolean']['input'];
   /** '<dependency>.<slot>' */
   source: Scalars['String']['input'];
   /** The same; a family member as 'rack[*]' */
@@ -6312,6 +6314,8 @@ export type RouteDeclarationInput = {
 export type RouteForecast = {
   __typename?: 'RouteForecast';
   key: Scalars['String']['output'];
+  /** It keeps the run from starting: nobody was taught it yet, the way changed since, or its mover cannot reach it. A person as the mover needs no teaching. */
+  missing: Scalars['Boolean']['output'];
   mover: Scalars['String']['output'];
   multi: Scalars['Boolean']['output'];
   source: Scalars['String']['output'];
@@ -6319,7 +6323,7 @@ export type RouteForecast = {
   /** The members its mover could be taught now: assign the implementation with the two slots. */
   teach: Array<RouteTeach>;
   total: Scalars['Int']['output'];
-  /** Why moves along it will hold, per member. */
+  /** Why it cannot be used now, per member: a move along it will hold, unless it is `missing`. */
   unmet: Array<Scalars['String']['output']>;
   usable: Scalars['Int']['output'];
 };
@@ -11906,7 +11910,7 @@ export type RouteForecastQueryVariables = Exact<{
 }>;
 
 
-export type RouteForecastQuery = { __typename?: 'Query', dependencyTree: { __typename?: 'DependencyTree', routes: Array<{ __typename?: 'RouteForecast', key: string, mover: string, source: string, target: string, multi: boolean, total: number, usable: number, unmet: Array<string>, teach: Array<{ __typename?: 'RouteTeach', mover: string, implementation: string, port: string, fromSlot: string, toSlot: string, source: string, target: string }> }> } };
+export type RouteForecastQuery = { __typename?: 'Query', dependencyTree: { __typename?: 'DependencyTree', routes: Array<{ __typename?: 'RouteForecast', key: string, mover: string, source: string, target: string, multi: boolean, missing: boolean, total: number, usable: number, unmet: Array<string>, teach: Array<{ __typename?: 'RouteTeach', mover: string, implementation: string, port: string, fromSlot: string, toSlot: string, source: string, target: string }> }> } };
 
 export type ShareWorkflowTaskQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -23643,6 +23647,7 @@ export const RouteForecastDocument = gql`
       source
       target
       multi
+      missing
       total
       usable
       unmet

@@ -2,6 +2,7 @@ import { toPins, type ResolvedDependencyInput } from "@arkitektio/bsx/ports/depe
 import { RekuestTask } from "@/core/linkers";
 import { reportErrorAs } from "@/core/notify";
 import { Button } from "@/core/ui/button";
+import { cn } from "@/core/util/utils";
 import { useRouteForecastQuery, type RouteForecastQuery } from "@/rekuest/api/graphql";
 import { useAssign } from "@/rekuest/hooks/useAssign";
 import { GraduationCap, Route } from "lucide-react";
@@ -38,9 +39,9 @@ export const useRouteForecast = (
 };
 
 /**
- * The routes that will hold under the form's pins: a move along one that is unmet
- * (untaught, stale, in the way, the mover's state) waits until a person sees to it. Never
- * blocks the start. A pair its mover can be taught offers Teach.
+ * The routes that are not usable under the form's pins. One that is `missing` (untaught, stale,
+ * out of reach) keeps the run from starting; a move along any other waits until a person sees to
+ * it. A pair its mover can be taught offers Teach.
  */
 type Teach = NonNullable<Forecast>["routes"][number]["teach"][number];
 
@@ -71,13 +72,20 @@ const TeachButton = ({ teach }: { teach: Teach }) => {
 };
 
 export const RouteForecast = ({ forecast }: { forecast?: Forecast }) => {
-  const held = (forecast?.routes ?? []).filter((route) => route.unmet.length > 0);
-  if (held.length === 0) return null;
+  const unmet = (forecast?.routes ?? []).filter((route) => route.unmet.length > 0);
+  if (unmet.length === 0) return null;
 
   return (
     <div className="flex flex-col gap-1 text-xs">
-      {held.map((route) => (
-        <div key={route.key} className="flex items-start gap-1.5 text-amber-600 dark:text-amber-400">
+      {unmet.map((route, index) => (
+        <div
+          // A workflow it calls may name a route the same.
+          key={`${index}:${route.key}`}
+          className={cn(
+            "flex items-start gap-1.5",
+            route.missing ? "text-destructive" : "text-amber-600 dark:text-amber-400",
+          )}
+        >
           <Route className="mt-0.5 h-3 w-3 shrink-0" />
           <div>
             <span className="font-medium">{route.key}</span>{" "}
@@ -85,7 +93,7 @@ export const RouteForecast = ({ forecast }: { forecast?: Forecast }) => {
               ({route.mover}: {route.source} → {route.target}
               {route.multi ? `, ${route.usable}/${route.total} usable` : ""})
             </span>{" "}
-            will hold: {route.unmet[0]}
+            {route.missing ? "is not set up:" : "will hold:"} {route.unmet[0]}
             {route.unmet.length > 1 ? ` (+${route.unmet.length - 1} more)` : ""}
             {route.teach.length > 0 && (
               <div className="mt-1 flex flex-wrap gap-1">

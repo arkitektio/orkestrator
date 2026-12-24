@@ -325,18 +325,21 @@ export const AssignForm = ({
     [argKeys, argsSingled, depKeys, depsSingled, drawArgs, drawDeps, givenKeys],
   );
   const isSubmitting = form.formState.isSubmitting;
+  const untaught = forecast?.routes.some((route) => route.missing);
   // Why the button is grey, said on the button: the rows above carry the detail.
   const blocked = fit.refused
     ? `No agent fits this ${fit.refused.port}`
-    : tree.satisfied === false
-      ? tree.unmet.length > 1
-        ? `${tree.unmet.length} dependencies are not met`
-        : "A dependency is not met"
+    : untaught
+      ? "A route has to be taught first"
+      : tree.satisfied === false
+        ? tree.unmet.length > 1
+          ? `${tree.unmet.length} dependencies are not met`
+          : "A dependency is not met"
         : naming && !named
-        ? live.length === 0
-          ? "No agent that runs this is online"
-          : "Choose which agent runs this"
-        : undefined;
+          ? live.length === 0
+            ? "No agent that runs this is online"
+            : "Choose which agent runs this"
+          : undefined;
   // What an assign blok reads as `assign`: what the caller decided, what is still to fill in,
   // and whether the run can start.
   const assignRecord = useMemo<BlokAssignRecord>(() => {
