@@ -3,6 +3,7 @@ import type { AxisCoords } from "../coords/axisPath";
 import { indexIn, valueAt, type Extent, type ValueAnswer } from "./axisValue";
 import {
   began,
+  covers,
   isHold,
   isLoop,
   isRead,
@@ -41,6 +42,11 @@ export type HeldPart = {
   settings: Map<string, ValueAnswer>;
   role: HoldRole | null;
   duration: ValueAnswer | null;
+  /**
+   * In seconds, from when it began to when the read did, the first time; from middle
+   * to middle on an MR scanner, and to the read of the middle of the frequencies.
+   */
+  untilRead: number | null;
 };
 
 /** One read that made a position. */
@@ -56,6 +62,8 @@ export type Readout = {
   needs: string[];
   /** Axes nobody says how it went through. */
   unsaid: string[];
+  /** Axes whose values were calculated from this read and others. */
+  calculated: string[];
 };
 
 const SOURCES: ReadonlySet<string> = new Set(["LASER", "LAMP"]);
@@ -68,7 +76,12 @@ export const givesLight = ({ kind, settings }: SettingsLike): boolean =>
 const durationOf = ({ block, extent }: Placed, position: AxisCoords): ValueAnswer | null =>
   block.duration ? valueAt(block.duration, position, extent) : null;
 
-const partsOf = (here: Placed, position: AxisCoords, relation: Relation): HeldPart[] =>
+const partsOf = (
+  here: Placed,
+  position: AxisCoords,
+  relation: Relation,
+  untilRead: number | null = null,
+): HeldPart[] =>
   (here.block.settings ?? []).map((one) => ({
     block: here.block.index,
     part: one.part,
@@ -80,7 +93,55 @@ const partsOf = (here: Placed, position: AxisCoords, relation: Relation): HeldPa
     ),
     role: here.block.role ?? null,
     duration: isHold(here) ? durationOf(here, position) : null,
+    untilRead,
   }));
+
+/** When something began, after the start of `since`: of a pulse or an echo, its middle. */
+const momentOf = (
+  here: Placed,
+  position: AxisCoords,
+  since: Placed,
+  centred: boolean,
+): number | null => {
+  const start = began(here, position, { since, centred });
+  return start === null || !centred ? start : start + (lasted(here, position) ?? 0) / 2;
+};
+
+/**
+ * A position, with the turn that read the middle of the frequencies along the raw axes.
+ * Null: it went through frequencies since then, and nobody said which was the middle.
+ */
+const atMiddle = (read: Placed, outer: Placed, position: AxisCoords): AxisCoords | null => {
+  const middle: Record<string, number> = { ...position };
+  for (const one of up(read)) {
+    if (one === outer) break;
+    for (const { axis } of isLoop(one) ? (one.block.over ?? []) : []) {
+      const raw = read.raw.get(axis);
+      if (!raw || position[axis] !== undefined) continue;
+      if (raw.centerIndex != null) middle[axis] = raw.centerIndex;
+      else if ((raw.by ?? "FOURIER") === "FOURIER" && raw.size !== 1) return null;
+    }
+  }
+  return middle;
+};
+
+/** How long after a hold began the read did. No hold: after `outer` itself, which is around both. */
+export const untilRead = (
+  hold: Placed | null,
+  read: Placed,
+  outer: Placed,
+  there: AxisCoords,
+  position: AxisCoords,
+  centred: boolean,
+): number | null => {
+  const middle = atMiddle(read, outer, position);
+  const reading = middle && momentOf(read, middle, outer, centred);
+  if (reading === null || !hold) return reading;
+  // Times are counted from the excitation; that another pulse comes first says no time.
+  if (centred && !hold.block.at && hold.block.role !== "EXCITATION") return null;
+  const held = momentOf(hold, there, outer, centred);
+  return held === null ? null : reading - held;
+};
 
 /** Whether a loop lies between, one without a name included. */
 const hiddenBetween = (here: Placed, outer: Placed): boolean => {
@@ -147,7 +208,10 @@ const beside = (
     else if (looped || hiddenBetween(here, outer)) {
       relation = byTime(here, read, outer, position, centred);
     } else relation = "TOGETHER";
-    return partsOf(here, there, relation);
+    const until = hiddenBetween(here, outer)
+      ? null
+      : untilRead(here, read, outer, there, position, centred);
+    return partsOf(here, there, relation, until);
   });
 };
 
@@ -162,7 +226,10 @@ const heldFor = (read: Placed, position: AxisCoords, centred: boolean): HeldPart
         held.push(...beside(sibling, inner, outer, position, read, looped, centred));
       }
     }
-    if (isHold(outer)) held.push(...partsOf(outer, position, "AROUND"));
+    if (isHold(outer)) {
+      const until = untilRead(null, read, outer, position, position, centred);
+      held.push(...partsOf(outer, position, "AROUND", until));
+    }
     inner = outer;
     looped ||= isLoop(outer);
   }
@@ -206,13 +273,15 @@ export const readoutsAt = (
   return placed
     .filter((one) => isRead(one) && !isTold(one) && isThere(one, position))
     .map((read) => {
-      const { block, extent } = read;
+      const { block, calculated } = read;
+      const covered = covers(read);
       const last = began(read, position, { last: true, centred });
       const lasting = lasted(read, position);
       const told = new Set([
         ...read.looped,
         ...(block.gives ?? []),
         ...(block.into ?? []).map((one) => one.axis),
+        ...Object.keys(calculated),
       ]);
       return {
         read,
@@ -222,9 +291,10 @@ export const readoutsAt = (
         end: last === null || lasting === null ? null : last + lasting,
         duration: durationOf(read, position),
         needs: Object.keys(dataset).filter(
-          (axis) => position[axis] === undefined && extent[axis].length !== dataset[axis].length,
+          (axis) => position[axis] === undefined && covered[axis].length !== dataset[axis].length,
         ),
         unsaid: Object.keys(dataset).filter((axis) => dataset[axis].length > 1 && !told.has(axis)),
+        calculated: Object.keys(dataset).filter((axis) => calculated[axis]),
       };
     });
 };

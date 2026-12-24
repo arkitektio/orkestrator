@@ -1,10 +1,11 @@
-import type { ClaimKind, Combination, KnownBy, SettingsKind } from "@/mikro/api/graphql";
+import type { ClaimKind, Combination, KnownBy, ReconstructedBy, SettingsKind } from "@/mikro/api/graphql";
 import type { AxisCoords } from "../coords/axisPath";
 import { extentOf, indexIn, valueAt, type Extent, type Scalar, type ValueAnswer } from "./axisValue";
 import {
   hasUnknown,
   isLoop,
   isRead,
+  isReconstruction,
   isRoutine,
   isThere,
   isTold,
@@ -12,6 +13,7 @@ import {
   recordedIn,
   up,
   type Placed,
+  type RawAxisLike,
   type RecordingLike,
 } from "./blocks";
 import { isInEffect, readoutsAt, type HeldPart, type Readout, type Relation } from "./reading";
@@ -57,6 +59,8 @@ export type PartReading = {
   /** What its light was for. */
   role: string | null;
   duration: Answer | null;
+  /** Of an MR scanner's pulse, how long after it the echo was, in seconds. */
+  untilRead: number | null;
   /** Empty: only that it was used. */
   settings: SettingReading[];
 };
@@ -65,12 +69,22 @@ export type PartReading = {
 export type Statement = SettingReading & {
   kind: ClaimKind;
   part: string | null;
-  /** That part's name. */
+  /** Which of several the machine states. */
+  of: string | null;
+  /** What it is of: that part's name, or which of several the machine states. */
   about: string | null;
 };
 
 /** Several reads that became one value: how many, where that was said. */
 export type Combined = { how: Combination; of: number | null };
+
+/** Axes that were calculated from this read together with others. */
+export type Calculated = {
+  axes: RawAxisLike[];
+  method: string | null;
+  kernel: string | null;
+  corrections: string[];
+};
 
 /** How something was gone about, as the recording tells it: nothing here is how a part was set. */
 export type RoutineReading = {
@@ -100,6 +114,8 @@ export type PositionReading = {
   repeats: number;
   /** What became of the others, the first combined first. */
   combined: Combined[];
+  /** What was calculated from it, the closest to the read first. */
+  calculated: Calculated[];
   parts: PartReading[];
   routines: RoutineReading[];
   stated: Statement[];
@@ -159,6 +175,7 @@ const NOTHING_READ: PositionReading = {
   duration: null,
   repeats: 1,
   combined: [],
+  calculated: [],
   parts: [],
   routines: [],
   stated: [],
@@ -217,9 +234,10 @@ export const recordingAt = (
 
   const stated = (dataset.recording?.stated ?? []).map((claim): Statement => ({
     kind: claim.kind,
-    name: claim.name || claim.kind.toLowerCase(),
+    name: claim.name || CLAIMS[claim.kind] || claim.kind.toLowerCase(),
     part: claim.part ?? null,
-    about: claim.part ? nameOf(claim.part) : null,
+    of: claim.of ?? null,
+    about: [claim.part && nameOf(claim.part), claim.of].filter(Boolean).join(", ") || null,
     answer: read(valueAt(claim.value, position, extent)),
   }));
 
@@ -257,7 +275,8 @@ export const recordingAt = (
     return [{ ...NOTHING_READ, routines, stated, pending: [...pendingOf(stated), ...toldPending] }];
   }
 
-  return readoutsAt(placed, position, extent, isCentred(dataset)).map((found) => {
+  const centred = isCentred(dataset);
+  return readoutsAt(placed, position, extent, centred).map((found) => {
     const all = found.held.map((one): HeldPart => ({
       ...one,
       settings: new Map([...one.settings].map(([name, answer]) => [name, read(answer)])),
@@ -289,6 +308,7 @@ export const recordingAt = (
           relation: one.relation,
           role: one.role,
           duration: one.duration && read(one.duration),
+          untilRead: centred && one.role !== null ? one.untilRead : null,
           settings,
         },
       ];
@@ -316,6 +336,14 @@ export const recordingAt = (
         const reads = recordedIn(one).filter(isRead).length;
         return [{ how, of: reads > 1 ? reads : null }];
       }),
+      calculated: up(found.read)
+        .filter(isReconstruction)
+        .map(({ block }) => ({
+          axes: [...(block.axes ?? [])],
+          method: block.method ?? null,
+          kernel: block.kernel ?? null,
+          corrections: [...(block.corrections ?? [])],
+        })),
       parts,
       routines,
       stated,
@@ -376,7 +404,57 @@ const COMBINATIONS: Record<Combination, string> = {
   MEAN: "averaged",
   MAX: "only the largest kept",
   ROOT_SUM_OF_SQUARES: "combined as the root of their squares",
-  RECONSTRUCTED: "solved into the image",
+  ADAPTIVE: "combined, the best heard counting most",
+};
+
+/** What a claim is called where its kind does not read as words. */
+const CLAIMS: Partial<Record<ClaimKind, string>> = {
+  SAR: "SAR",
+  B1_RMS: "B1 RMS",
+  DB_DT: "dB/dt",
+};
+
+const CALCULATED: Record<ReconstructedBy, string> = {
+  FOURIER: "frequencies",
+  PROJECTION: "projections",
+  DIFFERENCE: "differences",
+  UNMIXING: "unmixing",
+  REASSIGNMENT: "reassignment",
+  LOCALIZATION: "localizations",
+};
+
+/** What was read for an axis: "96 ky". */
+const readText = ({ name, size }: RawAxisLike): string => (size == null ? name : `${size} ${name}`);
+
+/** What an axis was read like, besides how many: "every 2nd", "75 % of it". */
+const mannerText = (raw: RawAxisLike): string[] =>
+  [
+    raw.acceleration != null && raw.acceleration !== 1 && `${shortNumber(raw.acceleration)}× accelerated`,
+    raw.fraction != null && raw.fraction !== 1 && `${shortNumber(raw.fraction * 100)} % read`,
+    raw.oversampling != null && raw.oversampling !== 1 && `${shortNumber(raw.oversampling)}× oversampled`,
+    raw.referenceLines != null && `${raw.referenceLines} reference lines`,
+    raw.centerIndex != null && `middle at ${raw.centerIndex}`,
+    raw.reversed && "backwards",
+  ].filter((said) => typeof said === "string");
+
+/** One line per set of axes that came of the same reads: `y`, "96 ky, 2× accelerated". */
+export const calculatedRows = ({ axes, method, kernel, corrections }: Calculated): [string, string][] => {
+  const rows = new Map<string, RawAxisLike[]>();
+  for (const raw of axes) {
+    const key = [...raw.becomes].sort().join(", ");
+    rows.set(key, [...(rows.get(key) ?? []), raw]);
+  }
+  const how = [...new Set(axes.flatMap(({ by }) => (by ? [CALCULATED[by]] : [])))];
+  return [
+    ...[...rows].map(([becomes, from]): [string, string] => [
+      becomes,
+      from.map((raw) => [readText(raw), ...mannerText(raw)].join(", ")).join(" × "),
+    ]),
+    ...(how.length > 0 ? [["from", how.join(", ")] as [string, string]] : []),
+    ...(method ? [["method", method] as [string, string]] : []),
+    ...(kernel ? [["kernel", kernel] as [string, string]] : []),
+    ...(corrections.length > 0 ? [["corrected", corrections.join(", ")] as [string, string]] : []),
+  ];
 };
 
 /** What became of the reads at a position: "2 added up, 8 averaged". */
@@ -405,3 +483,7 @@ export const secondsText = (seconds: number): string => {
     TIMES.find(([one]) => size >= one * (1 - 1e-9)) ?? (size === 0 ? TIMES[0] : TIMES[TIMES.length - 1]);
   return `${shortNumber(seconds / scale)} ${unit}`;
 };
+
+/** How long before the read something was, or after it: "36 ms before". */
+export const untilReadText = (seconds: number): string =>
+  `${secondsText(Math.abs(seconds))} ${seconds < 0 ? "after" : "before"}`;

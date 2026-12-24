@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { KnownBy } from "@/mikro/api/graphql";
-import { DWI, MPRAGE, STED } from "@/mikro/components/recorded/recorded.fixtures";
+import { CT_SLICES, DWI, MPRAGE, SIM, STED } from "@/mikro/components/recorded/recorded.fixtures";
 import {
   answerText,
+  calculatedRows,
   combinedText,
   lookupKey,
   ranText,
   recordingAt,
   saysMore,
   secondsText,
+  untilReadText,
   type RecordedLike,
 } from "./recordingAt";
 import { block, hold, loop, of, ramp, read, recording, routine } from "./testing";
@@ -146,6 +148,34 @@ describe("recordingAt", () => {
   it("is one bare reading where nobody said what was read", () => {
     const [bare, ...others] = recordingAt({ ...DATASET, recording: null }, { c: 0 });
     expect([bare.readout, others]).toEqual([null, []]);
+  });
+});
+
+describe("what was calculated", () => {
+  const rows = (dataset: RecordedLike, at = {}) =>
+    recordingAt(dataset, at).flatMap(({ calculated }) => calculated.flatMap(calculatedRows));
+
+  it("says what was read for each axis, and how", () => {
+    expect(rows(MPRAGE)).toEqual([
+      ["y", "128 ky, 2× accelerated"],
+      ["z", "176 kz, middle at 88"],
+      ["x", "512 kx, 2× oversampled"],
+      ["from", "frequencies"],
+      ["method", "GRAPPA"],
+    ]);
+    expect(rows(SIM, { z: 2 })).toContainEqual(["x, y", "3 angle × 3 phase"]);
+    expect(rows(CT_SLICES, { z: 2 })).toContainEqual(["corrected", "beam hardening"]);
+  });
+
+  it("is no repeat, and no position left open", () => {
+    const [sim] = recordingAt(SIM, { z: 2 });
+    expect([sim.repeats, sim.readout?.needs, sim.readout?.calculated]).toEqual([1, [], ["y", "x"]]);
+    expect(secondsText(sim.readout!.start!)).toBe("2 s");
+  });
+
+  it("counts from each pulse to the middle of the frequencies", () => {
+    const until = recordingAt(MPRAGE, {})[0].parts.map((part) => [part.role, part.untilRead && untilReadText(part.untilRead)]);
+    expect(until).toEqual(expect.arrayContaining([["EXCITATION", "2.98 ms before"], ["INVERSION", "902.98 ms before"]]));
   });
 });
 

@@ -38,6 +38,7 @@ const asTold = (one: Told) => ({
   held: one.held.map((held) => ({
     ...held,
     duration: plain(held.duration as ValueAnswer | null),
+    untilRead: near(held.untilRead),
     settings: Object.fromEntries(
       Object.entries(held.settings).map(([name, answer]) => [name, plain(answer as unknown as ValueAnswer)]),
     ),
@@ -61,12 +62,14 @@ describe("a recording is read as the server reads it", () => {
             duration: plain(readout.duration),
             needs: readout.needs,
             unsaid: readout.unsaid,
-            held: readout.held.map(({ block, part, relation, role, duration, settings }) => ({
+            calculated: readout.calculated,
+            held: readout.held.map(({ block, part, relation, role, duration, untilRead, settings }) => ({
               block,
               part,
               relation,
               role,
               duration: plain(duration),
+              untilRead: near(untilRead),
               settings: Object.fromEntries([...settings].map(([name, answer]) => [name, plain(answer)])),
             })),
             elements: route.elements.map((one) => [one.id, one.slot?.piece?.id ?? null]),

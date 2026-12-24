@@ -31,6 +31,7 @@ export type MrStateLike = {
   imagingFrequency?: string | null;
   sequence?: readonly string[] | null;
   sequenceName?: string | null;
+  contrastAgent?: string | null;
   acquisition?: string | null;
   repetitionTime?: string | null;
   echoTime?: string | null;
@@ -217,6 +218,7 @@ export const inspectMr = (state: MrStateLike): InspectSection[] => [
         label: "acquisition",
         value: state.acquisition === "TWO_D" ? "2D (slice by slice)" : state.acquisition === "THREE_D" ? "3D (volume)" : (state.acquisition ?? null),
       },
+      { label: "contrast agent", value: state.contrastAgent ?? null },
       { label: "phase encoding", value: encodingText(state.phaseEncoding) },
       { label: "slice encoding", value: encodingText(state.sliceEncoding) },
       { label: "total readout", value: shown(state.totalReadoutTime) },

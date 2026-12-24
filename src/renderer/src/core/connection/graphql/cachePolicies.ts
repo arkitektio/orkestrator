@@ -351,10 +351,10 @@ export const LOK_TYPE_POLICIES: TypePolicies = {
 export const LOVEKIT_TYPE_POLICIES = buildCappedOffsetPaginationPolicies(LOVEKIT_PAGINATED_FIELDS);
 /** The parts of an MR scanner, an electron microscope or a CT scanner: named as a light path's are. */
 const NAMED_IN_A_RECORDING = [
-  ...["Scanner", "Magnet", "Gradient", "Coil", "CustomComponent", "Sequence", "PlayedStep"].map((part) => `Mr${part}`),
+  ...["Scanner", "Magnet", "Gradient", "Coil", "Table", "Shim", "CustomComponent"].map((part) => `Mr${part}`),
   ...["Microscope", "Source", "Lens", "Aperture", "Corrector", "Monochromator", "EnergyFilter"].map((part) => `Em${part}`),
   ...["PhasePlate", "Detector", "Stage", "IonColumn", "CustomComponent", "Specimen"].map((part) => `Em${part}`),
-  ...["Scanner", "Tube", "Filter", "Gantry", "Table", "Detector", "CustomComponent", "Reconstruction"].map((part) => `Ct${part}`),
+  ...["Scanner", "Tube", "Filter", "Gantry", "Table", "Detector", "CustomComponent"].map((part) => `Ct${part}`),
 ];
 export const MIKRO_TYPE_POLICIES: TypePolicies = {
   ...buildOffsetPaginationPolicies(MIKRO_PAGINATED_FIELDS),

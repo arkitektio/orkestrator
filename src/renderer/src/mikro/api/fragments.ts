@@ -105,7 +105,9 @@
       "MrCustomComponent",
       "MrGradient",
       "MrMagnet",
-      "MrScanner"
+      "MrScanner",
+      "MrShim",
+      "MrTable"
     ],
     "MrStep": [
       "MrDiffuseStep",
@@ -140,6 +142,7 @@
       "RecordedHold",
       "RecordedLoop",
       "RecordedRead",
+      "RecordedReconstruction",
       "RecordedRoutine"
     ],
     "Resident": [
@@ -311,6 +314,7 @@
       "UnmappableTransformation",
       "User",
       "ValueHistogram",
+      "ValueMeaning",
       "VectorLayer",
       "ZarrStore"
     ]

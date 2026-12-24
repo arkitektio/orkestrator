@@ -18,6 +18,11 @@ fragment FullCoordinateAnchor on CoordinateAnchor {
     id
     label
   }
+  meaning {
+    id
+    quantity
+    unit
+  }
   valueHistogram {
     id
     bins

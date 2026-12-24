@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import {
   MetadataAnchorBox,
   MetadataChip,
@@ -8,6 +8,7 @@ import {
 import type { Relation } from "@/mikro/lib/recording/reading";
 import {
   answerText,
+  calculatedRows,
   combinedText,
   knownByText,
   ranText,
@@ -15,6 +16,7 @@ import {
   saysMore,
   secondsText,
   settingName,
+  untilReadText,
   type Answer,
   type PartReading,
   type RecordedLike,
@@ -71,9 +73,9 @@ const Setting = ({ setting }: { setting: SettingReading }) => (
 );
 
 const Part = ({ part }: { part: PartReading }) => {
-  const { name, relation, role, duration, settings } = part;
+  const { name, relation, role, duration, untilRead, settings } = part;
   const when = [
-    RELATION[relation],
+    untilRead ? untilReadText(untilRead) : RELATION[relation],
     duration && `for ${answerText({ name: "duration", answer: duration })}`,
     role && roleText(role),
   ].filter(Boolean);
@@ -123,7 +125,7 @@ const Routine = ({ routine }: { routine: RoutineReading }) => {
 };
 
 const Reads = ({ read }: { read: Read }) => {
-  const { recordedBy, start, after, duration, repeats, combined, needs } = read;
+  const { recordedBy, start, after, duration, repeats, combined, calculated, needs } = read;
   return (
     <div className="flex flex-col gap-1">
       <MetadataHeader>Recorded</MetadataHeader>
@@ -147,6 +149,14 @@ const Reads = ({ read }: { read: Read }) => {
       {repeats > 1 && <MetadataRow label="repeated" value={`${repeats} times`} />}
       {combined.length > 0 && <MetadataRow label="reads" value={combinedText(combined)} />}
       {needs.length > 0 && <MetadataRow label="only some of" value={needs.join(", ")} />}
+      {calculated.map((one, place) => (
+        <Fragment key={place}>
+          <MetadataHeader>Calculated from what was read</MetadataHeader>
+          {calculatedRows(one).map(([label, value]) => (
+            <MetadataRow key={label} label={label} value={value} />
+          ))}
+        </Fragment>
+      ))}
     </div>
   );
 };

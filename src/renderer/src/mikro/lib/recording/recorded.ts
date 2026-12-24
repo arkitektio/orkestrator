@@ -97,13 +97,9 @@ export const recordedParts = (recordedWith: RecordedWithLike | null | undefined)
     );
   }
   if (mr) {
-    const { sequence } = mr;
-    return [
-      ...(sequence ? [part({ id: sequence.id, label: sequence.name })] : []),
-      ...(mr.hardware?.components ?? []).map((one) =>
-        part(one, one.__typename === "MrCoil" && one.receives !== false && one.transmits !== true),
-      ),
-    ];
+    return mr.hardware.components.map((one) =>
+      part(one, one.__typename === "MrCoil" && one.receives !== false && one.transmits !== true),
+    );
   }
   if (em) {
     return [
@@ -112,10 +108,7 @@ export const recordedParts = (recordedWith: RecordedWithLike | null | undefined)
     ];
   }
   if (ct) {
-    return [
-      ...ct.hardware.components.map((one) => part(one, DETECTORS.has(one.kind))),
-      ...(ct.reconstruction ? [part(ct.reconstruction)] : []),
-    ];
+    return ct.hardware.components.map((one) => part(one, DETECTORS.has(one.kind)));
   }
   // A headstage that records leaves its pipette in use: none of them only listens.
   if (rig) return rig.hardware.components.map((one) => part(one));

@@ -100,7 +100,7 @@ describe("the parts of a recorded MR scanner, electron microscope or CT scanner"
     const schema = readFileSync("graphql/schemas/mikro.graphql", "utf8");
     const parts = [...schema.matchAll(/^type (\w+) implements (?:Mr|Em|Ct)Component /gm)].map(([, name]) => name);
     expect(parts.length).toBeGreaterThan(20);
-    for (const type of [...parts, "MrSequence", "MrPlayedStep", "EmSpecimen", "CtReconstruction"]) {
+    for (const type of [...parts, "EmSpecimen"]) {
       expect(MIKRO_TYPE_POLICIES[type]?.keyFields, type).toBe(false);
     }
   });

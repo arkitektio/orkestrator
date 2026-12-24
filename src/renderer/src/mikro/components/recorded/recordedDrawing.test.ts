@@ -6,7 +6,8 @@ import { buildRigScene } from "@/core/data/scene/metadata/schematics/rigScene";
 import { buildSequenceLayout } from "@/core/data/scene/metadata/schematics/mrSequence";
 import { answerText, recordingAt, type RecordedLike } from "@/mikro/lib/recording/recordingAt";
 import { buildLightPath } from "../lightpath/lightPathModel";
-import { CONFOCAL, DWI, FIB_SEM, MPRAGE, PATCHED, PROJECTIONS, STED, STEM, TILT_SERIES } from "./recorded.fixtures";
+import { CONFOCAL, CT_SLICES, DWI, FIB_SEM, MPRAGE, PATCHED, PROJECTIONS, SIM, STED, STEM, TILT_SERIES } from "./recorded.fixtures";
+import { hold, loop, of, raw, read, reconstruction, recording } from "@/mikro/lib/recording/testing";
 import { drawingAt, drawingKey, type Drawing } from "./recordedDrawing";
 
 const draw = <K extends Drawing["kind"]>(kind: K, dataset: RecordedLike, at: Record<string, number> = {}) => {
@@ -59,6 +60,10 @@ describe("a light path from its recording", () => {
     expect(edges.map((edge) => edge.note)).toEqual(["excitation", "depletion", "emission"]);
   });
 
+  it("is drawn for an image calculated from several pictures as for one", () => {
+    expect(draw("light", SIM, { z: 0 }).path.elements.map((one) => one.id)).toEqual(["l488", "grating", "obj", "sample", "cam"]);
+  });
+
   it("is one drawing for two positions only while nothing in it differs", () => {
     const key = (at: Record<string, number>) => drawingKey(draw("light", CONFOCAL, at));
     expect(key({ c: 1, z: 0 })).toBe(key({ c: 1, z: 5 }));
@@ -70,6 +75,8 @@ describe("an MR sequence from its recording", () => {
   it("draws the steps that were played", () => {
     const { state, parts } = draw("mr", MPRAGE);
     expect(state).toMatchObject({ fieldStrength: "3 T", imagingFrequency: "123.25 MHz", inversionTime: "900 ms", echoTime: "2.98 ms", flipAngle: "9°" });
+    expect(state).toMatchObject({ acquisition: "THREE_D", inPlaneAcceleration: 2, phaseEncoding: { axis: "y", reversed: false }, sliceEncoding: { axis: "z" } });
+    expect(state).toMatchObject({ sequenceName: "tfl3d1_16ns", sequence: ["GRADIENT_RECALLED", "INVERSION_RECOVERY"] });
     const layout = buildSequenceLayout(state)!;
     expect(layout.spans.map((span) => span.text)).toEqual(["TI 900 ms", "TE 2.98 ms", "TR 2300 ms"]);
     const drawn = layout.paths.map((path) => path.id);
@@ -96,6 +103,24 @@ describe("an MR sequence from its recording", () => {
     expect(at(1).diffusion).toEqual({ bValue: "1000 s/mm²", direction: [0.7, 0.1, 0.7] });
     const text = buildSequenceLayout(at(2))!.texts.map((one) => one.text);
     expect(text).toEqual(expect.arrayContaining(["b 2000 s/mm²", "×96"]));
+    // The middle of the frequencies was the 33rd line of the train; the slices are in the repetition.
+    expect(at(1)).toMatchObject({ echoTime: "89 ms", repetitionTime: "3200 ms", multibandFactor: 3 });
+    expect(at(1)).toMatchObject({ acquisition: "TWO_D", phaseEncoding: { axis: "y", reversed: true } });
+  });
+
+  it("reads a header that only had its times", () => {
+    const pulse = of("MR_COIL", "body", { flip_angle: "77 degree" });
+    const lines = reconstruction([raw("ky", 64, ["y"]), raw("kx", 64, ["x"])], [
+      loop([], [
+        hold([pulse], { role: "EXCITATION", at: "0 millisecond" }),
+        read("head", { gives: ["ky", "kx"], at: "30 millisecond" }),
+      ], { name: "repetition", every: "2 second" }),
+    ]);
+    const set = hold([of("MR_SCANNER", "scanner", { echo_train_length: 64 })], {}, [lines]);
+    const { state } = draw("mr", { ...DWI, recording: recording(set) }, { t: 0 });
+    expect(state).toMatchObject({ echoTime: "30 ms", repetitionTime: "2000 ms", flipAngle: "77°", inversionTime: null });
+    expect(state).toMatchObject({ acquisition: "TWO_D", phaseEncoding: { axis: "y" }, sliceEncoding: null });
+    expect(state.steps?.find(({ kind }) => kind === "READ")?.echoTrainLength).toBe(64);
   });
 
   it("gives every readout its own echo time, inside the panel", () => {
@@ -155,10 +180,17 @@ describe("a CT scanner from its recording", () => {
       doseIndex: "45.3 mGy",
       // The copper was out of the beam.
       filtration: "Al 0.5 mm",
-      convolutionKernel: "STANDARD",
-      projections: 4,
       exposureTime: "500 ms",
+      projections: null,
     });
+  });
+
+  it("says what a slice was calculated from", () => {
+    const { state, parts } = draw("ct", CT_SLICES, { z: 3 });
+    expect(state).toMatchObject({ convolutionKernel: "STANDARD", tubeCurrent: "186 mA", pitch: 0.9, sliceThickness: "1.25 mm" });
+    const made = parts.find((part) => part.title === "Reconstruction")!;
+    expect(made.rows).toContainEqual({ label: "x, y", value: "984 angle × 888 detector" });
+    expect(made.rows).toContainEqual({ label: "kernel", value: "STANDARD" });
   });
 });
 

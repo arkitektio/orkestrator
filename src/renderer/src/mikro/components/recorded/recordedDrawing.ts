@@ -1,6 +1,10 @@
 import type { CtStateLike } from "@/core/data/scene/metadata/schematics/ctScene";
 import type { EmPartLike, EmStateLike } from "@/core/data/scene/metadata/schematics/emScene";
-import type { MrStateLike, MrStepLike } from "@/core/data/scene/metadata/schematics/mrScene";
+import {
+  MR_SEQUENCE,
+  type MrStateLike,
+  type MrStepLike,
+} from "@/core/data/scene/metadata/schematics/mrScene";
 import type { RigStateLike } from "@/core/data/scene/metadata/schematics/rigScene";
 import { fieldRows, type InspectSection } from "@/core/data/scene/metadata/schematics/SchematicInspector";
 import { plain, shown } from "@/core/data/scene/metadata/schematics/quantity";
@@ -16,15 +20,18 @@ import {
   turnLength,
   up,
   type Placed,
+  type RawAxisLike,
 } from "@/mikro/lib/recording/blocks";
-import { isInEffect, type HeldPart } from "@/mikro/lib/recording/reading";
+import { isInEffect, untilRead, type HeldPart } from "@/mikro/lib/recording/reading";
 import type { RecordedWithLike } from "@/mikro/lib/recording/recorded";
 import {
   answerText,
+  calculatedRows,
   roleText,
   type Answer,
   type PositionReading,
   type RecordedLike,
+  type Statement,
 } from "@/mikro/lib/recording/recordingAt";
 import { merged, textOf } from "@/mikro/lib/recording/route";
 import { shortNumber } from "@/mikro/lib/recording/units";
@@ -95,6 +102,15 @@ const section = (part: Component, reading: PositionReading, lights?: string): In
   ],
 });
 
+/** What was calculated from the read, as parts to look up: no machine did it, so none is lit. */
+const calculatedSections = ({ calculated }: PositionReading): InspectSection[] =>
+  calculated.map((one, place) => ({
+    id: `calculated-${place}`,
+    title: "Reconstruction",
+    kind: "calculated from what was read",
+    rows: calculatedRows(one).map(([label, value]) => ({ label, value })),
+  }));
+
 type Mr = NonNullable<RecordedWithLike["mr"]>;
 
 const milliseconds = (seconds: number | null): string | null =>
@@ -116,36 +132,74 @@ const spoilingOf = (kinds: readonly string[]): string | null => {
 
 type Pulse = { step: MrStepLike; seconds: number | null; held: HeldPart[] };
 
+/** The axis one slice of a stack lies along. */
+const isSlice = (axis: string): boolean => axis === "z" || axis === "slice";
+
+/**
+ * The loop whose turns are the repetitions. The closest around the read that
+ * excites, unless that only goes from slice to slice, or was itself one of
+ * several trains an earlier pulse prepared: then the one around that.
+ */
+const repeatedBy = (around: readonly Placed[]): Placed | undefined => {
+  const loops = around.filter(isLoop);
+  const excites = ({ block }: Placed) => block.role === "EXCITATION";
+  const exciting = loops.filter((one) => recordedIn(one).some(excites));
+  const acrossSlices = ({ block }: Placed) =>
+    (block.over ?? []).length > 0 && (block.over ?? []).every(({ axis }) => isSlice(axis));
+  const closest = exciting.findIndex((one) => !acrossSlices(one));
+  if (closest < 0) return exciting[0];
+  // Turns the data shows were each a picture of their own, so nothing outside prepared them.
+  for (const one of exciting.slice(closest + 1).reverse()) {
+    const { over } = one.block;
+    const isShown = (over ?? []).some(({ axis }) => !one.raw.has(axis));
+    const inner = exciting[exciting.indexOf(one) - 1];
+    const prepares = recordedIn(one).some(
+      (hold) => isHold(hold) && hold.block.role != null && !recordedIn(inner).includes(hold),
+    );
+    if (!isShown && prepares) return one;
+  }
+  return exciting[closest];
+};
+
 /**
  * What was played in the repetition a read is in, in order: a hold that says
  * what for is a pulse or a gradient, a read an echo. Times are of the middle,
- * in seconds from that of the excitation. And how long a repetition took.
+ * in seconds from that of the excitation; of the lines of one echo train, that
+ * of the middle of the frequencies. And how long a repetition took.
  */
 const repetitionOf = (reading: PositionReading, position: AxisCoords, echoTrain: number | null) => {
   const { readout } = reading;
   const around = readout ? up(readout.read) : [];
+  const turn = repeatedBy(around) ?? around[around.length - 1];
+  if (!readout || !turn) return { played: [], repetition: null, echo: null };
   const excites = ({ block }: Placed) => block.role === "EXCITATION";
-  const turn =
-    around.find((one) => isLoop(one) && recordedIn(one).some(excites)) ?? around[around.length - 1];
-  if (!readout || !turn) return { played: [], repetition: null };
-  const middleOf = (one: Placed): number | null => {
-    // Listed first is not when: `at` is counted from the excitation, not from what came first.
-    if (!one.block.at && one.parent === turn && !excites(one)) return null;
-    const start = began(one, position, { since: turn, centred: true });
-    return start === null ? null : start + (lasted(one, position) ?? 0) / 2;
-  };
   const steps = recordedIn(turn).filter(
     (one) => one !== turn && (isRead(one) || (isHold(one) && one.block.role != null)),
   );
   const excitation = steps.find(excites);
+  const echoOf = (read: Placed): number | null => {
+    const both = excitation && up(read).find((one) => recordedIn(one).includes(excitation));
+    return both ? untilRead(excitation, read, both, position, position, true) : null;
+  };
+  const middleOf = (one: Placed): number | null => {
+    // Listed first is not when: `at` is counted from the excitation, not from what came first.
+    if (!one.block.at && !excites(one)) return null;
+    const start = began(one, position, { since: turn, centred: true });
+    return start === null ? null : start + (lasted(one, position) ?? 0) / 2;
+  };
   const zero = (excitation && middleOf(excitation)) ?? 0;
+  const echo = echoOf(readout.read);
   const played = steps.map((one): Pulse => {
     const { block } = one;
     const held = readout.held.filter((part) => part.block === block.index);
     const textOfAny = (name: string) =>
       held.map((part) => textFor(part.settings.get(name))).find((text) => text !== null) ?? null;
+    const until = held[0]?.untilRead ?? null;
     const middle = middleOf(one);
-    const seconds = middle === null ? null : middle - zero;
+    const alone = middle === null ? null : middle - zero;
+    const seconds = isRead(one)
+      ? excitation ? echoOf(one) : alone
+      : echo !== null && until !== null ? echo - until : alone;
     const role = block.role ?? null;
     const kind = isRead(one) ? "READ" : (STEPS[role ?? ""] ?? "PREPARE");
     return {
@@ -164,18 +218,64 @@ const repetitionOf = (reading: PositionReading, position: AxisCoords, echoTrain:
       },
     };
   });
-  return { played, repetition: turnLength(turn, position) };
+  return { played, repetition: turnLength(turn, position), echo };
 };
 
-const mrAt = ({ hardware, sequence }: Mr, reading: PositionReading, position: AxisCoords): Drawing => {
-  const components = hardware?.components ?? [];
+const product = (numbers: readonly (number | null | undefined)[]): number | null => {
+  const said = numbers.filter((one) => one != null);
+  return said.length > 0 ? said.reduce((all, one) => all * one, 1) : null;
+};
+
+const encodingOf = (axes: readonly RawAxisLike[]): MrStateLike["phaseEncoding"] =>
+  axes.length > 0 ? { axis: axes[0].becomes[0], reversed: axes[0].reversed ?? false } : null;
+
+/** How the lines were gone through: what the header calls encoding, echo train and acceleration. */
+const linesOf = ({ readout }: PositionReading) => {
+  const raw = readout ? [...readout.read.raw.values()] : [];
+  const given = (readout?.read.block.gives ?? []).filter((axis) => readout?.read.raw.has(axis));
+  // One echo goes through the frequencies of the last axis it gives; the others took one each.
+  const stepped = raw.filter(({ name }) => name !== given[given.length - 1]);
+  const across = stepped.filter(({ becomes }) => becomes.some(isSlice));
+  const inPlane = stepped.filter((one) => !across.includes(one));
+  const train: RawAxisLike[] = [];
+  for (const one of readout ? up(readout.read) : []) {
+    if (recordedIn(one).some(({ block }) => block.role === "EXCITATION")) break;
+    for (const { axis } of isLoop(one) ? (one.block.over ?? []) : []) {
+      const lines = readout?.read.raw.get(axis);
+      if (lines) train.push(lines);
+    }
+  }
+  return {
+    acquisition: raw.length === 0 ? null : across.length > 0 ? "THREE_D" : "TWO_D",
+    phaseEncoding: encodingOf(inPlane),
+    sliceEncoding: encodingOf(across),
+    acceleration: product(inPlane.map((one) => one.acceleration)),
+    echoTrain: train.some(({ size }) => size == null) ? null : product(train.map((one) => one.size)),
+  };
+};
+
+/** What the machine calls its sequence, and which of its names say the kind of it. */
+const sequenceOf = ({ stated }: PositionReading) => {
+  const claims = stated.filter(({ kind }) => kind === "SEQUENCE");
+  const said = (one: Statement) => textFor(one.answer) ?? "";
+  const kinds = (one: Statement) => said(one).split(/[\s,/\\]+/).filter((word) => word in MR_SEQUENCE);
+  const name = claims.find((one) => one.of === null && kinds(one).length === 0);
+  return { sequence: [...new Set(claims.flatMap(kinds))], sequenceName: name ? said(name) : null };
+};
+
+const mrAt = ({ hardware, contrastAgent }: Mr, reading: PositionReading, position: AxisCoords): Drawing => {
+  const { components } = hardware;
   const magnet = components.find((one) => one.__typename === "MrMagnet");
-  const whole = reader(reading, sequence?.id);
   const scanner = reader(reading, components.find((one) => one.kind === "SCANNER")?.id);
-  const { played, repetition } = repetitionOf(reading, position, whole.number("echo_train_length"));
+  const { acceleration, echoTrain: linesPerEchoTrain, ...lines } = linesOf(reading);
+  // A header says how long the train was, and not how the lines went through it.
+  const echoTrain = linesPerEchoTrain ?? scanner.number("echo_train_length");
+  const { played, repetition, echo } = repetitionOf(reading, position, echoTrain);
   const firstOf = (is: (step: MrStepLike) => boolean) => played.find(({ step }) => is(step));
   const inversion = firstOf((step) => step.preparation === "INVERSION")?.seconds ?? null;
-  const own = played.find(({ step }) => step.id === `block-${reading.readout?.read.block.index}`);
+  const excitation = firstOf((step) => step.kind === "EXCITE");
+  const together = excitation?.held.map((part) => part.settings.get("multiband_factor")?.scalar);
+  const multiband = together?.find((one) => one && "number" in one);
 
   const weighting = firstOf((step) => step.kind === "DIFFUSE");
   const gradient = weighting?.held.find((part) => part.settings.has("b_value"));
@@ -186,20 +286,18 @@ const mrAt = ({ hardware, sequence }: Mr, reading: PositionReading, position: Ax
   });
 
   const state: MrStateLike = {
+    ...lines,
+    ...sequenceOf(reading),
     fieldStrength: magnet && "fieldStrength" in magnet ? magnet.fieldStrength : null,
     imagingFrequency: scanner.text("imaging_frequency"),
-    sequence: sequence?.families,
-    sequenceName: sequence?.name,
-    acquisition: sequence?.acquisition,
     repetitionTime: milliseconds(repetition),
-    echoTime: milliseconds(own?.seconds ?? null),
+    echoTime: milliseconds(echo),
     inversionTime: inversion === null || inversion > 0 ? null : milliseconds(-inversion),
-    flipAngle: firstOf((step) => step.kind === "EXCITE")?.step.flipAngle,
-    phaseEncoding: sequence?.phaseEncoding,
-    sliceEncoding: sequence?.sliceEncoding,
+    flipAngle: excitation?.step.flipAngle,
     totalReadoutTime: textFor(reading.duration),
-    inPlaneAcceleration: whole.number("in_plane_acceleration"),
-    multibandFactor: whole.number("multiband_factor"),
+    inPlaneAcceleration: acceleration,
+    multibandFactor: multiband && "number" in multiband ? multiband.number : null,
+    contrastAgent,
     diffusion: bValue === null ? null : { bValue, direction },
     steps: played.map(({ step }) => step),
   };
@@ -224,6 +322,7 @@ const mrAt = ({ hardware, sequence }: Mr, reading: PositionReading, position: Ax
           },
         ];
       }),
+      ...calculatedSections(reading),
       ...components.map((one) => section(one, lasting, one === magnet ? "magnet" : undefined)),
     ],
   };
@@ -231,7 +330,7 @@ const mrAt = ({ hardware, sequence }: Mr, reading: PositionReading, position: Ax
 
 type Ct = NonNullable<RecordedWithLike["ct"]>;
 
-const ctAt = ({ acquisition, contrastAgent, hardware, reconstruction }: Ct, reading: PositionReading): Drawing => {
+const ctAt = ({ acquisition, contrastAgent, hardware }: Ct, reading: PositionReading): Drawing => {
   const { components } = hardware;
   const of = (kind: string) => reader(reading, components.find((one) => one.kind === kind)?.id);
   const [tube, gantry, table] = ["TUBE", "GANTRY", "TABLE"].map(of);
@@ -241,10 +340,7 @@ const ctAt = ({ acquisition, contrastAgent, hardware, reconstruction }: Ct, read
       : [],
   );
   const lit: Record<string, string> = { TUBE: "tube", FILTER: "tube", GANTRY: "gantry", DETECTOR: "detector" };
-  // Each was one view of the image that was solved from them all.
-  const views = reading.combined
-    .filter(({ how }) => how === "RECONSTRUCTED")
-    .reduce((product, { of }) => product * (of ?? 1), reading.repeats);
+  const from = reading.calculated.flatMap(({ axes }) => axes).filter(({ by }) => by === "PROJECTION");
   return {
     kind: "ct",
     state: {
@@ -261,14 +357,14 @@ const ctAt = ({ acquisition, contrastAgent, hardware, reconstruction }: Ct, read
       sourceToDetector: gantry.text("source_to_detector"),
       sourceToIsocenter: gantry.text("source_to_isocenter"),
       sliceThickness: statedAs(reading, "SLICE_THICKNESS"),
-      convolutionKernel: statedAs(reading, "RECONSTRUCTION_KERNEL"),
-      projections: views > 1 ? views : null,
+      convolutionKernel: reading.calculated.find(({ kernel }) => kernel)?.kernel,
+      projections: product(from.map(({ size }) => size)),
       doseIndex: statedAs(reading, "CT_DOSE_INDEX"),
       contrastAgent,
     },
     parts: [
       ...components.map((one) => section(one, reading, lit[one.kind])),
-      ...(reconstruction ? [section({ ...reconstruction, kind: "RECONSTRUCTION", label: "Reconstruction" }, reading)] : []),
+      ...calculatedSections(reading),
     ],
   };
 };

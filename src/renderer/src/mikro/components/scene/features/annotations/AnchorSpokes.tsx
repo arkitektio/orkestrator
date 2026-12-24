@@ -36,6 +36,8 @@ export type PanelAnchor = {
   id: string;
   coordinates: unknown;
   channelLabel?: { label: string } | null;
+  /** What the numbers are, where they are no plain intensity. */
+  meaning?: { quantity: string; unit?: string | null } | null;
   valueHistogram?: {
     bins: number[];
     histogram: number[];
@@ -123,6 +125,10 @@ export const PhasorSpoke = ({ anchor }: { anchor: PanelAnchor }) => {
   );
 };
 
+/** "velocity, in cm/s" */
+export const meaningText = ({ quantity, unit }: NonNullable<PanelAnchor["meaning"]>): string =>
+  [quantity.toLowerCase().replaceAll("_", " "), unit && `in ${unit}`].filter(Boolean).join(", ");
+
 /** OME metadata is a whole document; a panel shows its headline entries. */
 const OME_ENTRY_LIMIT = 8;
 
@@ -169,6 +175,7 @@ export const ActiveAnchor = ({
 }) => {
   const hasSpokes =
     Boolean(anchor.channelLabel) ||
+    Boolean(anchor.meaning) ||
     Boolean(anchor.valueHistogram) ||
     Boolean(anchor.lightPath?.path) ||
     Boolean(anchor.microscope) ||
@@ -189,6 +196,8 @@ export const ActiveAnchor = ({
       {anchor.channelLabel?.label && (
         <MetadataChip>{anchor.channelLabel.label}</MetadataChip>
       )}
+
+      {anchor.meaning && <MetadataRow label="values" value={meaningText(anchor.meaning)} />}
 
       {anchor.valueHistogram && (
         <ValueHistogramSpoke histogram={anchor.valueHistogram} />

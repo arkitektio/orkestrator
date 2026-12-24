@@ -103,6 +103,20 @@ fragment KeptPositions on Slice {
   step
 }
 
+# An axis of what was read, of which the data only has what was calculated from it.
+fragment RawAxis on RawAxis {
+  name
+  size
+  becomes
+  by
+  centerIndex
+  reversed
+  oversampling
+  acceleration
+  referenceLines
+  fraction
+}
+
 # One block of a recording: a tree, by `parent`. One this version has no words for still says
 # where it is, and the client says that there is something it cannot show.
 fragment RecordedBlock on RecordedBlock {
@@ -124,6 +138,7 @@ fragment RecordedBlock on RecordedBlock {
     name
     times
     ordered
+    triggeredBy
     every {
       ...AxisValue
     }
@@ -162,6 +177,15 @@ fragment RecordedBlock on RecordedBlock {
     how
     combined
   }
+  ... on RecordedReconstruction {
+    how
+    axes {
+      ...RawAxis
+    }
+    method
+    kernel
+    corrections
+  }
   ... on RecordedRoutine {
     how
     name
@@ -184,6 +208,7 @@ fragment Recording on Recording {
   stated {
     kind
     name
+    of
     part
     value {
       ...AxisValue
@@ -257,8 +282,9 @@ fragment RecordedLightPath on LightPath {
   }
 }
 
-# An MR scanner's parts and which sequence it played. Its pulses and echoes are in the recording.
+# An MR scanner's parts. What it played is in the recording.
 fragment RecordedMr on MrRecording {
+  contrastAgent
   hardware {
     components {
       id
@@ -284,25 +310,6 @@ fragment RecordedMr on MrRecording {
         customKind
       }
     }
-  }
-  sequence {
-    id
-    name
-    families
-    acquisition
-    nucleus
-    steadyState
-    without
-    phaseEncoding {
-      axis
-      reversed
-    }
-    sliceEncoding {
-      axis
-      reversed
-    }
-    trajectory
-    partialFourier
   }
 }
 
@@ -368,10 +375,6 @@ fragment RecordedEm on EmRecording {
 fragment RecordedCt on CtRecording {
   acquisition
   contrastAgent
-  reconstruction {
-    id
-    method
-  }
   hardware {
     components {
       id

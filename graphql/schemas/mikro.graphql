@@ -255,6 +255,7 @@ enum AnchorSpoke {
   CT
   DEFAULT_DISPLAY
   EM
+  MEANING
   MICROSCOPE
   MR
   OME_METADATA
@@ -3091,17 +3092,17 @@ input BlockInput {
   at: AxisValueInput = null
 
   """
-  (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said
+  (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. A RECONSTRUCTION around them says so by itself. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said
   """
   combined: Combination = null
 
   """
-  (LOOP, HOLD, BLOCK, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made
+  (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made
   """
   do: [RecordingBlockInput!] = null
 
   """
-  (LOOP, HOLD, BLOCK, ROUTINE) How the blocks in `do` ran. Left out: UNKNOWN
+  (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) How the blocks in `do` ran. Left out: UNKNOWN
   """
   how: BlockOrder = null
 
@@ -3115,13 +3116,14 @@ input BlockInput {
 }
 
 """
-A kind of block. LOOP: Repeats what is in it, over axes or a number of times. HOLD: Settings that were kept while everything in it ran, or for a time. READ: A detector making data. BLOCK: Only groups what is in it. ROUTINE: Describes how something was gone about, such as an autofocus; nothing is worked out from it
+A kind of block. LOOP: Repeats what is in it, over axes or a number of times. HOLD: Settings that were kept while everything in it ran, or for a time. READ: A detector making data. BLOCK: Only groups what is in it. RECONSTRUCTION: Around the reads that axes of the dataset were calculated from: the lines of an MR scan, the angles of a CT, the stripes of a SIM. ROUTINE: Describes how something was gone about, such as an autofocus; nothing is worked out from it
 """
 enum BlockKind {
   BLOCK
   HOLD
   LOOP
   READ
+  RECONSTRUCTION
   ROUTINE
 }
 
@@ -4085,6 +4087,9 @@ type Claim {
   """What the maker calls it, when it is an OTHER"""
   name: String
 
+  """What it is of, where the machine states several, e.g. 'whole body'"""
+  of: String
+
   """The id in `recordedWith` of the part it is about, if it is about one"""
   part: ID
 
@@ -4107,7 +4112,7 @@ input ClaimAtlasStructureInput {
 }
 
 """
-Something the machine states about its own doing that is no part's setting: a dose, the angle its light met the sample at, a reconstruction kernel
+Something the machine states about its own doing that is no part's setting: a dose, the angle its light met the sample at, what it calls its sequence
 """
 input ClaimInput {
   """What it claims"""
@@ -4115,6 +4120,11 @@ input ClaimInput {
 
   """(OTHER) What the maker calls it"""
   name: String = null
+
+  """
+  What it is of, where the machine states several: 'whole body' and 'head', '32 cm phantom'
+  """
+  of: String = null
 
   """The id in `recordedWith` of the part it is about, if it is about one"""
   part: ID = null
@@ -4124,17 +4134,21 @@ input ClaimInput {
 }
 
 """
-What a machine claims. INCIDENCE_ANGLE: How steeply the light met the sample, off the optical axis. SHEET_THICKNESS, FIELD_WIDTH: How thick and how wide it lit the sample. STRIPE_PERIOD: From one stripe to the next, at the sample. DOSE, DOSE_RATE: The electrons the specimen took, e.g. '40 e/angstrom**2', and per time, e.g. '5 e/angstrom**2/s'. CT_DOSE_INDEX: The volume CT dose index (CTDIvol), e.g. '12 mGy'. TUBE_CHARGE: The tube current-time product, e.g. '125 mA*s'. RECONSTRUCTION_KERNEL: As the scanner named it, e.g. 'B30f'. SLICE_THICKNESS: The nominal thickness of a slice; not from one slice to the next. SERIES_RESISTANCE, MEMBRANE_CAPACITANCE: What an amplifier measured of the cell, e.g. '12 Mohm' and '25 pF'. OTHER: Whatever its `name` says
+What a machine claims. INCIDENCE_ANGLE: How steeply the light met the sample, off the optical axis. SHEET_THICKNESS, FIELD_WIDTH: How thick and how wide it lit the sample. STRIPE_PERIOD: From one stripe to the next, at the sample. DOSE, DOSE_RATE: The electrons the specimen took, e.g. '40 e/angstrom**2', and per time, e.g. '5 e/angstrom**2/s'. CT_DOSE_INDEX: The volume CT dose index (CTDIvol), e.g. '12 mGy'. TUBE_CHARGE: The tube current-time product, e.g. '125 mA*s'. DOSE_LENGTH_PRODUCT: The dose along the whole scan, e.g. '500 mGy*cm'. SLICE_THICKNESS: The nominal thickness of a slice; not from one slice to the next. SERIES_RESISTANCE, MEMBRANE_CAPACITANCE: What an amplifier measured of the cell, e.g. '12 Mohm' and '25 pF'. SAR: What an MR scanner's pulses heated, e.g. '0.1 W/kg'; `of` says which part of the body. B1_RMS: How strong they were over time, e.g. '1.5 uT'. DB_DT: How fast its gradients changed the field, e.g. '10 T/s'. SEQUENCE: Which sequence it says it played, by any of its names, e.g. 'tfl3d1_16ns' or 'gradient echo': what was really played are the blocks. OTHER: Whatever its `name` says
 """
 enum ClaimKind {
+  B1_RMS
   CT_DOSE_INDEX
+  DB_DT
   DOSE
+  DOSE_LENGTH_PRODUCT
   DOSE_RATE
   FIELD_WIDTH
   INCIDENCE_ANGLE
   MEMBRANE_CAPACITANCE
   OTHER
-  RECONSTRUCTION_KERNEL
+  SAR
+  SEQUENCE
   SERIES_RESISTANCE
   SHEET_THICKNESS
   SLICE_THICKNESS
@@ -4786,12 +4800,12 @@ input ColumnSummaryInput {
 }
 
 """
-How several reads became one value. SUM: Added up. MEAN: Averaged. MAX: The largest was kept. ROOT_SUM_OF_SQUARES: The root of their squares added up, as for the coils of an MR scanner. RECONSTRUCTED: No value is of one read: the image was solved from all of them, as from the lines of an MR scan, the angles of a CT, the stripes of a SIM
+How several reads became one value. SUM: Added up. MEAN: Averaged. MAX: The largest was kept. ROOT_SUM_OF_SQUARES: The root of their squares added up, as for the coils of an MR scanner. ADAPTIVE: Added up, each weighted by how well it heard that place. Where no value is of one read at all, a RECONSTRUCTION is around them
 """
 enum Combination {
+  ADAPTIVE
   MAX
   MEAN
-  RECONSTRUCTED
   ROOT_SUM_OF_SQUARES
   SUM
 }
@@ -4966,6 +4980,11 @@ type CoordinateAnchor {
   em: EmState
   id: ID!
 
+  """
+  What the values at this coordinate are of. Null: nobody said, or simply how much signal there was
+  """
+  meaning: ValueMeaning
+
   """The microscope state recorded at this coordinate"""
   microscope: OptikitState
 
@@ -5042,6 +5061,7 @@ input CoordinateAnchorInput {
   defaultDisplay: DefaultDisplayInput = null
   em: EmStateInput = null
   label: LabelInput = null
+  meaning: ValueMeaningInput = null
   microscope: OptikitStateInput = null
   mr: MrStateInput = null
   omeMetadata: OmeMetadataInput = null
@@ -6720,6 +6740,30 @@ input CtDetectorInput {
   serialNumber: String = null
 }
 
+"""
+The fields CT_DETECTOR reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input CtDetectorSettingsInput {
+  """
+  (CT_DETECTOR) How wide all the rows it used were together, at the axis it turned around
+  """
+  collimation: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """
+  (CT_DETECTOR) How wide one of its rows was, at the axis it turned around
+  """
+  rowWidth: AxisValueInput = null
+}
+
 """How a detector turns X-rays into a signal"""
 enum CtDetectorType {
   ENERGY_INTEGRATING
@@ -6849,7 +6893,7 @@ The fields CT_GANTRY reads. Published for codegen; the wire type is the flat Set
 """
 input CtGantrySettingsInput {
   """
-  (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis
+  (POLARIZER, WAVEPLATE, MODULATOR, MR_GRADIENT, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan
   """
   angle: AxisValueInput = null
 
@@ -6892,41 +6936,14 @@ input CtHardwareInput {
 The fields CT reads. Published for codegen; the wire type is the flat RecordedWithInput
 """
 input CtInstrumentInput {
-  """(CT) The CT scanner's parts, how it moved, and the reconstruction"""
+  """(CT) The CT scanner's parts, and how it moved"""
   ct: CtRecordingInput!
 
   """What sort of instrument"""
   kind: InstrumentKind!
 }
 
-"""
-How the volume was computed. Its kernel and slice thickness are claims, in `stated`
-"""
-type CtReconstruction {
-  """Its id in the recording"""
-  id: ID!
-
-  """Which method"""
-  method: CtReconstructionMethod
-}
-
-"""
-How the volume was computed from its projections. Its kernel and slice thickness are claims of the machine, in `stated`
-"""
-input CtReconstructionInput {
-  id: ID!
-  method: CtReconstructionMethod = null
-}
-
-"""
-How a volume was computed from its projections, as DICOM (0018,9315) names it
-"""
-enum CtReconstructionMethod {
-  FILTERED_BACK_PROJECTION
-  ITERATIVE
-}
-
-"""The CT scanner, how it moved, and the reconstruction"""
+"""The CT scanner, and how it moved"""
 type CtRecording {
   """How the gantry and table moved"""
   acquisition: CtAcquisitionKind
@@ -6936,21 +6953,15 @@ type CtRecording {
 
   """The scanner's parts"""
   hardware: CtHardware!
-
-  """
-  How the volume was computed. Null: it still is projections, or nobody said
-  """
-  reconstruction: CtReconstruction
 }
 
 """
-The CT scanner a dataset was recorded with. How it was set -- tube voltage, tilt, pitch, kernel -- is in the `recording`
+The CT scanner a dataset was recorded with. How it was set -- tube voltage, tilt, pitch -- is in the `recording`, and so is how the volume was calculated
 """
 input CtRecordingInput {
   acquisition: CtAcquisitionKind = null
   contrastAgent: String = null
   hardware: CtHardwareInput!
-  reconstruction: CtReconstructionInput = null
 }
 
 """
@@ -7133,9 +7144,29 @@ input CtTableSettingsInput {
   part: ID!
 
   """
+  (MR_TABLE, CT_TABLE) How the subject lay on it, as DICOM (0018,5100) names it, e.g. 'HFS' for head first, on the back
+  """
+  patientPosition: AxisValueInput = null
+
+  """
   (CT_TABLE) The spiral pitch factor: table feed per rotation over the total collimation
   """
   pitch: AxisValueInput = null
+
+  """
+  (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along x, as the stage reads
+  """
+  x: AxisValueInput = null
+
+  """
+  (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along y, as the stage reads
+  """
+  y: AxisValueInput = null
+
+  """
+  (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along z, as the stage reads
+  """
+  z: AxisValueInput = null
 }
 
 """What makes the X-rays"""
@@ -7193,6 +7224,11 @@ input CtTubeSettingsInput {
   (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA'
   """
   current: AxisValueInput = null
+
+  """
+  (CT_TUBE) How its current followed the subject, as the scanner names it
+  """
+  currentModulation: AxisValueInput = null
 
   """(CT_TUBE) The size of its focal spot"""
   focalSpot: AxisValueInput = null
@@ -10388,17 +10424,17 @@ input EmStageSettingsInput {
   tilt: AxisValueInput = null
 
   """
-  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along x, as the stage reads
+  (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along x, as the stage reads
   """
   x: AxisValueInput = null
 
   """
-  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along y, as the stage reads
+  (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along y, as the stage reads
   """
   y: AxisValueInput = null
 
   """
-  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along z, as the stage reads
+  (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along z, as the stage reads
   """
   z: AxisValueInput = null
 }
@@ -13602,6 +13638,11 @@ type HeldAt {
   How it was set, less what a block closer to the read holds differently. Empty: only that it was used
   """
   settings: [SettingAt!]!
+
+  """
+  From when it began to when the read did, the first time. On an MR scanner from middle to middle, and of the reads an image was calculated from, to the one of the middle of the frequencies: of an EXCITATION that is TE, and an INVERSION's less that is TI. Negative: it began after the read. Null: nobody said
+  """
+  untilRead: Duration
 }
 
 """
@@ -13649,12 +13690,12 @@ input HoldInput {
   at: AxisValueInput = null
 
   """
-  (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said
+  (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. A RECONSTRUCTION around them says so by itself. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said
   """
   combined: Combination = null
 
   """
-  (LOOP, HOLD, BLOCK, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made
+  (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made
   """
   do: [RecordingBlockInput!] = null
 
@@ -13664,7 +13705,7 @@ input HoldInput {
   duration: AxisValueInput = null
 
   """
-  (LOOP, HOLD, BLOCK, ROUTINE) How the blocks in `do` ran. Left out: UNKNOWN
+  (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) How the blocks in `do` ran. Left out: UNKNOWN
   """
   how: BlockOrder = null
 
@@ -13688,14 +13729,16 @@ input HoldInput {
 }
 
 """
-What something was held for, as light has a role. A light source's. EXCITATION: Makes the sample emit; an MR scanner's, tips the magnetization into view. DEPLETION: Switches emission off again around the spot, as in STED. ACTIVATION: Switches fluorophores on to be excited: PALM, RESOLFT. MANIPULATION: Changes the sample instead of imaging it: bleaching, uncaging, optogenetics, ablation. ILLUMINATION: Is imaged itself. REFERENCE: Interferes with the light from the sample. FOCUS: Finds or holds the focus. An MR scanner's coil or gradients. REFOCUSING: Brings the spins back together for a spin echo. INVERSION, SATURATION_RECOVERY, T2_PREPARATION: Prepares the contrast before the excitation. FAT_SUPPRESSION, WATER_SUPPRESSION, SPATIAL_SATURATION: Takes a signal away. MAGNETIZATION_TRANSFER, TAGGING, LABELLING: Marks tissue, or blood. DIFFUSION: Weights the signal by how far water moved. SPOILING: Destroys what magnetization was left over
+What something was held for, as light has a role. A light source's. EXCITATION: Makes the sample emit; an MR scanner's, tips the magnetization into view. DEPLETION: Switches emission off again around the spot, as in STED. ACTIVATION: Switches fluorophores on to be excited: PALM, RESOLFT. MANIPULATION: Changes the sample instead of imaging it: bleaching, uncaging, optogenetics, ablation. ILLUMINATION: Is imaged itself. REFERENCE: Interferes with the light from the sample. FOCUS: Finds or holds the focus. An MR scanner's coil or gradients. REFOCUSING: Brings the spins back together for a spin echo. INVERSION, SATURATION_RECOVERY, T2_PREPARATION: Prepares the contrast before the excitation. FAT_SUPPRESSION, WATER_SUPPRESSION, SPATIAL_SATURATION: Takes a signal away. MAGNETIZATION_TRANSFER, TAGGING, LABELLING: Marks tissue, or blood. BLOOD_SUPPRESSION: Takes the signal of flowing blood away. DIFFUSION: Weights the signal by how far water moved. FLOW_ENCODING: Makes the phase tell how fast something moved. SPOILING: Destroys what magnetization was left over
 """
 enum HoldRole {
   ACTIVATION
+  BLOOD_SUPPRESSION
   DEPLETION
   DIFFUSION
   EXCITATION
   FAT_SUPPRESSION
+  FLOW_ENCODING
   FOCUS
   ILLUMINATION
   INVERSION
@@ -14473,7 +14516,7 @@ input InstrumentInput {
 }
 
 """
-What sort of instrument recorded a dataset. LIGHT_PATH: A microscope, as what its light went through. MR: A magnetic resonance scanner and the sequence it played. EM: An electron microscope. CT: An X-ray computed tomography scanner. RIG: An electrophysiology rig
+What sort of instrument recorded a dataset. LIGHT_PATH: A microscope, as what its light went through. MR: A magnetic resonance scanner. EM: An electron microscope. CT: An X-ray computed tomography scanner. RIG: An electrophysiology rig
 """
 enum InstrumentKind {
   CT
@@ -17406,12 +17449,12 @@ input LoopInput {
   at: AxisValueInput = null
 
   """
-  (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said
+  (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. A RECONSTRUCTION around them says so by itself. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said
   """
   combined: Combination = null
 
   """
-  (LOOP, HOLD, BLOCK, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made
+  (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made
   """
   do: [RecordingBlockInput!] = null
 
@@ -17421,7 +17464,7 @@ input LoopInput {
   every: AxisValueInput = null
 
   """
-  (LOOP, HOLD, BLOCK, ROUTINE) How the blocks in `do` ran. Left out: UNKNOWN
+  (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) How the blocks in `do` ran. Left out: UNKNOWN
   """
   how: BlockOrder = null
 
@@ -17439,7 +17482,7 @@ input LoopInput {
   ordered: Boolean = null
 
   """
-  (LOOP) The axes it runs over, the slowest first, and which of their positions. Or, when the data does not show it, a `name` or `times`
+  (LOOP) The axes it runs over, the slowest first, and which of their positions: the dataset's, or the raw ones of a RECONSTRUCTION around it. Or, when the data does not show it, a `name` or `times`
   """
   over: [SliceInput!] = null
 
@@ -17450,6 +17493,11 @@ input LoopInput {
 
   """(LOOP) How often a loop the data does not show ran"""
   times: Int = null
+
+  """
+  (LOOP) The id in `recordedWith` of what each turn waited for: a gate, a heartbeat's trace. Its turns then keep no pace, and an `every` is their average
+  """
+  triggeredBy: ID = null
 
   """
   Only at these positions, e.g. every fifth frame. `stop` is excluded. Left out: at all
@@ -18762,7 +18810,7 @@ The fields MODULATOR reads. Published for codegen; the wire type is the flat Set
 """
 input ModulatorSettingsInput {
   """
-  (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis
+  (POLARIZER, WAVEPLATE, MODULATOR, MR_GRADIENT, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan
   """
   angle: AxisValueInput = null
 
@@ -18875,12 +18923,20 @@ The fields MR_COIL reads. Published for codegen; the wire type is the flat Setti
 """
 input MrCoilSettingsInput {
   """
+  (MR_COIL) Which of its elements were used, as the scanner names them, e.g. 'HEA;HEP'
+  """
+  elements: AxisValueInput = null
+
+  """
   (MR_COIL) How far its pulse tipped the magnetization, as it was asked for
   """
   flipAngle: AxisValueInput = null
 
   """What kind of part it is"""
   kind: SettingsKind!
+
+  """(MR_COIL) How many slices its pulse excited at once"""
+  multibandFactor: AxisValueInput = null
 
   """Settings under the maker's own names"""
   named: [NamedSettingInput!] = null
@@ -18890,6 +18946,14 @@ input MrCoilSettingsInput {
 
   """(MR_COIL) The readout bandwidth per pixel, e.g. '240 Hz'"""
   pixelBandwidth: AxisValueInput = null
+
+  """
+  (MR_COIL) What it was calibrated to need for a standard pulse, e.g. '213.4 V'
+  """
+  referenceVoltage: AxisValueInput = null
+
+  """(MR_COIL) What its pulse excited alone: WATER, FAT"""
+  selects: AxisValueInput = null
 
   """(MR_COIL) The thickness excited: a slice, or a slab"""
   thickness: AxisValueInput = null
@@ -18997,6 +19061,8 @@ enum MrComponentKind {
   GRADIENT
   MAGNET
   SCANNER
+  SHIM
+  TABLE
 }
 
 """A part no other kind fits. It may have done any step"""
@@ -19186,6 +19252,11 @@ The fields MR_GRADIENT reads. Published for codegen; the wire type is the flat S
 """
 input MrGradientSettingsInput {
   """
+  (POLARIZER, WAVEPLATE, MODULATOR, MR_GRADIENT, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan
+  """
+  angle: AxisValueInput = null
+
+  """
   (MR_GRADIENT) How strongly it weighted diffusion, e.g. '1000 s/mm**2'. '0 s/mm**2': not at all
   """
   bValue: AxisValueInput = null
@@ -19205,6 +19276,11 @@ input MrGradientSettingsInput {
   """
   directionZ: AxisValueInput = null
 
+  """
+  (MR_GRADIENT) Whether it was played so that steady flow leaves no trace
+  """
+  flowCompensated: AxisValueInput = null
+
   """(MR_GRADIENT) How long each gradient lobe lasted (delta)"""
   gradientDuration: AxisValueInput = null
 
@@ -19219,6 +19295,16 @@ input MrGradientSettingsInput {
 
   """The part's id in `recordedWith`"""
   part: ID!
+
+  """
+  (MR_GRADIENT) The path it took through the frequencies: RECTILINEAR, RADIAL, SPIRAL
+  """
+  trajectory: AxisValueInput = null
+
+  """
+  (MR_GRADIENT) The speed that turns the phase by half a turn, e.g. '150 cm/s'
+  """
+  velocityEncoding: AxisValueInput = null
 }
 
 """An MR scanner in typed parts, their wiring and groups"""
@@ -19245,7 +19331,7 @@ input MrInstrumentInput {
   kind: InstrumentKind!
 
   """
-  (MR) The scanner and the sequence it played. Its pulses and echoes are in the `recording`, as holds and reads of its coils
+  (MR) The scanner. Its pulses and echoes are in the `recording`, as holds and reads of its coils
   """
   mr: MrRecordingInput!
 }
@@ -19425,21 +19511,21 @@ input MrReadStepInput {
   trajectory: MrTrajectory = null
 }
 
-"""The MR scanner, and the sequence it played"""
+"""The MR scanner"""
 type MrRecording {
-  """The scanner's parts. Null: not known"""
-  hardware: MrHardware
+  """What the subject was given"""
+  contrastAgent: String
 
-  """What it played. Null: not known"""
-  sequence: MrSequence
+  """The scanner's parts"""
+  hardware: MrHardware!
 }
 
 """
-The MR scanner a dataset was recorded with, and the sequence it played. How they were set is in the `recording`
+The MR scanner a dataset was recorded with. What it played is in the `recording`: a pulse is a HOLD of the transmit coil, an echo a READ of the receive coil, a repetition a LOOP, and a RECONSTRUCTION is around what the image was calculated from
 """
 input MrRecordingInput {
-  hardware: MrHardwareInput = null
-  sequence: MrSequenceInput = null
+  contrastAgent: String = null
+  hardware: MrHardwareInput!
 }
 
 """Turns the spins back into phase: what makes a spin echo"""
@@ -19522,6 +19608,11 @@ input MrScannerSettingsInput {
   """Settings under the maker's own names"""
   named: [NamedSettingInput!] = null
 
+  """
+  (MR_SCANNER) The nucleus it was tuned to: H1, H2, HE3, LI7, C13, O17, F19, NA23, P31, XE129
+  """
+  nucleus: AxisValueInput = null
+
   """The part's id in `recordedWith`"""
   part: ID!
 }
@@ -19537,87 +19628,50 @@ enum MrScanningSequence {
   SPIN_ECHO
 }
 
-"""
-Which sequence was played, and how the image was encoded. Its pulses and echoes are in the recording
-"""
-type MrSequence {
-  """Slice-by-slice or volume encoding"""
-  acquisition: MrAcquisitionKind
-
-  """The sequence families that apply"""
-  families: [MrScanningSequence!]!
-
-  """Its id in the recording"""
+"""The coils that even out the static field"""
+type MrShim implements MrComponent {
   id: ID!
 
-  """As the scanner named it"""
-  name: String
+  """What it is"""
+  kind: MrComponentKind!
 
-  """The nucleus imaged"""
-  nucleus: MrNucleus
+  """A display label"""
+  label: String
 
-  """Whether only part of k-space was read. Null: not stated"""
-  partialFourier: Boolean
+  """Its maker"""
+  manufacturer: String
 
-  """The axis phase encoding ran along"""
-  phaseEncoding: MrEncodingAxis
+  """The maker's model name"""
+  model: String
 
-  """The axis slices were stacked along"""
-  sliceEncoding: MrEncodingAxis
-
-  """Which magnetization was held in a steady state"""
-  steadyState: MrSteadyState
-
-  """The path its readouts took through k-space"""
-  trajectory: MrTrajectory
-
-  """The preparations stated NOT to have been used"""
-  without: [MrPreparation!]!
+  """Its serial number"""
+  serialNumber: String
 }
 
 """
-Which sequence was played, and how the image was encoded. What was played is in the `recording`: a pulse is a HOLD of the transmit coil, an echo a READ of the receive coil, a repetition a LOOP
+The fields a SHIM part reads. Published for codegen; the wire type is the flat MrComponentInput
 """
-input MrSequenceInput {
-  acquisition: MrAcquisitionKind = null
-  families: [MrScanningSequence!]! = []
+input MrShimInput {
   id: ID!
-  name: String = null
-  nucleus: MrNucleus = null
-  partialFourier: Boolean = null
-  phaseEncoding: MrEncodingAxisInput = null
-  sliceEncoding: MrEncodingAxisInput = null
-  steadyState: MrSteadyState = null
-  trajectory: MrTrajectory = null
-  without: [MrPreparation!]! = []
+  kind: MrComponentKind! = SHIM
+  label: String = null
+  manufacturer: String = null
+  model: String = null
+  serialNumber: String = null
 }
 
 """
-The fields MR_SEQUENCE reads. Published for codegen; the wire type is the flat SettingsInput
+The fields MR_SHIM reads. Published for codegen; the wire type is the flat SettingsInput
 """
-input MrSequenceSettingsInput {
-  """(MR_SEQUENCE) How many k-space lines were read per excitation"""
-  echoTrainLength: AxisValueInput = null
-
-  """(MR_SEQUENCE) The in-plane parallel imaging factor"""
-  inPlaneAcceleration: AxisValueInput = null
-
+input MrShimSettingsInput {
   """What kind of part it is"""
   kind: SettingsKind!
-
-  """(MR_SEQUENCE) How many slices were excited at once"""
-  multibandFactor: AxisValueInput = null
 
   """Settings under the maker's own names"""
   named: [NamedSettingInput!] = null
 
   """The part's id in `recordedWith`"""
   part: ID!
-
-  """
-  (MR_SEQUENCE) The part of k-space that was read, 0.5 to 1, e.g. 0.75 for 6/8
-  """
-  partialFourierFraction: AxisValueInput = null
 }
 
 """Destroys what transverse magnetization is left"""
@@ -19833,6 +19887,72 @@ enum MrStepKind {
   READ
   REFOCUS
   SPOIL
+}
+
+"""What moves the subject through"""
+type MrTable implements MrComponent {
+  id: ID!
+
+  """What it is"""
+  kind: MrComponentKind!
+
+  """A display label"""
+  label: String
+
+  """Its maker"""
+  manufacturer: String
+
+  """The maker's model name"""
+  model: String
+
+  """Its serial number"""
+  serialNumber: String
+}
+
+"""
+The fields a TABLE part reads. Published for codegen; the wire type is the flat MrComponentInput
+"""
+input MrTableInput {
+  id: ID!
+  kind: MrComponentKind! = TABLE
+  label: String = null
+  manufacturer: String = null
+  model: String = null
+  serialNumber: String = null
+}
+
+"""
+The fields MR_TABLE reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input MrTableSettingsInput {
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """
+  (MR_TABLE, CT_TABLE) How the subject lay on it, as DICOM (0018,5100) names it, e.g. 'HFS' for head first, on the back
+  """
+  patientPosition: AxisValueInput = null
+
+  """
+  (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along x, as the stage reads
+  """
+  x: AxisValueInput = null
+
+  """
+  (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along y, as the stage reads
+  """
+  y: AxisValueInput = null
+
+  """
+  (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along z, as the stage reads
+  """
+  z: AxisValueInput = null
 }
 
 """
@@ -24805,7 +24925,7 @@ The fields POLARIZER reads. Published for codegen; the wire type is the flat Set
 """
 input PolarizerSettingsInput {
   """
-  (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis
+  (POLARIZER, WAVEPLATE, MODULATOR, MR_GRADIENT, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan
   """
   angle: AxisValueInput = null
 
@@ -26204,6 +26324,88 @@ type Query {
 scalar RGBAColor
 
 """
+An axis of what was read, of which the dataset only has what was calculated from it
+"""
+type RawAxis {
+  """Every how many-th was read, the others filled in from several coils"""
+  acceleration: Float
+
+  """The axes of the dataset that came of it"""
+  becomes: [String!]!
+
+  """How they came of it. Null: nobody said"""
+  by: ReconstructedBy
+
+  """Which turn read the middle of the frequencies"""
+  centerIndex: Int
+
+  """Which part was read, the rest filled in by symmetry"""
+  fraction: Float
+
+  """What it is called, e.g. `ky`"""
+  name: String!
+
+  """How many times more was read than the dataset shows"""
+  oversampling: Float
+
+  """How many were read in full to know how to fill in the others"""
+  referenceLines: Int
+
+  """Whether it was read against the axis it became"""
+  reversed: Boolean
+
+  """How many were really read. Null: nobody said"""
+  size: Int
+}
+
+"""
+An axis of what was read, of which the dataset only has what was calculated from it: the lines of an MR scan, the stripes of a SIM, the detector elements of an Airyscan
+"""
+input RawAxisInput {
+  """
+  Every how many-th was read, the others filled in from several coils, e.g. 2
+  """
+  acceleration: Float = null
+
+  """
+  The axes of the dataset that came of it: ['y'] for a line of an MR scan, ['y', 'x'] for a SIM's stripe angle
+  """
+  becomes: [String!]!
+
+  """How they came of it. Left out: nobody said"""
+  by: ReconstructedBy = null
+
+  """
+  Which turn read the middle of the frequencies, counted from 0. The middle decides the contrast: the time from the excitation to it is what a header calls TE
+  """
+  centerIndex: Int = null
+
+  """Which part was read, the rest filled in by symmetry, e.g. 0.75 for 6/8"""
+  fraction: Float = null
+
+  """
+  What it is called, e.g. 'ky'. Not like an axis of the dataset: what was read is not what was calculated from it, and has another size
+  """
+  name: String!
+
+  """How many times more was read than the dataset shows, e.g. 2"""
+  oversampling: Float = null
+
+  """How many were read in full to know how to fill in the others"""
+  referenceLines: Int = null
+
+  """
+  Whether it was read against the axis it became: the direction distortions go
+  """
+  reversed: Boolean = null
+
+  """
+  How many were really read. Left out: nobody said; loops can run over it, but values cannot follow it
+  """
+  size: Int = null
+}
+
+"""
 The fields READ reads. Published for codegen; the wire type is the flat RecordingBlockInput
 """
 input ReadInput {
@@ -26217,7 +26419,9 @@ input ReadInput {
   """
   duration: AxisValueInput = null
 
-  """(READ) The axes one readout makes at once: a camera's y and x"""
+  """
+  (READ) The axes one readout makes at once: a camera's y and x, or the raw ones of a RECONSTRUCTION around it
+  """
   gives: [String!] = null
 
   """
@@ -26270,6 +26474,11 @@ type ReadoutAt {
 
   """The read's place in the recording's `blocks`"""
   block: Int!
+
+  """
+  The axes whose values were calculated from this read together with others, by a RECONSTRUCTION around it. Along them no value is of this read alone
+  """
+  calculated: [String!]!
 
   """How long one readout took"""
   duration: SettingAt
@@ -26738,6 +26947,66 @@ enum ReadoutWithin {
 }
 
 """
+How axes of a dataset were calculated from what was read. FOURIER: From frequencies: the lines of an MR scan, the stripes of a SIM, the spectrum of an OCT. PROJECTION: From views through the sample: a CT, a tilt series, a rotating sample. DIFFERENCE: By subtracting reads: flow, or a label. UNMIXING: By telling apart what each read had of several things: fluorophores, or water and fat. REASSIGNMENT: By moving what each detector element saw to where it came from, as in an Airyscan. LOCALIZATION: From the positions of single emitters
+"""
+enum ReconstructedBy {
+  DIFFERENCE
+  FOURIER
+  LOCALIZATION
+  PROJECTION
+  REASSIGNMENT
+  UNMIXING
+}
+
+"""
+The fields RECONSTRUCTION reads. Published for codegen; the wire type is the flat RecordingBlockInput
+"""
+input ReconstructionInput {
+  """
+  When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. On an MR scanner, the middle of a pulse or a readout, counted from the middle of the first excitation: TE, and -TI
+  """
+  at: AxisValueInput = null
+
+  """
+  (RECONSTRUCTION) The axes that were read, at least one. They are known in the blocks in it only: loops run over them, reads make them, and values follow them. The dataset's axes they became are not
+  """
+  axes: [RawAxisInput!]!
+
+  """
+  (RECONSTRUCTION) What it corrected on the way, as the machine names it, e.g. 'DIS2D'
+  """
+  corrections: [String!] = null
+
+  """
+  (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made
+  """
+  do: [RecordingBlockInput!] = null
+
+  """
+  (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) How the blocks in `do` ran. Left out: UNKNOWN
+  """
+  how: BlockOrder = null
+
+  """
+  (RECONSTRUCTION) Which filter it used, as the machine names it, e.g. 'B30f'
+  """
+  kernel: String = null
+
+  """What sort of block"""
+  kind: BlockKind!
+
+  """
+  (RECONSTRUCTION) What the calculation is called, e.g. 'GRAPPA' or 'iterative'
+  """
+  method: String = null
+
+  """
+  Only at these positions, e.g. every fifth frame. `stop` is excluded. Left out: at all
+  """
+  where: [SliceInput!] = null
+}
+
+"""
 One thing that happened: a procedure (`protocol`, `participants`), a measurement (`measured`), or an occurrence (`name`, `participants`)
 """
 input RecordEventInput {
@@ -26942,6 +27211,11 @@ type RecordedLoop implements RecordedBlock {
   """How often a loop the data does not show ran"""
   times: Int
 
+  """
+  The id in `recordedWith` of what each turn waited for. Null: nothing, or nobody said
+  """
+  triggeredBy: ID
+
   """Only at these positions; empty: at all"""
   where: [Slice!]!
 }
@@ -26981,6 +27255,43 @@ type RecordedRead implements RecordedBlock {
 
   """How it was set itself"""
   settings: [HeldSettings!]!
+
+  """Only at these positions; empty: at all"""
+  where: [Slice!]!
+}
+
+"""
+Around the reads that axes of the dataset were calculated from: the lines of an MR scan, the angles of a CT, the stripes of a SIM. The blocks in it name its raw `axes`, and not the ones that were calculated
+"""
+type RecordedReconstruction implements RecordedBlock {
+  """
+  When it began, counted from the start of what is around it. Of an MR sequence's pulses and readouts, the middle. Null: nobody said
+  """
+  at: AxisValue
+
+  """What was read, and what became of it"""
+  axes: [RawAxis!]!
+
+  """What it corrected on the way, as the machine names it"""
+  corrections: [String!]!
+
+  """How the blocks in it ran"""
+  how: BlockOrder!
+
+  """Its place in the list"""
+  index: Int!
+
+  """Which filter it used, as the machine names it"""
+  kernel: String
+
+  """What sort of block"""
+  kind: BlockKind!
+
+  """What the calculation is called"""
+  method: String
+
+  """The place of the block it is in. Null for the outermost"""
+  parent: Int
 
   """Only at these positions; empty: at all"""
   where: [Slice!]!
@@ -27047,9 +27358,7 @@ type RecordedWith {
   """
   lightPath: LightPath
 
-  """
-  The MR scanner and the sequence it played. Null for any other instrument
-  """
+  """The MR scanner. Null for any other instrument"""
   mr: MrRecording
 
   """The hardware its elements are, by their names"""
@@ -27063,7 +27372,7 @@ type RecordedWith {
 What a dataset was recorded with: what was there and how it was connected. How it was set is in the `recording`. The member inputs annotated `@unionElementOf(union: "RecordedWithInput")` say which field each kind reads
 """
 input RecordedWithInput {
-  """(CT) The CT scanner's parts, how it moved, and the reconstruction"""
+  """(CT) The CT scanner's parts, and how it moved"""
   ct: CtRecordingInput = null
 
   """(EM) The electron microscope's parts, and the specimen"""
@@ -27078,7 +27387,7 @@ input RecordedWithInput {
   lightPath: LightPathInput = null
 
   """
-  (MR) The scanner and the sequence it played. Its pulses and echoes are in the `recording`, as holds and reads of its coils
+  (MR) The scanner. Its pulses and echoes are in the `recording`, as holds and reads of its coils
   """
   mr: MrRecordingInput = null
 
@@ -27118,9 +27427,19 @@ input RecordingBlockInput {
   at: AxisValueInput = null
 
   """
-  (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said
+  (RECONSTRUCTION) The axes that were read, at least one. They are known in the blocks in it only: loops run over them, reads make them, and values follow them. The dataset's axes they became are not
+  """
+  axes: [RawAxisInput!] = null
+
+  """
+  (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. A RECONSTRUCTION around them says so by itself. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said
   """
   combined: Combination = null
+
+  """
+  (RECONSTRUCTION) What it corrected on the way, as the machine names it, e.g. 'DIS2D'
+  """
+  corrections: [String!] = null
 
   """
   (ROUTINE) How it was gone about, in your own words. Only of one that ran: a file that merely plans it does not say that it did
@@ -27128,7 +27447,7 @@ input RecordingBlockInput {
   description: String = null
 
   """
-  (LOOP, HOLD, BLOCK, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made
+  (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made
   """
   do: [RecordingBlockInput!] = null
 
@@ -27147,11 +27466,13 @@ input RecordingBlockInput {
   """
   found: [SettingsInput!] = null
 
-  """(READ) The axes one readout makes at once: a camera's y and x"""
+  """
+  (READ) The axes one readout makes at once: a camera's y and x, or the raw ones of a RECONSTRUCTION around it
+  """
   gives: [String!] = null
 
   """
-  (LOOP, HOLD, BLOCK, ROUTINE) How the blocks in `do` ran. Left out: UNKNOWN
+  (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) How the blocks in `do` ran. Left out: UNKNOWN
   """
   how: BlockOrder = null
 
@@ -27160,6 +27481,11 @@ input RecordingBlockInput {
   """
   into: [SliceInput!] = null
 
+  """
+  (RECONSTRUCTION) Which filter it used, as the machine names it, e.g. 'B30f'
+  """
+  kernel: String = null
+
   """What sort of block"""
   kind: BlockKind!
 
@@ -27167,6 +27493,11 @@ input RecordingBlockInput {
   (READ) When each readout really began, counted from the recording's `startedAt`, whatever is around it. It wins over what the blocks add up to
   """
   measuredAt: AxisValueInput = null
+
+  """
+  (RECONSTRUCTION) What the calculation is called, e.g. 'GRAPPA' or 'iterative'
+  """
+  method: String = null
 
   """
   (LOOP) What a loop the data does not show is called. With `times`, values in it can follow it as they follow an axis. (ROUTINE) What it is called, e.g. 'Autofocus'
@@ -27179,7 +27510,7 @@ input RecordingBlockInput {
   ordered: Boolean = null
 
   """
-  (LOOP) The axes it runs over, the slowest first, and which of their positions. Or, when the data does not show it, a `name` or `times`
+  (LOOP) The axes it runs over, the slowest first, and which of their positions: the dataset's, or the raw ones of a RECONSTRUCTION around it. Or, when the data does not show it, a `name` or `times`
   """
   over: [SliceInput!] = null
 
@@ -27210,6 +27541,11 @@ input RecordingBlockInput {
 
   """(LOOP) How often a loop the data does not show ran"""
   times: Int = null
+
+  """
+  (LOOP) The id in `recordedWith` of what each turn waited for: a gate, a heartbeat's trace. Its turns then keep no pace, and an `every` is their average
+  """
+  triggeredBy: ID = null
 
   """
   Only at these positions, e.g. every fifth frame. `stop` is excluded. Left out: at all
@@ -28070,17 +28406,17 @@ input RigElectrodeSettingsInput {
   part: ID!
 
   """
-  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along x, as the stage reads
+  (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along x, as the stage reads
   """
   x: AxisValueInput = null
 
   """
-  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along y, as the stage reads
+  (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along y, as the stage reads
   """
   y: AxisValueInput = null
 
   """
-  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along z, as the stage reads
+  (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along z, as the stage reads
   """
   z: AxisValueInput = null
 }
@@ -28562,7 +28898,7 @@ input RoutineInput {
   description: String = null
 
   """
-  (LOOP, HOLD, BLOCK, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made
+  (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made
   """
   do: [RecordingBlockInput!] = null
 
@@ -28577,7 +28913,7 @@ input RoutineInput {
   found: [SettingsInput!] = null
 
   """
-  (LOOP, HOLD, BLOCK, ROUTINE) How the blocks in `do` ran. Left out: UNKNOWN
+  (LOOP, HOLD, BLOCK, RECONSTRUCTION, ROUTINE) How the blocks in `do` ran. Left out: UNKNOWN
   """
   how: BlockOrder = null
 
@@ -30033,7 +30369,7 @@ How one part was set. Without any setting: that it was used, a laser that was on
 """
 input SettingsInput {
   """
-  (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis
+  (POLARIZER, WAVEPLATE, MODULATOR, MR_GRADIENT, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan
   """
   angle: AxisValueInput = null
 
@@ -30070,6 +30406,11 @@ input SettingsInput {
   """(SAMPLE) The fraction of CO2 around it"""
   co2: AxisValueInput = null
 
+  """
+  (CT_DETECTOR) How wide all the rows it used were together, at the axis it turned around
+  """
+  collimation: AxisValueInput = null
+
   """(EM_LENS) The half-angle of the beam's cone at the specimen"""
   convergenceAngle: AxisValueInput = null
 
@@ -30080,6 +30421,11 @@ input SettingsInput {
   (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA'
   """
   current: AxisValueInput = null
+
+  """
+  (CT_TUBE) How its current followed the subject, as the scanner names it
+  """
+  currentModulation: AxisValueInput = null
 
   """(DETECTOR, CCD) How long it is blind after a photon"""
   deadTime: AxisValueInput = null
@@ -30105,8 +30451,10 @@ input SettingsInput {
   """
   directionZ: AxisValueInput = null
 
-  """(MR_SEQUENCE) How many k-space lines were read per excitation"""
-  echoTrainLength: AxisValueInput = null
+  """
+  (MR_COIL) Which of its elements were used, as the scanner names them, e.g. 'HEA;HEP'
+  """
+  elements: AxisValueInput = null
 
   """
   (EM_ENERGY_FILTER) The energy loss at the centre of its window, e.g. '20 eV'. '0 eV' keeps the zero-loss peak
@@ -30120,6 +30468,11 @@ input SettingsInput {
   (MR_COIL) How far its pulse tipped the magnetization, as it was asked for
   """
   flipAngle: AxisValueInput = null
+
+  """
+  (MR_GRADIENT) Whether it was played so that steady flow leaves no trace
+  """
+  flowCompensated: AxisValueInput = null
 
   """(CT_TUBE) The size of its focal spot"""
   focalSpot: AxisValueInput = null
@@ -30154,9 +30507,6 @@ input SettingsInput {
   """
   inBeam: AxisValueInput = null
 
-  """(MR_SEQUENCE) The in-plane parallel imaging factor"""
-  inPlaneAcceleration: AxisValueInput = null
-
   """(EM_DETECTOR) The smallest scattering angle it collected"""
   innerAngle: AxisValueInput = null
 
@@ -30185,11 +30535,16 @@ input SettingsInput {
   """
   mode: AxisValueInput = null
 
-  """(MR_SEQUENCE) How many slices were excited at once"""
+  """(MR_COIL) How many slices its pulse excited at once"""
   multibandFactor: AxisValueInput = null
 
   """Settings under the maker's own names"""
   named: [NamedSettingInput!] = null
+
+  """
+  (MR_SCANNER) The nucleus it was tuned to: H1, H2, HE3, LI7, C13, O17, F19, NA23, P31, XE129
+  """
+  nucleus: AxisValueInput = null
 
   """(DETECTOR, CCD) Its offset"""
   offset: AxisValueInput = null
@@ -30206,9 +30561,9 @@ input SettingsInput {
   part: ID!
 
   """
-  (MR_SEQUENCE) The part of k-space that was read, 0.5 to 1, e.g. 0.75 for 6/8
+  (MR_TABLE, CT_TABLE) How the subject lay on it, as DICOM (0018,5100) names it, e.g. 'HFS' for head first, on the back
   """
-  partialFourierFraction: AxisValueInput = null
+  patientPosition: AxisValueInput = null
 
   """
   (MODULATOR) How far its stripes were shifted; 360 deg is from one to the next
@@ -30229,14 +30584,27 @@ input SettingsInput {
   """(EM_MICROSCOPE) The pressure in its chamber"""
   pressure: AxisValueInput = null
 
+  """
+  (MR_COIL) What it was calibrated to need for a standard pulse, e.g. '213.4 V'
+  """
+  referenceVoltage: AxisValueInput = null
+
   """(EM_STAGE) How it was turned in its plane"""
   rotation: AxisValueInput = null
+
+  """
+  (CT_DETECTOR) How wide one of its rows was, at the axis it turned around
+  """
+  rowWidth: AxisValueInput = null
 
   """(EM_STAGE) Its second tilt (beta)"""
   secondTilt: AxisValueInput = null
 
   """(EM_SPECIMEN) What was taken off between one section and the next"""
   sectionThickness: AxisValueInput = null
+
+  """(MR_COIL) What its pulse excited alone: WATER, FAT"""
+  selects: AxisValueInput = null
 
   """
   (RIG_HEADSTAGE, RIG_AMPLIFIER) The share of the series resistance it made up for, 0-1
@@ -30274,8 +30642,18 @@ input SettingsInput {
   """(DETECTOR, CCD) How finely a photon's arrival was timed"""
   timeResolution: AxisValueInput = null
 
+  """
+  (MR_GRADIENT) The path it took through the frequencies: RECTILINEAR, RADIAL, SPIRAL
+  """
+  trajectory: AxisValueInput = null
+
   """(FILTER) The fraction let through, 0-1"""
   transmission: AxisValueInput = null
+
+  """
+  (MR_GRADIENT) The speed that turns the phase by half a turn, e.g. '150 cm/s'
+  """
+  velocityEncoding: AxisValueInput = null
 
   """
   (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
@@ -30289,17 +30667,17 @@ input SettingsInput {
   workingDistance: AxisValueInput = null
 
   """
-  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along x, as the stage reads
+  (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along x, as the stage reads
   """
   x: AxisValueInput = null
 
   """
-  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along y, as the stage reads
+  (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along y, as the stage reads
   """
   y: AxisValueInput = null
 
   """
-  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along z, as the stage reads
+  (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along z, as the stage reads
   """
   z: AxisValueInput = null
 
@@ -30308,13 +30686,14 @@ input SettingsInput {
 }
 
 """
-Which kind of part settings are of. Those of an MR scanner and its sequence, an electron microscope, a CT scanner and an electrophysiology rig begin with MR_, EM_, CT_ and RIG_
+Which kind of part settings are of. Those of an MR scanner, an electron microscope, a CT scanner and an electrophysiology rig begin with MR_, EM_, CT_ and RIG_
 """
 enum SettingsKind {
   APERTURE
   BEAM_SPLITTER
   CCD
   CHANGER
+  CT_DETECTOR
   CT_FILTER
   CT_GANTRY
   CT_SCANNER
@@ -30345,7 +30724,8 @@ enum SettingsKind {
   MR_GRADIENT
   MR_MAGNET
   MR_SCANNER
-  MR_SEQUENCE
+  MR_SHIM
+  MR_TABLE
   OBJECTIVE
   PHASE_PLATE
   PINHOLE
@@ -31480,17 +31860,17 @@ input StageSettingsInput {
   part: ID!
 
   """
-  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along x, as the stage reads
+  (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along x, as the stage reads
   """
   x: AxisValueInput = null
 
   """
-  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along y, as the stage reads
+  (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along y, as the stage reads
   """
   y: AxisValueInput = null
 
   """
-  (STAGE, EM_STAGE, RIG_ELECTRODE) Where it was along z, as the stage reads
+  (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along z, as the stage reads
   """
   z: AxisValueInput = null
 }
@@ -34459,6 +34839,57 @@ input ValueHistogramInput {
   p99: Float = null
 }
 
+"""What the values at an anchor's coordinates are of, and in which unit"""
+type ValueMeaning {
+  id: ID!
+
+  """What they are of"""
+  quantity: ValueQuantity!
+
+  """
+  Their unit, as the source spells it, e.g. 'cm/s' or 'HU'. Null: they have none, or nobody said
+  """
+  unit: String
+}
+
+"""
+What the values at the anchor's coordinates are of, where they are not simply how much signal there was
+"""
+input ValueMeaningInput {
+  quantity: ValueQuantity!
+  unit: String = null
+}
+
+"""
+What the values are of, where they are not simply how much signal there was
+"""
+enum ValueQuantity {
+  """
+  How much of the X-rays was taken away: a CT's values, in Hounsfield units.
+  """
+  ATTENUATION
+
+  """How far the static field was off, as a frequency."""
+  FIELD_MAP
+
+  """The imaginary part of a complex signal."""
+  IMAGINARY
+
+  """
+  How long the signal's vector was, whatever way it pointed: an ordinary MR image.
+  """
+  MAGNITUDE
+
+  """Which way the signal's vector pointed."""
+  PHASE
+
+  """The real part of a complex signal."""
+  REAL
+
+  """How fast something moved."""
+  VELOCITY
+}
+
 """
 What a derivation did to the values -- the axis the spatial kind says nothing about. A threshold is spatially IDENTITY with categorized values; a crop is value-identical; a table of per-object intensities is measured. Stated on the derivation edge (one event, one row, two orthogonal statements); the algorithm and its parameters belong to task provenance, not here.
 """
@@ -34762,7 +35193,7 @@ The fields WAVEPLATE reads. Published for codegen; the wire type is the flat Set
 """
 input WaveplateSettingsInput {
   """
-  (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis
+  (POLARIZER, WAVEPLATE, MODULATOR, MR_GRADIENT, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan
   """
   angle: AxisValueInput = null
 
@@ -34930,7 +35361,7 @@ type ZarrUploadGrant {
 
 scalar _Any
 
-union _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationLayer | AnnotationLens | AnnotationSource | ArrayDataset | ArrayLens | Atlas | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | EmState | Entity | EntityKind | Event | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KindContainsProposal | KonnektionStore | KulisseStore | LabelLayer | LineageExport | LineageImport | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PlannedEvent | PlannedParticipant | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | ScheduleTemplate | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SetupBlock | SetupPart | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | SpecimenFrame | StockCheck | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | TrustedHub | UnmappableTransformation | User | ValueHistogram | VectorLayer | ZarrStore
+union _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationLayer | AnnotationLens | AnnotationSource | ArrayDataset | ArrayLens | Atlas | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | EmState | Entity | EntityKind | Event | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KindContainsProposal | KonnektionStore | KulisseStore | LabelLayer | LineageExport | LineageImport | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PlannedEvent | PlannedParticipant | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | ScheduleTemplate | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SetupBlock | SetupPart | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | SpecimenFrame | StockCheck | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | TrustedHub | UnmappableTransformation | User | ValueHistogram | ValueMeaning | VectorLayer | ZarrStore
 
 type _Service {
   sdl: String!

@@ -62,7 +62,10 @@ type AnchorLike = {
 };
 
 /** When a read was, and by what. */
-export type Read = Pick<PositionReading, "recordedBy" | "start" | "duration" | "repeats" | "combined"> & {
+export type Read = Pick<
+  PositionReading,
+  "recordedBy" | "start" | "duration" | "repeats" | "combined" | "calculated"
+> & {
   /** In seconds after the recording's start. */
   after: number | null;
   /** The axes left open along which it made only some positions. */
@@ -117,18 +120,21 @@ const sectionsOf = ({ answer, drawing, timing }: Shown): [string, Section][] => 
   const sections: [string, Section][] = [];
   if (drawing) sections.push([`drawing|${drawingKey(drawing)}`, { kind: "drawing", drawing }]);
   if (timing) sections.push([`timing|${JSON.stringify(timing)}`, { kind: "timing", timing }]);
-  const { readout, recordedBy, start, duration, repeats, combined } = answer;
+  const { readout, recordedBy, start, duration, repeats, combined, calculated } = answer;
   if (readout) {
     const after = readout.start;
-    const read: Read = { recordedBy, start, duration, repeats, combined, after, needs: readout.needs };
-    if (recordedBy !== null || after !== null || duration || repeats > 1 || combined.length > 0) {
-      const key = JSON.stringify([recordedBy, after, textOf(duration), repeats, combined, readout.needs]);
+    const { needs } = readout;
+    const read: Read = { recordedBy, start, duration, repeats, combined, calculated, after, needs };
+    const several = repeats > 1 || combined.length > 0 || calculated.length > 0;
+    if (recordedBy !== null || after !== null || duration || several) {
+      const how = [repeats, combined, calculated, needs];
+      const key = JSON.stringify([recordedBy, after, textOf(duration), how]);
       sections.push([`read|${key}`, { kind: "read", read }]);
     }
   }
   for (const part of answer.parts) {
     const said = part.settings.map((one) => [one.name, ...(textOf(one.answer) ?? [])]);
-    const key = JSON.stringify([part.id, part.relation, part.role, textOf(part.duration), said]);
+    const key = JSON.stringify([part.id, part.relation, part.role, part.untilRead, textOf(part.duration), said]);
     sections.push([`part|${key}`, { kind: "part", part }]);
   }
   for (const routine of answer.routines) {
@@ -140,7 +146,7 @@ const sectionsOf = ({ answer, drawing, timing }: Shown): [string, Section][] => 
     sections.push([`routine|${key}`, { kind: "routine", routine }]);
   }
   for (const stated of answer.stated) {
-    const key = JSON.stringify([stated.kind, stated.name, stated.part, textOf(stated.answer)]);
+    const key = JSON.stringify([stated.kind, stated.name, stated.about, textOf(stated.answer)]);
     sections.push([`stated|${key}`, { kind: "stated", stated }]);
   }
   if (answer.unused.length > 0) {

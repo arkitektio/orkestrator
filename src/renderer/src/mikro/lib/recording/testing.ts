@@ -1,6 +1,13 @@
-import type { BlockOrder, ClaimKind, Combination, HoldRole, SettingsKind } from "@/mikro/api/graphql";
+import type {
+  BlockOrder,
+  ClaimKind,
+  Combination,
+  HoldRole,
+  ReconstructedBy,
+  SettingsKind,
+} from "@/mikro/api/graphql";
 import type { AxisValueLike, SliceLike } from "./axisValue";
-import type { BlockLike, RecordingLike, SettingsLike } from "./blocks";
+import type { BlockLike, RawAxisLike, RecordingLike, SettingsLike } from "./blocks";
 
 /** Recordings for tests, said as a tree and handed over as the list the server sends. */
 
@@ -53,13 +60,20 @@ const common = ({ at, how = "UNKNOWN", combined }: Common) => ({
 export const loop = (
   over: string[],
   inside: Tree[],
-  { every, times, name, ...more }: Common & { every?: string; times?: number; name?: string } = {},
+  {
+    every,
+    starts,
+    times,
+    name,
+    ...more
+  }: Common & { every?: string; starts?: Said; times?: number; name?: string } = {},
 ): Tree => ({
   block: {
     __typename: "RecordedLoop",
     ...common(more),
     over: over.map((axis) => ({ axis })),
     every: every === undefined ? null : value(every),
+    starts: starts === undefined ? null : value(starts),
     times,
     name,
   },
@@ -114,6 +128,29 @@ export const block = (how: `${BlockOrder}`, inside: Tree[], at?: string, combine
   do: inside,
 });
 
+/** An axis of what was read, as frequencies unless it says otherwise. */
+export const raw = (
+  name: string,
+  size: number | null,
+  becomes: string[],
+  { by = "FOURIER", ...more }: Omit<Partial<RawAxisLike>, "by"> & { by?: `${ReconstructedBy}` } = {},
+): RawAxisLike => ({ name, size, becomes, by: by as ReconstructedBy, ...more });
+
+/** Around the reads that axes of the dataset were calculated from. */
+export const reconstruction = (
+  axes: RawAxisLike[],
+  inside: Tree[],
+  {
+    method,
+    kernel,
+    corrections,
+    ...more
+  }: Omit<Common, "combined"> & { method?: string; kernel?: string; corrections?: string[] } = {},
+): Tree => ({
+  block: { __typename: "RecordedReconstruction", ...common(more), axes, method, kernel, corrections },
+  do: inside,
+});
+
 /** How something was gone about: its steps, if any, are only told of. */
 export const routine = (
   name: string,
@@ -154,9 +191,14 @@ const listed = ({ block, do: inside }: Tree, parent: number | null, blocks: Bloc
 
 export const recording = (
   root: Tree,
-  { startedAt, stated = [] }: { startedAt?: string; stated?: [`${ClaimKind}`, string | null, Said][] } = {},
+  { startedAt, stated = [] }: { startedAt?: string; stated?: [`${ClaimKind}`, string | null, Said, string?][] } = {},
 ): RecordingLike => ({
   startedAt,
   blocks: listed(root, null, []),
-  stated: stated.map(([kind, part, said]) => ({ kind: kind as ClaimKind, part, value: value(said) })),
+  stated: stated.map(([kind, part, said, of]) => ({
+    kind: kind as ClaimKind,
+    part,
+    of,
+    value: value(said),
+  })),
 });

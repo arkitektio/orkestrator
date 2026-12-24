@@ -1,4 +1,11 @@
-import type { BlockOrder, ClaimKind, Combination, HoldRole, SettingsKind } from "@/mikro/api/graphql";
+import type {
+  BlockOrder,
+  ClaimKind,
+  Combination,
+  HoldRole,
+  ReconstructedBy,
+  SettingsKind,
+} from "@/mikro/api/graphql";
 import type { AxisCoords } from "../coords/axisPath";
 import {
   indexIn,
@@ -14,8 +21,10 @@ import { convert } from "./units";
 /**
  * A recording's blocks, each where it stands, and when each began: mikro's
  * `recordkit/blocks.py`, worked out here. A loop repeats what is in it, a hold
- * keeps settings meanwhile, a read is a detector making data. A routine only tells
- * how something was gone about: nothing in it counts as held or read.
+ * keeps settings meanwhile, a read is a detector making data. A reconstruction is
+ * around reads that axes of the dataset were calculated from: what was read has axes
+ * of its own, known only in it. A routine only tells how something was gone about:
+ * nothing in it counts as held or read.
  */
 
 type Value = AxisValueLike | null;
@@ -24,6 +33,23 @@ export type SettingsLike = {
   part: string;
   kind: SettingsKind;
   settings: readonly { name: string; value: AxisValueLike }[];
+};
+
+/** An axis of what was read, of which the dataset only has what was calculated from it. */
+export type RawAxisLike = {
+  name: string;
+  /** Null: nobody said how many were read. */
+  size?: number | null;
+  /** The axes of the dataset that came of it. */
+  becomes: readonly string[];
+  by?: ReconstructedBy | null;
+  /** The turn that read the middle of the frequencies. */
+  centerIndex?: number | null;
+  reversed?: boolean | null;
+  oversampling?: number | null;
+  acceleration?: number | null;
+  referenceLines?: number | null;
+  fraction?: number | null;
 };
 
 /** Any member of `RecordedBlock`, told apart by `__typename`. */
@@ -44,6 +70,13 @@ export type BlockLike = {
   every?: Value;
   starts?: Value;
   ordered?: boolean;
+  /** The part each turn waited for. */
+  triggeredBy?: string | null;
+  // RecordedReconstruction
+  axes?: readonly RawAxisLike[];
+  method?: string | null;
+  kernel?: string | null;
+  corrections?: readonly string[];
   // RecordedHold, RecordedRead
   settings?: readonly SettingsLike[];
   duration?: Value;
@@ -63,7 +96,14 @@ export type RecordingLike = {
   startedAt?: string | null;
   endedAt?: string | null;
   blocks: readonly BlockLike[];
-  stated: readonly { kind: ClaimKind; name?: string | null; part?: string | null; value: AxisValueLike }[];
+  stated: readonly {
+    kind: ClaimKind;
+    name?: string | null;
+    /** What it is of, where the machine states several. */
+    of?: string | null;
+    part?: string | null;
+    value: AxisValueLike;
+  }[];
 };
 
 export type Placed = {
@@ -76,17 +116,24 @@ export type Placed = {
   extent: Extent;
   /** The axes, and named loops, repeated around it or by it. */
   looped: ReadonlySet<string>;
+  /** The axes a reconstruction around it read. One nobody gave a size has no extent. */
+  raw: ReadonlyMap<string, RawAxisLike>;
+  /** The axes of the dataset it calculated, and which positions. No extent has them. */
+  calculated: Extent;
 };
 
 export const isLoop = ({ block }: Placed): boolean => block.__typename === "RecordedLoop";
 export const isHold = ({ block }: Placed): boolean => block.__typename === "RecordedHold";
 export const isRead = ({ block }: Placed): boolean => block.__typename === "RecordedRead";
 export const isRoutine = ({ block }: Placed): boolean => block.__typename === "RecordedRoutine";
+export const isReconstruction = ({ block }: Placed): boolean =>
+  block.__typename === "RecordedReconstruction";
 const isKnown = (placed: Placed): boolean =>
   isLoop(placed) ||
   isHold(placed) ||
   isRead(placed) ||
   isRoutine(placed) ||
+  isReconstruction(placed) ||
   placed.block.__typename === "RecordedGroup";
 
 /** Whether there is a block in it that this version has no words for. */
@@ -101,7 +148,8 @@ export const place = (blocks: readonly BlockLike[], dataset: Extent): Placed[] =
       const parent = block.parent == null ? null : (byIndex.get(block.parent) ?? null);
       const around = narrowed(parent?.extent ?? dataset, block.where);
       const looped = parent?.looped ?? new Set<string>();
-      const here: Placed = { block, parent, inside: [], around, extent: around, looped };
+      const { raw, calculated } = parent ?? { raw: new Map<string, RawAxisLike>(), calculated: {} };
+      const here: Placed = { block, parent, inside: [], around, extent: around, looped, raw, calculated };
       if (isLoop(here)) {
         const over = block.over ?? [];
         here.extent = narrowed(around, over);
@@ -111,6 +159,22 @@ export const place = (blocks: readonly BlockLike[], dataset: Extent): Placed[] =
         const axes = block.name != null ? [block.name] : over.map((one) => one.axis);
         here.looped = new Set([...looped, ...axes]);
       } else if (isRead(here)) here.extent = narrowed(around, block.into ?? []);
+      else if (isReconstruction(here)) {
+        const axes = block.axes ?? [];
+        const made = new Set(axes.flatMap((one) => one.becomes));
+        const entries = Object.entries(around);
+        here.raw = new Map([...raw, ...axes.map((one) => [one.name, one] as const)]);
+        here.calculated = {
+          ...calculated,
+          ...Object.fromEntries(entries.filter(([axis]) => made.has(axis))),
+        };
+        here.extent = {
+          ...Object.fromEntries(entries.filter(([axis]) => !made.has(axis))),
+          ...Object.fromEntries(
+            axes.flatMap(({ name, size }) => (size == null ? [] : [[name, allOf(size)]])),
+          ),
+        };
+      }
       parent?.inside.push(here);
       byIndex.set(block.index, here);
       return here;
@@ -131,11 +195,16 @@ export const recordedIn = (here: Placed): Placed[] =>
 /** Whether it is only told of: a routine, or a step of one. */
 export const isTold = (here: Placed): boolean => isRoutine(here) || up(here).some(isRoutine);
 
+/** The positions it is about, calculated ones included. */
+export const covers = ({ extent, calculated }: Placed): Extent => ({ ...extent, ...calculated });
+
 /** Whether a position is one it ran for. */
-export const isThere = (here: Placed, position: AxisCoords): boolean =>
-  Object.entries(position).every(
-    ([axis, index]) => !here.extent[axis] || indexIn(here.extent[axis], index) >= 0,
+export const isThere = (here: Placed, position: AxisCoords): boolean => {
+  const covered = covers(here);
+  return Object.entries(position).every(
+    ([axis, index]) => !covered[axis] || indexIn(covered[axis], index) >= 0,
   );
+};
 
 // ---- Times, in seconds ----
 
@@ -166,6 +235,40 @@ const follows = (value: AxisValueLike): string[] => [
 /** Turns whose lengths differ are looked at one by one. Past this many, nobody is told. */
 const MOST_ADDED = 10_000;
 
+/** A position, with the first or the last turn of every raw axis it leaves out. */
+const withRawTurns = (
+  { raw, extent }: Placed,
+  axes: readonly string[],
+  position: AxisCoords,
+  last: boolean,
+): AxisCoords => {
+  const turns: Record<string, number> = {};
+  for (const axis of axes) {
+    if (!raw.has(axis) || position[axis] !== undefined) continue;
+    const covered = extent[axis];
+    if (covered) turns[axis] = covered.first + (last ? covered.step * (covered.length - 1) : 0);
+    else if (!last) turns[axis] = 0;
+  }
+  return { ...position, ...turns };
+};
+
+/** Which turn of a loop a position is. Null: an axis is missing, or nobody said how long one is. */
+const counted = ({ extent }: Placed, axes: readonly string[], position: AxisCoords): number | null => {
+  let turn = 0;
+  for (const axis of axes) {
+    const at = position[axis];
+    if (at === undefined) return null;
+    const covered = extent[axis];
+    if (covered) {
+      const index = indexIn(covered, at);
+      if (index < 0) return null;
+      turn = turn * covered.length + index;
+    } else if (turn > 0) return null;
+    else turn = at;
+  }
+  return turn;
+};
+
 /** How long after a loop's start its turn at a position began. Of anything else: at once. */
 const turnOf = (here: Placed, position: AxisCoords, last: boolean): number | null => {
   if (!isLoop(here)) return 0;
@@ -182,12 +285,10 @@ const turnOf = (here: Placed, position: AxisCoords, last: boolean): number | nul
       there = { ...position, [loop.name]: turn };
     }
   } else {
-    for (const axis of axes) {
-      const covered = extent[axis];
-      const index = covered && position[axis] !== undefined ? indexIn(covered, position[axis]) : -1;
-      if (index < 0) return null;
-      turn = turn * covered.length + index;
-    }
+    there = withRawTurns(here, axes, position, last);
+    const at = counted(here, axes, there);
+    if (at === null) return null;
+    turn = at;
   }
   if (loop.starts) return secondsOf(loop.starts, there, extent);
   if (turn === 0 && loop.ordered !== false) return 0;
@@ -197,7 +298,7 @@ const turnOf = (here: Placed, position: AxisCoords, last: boolean): number | nul
     const each = secondsOf(every, there, extent);
     return each === null ? null : turn * each;
   }
-  if (turn > MOST_ADDED) return null;
+  if (turn > MOST_ADDED || axes.some((axis) => !extent[axis])) return null;
   let total = 0;
   for (let before = 0; before < turn; before += 1) {
     const at: Record<string, number> = { ...there };
@@ -223,7 +324,7 @@ const isFirst = (here: Placed): boolean => {
 };
 
 export type Timing = {
-  /** Of a loop the data does not show, its last turn: else the first. */
+  /** Of a loop the data does not show, or over a raw axis left open, its last turn: else the first. */
   last?: boolean;
   /** Counted from the start of a turn of this block around it: else from the recording's. */
   since?: Placed | null;
