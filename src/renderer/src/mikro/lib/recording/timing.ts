@@ -83,7 +83,8 @@ const heldIn = ({ block, extent }: Placed, position: AxisCoords): Held[] => {
 /**
  * One turn of the nearest loop around a read, as its holds and reads stood in
  * it: only what is said to have begun, and lasted, at some time. A source that
- * was on around all of it, or around some of it, shone for as long as that.
+ * was on around all of it, or around some of it, shone for as long as that,
+ * unless it is said when in there it did: a pulse, whose power is held around.
  * Null where that is less than two things, or nobody said how long any took.
  */
 export const cycleOf = ({ read }: Readout, position: AxisCoords, centred: boolean): Span[] | null => {
@@ -128,11 +129,14 @@ export const cycleOf = ({ read }: Readout, position: AxisCoords, centred: boolea
       routine: isRoutine(one) ? (block.name ?? "routine") : null,
     }));
   };
+  const sourcesOf = (one: Placed): string[] =>
+    isHold(one) ? heldIn(one, position).flatMap(({ light }) => light?.part ?? []) : [];
   const shone = (one: Placed, over: readonly Placed[]): Span[] => {
     const time = across(over);
+    const within = new Set(over.flatMap((other) => (other !== one && times.has(other) ? sourcesOf(other) : [])));
     // Only of the source: nobody asked how long the rest was held.
     return (time ? spansOf(one, time) : []).flatMap((span) =>
-      span.light ? [{ ...span, parts: [span.light.part] }] : [],
+      span.light && !within.has(span.light.part) ? [{ ...span, parts: [span.light.part] }] : [],
     );
   };
 

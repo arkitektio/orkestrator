@@ -60,7 +60,10 @@ const namePlace = (node: LayoutNode, { nodes }: LightPathLayout): NamePlace => {
   if (node.axis === "y" && node.entry.arm !== "side") {
     return others.some(([right, down]) => right > 0.3 && right < 1.6 && Math.abs(down) < 0.6) ? "left" : "right";
   }
-  return others.some(([right, down]) => Math.abs(right) < 0.1 && down > 0 && down < 1.2) ? "above" : "below";
+  // Right under it, or in the lane before it.
+  return others.some(([right, down]) => down > 0 && (Math.abs(right) < 0.1 ? down < 1.2 : right < 0 && right > -1 && down < 0.5))
+    ? "above"
+    : "below";
 };
 const nameAt = (node: LayoutNode, place: NamePlace): Point => {
   const [u, v] = project(node.position);
