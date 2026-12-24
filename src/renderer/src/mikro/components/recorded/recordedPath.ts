@@ -2,7 +2,8 @@ import { formatDisplay } from "@/core/util/quantities";
 import { fieldRows, type InspectRow } from "@/core/data/scene/metadata/schematics/SchematicInspector";
 import {
   answerText,
-  knownByText,
+  guessText,
+  knownText,
   settingName,
   statedOf,
   type Answer,
@@ -33,13 +34,16 @@ export const settingDetails = (
 ): ElementDetail[] =>
   [...(settings ?? [])]
     .filter(([name]) => !skip.has(name))
-    .map(([name, answer]) => ({ label: settingName(name), value: answerText({ name, answer }) }));
+    .map(([name, answer]) => ({
+      label: settingName(name),
+      value: [answerText({ name, answer }), guessText(answer)].filter(Boolean).join(" · "),
+    }));
 
 /** The same with how it is known, where that was said. */
 export const settingRows = (settings: ReadonlyMap<string, Answer> | undefined): InspectRow[] =>
   [...(settings ?? [])].map(([name, answer]) => ({
     label: settingName(name),
-    value: [answerText({ name, answer }), answer.knownBy && knownByText(answer.knownBy)]
+    value: [answerText({ name, answer }), knownText(answer)]
       .filter(Boolean)
       .join(" · "),
   }));
@@ -48,7 +52,7 @@ export const settingRows = (settings: ReadonlyMap<string, Answer> | undefined): 
 export const claimRows = (stated: readonly Statement[]): InspectRow[] =>
   stated.map(({ name, of, answer }) => ({
     label: of ? `${name}, ${of}` : name,
-    value: [answerText({ name, answer }), answer.knownBy && knownByText(answer.knownBy), "stated"]
+    value: [answerText({ name, answer }), knownText(answer), "stated"]
       .filter(Boolean)
       .join(" · "),
   }));
@@ -56,27 +60,36 @@ export const claimRows = (stated: readonly Statement[]): InspectRow[] =>
 const length = (value: string | null | undefined) =>
   value == null ? null : formatDisplay(value, "length");
 
+const duration = (value: string | null | undefined) => (value == null ? null : formatDisplay(value, "time"));
+const frequency = (value: string | null | undefined) => (value == null ? null : formatDisplay(value, "frequency"));
+
 /** What a piece is sold as. */
 const nominalDetails = ({ nominal }: PieceLike): ElementDetail[] => {
   if (!nominal) return [];
   const { magnification, bands, width, height, reflects, modes } = nominal;
-  const said: [string, string | number | null | undefined][] = [
-    ["sold as", length(nominal.wavelength)],
-    ["bandwidth", length(nominal.bandwidth)],
-    ["type", nominal.lampType?.toLowerCase().replaceAll("_", " ")],
-    ["magnification", magnification == null ? null : `${magnification}×`],
-    ["NA", nominal.numericalAperture],
-    ["immersion", nominal.immersion],
-    ["working distance", length(nominal.workingDistance)],
-    ["focal length", length(nominal.focalLength)],
-    ["passes", bands?.map(({ min, max }) => `${length(min)} – ${length(max)}`).join(", ")],
-    ["reflects", reflects == null ? null : `${Math.round(reflects * 100)} %`],
-    ["pixel size", length(nominal.pixelSize)],
-    ["pixels", width && height ? `${width} × ${height}` : null],
-    [modes?.length === 1 ? "only works by" : "can work by", modes?.join(", ").toLowerCase()],
+  // By the names the server has for them.
+  const known = new Map(nominal.basis?.map((one) => [one.of, knownText(one)]));
+  const said: [string, string | number | null | undefined, string][] = [
+    ["sold as", length(nominal.wavelength), "wavelength"],
+    ["bandwidth", length(nominal.bandwidth), "bandwidth"],
+    ["pulse length", duration(nominal.pulseWidth), "pulse_width"],
+    ["pulses at", frequency(nominal.repetitionRate), "repetition_rate"],
+    ["type", nominal.lampType?.toLowerCase().replaceAll("_", " "), "lamp_type"],
+    ["magnification", magnification == null ? null : `${magnification}×`, "magnification"],
+    ["NA", nominal.numericalAperture, "numerical_aperture"],
+    ["immersion", nominal.immersion, "immersion"],
+    ["working distance", length(nominal.workingDistance), "working_distance"],
+    ["focal length", length(nominal.focalLength), "focal_length"],
+    ["passes", bands?.map(({ min, max }) => `${length(min)} – ${length(max)}`).join(", "), "bands"],
+    ["reflects", reflects == null ? null : `${Math.round(reflects * 100)} %`, "reflects"],
+    ["pixel size", length(nominal.pixelSize), "pixel_size"],
+    ["pixels", width && height ? `${width} × ${height}` : null, "width"],
+    [modes?.length === 1 ? "only works by" : "can work by", modes?.join(", ").toLowerCase(), "modes"],
   ];
-  return said.flatMap(([label, value]) =>
-    value == null || value === "" ? [] : [{ label, value: String(value) }],
+  return said.flatMap(([label, value, name]) =>
+    value == null || value === ""
+      ? []
+      : [{ label, value: [value, known.get(name)].filter((one) => one != null).join(" · ") }],
   );
 };
 

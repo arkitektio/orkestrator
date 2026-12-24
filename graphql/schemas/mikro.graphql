@@ -2641,6 +2641,11 @@ input AxisValueInput {
   """(CONSTANT) With its unit, e.g. '37 degC'"""
   quantity: GenericQuantity = null
 
+  """
+  Why it is known like that. What is INFERRED or ASSUMED has one: what it was worked out from, or where it was taken from
+  """
+  reason: String = null
+
   """(LINEAR) At the first position, e.g. '5 mW'"""
   start: GenericQuantity = null
 
@@ -3389,6 +3394,11 @@ input CCDElementInput {
 What CCD is sold as. Published for codegen; the wire type is the flat NominalInput
 """
 input CameraNominalInput {
+  """
+  How some of these are known. Those it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """Pixels down"""
   height: Int = null
 
@@ -4923,6 +4933,11 @@ type ConstantValue {
   """With its unit"""
   quantity: GenericQuantity
 
+  """
+  Why it is known like that: what it was worked out from, or where it was taken from
+  """
+  reason: String
+
   """A name"""
   text: String
 }
@@ -4947,6 +4962,11 @@ input ConstantValueInput {
 
   """(CONSTANT) With its unit, e.g. '37 degC'"""
   quantity: GenericQuantity = null
+
+  """
+  Why it is known like that. What is INFERRED or ASSUMED has one: what it was worked out from, or where it was taken from
+  """
+  reason: String = null
 
   """(CONSTANT) A name"""
   text: String = null
@@ -6566,6 +6586,11 @@ enum CtAcquisitionKind {
 
 """One part of a CT scanner"""
 interface CtComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
+
   """Its id in the recording"""
   id: ID!
 
@@ -6591,6 +6616,11 @@ One part of a CT scanner, as a discriminated union: `kind` selects a member, and
 input CtComponentInput {
   """(TUBE) What its anode is made of, e.g. 'W'"""
   anode: String = null
+
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
 
   """(GANTRY) The opening's diameter, e.g. '70 cm'"""
   bore: Length = null
@@ -6653,6 +6683,10 @@ enum CtComponentKind {
 
 """A part no other kind fits"""
 type CtCustomComponent implements CtComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   customKind: String!
   description: String
   id: ID!
@@ -6678,6 +6712,11 @@ type CtCustomComponent implements CtComponent {
 The fields CUSTOM reads. Published for codegen; the wire type is the flat CtComponentInput
 """
 input CtCustomComponentInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """(CUSTOM) What it is, e.g. 'contrast injector'"""
   customKind: String!
 
@@ -6708,6 +6747,10 @@ input CtCustomComponentInput {
 
 """A detector"""
 type CtDetector implements CtComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   detectorType: CtDetectorType
   id: ID!
 
@@ -6733,6 +6776,11 @@ type CtDetector implements CtComponent {
 The fields DETECTOR reads. Published for codegen; the wire type is the flat CtComponentInput
 """
 input CtDetectorInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """(DETECTOR) How it turns X-rays into a signal"""
   detectorType: CtDetectorType = null
 
@@ -6786,6 +6834,10 @@ enum CtDetectorType {
 
 """What takes away the soft X-rays"""
 type CtFilter implements CtComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   id: ID!
 
   """What it is"""
@@ -6810,6 +6862,11 @@ type CtFilter implements CtComponent {
 The fields FILTER reads. Published for codegen; the wire type is the flat CtComponentInput
 """
 input CtFilterInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """Its id in the recording, e.g. 'tube-a'. Its settings name it by this"""
   id: ID!
 
@@ -6856,6 +6913,10 @@ input CtFilterSettingsInput {
 
 """What tube and detector turn on; on a micro-CT, what turns the subject"""
 type CtGantry implements CtComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   bore: Length
   id: ID!
 
@@ -6879,6 +6940,11 @@ type CtGantry implements CtComponent {
 The fields GANTRY reads. Published for codegen; the wire type is the flat CtComponentInput
 """
 input CtGantryInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """(GANTRY) The opening's diameter, e.g. '70 cm'"""
   bore: Length = null
 
@@ -6977,6 +7043,10 @@ input CtRecordingInput {
 The system as its maker sells it: where the maker, model and serial number of a header belong
 """
 type CtScanner implements CtComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   id: ID!
 
   """What it is"""
@@ -6999,6 +7069,11 @@ type CtScanner implements CtComponent {
 The fields SCANNER reads. Published for codegen; the wire type is the flat CtComponentInput
 """
 input CtScannerInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """Its id in the recording, e.g. 'tube-a'. Its settings name it by this"""
   id: ID!
 
@@ -7098,6 +7173,10 @@ input CtStateInput {
 
 """What moves the subject through"""
 type CtTable implements CtComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   id: ID!
 
   """What it is"""
@@ -7120,6 +7199,11 @@ type CtTable implements CtComponent {
 The fields TABLE reads. Published for codegen; the wire type is the flat CtComponentInput
 """
 input CtTableInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """Its id in the recording, e.g. 'tube-a'. Its settings name it by this"""
   id: ID!
 
@@ -7176,6 +7260,11 @@ input CtTableSettingsInput {
 """What makes the X-rays"""
 type CtTube implements CtComponent {
   anode: String
+
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   id: ID!
 
   """What it is"""
@@ -7200,6 +7289,11 @@ The fields TUBE reads. Published for codegen; the wire type is the flat CtCompon
 input CtTubeInput {
   """(TUBE) What its anode is made of, e.g. 'W'"""
   anode: String = null
+
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
 
   """Its id in the recording, e.g. 'tube-a'. Its settings name it by this"""
   id: ID!
@@ -8074,7 +8168,9 @@ input DerivedFromInput {
 
 """One answer, and where it came from"""
 type DerivedLength {
-  """What was not stated and could change it; empty when complete"""
+  """
+  What was not stated, or only assumed, and could change it; empty when complete
+  """
   missing: [String!]!
 
   """Where it came from"""
@@ -8086,7 +8182,9 @@ type DerivedLength {
 
 """One answer, and where it came from"""
 type DerivedNumber {
-  """What was not stated and could change it; empty when complete"""
+  """
+  What was not stated, or only assumed, and could change it; empty when complete
+  """
   missing: [String!]!
 
   """Where it came from"""
@@ -8407,6 +8505,11 @@ enum DetectorMode {
 What DETECTOR is sold as. Published for codegen; the wire type is the flat NominalInput
 """
 input DetectorNominalInput {
+  """
+  How some of these are known. Those it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """How many detectors are read as this one: 32 for an Airyscan"""
   elements: Int = null
 
@@ -8598,6 +8701,11 @@ input DimensionPartInput {
 What DISPERSER is sold as. Published for codegen; the wire type is the flat NominalInput
 """
 input DisperserNominalInput {
+  """
+  How some of these are known. Those it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """After how much an etalon's spectrum repeats"""
   freeSpectralRange: Frequency = null
 
@@ -9174,6 +9282,10 @@ enum EmAberration {
 
 """One hole. The holes of a strip are a group, of which one is engaged"""
 type EmAperture implements EmComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   diameter: Length
   id: ID!
 
@@ -9198,6 +9310,11 @@ type EmAperture implements EmComponent {
 The fields APERTURE reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmApertureInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """
   (APERTURE) The hole's diameter, e.g. '70 um'. Each hole of a strip is a part, and the strip a group
   """
@@ -9250,6 +9367,11 @@ input EmApertureSettingsInput {
 
 """One part of an electron microscope"""
 interface EmComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
+
   """Its id in the instrument"""
   id: ID!
 
@@ -9273,6 +9395,11 @@ interface EmComponent {
 One part of an electron microscope, as a discriminated union: `kind` selects a member, and only that member's fields are read -- any other supplied field is rejected. CUSTOM takes a part no kind fits, with free settings. The member inputs annotated `@unionElementOf(union: "EmComponentInput")` say which fields each kind reads
 """
 input EmComponentInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """(LENS) Its Cc, e.g. '2.7 mm'"""
   chromaticAberration: Length = null
 
@@ -9381,6 +9508,10 @@ enum EmComponentKind {
 
 """What takes a lens's aberrations away"""
 type EmCorrector implements EmComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   corrects: [EmAberration!]!
   id: ID!
 
@@ -9405,6 +9536,11 @@ type EmCorrector implements EmComponent {
 The fields CORRECTOR reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmCorrectorInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """(CORRECTOR) What it takes away. Empty: not stated"""
   corrects: [EmAberration!] = null
 
@@ -9455,6 +9591,10 @@ input EmCorrectorSettingsInput {
 
 """A part no other kind fits"""
 type EmCustomComponent implements EmComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   customKind: String!
   description: String
   id: ID!
@@ -9480,6 +9620,11 @@ type EmCustomComponent implements EmComponent {
 The fields CUSTOM reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmCustomComponentInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """(CUSTOM) What it is, e.g. 'gas injector' or 'beam blanker'"""
   customKind: String!
 
@@ -9530,6 +9675,10 @@ input EmDetectionInput {
 
 """A detector"""
 type EmDetector implements EmComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   detectorType: EmDetectorType
   id: ID!
 
@@ -9555,6 +9704,11 @@ type EmDetector implements EmComponent {
 The fields DETECTOR reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmDetectorInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """(DETECTOR) How it turns a hit into a signal"""
   detectorType: EmDetectorType = null
 
@@ -9632,6 +9786,10 @@ enum EmEmitterType {
 
 """What sorts the electrons by the energy they lost"""
 type EmEnergyFilter implements EmComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   id: ID!
   inColumn: Boolean
 
@@ -9655,6 +9813,11 @@ type EmEnergyFilter implements EmComponent {
 The fields ENERGY_FILTER reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmEnergyFilterInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """
   Its id in the instrument, authored, e.g. 'haadf'. A state names it by this
   """
@@ -9753,6 +9916,10 @@ input EmInstrumentInput {
 
 """The focused ion beam of a FIB-SEM"""
 type EmIonColumn implements EmComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   id: ID!
 
   """What it is"""
@@ -9776,6 +9943,11 @@ type EmIonColumn implements EmComponent {
 The fields ION_COLUMN reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmIonColumnInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """
   Its id in the instrument, authored, e.g. 'haadf'. A state names it by this
   """
@@ -9826,6 +9998,10 @@ input EmIonColumnSettingsInput {
 
 """A magnetic lens"""
 type EmLens implements EmComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   chromaticAberration: Length
   focalLength: Length
   id: ID!
@@ -9852,6 +10028,11 @@ type EmLens implements EmComponent {
 The fields LENS reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmLensInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """(LENS) Its Cc, e.g. '2.7 mm'"""
   chromaticAberration: Length = null
 
@@ -9917,6 +10098,10 @@ input EmLensSettingsInput {
 The system as its maker sells it: where the maker, model and serial number of a header belong
 """
 type EmMicroscope implements EmComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   id: ID!
 
   """What it is"""
@@ -9939,6 +10124,11 @@ type EmMicroscope implements EmComponent {
 The fields MICROSCOPE reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmMicroscopeInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """
   Its id in the instrument, authored, e.g. 'haadf'. A state names it by this
   """
@@ -9988,6 +10178,10 @@ enum EmMode {
 
 """What narrows the beam's energies"""
 type EmMonochromator implements EmComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   energySpread: GenericQuantity
   id: ID!
 
@@ -10011,6 +10205,11 @@ type EmMonochromator implements EmComponent {
 The fields MONOCHROMATOR reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmMonochromatorInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """
   (SOURCE, MONOCHROMATOR) The spread of the energies it lets out, e.g. '0.7 eV'
   """
@@ -10058,6 +10257,10 @@ input EmMonochromatorSettingsInput {
 
 """What shifts the phase of the electrons that did not scatter"""
 type EmPhasePlate implements EmComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   id: ID!
 
   """What it is"""
@@ -10080,6 +10283,11 @@ type EmPhasePlate implements EmComponent {
 The fields PHASE_PLATE reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmPhasePlateInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """
   Its id in the instrument, authored, e.g. 'haadf'. A state names it by this
   """
@@ -10179,6 +10387,10 @@ enum EmSignal {
 
 """What frees the electrons"""
 type EmSource implements EmComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   emitter: EmEmitterType
   energySpread: GenericQuantity
   id: ID!
@@ -10204,6 +10416,11 @@ type EmSource implements EmComponent {
 The fields SOURCE reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmSourceInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """(SOURCE) How it frees its electrons"""
   emitter: EmEmitterType = null
 
@@ -10262,6 +10479,10 @@ input EmSourceSettingsInput {
 
 """What holds the specimen"""
 type EmStage implements EmComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   cryo: Boolean
   id: ID!
 
@@ -10286,6 +10507,11 @@ type EmStage implements EmComponent {
 The fields STAGE reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmStageInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """(STAGE) Whether it keeps the specimen cold. Null: not stated"""
   cryo: Boolean = null
 
@@ -12423,6 +12649,11 @@ What FILTER is sold as. Published for codegen; the wire type is the flat Nominal
 input FilterNominalInput {
   """What a filter lets through"""
   bands: [SpectrumInput!] = null
+
+  """
+  How some of these are known. Those it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
 }
 
 """
@@ -14925,10 +15156,11 @@ type KindTag {
 }
 
 """
-How a value is known. SET: What the instrument was told to do. MEASURED: What a sensor read. ASSUMED: Neither; somebody took it to be so
+How a value is known. SET: What the instrument was told to do. MEASURED: What a sensor read. INFERRED: Worked out from other values that were stated; it has a `reason`. ASSUMED: Taken from elsewhere, a data sheet or what such instruments do; it has a `reason`
 """
 enum KnownBy {
   ASSUMED
+  INFERRED
   MEASURED
   SET
 }
@@ -16193,6 +16425,11 @@ enum LensKind {
 What LENS is sold as. Published for codegen; the wire type is the flat NominalInput
 """
 input LensNominalInput {
+  """
+  How some of these are known. Those it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """A lens' focal length"""
   focalLength: Length = null
 
@@ -17135,6 +17372,11 @@ type LinearValue {
   """
   knownBy: KnownBy
 
+  """
+  Why it is known like that: what it was worked out from, or where it was taken from
+  """
+  reason: String
+
   """At the first position"""
   start: GenericQuantity!
 
@@ -17159,6 +17401,11 @@ input LinearValueInput {
   How it is known. In PIECES and a SUM it holds for every part that does not say so itself. Left out: nobody said. A setting both set and measured is stated as measured
   """
   knownBy: KnownBy = null
+
+  """
+  Why it is known like that. What is INFERRED or ASSUMED has one: what it was worked out from, or where it was taken from
+  """
+  reason: String = null
 
   """(LINEAR) At the first position, e.g. '5 mW'"""
   start: GenericQuantity!
@@ -17212,6 +17459,11 @@ type ListValue {
   """The numbers"""
   numbers: [Float]
 
+  """
+  Why it is known like that: what it was worked out from, or where it was taken from
+  """
+  reason: String
+
   """Or the names"""
   texts: [String]
 
@@ -17239,6 +17491,11 @@ input ListValueInput {
 
   """(LIST) One number per position; null where nobody knows"""
   numbers: [Float] = null
+
+  """
+  Why it is known like that. What is INFERRED or ASSUMED has one: what it was worked out from, or where it was taken from
+  """
+  reason: String = null
 
   """(LIST) One name per position"""
   texts: [String] = null
@@ -17355,6 +17612,11 @@ type LookupValue {
   """The lowest number in it"""
   low: Float!
 
+  """
+  Why it is known like that: what it was worked out from, or where it was taken from
+  """
+  reason: String
+
   """The unit of its numbers"""
   unit: String
 }
@@ -17381,6 +17643,11 @@ input LookupValueInput {
 
   """(LOOKUP) The lowest number in it"""
   low: Float!
+
+  """
+  Why it is known like that. What is INFERRED or ASSUMED has one: what it was worked out from, or where it was taken from
+  """
+  reason: String = null
 
   """(LIST, LOOKUP) The unit of the numbers"""
   unit: String = null
@@ -18825,6 +19092,10 @@ enum MrAcquisitionKind {
 
 """A coil that transmits, receives or both"""
 type MrCoil implements MrComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   channels: Int
   coilType: MrCoilType
   id: ID!
@@ -18852,6 +19123,7 @@ type MrCoil implements MrComponent {
 The fields a COIL part reads. Published for codegen; the wire type is the flat MrComponentInput
 """
 input MrCoilInput {
+  basis: [NominalBasisInput!] = null
   channels: Int = null
   coilType: MrCoilType = null
   id: ID!
@@ -18907,6 +19179,11 @@ enum MrCoilType {
 
 """One part of an MR scanner"""
 interface MrComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
+
   """Its id in the instrument"""
   id: ID!
 
@@ -18930,6 +19207,11 @@ interface MrComponent {
 One part of an MR scanner, as a discriminated union: `kind` selects a member, and only that member's fields are read -- any other supplied field is rejected. CUSTOM takes a part no kind fits, with free settings. The member inputs annotated `@unionElementOf(union: "MrComponentInput")` say which fields each kind reads
 """
 input MrComponentInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """(MAGNET) The bore's diameter, e.g. '60 cm'"""
   bore: Length = null
 
@@ -19002,6 +19284,10 @@ enum MrComponentKind {
 
 """A part no other kind fits. It may have done any step"""
 type MrCustomComponent implements MrComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   customKind: String!
   description: String
   id: ID!
@@ -19027,6 +19313,7 @@ type MrCustomComponent implements MrComponent {
 The fields a CUSTOM part reads. Published for codegen; the wire type is the flat MrComponentInput
 """
 input MrCustomComponentInput {
+  basis: [NominalBasisInput!] = null
   customKind: String!
   description: String = null
   id: ID!
@@ -19148,6 +19435,10 @@ input MrExciteStepInput {
 
 """The gradient system"""
 type MrGradient implements MrComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   id: ID!
 
   """What it is"""
@@ -19172,6 +19463,7 @@ type MrGradient implements MrComponent {
 The fields a GRADIENT part reads. Published for codegen; the wire type is the flat MrComponentInput
 """
 input MrGradientInput {
+  basis: [NominalBasisInput!] = null
   id: ID!
   kind: MrComponentKind! = GRADIENT
   label: String = null
@@ -19256,6 +19548,10 @@ input MrInstrumentInput {
 
 """The static field"""
 type MrMagnet implements MrComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   bore: Length
   fieldStrength: MagneticFluxDensity
   id: ID!
@@ -19280,6 +19576,7 @@ type MrMagnet implements MrComponent {
 The fields a MAGNET part reads. Published for codegen; the wire type is the flat MrComponentInput
 """
 input MrMagnetInput {
+  basis: [NominalBasisInput!] = null
   bore: Length = null
   fieldStrength: MagneticFluxDensity = null
   id: ID!
@@ -19479,6 +19776,10 @@ input MrRefocusStepInput {
 The system as its maker sells it: where the maker, model and serial number of a header belong
 """
 type MrScanner implements MrComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   id: ID!
 
   """What it is"""
@@ -19501,6 +19802,7 @@ type MrScanner implements MrComponent {
 The fields a SCANNER part reads. Published for codegen; the wire type is the flat MrComponentInput
 """
 input MrScannerInput {
+  basis: [NominalBasisInput!] = null
   id: ID!
   kind: MrComponentKind! = SCANNER
   label: String = null
@@ -19544,6 +19846,10 @@ enum MrScanningSequence {
 
 """The coils that even out the static field"""
 type MrShim implements MrComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   id: ID!
 
   """What it is"""
@@ -19566,6 +19872,7 @@ type MrShim implements MrComponent {
 The fields a SHIM part reads. Published for codegen; the wire type is the flat MrComponentInput
 """
 input MrShimInput {
+  basis: [NominalBasisInput!] = null
   id: ID!
   kind: MrComponentKind! = SHIM
   label: String = null
@@ -19805,6 +20112,10 @@ enum MrStepKind {
 
 """What moves the subject through"""
 type MrTable implements MrComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   id: ID!
 
   """What it is"""
@@ -19827,6 +20138,7 @@ type MrTable implements MrComponent {
 The fields a TABLE part reads. Published for codegen; the wire type is the flat MrComponentInput
 """
 input MrTableInput {
+  basis: [NominalBasisInput!] = null
   id: ID!
   kind: MrComponentKind! = TABLE
   label: String = null
@@ -21719,6 +22031,11 @@ type Nominal {
   bandwidth: Length
 
   """
+  How some of these are known. Those it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
+
+  """
   The tube lens an objective's magnification is engraved for, e.g. '200 mm'
   """
   designTubeLength: Length
@@ -21758,8 +22075,16 @@ type Nominal {
   """A camera's physical pixel, unbinned"""
   pixelSize: Length
 
+  """
+  How long a pulse is, of a laser that knows only one length, e.g. '650 ps'
+  """
+  pulseWidth: Duration
+
   """The fraction a splitter reflects, 0-1"""
   reflects: Float
+
+  """How often a laser pulses that knows only one rate, e.g. '80 MHz'"""
+  repetitionRate: Frequency
 
   """Retardance in waves: a waveplate's, or a phase ring's"""
   retardance: Float
@@ -21782,8 +22107,22 @@ type Nominal {
   workingDistance: Length
 }
 
+"""How one nominal value is known, where it was not read off the part"""
+type NominalBasis {
+  knownBy: KnownBy!
+  of: String!
+  reason: String
+}
+
+"""How one nominal value is known, where it was not read off the part"""
+input NominalBasisInput {
+  knownBy: KnownBy!
+  of: String!
+  reason: String = null
+}
+
 """
-What a piece is sold as. Only the fields its kind has: LASER and LAMP wavelength/bandwidth/tunable/lampType; LENS focalLength/numericalAperture/magnification; OBJECTIVE magnification/designTubeLength/numericalAperture/immersion/workingDistance; FILTER bands; BEAM_SPLITTER reflects; WAVEPLATE retardance; PHASE_PLATE retardance/vortexCharge; DISPERSER lineSpacing/freeSpectralRange; DETECTOR elements/modes; CCD pixelSize/width/height/modes
+What a piece is sold as. Only the fields its kind has: LASER and LAMP wavelength/bandwidth/pulseWidth/repetitionRate/tunable/lampType; LENS focalLength/numericalAperture/magnification; OBJECTIVE magnification/designTubeLength/numericalAperture/immersion/workingDistance; FILTER bands; BEAM_SPLITTER reflects; WAVEPLATE retardance; PHASE_PLATE retardance/vortexCharge; DISPERSER lineSpacing/freeSpectralRange; DETECTOR elements/modes; CCD pixelSize/width/height/modes; every kind basis
 """
 input NominalInput {
   """What a filter lets through"""
@@ -21791,6 +22130,11 @@ input NominalInput {
 
   """How broad a source is: the full width at half maximum"""
   bandwidth: Length = null
+
+  """
+  How some of these are known. Those it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
 
   """
   The tube lens an objective's magnification is engraved for, e.g. '200 mm'
@@ -21832,8 +22176,16 @@ input NominalInput {
   """A camera's physical pixel, unbinned"""
   pixelSize: Length = null
 
+  """
+  How long a pulse is, of a laser that knows only one length, e.g. '650 ps'
+  """
+  pulseWidth: Duration = null
+
   """The fraction a splitter reflects, 0-1"""
   reflects: Float = null
+
+  """How often a laser pulses that knows only one rate, e.g. '80 MHz'"""
+  repetitionRate: Frequency = null
 
   """Retardance in waves: a waveplate's, or a phase ring's"""
   retardance: Float = null
@@ -21972,6 +22324,11 @@ enum ObjectiveImmersion {
 What OBJECTIVE is sold as. Published for codegen; the wire type is the flat NominalInput
 """
 input ObjectiveNominalInput {
+  """
+  How some of these are known. Those it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """
   The tube lens an objective's magnification is engraved for, e.g. '200 mm'
   """
@@ -23661,6 +24018,11 @@ scalar PersonalName
 What PHASE_PLATE is sold as. Published for codegen; the wire type is the flat NominalInput
 """
 input PhasePlateNominalInput {
+  """
+  How some of these are known. Those it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """Retardance in waves: a waveplate's, or a phase ring's"""
   retardance: Float = null
 
@@ -24040,6 +24402,11 @@ type PiecesValue {
 
   """The parts"""
   pieces: [Piece!]!
+
+  """
+  Why it is known like that: what it was worked out from, or where it was taken from
+  """
+  reason: String
 }
 
 """
@@ -24058,6 +24425,11 @@ input PiecesValueInput {
   (PIECES) The parts, none overlapping another. Between them, nobody knows
   """
   pieces: [PieceInput!]!
+
+  """
+  Why it is known like that. What is INFERRED or ASSUMED has one: what it was worked out from, or where it was taken from
+  """
+  reason: String = null
 }
 
 """Pin a kind to your home, or unpin it"""
@@ -27926,6 +28298,10 @@ type RgbLayer implements Layer {
 
 """An amplifier"""
 type RigAmplifier implements RigComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   id: ID!
 
   """What it is"""
@@ -27948,6 +28324,11 @@ type RigAmplifier implements RigComponent {
 The fields AMPLIFIER reads. Published for codegen; the wire type is the flat RigComponentInput
 """
 input RigAmplifierInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """Its id in the recording, e.g. 'headstage-1'"""
   id: ID!
 
@@ -28021,6 +28402,10 @@ input RigAmplifierSettingsInput {
 
 """What the cells lie in"""
 type RigBath implements RigComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   id: ID!
 
   """What it is"""
@@ -28043,6 +28428,11 @@ type RigBath implements RigComponent {
 The fields BATH reads. Published for codegen; the wire type is the flat RigComponentInput
 """
 input RigBathInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """Its id in the recording, e.g. 'headstage-1'"""
   id: ID!
 
@@ -28084,6 +28474,11 @@ input RigBathSettingsInput {
 
 """One part of an electrophysiology rig"""
 interface RigComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
+
   """Its id in the recording"""
   id: ID!
 
@@ -28107,6 +28502,11 @@ interface RigComponent {
 One part of an electrophysiology rig, as a discriminated union: `kind` selects a member, and only that member's fields are read -- any other supplied field is rejected. CUSTOM takes a part no kind fits, with free settings. The member inputs annotated `@unionElementOf(union: "RigComponentInput")` say which fields each kind reads
 """
 input RigComponentInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """(DIGITIZER) How many bits a sample has"""
   bits: Int = null
 
@@ -28167,6 +28567,10 @@ enum RigComponentKind {
 
 """A part no other kind fits"""
 type RigCustomComponent implements RigComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   customKind: String!
   description: String
   id: ID!
@@ -28192,6 +28596,11 @@ type RigCustomComponent implements RigComponent {
 The fields CUSTOM reads. Published for codegen; the wire type is the flat RigComponentInput
 """
 input RigCustomComponentInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """(CUSTOM) What it is, e.g. 'puffer'"""
   customKind: String!
 
@@ -28222,6 +28631,10 @@ input RigCustomComponentInput {
 
 """What turns the signal into numbers"""
 type RigDigitizer implements RigComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   bits: Int
   id: ID!
 
@@ -28245,6 +28658,11 @@ type RigDigitizer implements RigComponent {
 The fields DIGITIZER reads. Published for codegen; the wire type is the flat RigComponentInput
 """
 input RigDigitizerInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """(DIGITIZER) How many bits a sample has"""
   bits: Int = null
 
@@ -28283,6 +28701,10 @@ input RigDigitizerSettingsInput {
 
 """What touches the cell, or lies beside it"""
 type RigElectrode implements RigComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   contacts: Int
   electrodeType: RigElectrodeType
   filling: String
@@ -28309,6 +28731,11 @@ type RigElectrode implements RigComponent {
 The fields ELECTRODE reads. Published for codegen; the wire type is the flat RigComponentInput
 """
 input RigElectrodeInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """(ELECTRODE) How many contacts it has"""
   contacts: Int = null
 
@@ -28401,6 +28828,10 @@ input RigHardwareInput {
 
 """The first amplification, right at the electrode"""
 type RigHeadstage implements RigComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   id: ID!
 
   """What it is"""
@@ -28423,6 +28854,11 @@ type RigHeadstage implements RigComponent {
 The fields HEADSTAGE reads. Published for codegen; the wire type is the flat RigComponentInput
 """
 input RigHeadstageInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """Its id in the recording, e.g. 'headstage-1'"""
   id: ID!
 
@@ -28566,6 +29002,10 @@ input RigStateInput {
 
 """What sends current through an electrode that does not record"""
 type RigStimulator implements RigComponent {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasis!]
   id: ID!
 
   """What it is"""
@@ -28588,6 +29028,11 @@ type RigStimulator implements RigComponent {
 The fields STIMULATOR reads. Published for codegen; the wire type is the flat RigComponentInput
 """
 input RigStimulatorInput {
+  """
+  How some of what it is, is known. What it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """Its id in the recording, e.g. 'headstage-1'"""
   id: ID!
 
@@ -30269,7 +30714,7 @@ type SettingAt {
   flag: Boolean
 
   """
-  How it is known. Null when nobody said, or a SUM's parts are known in different ways
+  How it is known: a SUM no better than the least sure of its parts. Null when nobody said, or its parts are SET and MEASURED
   """
   knownBy: KnownBy
 
@@ -30287,6 +30732,9 @@ type SettingAt {
 
   """With its unit"""
   quantity: GenericQuantity
+
+  """Why it is known like that"""
+  reason: String
 
   """A name"""
   text: String
@@ -31055,8 +31503,21 @@ input SourceNominalInput {
   """How broad a source is: the full width at half maximum"""
   bandwidth: Length = null
 
+  """
+  How some of these are known. Those it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """e.g. 'halogen', 'led'"""
   lampType: String = null
+
+  """
+  How long a pulse is, of a laser that knows only one length, e.g. '650 ps'
+  """
+  pulseWidth: Duration = null
+
+  """How often a laser pulses that knows only one rate, e.g. '80 MHz'"""
+  repetitionRate: Frequency = null
 
   """The range a source can be tuned over"""
   tunable: SpectrumInput = null
@@ -31698,6 +32159,11 @@ input SpectrumInput {
 What BEAM_SPLITTER is sold as. Published for codegen; the wire type is the flat NominalInput
 """
 input SplitterNominalInput {
+  """
+  How some of these are known. Those it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """The fraction a splitter reflects, 0-1"""
   reflects: Float = null
 }
@@ -32309,6 +32775,11 @@ type SumValue {
   """
   knownBy: KnownBy
 
+  """
+  Why it is known like that: what it was worked out from, or where it was taken from
+  """
+  reason: String
+
   """What is added"""
   values: [AxisValue!]!
 }
@@ -32324,6 +32795,11 @@ input SumValueInput {
   How it is known. In PIECES and a SUM it holds for every part that does not say so itself. Left out: nobody said. A setting both set and measured is stated as measured
   """
   knownBy: KnownBy = null
+
+  """
+  Why it is known like that. What is INFERRED or ASSUMED has one: what it was worked out from, or where it was taken from
+  """
+  reason: String = null
 
   """
   (SUM) What is added: two or more, no two along the same axis, of any kind but SUM and LOOKUP. What one axis adds depending on another is one LIST over both
@@ -35088,6 +35564,11 @@ input WaveplateElementInput {
 What WAVEPLATE is sold as. Published for codegen; the wire type is the flat NominalInput
 """
 input WaveplateNominalInput {
+  """
+  How some of these are known. Those it does not name, the part or its maker says
+  """
+  basis: [NominalBasisInput!] = null
+
   """Retardance in waves: a waveplate's, or a phase ring's"""
   retardance: Float = null
 }

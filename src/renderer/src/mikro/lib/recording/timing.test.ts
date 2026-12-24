@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { KnownBy } from "@/mikro/api/graphql";
 import { recordingAt } from "./recordingAt";
 import { hold, loop, of, read, recording } from "./testing";
 import { cycleOf } from "./timing";
@@ -27,5 +28,29 @@ it("shows a source's pulses where they are said, not that its power was held aro
     ["excite", -200, -100],
     ["deplete", 0, 1000],
     ["apd", 1000, 7000],
+  ]);
+});
+
+it("says which pulse was only assumed, and why", () => {
+  const guess = { __typename: "ConstantValue" as const, quantity: "650 picosecond", knownBy: KnownBy.Assumed, reason: "an application note" };
+  const [{ readout }] = recordingAt(
+    {
+      axisNames: ["y", "x"],
+      shape: [4, 4],
+      recording: recording(
+        loop([], [
+          hold([of("LASER", "excite", { intensity: 0.03 })], { at: "0 second", duration: "100 picosecond" }),
+          hold([of("LASER", "deplete", { intensity: 0.9 })], { at: "0 second", duration: guess }),
+          read("apd", { at: "1 nanosecond", duration: "6 nanosecond" }),
+        ], { name: "pulse" }),
+      ),
+    },
+    {},
+  );
+  const bars = cycleOf(readout!, {}, false)!.map(({ parts, assumed }) => [parts[0], assumed]);
+  expect(bars).toEqual([
+    ["excite", null],
+    ["deplete", "an application note"],
+    ["apd", null],
   ]);
 });

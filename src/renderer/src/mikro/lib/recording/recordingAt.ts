@@ -429,9 +429,19 @@ export const roleText = (role: string): string => settingName(role.toLowerCase()
 const KNOWN_BY: Record<KnownBy, string> = {
   SET: "set",
   MEASURED: "measured",
+  INFERRED: "worked out",
   ASSUMED: "assumed",
 };
 export const knownByText = (knownBy: KnownBy): string => KNOWN_BY[knownBy];
+
+type Known = { knownBy?: KnownBy | null; reason?: string | null };
+
+/** How something is known, and why: "assumed: the maker's data sheet". Null where nobody said. */
+export const knownText = ({ knownBy, reason }: Known): string | null =>
+  knownBy ? [knownByText(knownBy), reason].filter(Boolean).join(": ") : null;
+/** The same, of what nobody set or measured: a guess is marked wherever it is shown. */
+export const guessText = (known: Known): string | null =>
+  known.knownBy === "ASSUMED" || known.knownBy === "INFERRED" ? knownText(known) : null;
 
 const COMBINATIONS: Record<Combination, string> = {
   SUM: "added up",

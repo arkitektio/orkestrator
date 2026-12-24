@@ -32,6 +32,8 @@ export type Span = {
   /** In seconds from the start of the turn. */
   start: number;
   end: number;
+  /** Why it was assumed to have run then; null where nobody had to. */
+  assumed?: string | null;
 };
 
 const repeatsBetween = (here: Placed, outer: Placed): boolean => {
@@ -80,6 +82,19 @@ const heldIn = ({ block, extent }: Placed, position: AxisCoords): Held[] => {
   ];
 };
 
+type Time = Pick<Span, "start" | "end" | "assumed">;
+
+/** Why its time is only assumed: how long it took, or when it or what is around it in the turn began. */
+const assumedIn = (here: Placed, turn: Placed, position: AxisCoords): string | null => {
+  const around = up(here);
+  const inTurn = [here, ...around.slice(0, around.indexOf(turn))];
+  const said = [
+    here.block.duration && valueAt(here.block.duration, position, here.extent),
+    ...inTurn.map((one) => one.block.at && valueAt(one.block.at, position, one.around)),
+  ];
+  return said.find((answer) => answer?.knownBy === "ASSUMED")?.reason ?? null;
+};
+
 /**
  * One turn of the nearest loop around a read, as its holds and reads stood in
  * it: only what is said to have begun, and lasted, at some time. A source that
@@ -94,12 +109,13 @@ export const cycleOf = ({ read }: Readout, position: AxisCoords, centred: boolea
   const inTurn = walk(turn).filter(
     (one) => one !== turn && isDrawn(one, position) && !repeatsBetween(one, turn),
   );
-  const times = new Map<Placed, { start: number; end: number }>();
+  const times = new Map<Placed, Time>();
   for (const one of inTurn) {
     // What another channel's read is from is part of the turn as well.
     const start = began(one, position, { since: turn, centred });
     const lasting = lasted(one, position);
-    if (start !== null && lasting !== null) times.set(one, { start, end: start + lasting });
+    if (start === null || lasting === null) continue;
+    times.set(one, { start, end: start + lasting, assumed: assumedIn(one, turn, position) });
   }
   /** From the first to the last of these. */
   const across = (some: readonly Placed[]) => {
@@ -109,10 +125,11 @@ export const cycleOf = ({ read }: Readout, position: AxisCoords, centred: boolea
       : {
           start: Math.min(...known.map((one) => one.start)),
           end: Math.max(...known.map((one) => one.end)),
+          assumed: known.find((one) => one.assumed)?.assumed ?? null,
         };
   };
 
-  const spansOf = (one: Placed, time: { start: number; end: number }): Span[] => {
+  const spansOf = (one: Placed, time: Time): Span[] => {
     const { block } = one;
     const held: Held[] = isRead(one)
       ? [{ parts: block.part != null ? [block.part] : [], light: null }]

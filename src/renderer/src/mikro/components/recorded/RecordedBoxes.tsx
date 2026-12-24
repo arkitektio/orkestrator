@@ -5,11 +5,13 @@ import {
   MetadataHeader,
   MetadataRow,
 } from "@/core/data/scene/metadata/MetadataChrome";
+import { cn } from "@/core/util/utils";
 import type { Relation } from "@/mikro/lib/recording/reading";
 import {
   answerText,
   calculatedRows,
   combinedText,
+  guessText,
   knownByText,
   ranText,
   roleText,
@@ -58,8 +60,24 @@ const RELATION: Record<Relation, string | null> = {
 };
 
 const Known = ({ answer }: { answer: Answer }) => (
-  <>{answer.knownBy && <span className="text-foreground/40"> · {knownByText(answer.knownBy)}</span>}</>
+  <>
+    {answer.knownBy && (
+      <span
+        className={cn("text-foreground/40", answer.reason && "underline decoration-dotted underline-offset-2")}
+        title={answer.reason ?? undefined}
+      >
+        {" · "}
+        {knownByText(answer.knownBy)}
+      </span>
+    )}
+  </>
 );
+
+/** How long something was held or ran, marked where that is a guess. */
+const lastedText = (duration: Answer): string =>
+  [`for ${answerText({ name: "duration", answer: duration })}`, guessText(duration) && knownByText(duration.knownBy!)]
+    .filter(Boolean)
+    .join(", ");
 
 const Setting = ({ setting }: { setting: SettingReading }) => (
   <MetadataRow
@@ -91,7 +109,7 @@ const Part = ({ part }: { part: PartReading }) => {
   const { name, relation, role, duration, untilRead, settings, stated } = part;
   const when = [
     untilRead ? untilReadText(untilRead) : RELATION[relation],
-    duration && `for ${answerText({ name: "duration", answer: duration })}`,
+    duration && lastedText(duration),
     role && roleText(role),
   ].filter(Boolean);
   return (
@@ -99,7 +117,10 @@ const Part = ({ part }: { part: PartReading }) => {
       <MetadataHeader>
         {name}
         {when.length > 0 && (
-          <span className="font-normal normal-case text-foreground/40"> · {when.join(" · ")}</span>
+          <span className="font-normal normal-case text-foreground/40" title={duration?.reason ?? undefined}>
+            {" · "}
+            {when.join(" · ")}
+          </span>
         )}
       </MetadataHeader>
       {settings.length === 0 && stated.length === 0 && <MetadataRow label="used" value="nobody said how it was set" />}
@@ -118,14 +139,17 @@ const Routine = ({ routine }: { routine: RoutineReading }) => {
   const { name, parts, description, duration, found } = routine;
   const when = [
     ranText(routine),
-    duration && `for ${answerText({ name: "duration", answer: duration })}`,
+    duration && lastedText(duration),
   ].filter(Boolean);
   return (
     <div className="flex flex-col gap-1">
       <MetadataHeader>
         {name}
         {when.length > 0 && (
-          <span className="font-normal normal-case text-foreground/40"> · {when.join(" · ")}</span>
+          <span className="font-normal normal-case text-foreground/40" title={duration?.reason ?? undefined}>
+            {" · "}
+            {when.join(" · ")}
+          </span>
         )}
       </MetadataHeader>
       {found.flatMap((one) =>

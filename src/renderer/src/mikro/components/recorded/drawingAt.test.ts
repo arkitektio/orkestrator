@@ -5,6 +5,7 @@ import type { IsoScene } from "@/core/data/scene/metadata/schematics/IsoSchemati
 import { buildProbeScene } from "@/core/data/scene/metadata/schematics/probeScene";
 import { buildRigScene } from "@/core/data/scene/metadata/schematics/rigScene";
 import { buildSequenceLayout } from "@/core/data/scene/metadata/schematics/mrSequence";
+import { KnownBy } from "@/mikro/api/graphql";
 import { answerText, recordingAt, type RecordedLike } from "@/mikro/lib/recording/recordingAt";
 import { buildLightPath } from "../lightpath/lightPathModel";
 import { CONFOCAL, CT_SLICES, DWI, FIB_SEM, MPRAGE, PATCHED, PROJECTIONS, SIM, STED, STEM, TILT_SERIES } from "./recorded.fixtures";
@@ -45,6 +46,23 @@ describe("a light path from its recording", () => {
     expect(said("l405").power).toBe("14 mW");
     expect(said("wheel")).toMatchObject({ "slot of Emission wheel": "1", passes: "425 nm – 475 nm" });
     expect(said("stage")).toMatchObject({ carries: "Dish", temperature: "37 °C" });
+  });
+
+  it("marks what a part is only assumed to be, and why", () => {
+    const pulse = { of: "pulse_width", knownBy: KnownBy.Assumed, reason: "an application note" };
+    const { elements } = draw("light", {
+      axisNames: ["y", "x"],
+      shape: [4, 4],
+      recordedWith: {
+        lightPath: { elements: [{ id: "sted", kind: "LASER", nominal: { wavelength: "775 nm", pulseWidth: "650 ps", basis: [pulse] } }] },
+      },
+      recording: recording(hold([of("LASER", "sted", { power: "1 milliwatt" })], {}, [read("camera")])),
+    }).path;
+    expect(elements[0].details).toEqual([
+      { label: "sold as", value: "775 nm" },
+      { label: "pulse length", value: "650 ps · assumed: an application note" },
+      { label: "power", value: "1 mW" },
+    ]);
   });
 
   it("tells what a detector can do from what it did", () => {

@@ -3,6 +3,7 @@
 fragment PlainAxisValue on AxisValue {
   ... on ConstantValue {
     knownBy
+    reason
     quantity
     number
     text
@@ -10,6 +11,7 @@ fragment PlainAxisValue on AxisValue {
   }
   ... on LinearValue {
     knownBy
+    reason
     axis
     start
     stop
@@ -17,6 +19,7 @@ fragment PlainAxisValue on AxisValue {
   }
   ... on ListValue {
     knownBy
+    reason
     axes
     numbers
     unit
@@ -25,6 +28,7 @@ fragment PlainAxisValue on AxisValue {
   }
   ... on LookupValue {
     knownBy
+    reason
     dataset
     axes
     unit
@@ -38,6 +42,7 @@ fragment AddedAxisValue on AxisValue {
   ...PlainAxisValue
   ... on PiecesValue {
     knownBy
+    reason
     pieces {
       where {
         axis
@@ -56,6 +61,7 @@ fragment PieceAxisValue on AxisValue {
   ...PlainAxisValue
   ... on SumValue {
     knownBy
+    reason
     values {
       ...AddedAxisValue
     }
@@ -66,12 +72,14 @@ fragment AxisValue on AxisValue {
   ...PlainAxisValue
   ... on SumValue {
     knownBy
+    reason
     values {
       ...AddedAxisValue
     }
   }
   ... on PiecesValue {
     knownBy
+    reason
     pieces {
       where {
         axis
@@ -250,6 +258,8 @@ fragment RecordedPiece on LightPathElement {
   nominal {
     wavelength
     bandwidth
+    pulseWidth
+    repetitionRate
     lampType
     focalLength
     numericalAperture
@@ -265,7 +275,17 @@ fragment RecordedPiece on LightPathElement {
     width
     height
     modes
+    basis {
+      ...NominalBasis
+    }
   }
+}
+
+# How one of a part's values is known, where nobody read it off the part.
+fragment NominalBasis on NominalBasis {
+  of
+  knownBy
+  reason
 }
 
 fragment RecordedLightPath on LightPath {
@@ -303,6 +323,9 @@ fragment RecordedMr on MrRecording {
       label
       manufacturer
       model
+      basis {
+        ...NominalBasis
+      }
       ... on MrMagnet {
         fieldStrength
         bore
@@ -334,6 +357,9 @@ fragment RecordedEm on EmRecording {
       label
       manufacturer
       model
+      basis {
+        ...NominalBasis
+      }
       ... on EmSource {
         emitter
         material
@@ -387,6 +413,9 @@ fragment RecordedCt on CtRecording {
       label
       manufacturer
       model
+      basis {
+        ...NominalBasis
+      }
       ... on CtTube {
         anode
       }
@@ -418,6 +447,9 @@ fragment RecordedRig on RigRecording {
       label
       manufacturer
       model
+      basis {
+        ...NominalBasis
+      }
       ... on RigElectrode {
         electrodeType
         resistance

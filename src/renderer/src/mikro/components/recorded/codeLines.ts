@@ -23,7 +23,7 @@ import {
   claimName,
   combinedText,
   isCentred,
-  knownByText,
+  knownText,
   preparedOf,
   roleText,
   scalarText,
@@ -232,7 +232,10 @@ export const recordingCode = (
   const add = (key: string, indent: number, tokens: Token[], live: boolean, now: string | null = null, made = false) =>
     lines.push({ key, indent, tokens, live, now: live ? now : null, made });
 
-  const known = ({ knownBy }: AxisValueLike) => (knownBy ? [note(`# ${knownByText(knownBy)}`)] : null);
+  const known = (value: AxisValueLike) => {
+    const how = knownText(value);
+    return how === null ? null : [note(`# ${how}`)];
+  };
   const settingLines = (
     key: string,
     indent: number,

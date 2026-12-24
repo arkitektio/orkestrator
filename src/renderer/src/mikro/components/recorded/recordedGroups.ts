@@ -126,7 +126,7 @@ export const shownAt = (
     timing: timingAt(dataset, answer, position),
   }));
 
-const textOf = (answer: Answer | null) => answer && [answerText({ name: "", answer }), answer.knownBy];
+const textOf = (answer: Answer | null) => answer && [answerText({ name: "", answer }), answer.knownBy, answer.reason];
 
 const sectionsOf = ({ answer, drawing, timing }: Shown): [string, Section][] => {
   const sections: [string, Section][] = [];

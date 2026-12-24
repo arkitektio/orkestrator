@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { KnownBy } from "@/mikro/api/graphql";
 import cases from "./axisValue.fixtures.json";
 import { valueAt, type AxisValueLike, type Extent } from "./axisValue";
 import { convert, readQuantity, unitSymbol } from "./units";
@@ -30,6 +31,17 @@ describe("valueAt answers as the server does", () => {
       }
     });
   }
+
+  it("makes a sum no surer than the least sure of its parts", () => {
+    const mW = (knownBy: KnownBy, reason: string | null = null) =>
+      ({ __typename: "ConstantValue", quantity: "1 milliwatt", knownBy, reason }) as const;
+    const sum = (...values: AxisValueLike[]) => valueAt({ __typename: "SumValue", values }, {}, {});
+    expect(sum(mW(KnownBy.Set), mW(KnownBy.Assumed, "a guess"), mW(KnownBy.Inferred, "a rate"))).toMatchObject({
+      knownBy: "ASSUMED",
+      reason: "a guess",
+    });
+    expect(sum(mW(KnownBy.Set), mW(KnownBy.Measured)).knownBy).toBeNull();
+  });
 
   it("says nothing for a kind it does not know", () => {
     const value = { __typename: "SplineValue" } as unknown as AxisValueLike;

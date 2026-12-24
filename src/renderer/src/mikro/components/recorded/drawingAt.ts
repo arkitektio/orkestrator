@@ -9,7 +9,7 @@ import type { ProbePartLike, ProbeStateLike } from "@/core/data/scene/metadata/s
 import type { RigCellLike, RigStateLike } from "@/core/data/scene/metadata/schematics/rigScene";
 import { fieldRows, type InspectSection } from "@/core/data/scene/metadata/schematics/SchematicInspector";
 import { plain, shown } from "@/core/data/scene/metadata/schematics/quantity";
-import type { ClaimKind } from "@/mikro/api/graphql";
+import type { ClaimKind, NominalBasisFragment } from "@/mikro/api/graphql";
 import type { AxisCoords } from "@/mikro/lib/coords/axisPath";
 import {
   began,
@@ -28,6 +28,7 @@ import { partName, type RecordedWithLike } from "@/mikro/lib/recording/recorded"
 import {
   answerText,
   calculatedRows,
+  knownText,
   roleText,
   statedOf,
   type Answer,
@@ -105,7 +106,21 @@ const notOf = (parts: ReadonlySet<string>) => (part: string | null) => part === 
 const words = (kind: string): string =>
   kind === "GRADIENT" ? "gradient coils" : kind.toLowerCase().replaceAll("_", " ");
 
-type Component = { id: string; kind: string; label?: string | null; __typename?: string };
+type Component = {
+  id: string;
+  kind: string;
+  label?: string | null;
+  basis?: readonly NominalBasisFragment[] | null;
+  __typename?: string;
+};
+
+/** What a part is, each with how it is known where that was said. */
+const ownRows = (part: Component) => {
+  const known = new Map(part.basis?.map((one) => [one.of.replaceAll("_", " "), knownText(one)]));
+  return fieldRows(part, ["id", "kind", "label", "basis"]).flatMap(({ label, value }) =>
+    value === null ? [] : [{ label, value: [value, known.get(label)].filter(Boolean).join(" · ") }],
+  );
+};
 
 /** What a part is, how it was set, then what that came to. */
 const section = (part: Component, reading: PositionReading, lights?: string): InspectSection => ({
@@ -114,7 +129,7 @@ const section = (part: Component, reading: PositionReading, lights?: string): In
   title: partName(part),
   kind: words(part.kind),
   rows: [
-    ...fieldRows(part, ["id", "kind", "label"]).filter((row) => row.value !== null),
+    ...ownRows(part),
     ...settingRows(reading.ever.get(part.id)),
     ...claimRows(statedOf(reading.stated, part.id)),
   ],

@@ -10,6 +10,16 @@ const HATCHED = `repeating-linear-gradient(-45deg, ${[
   "color-mix(in srgb, currentColor 30%, transparent) 1.5px 4px",
 ].join(", ")})`;
 
+/** What was only assumed is striped, in the colour it would have. */
+const striped = (colour: string) =>
+  `repeating-linear-gradient(45deg, ${colour} 0 3px, color-mix(in srgb, ${colour} 25%, transparent) 3px 6px)`;
+
+const barColour = ({ light, reads, assumed }: Span) => {
+  const colour = light?.nm != null ? wavelengthToColor(light.nm) : null;
+  if (assumed && !reads) return { background: striped(colour ?? "color-mix(in srgb, currentColor 50%, transparent)") };
+  return colour && { background: colour };
+};
+
 /** One turn of the loop a read is in: a line per part, a bar while it was held or recorded, a source's in its colour. */
 export const TimingDiagram = ({
   spans,
@@ -50,16 +60,18 @@ export const TimingDiagram = ({
               <div
                 key={bar.block}
                 data-nm={bar.light?.nm ?? undefined}
+                data-assumed={bar.assumed ? true : undefined}
                 title={[
                   name,
                   `${secondsText(bar.start)} to ${secondsText(bar.end)}`,
                   bar.role && roleText(bar.role),
+                  bar.assumed && `assumed: ${bar.assumed}`,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
                 className={cn(
                   "absolute inset-y-0 min-w-px rounded-sm",
-                  bar.reads ? "text-foreground" : bar.routine ? "bg-foreground/20" : "bg-foreground/50",
+                  bar.reads || bar.assumed ? "text-foreground" : bar.routine ? "bg-foreground/20" : "bg-foreground/50",
                   bar.reads && !bar.asked && "opacity-40",
                   // One step right after another, or while another went on.
                   bars.some((one) => one.start < bar.start && bar.start <= one.end) && "border-l border-background",
@@ -68,7 +80,7 @@ export const TimingDiagram = ({
                   left: `${share(bar.start)}%`,
                   width: `${share(bar.end) - share(bar.start)}%`,
                   ...(bar.reads && { background: HATCHED }),
-                  ...(bar.light?.nm != null && { background: wavelengthToColor(bar.light.nm) }),
+                  ...barColour(bar),
                 }}
               />
             ))}

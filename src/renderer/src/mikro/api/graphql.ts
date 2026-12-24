@@ -1979,6 +1979,8 @@ export type AxisValueInput = {
   pieces?: InputMaybe<Array<PieceInput>>;
   /** (CONSTANT) With its unit, e.g. '37 degC' */
   quantity?: InputMaybe<Scalars['GenericQuantity']['input']>;
+  /** Why it is known like that. What is INFERRED or ASSUMED has one: what it was worked out from, or where it was taken from */
+  reason?: InputMaybe<Scalars['String']['input']>;
   /** (LINEAR) At the first position, e.g. '5 mW' */
   start?: InputMaybe<Scalars['GenericQuantity']['input']>;
   /** (LINEAR) From one position to the next */
@@ -2493,6 +2495,8 @@ export type CcdElementInput = {
 
 /** What CCD is sold as. Published for codegen; the wire type is the flat NominalInput */
 export type CameraNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** Pixels down */
   height?: InputMaybe<Scalars['Int']['input']>;
   /** The modes a detector or camera can work in. One: it can only ever work in that */
@@ -3651,6 +3655,8 @@ export type ConstantValue = {
   number?: Maybe<Scalars['Float']['output']>;
   /** With its unit */
   quantity?: Maybe<Scalars['GenericQuantity']['output']>;
+  /** Why it is known like that: what it was worked out from, or where it was taken from */
+  reason?: Maybe<Scalars['String']['output']>;
   /** A name */
   text?: Maybe<Scalars['String']['output']>;
 };
@@ -3667,6 +3673,8 @@ export type ConstantValueInput = {
   number?: InputMaybe<Scalars['Float']['input']>;
   /** (CONSTANT) With its unit, e.g. '37 degC' */
   quantity?: InputMaybe<Scalars['GenericQuantity']['input']>;
+  /** Why it is known like that. What is INFERRED or ASSUMED has one: what it was worked out from, or where it was taken from */
+  reason?: InputMaybe<Scalars['String']['input']>;
   /** (CONSTANT) A name */
   text?: InputMaybe<Scalars['String']['input']>;
 };
@@ -4948,6 +4956,8 @@ export enum CtAcquisitionKind {
 
 /** One part of a CT scanner */
 export type CtComponent = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   /** Its id in the recording */
   id: Scalars['ID']['output'];
   /** What it is */
@@ -4966,6 +4976,8 @@ export type CtComponent = {
 export type CtComponentInput = {
   /** (TUBE) What its anode is made of, e.g. 'W' */
   anode?: InputMaybe<Scalars['String']['input']>;
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (GANTRY) The opening's diameter, e.g. '70 cm' */
   bore?: InputMaybe<Scalars['Length']['input']>;
   /** (CUSTOM) What it is, e.g. 'contrast injector' */
@@ -5012,6 +5024,8 @@ export enum CtComponentKind {
 /** A part no other kind fits */
 export type CtCustomComponent = CtComponent & {
   __typename?: 'CtCustomComponent';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   customKind: Scalars['String']['output'];
   description?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
@@ -5030,6 +5044,8 @@ export type CtCustomComponent = CtComponent & {
 
 /** The fields CUSTOM reads. Published for codegen; the wire type is the flat CtComponentInput */
 export type CtCustomComponentInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (CUSTOM) What it is, e.g. 'contrast injector' */
   customKind: Scalars['String']['input'];
   /** (CUSTOM) A free-form description */
@@ -5053,6 +5069,8 @@ export type CtCustomComponentInput = {
 /** A detector */
 export type CtDetector = CtComponent & {
   __typename?: 'CtDetector';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   detectorType?: Maybe<CtDetectorType>;
   id: Scalars['ID']['output'];
   /** What it is */
@@ -5071,6 +5089,8 @@ export type CtDetector = CtComponent & {
 
 /** The fields DETECTOR reads. Published for codegen; the wire type is the flat CtComponentInput */
 export type CtDetectorInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (DETECTOR) How it turns X-rays into a signal */
   detectorType?: InputMaybe<CtDetectorType>;
   /** Its id in the recording, e.g. 'tube-a'. Its settings name it by this */
@@ -5111,6 +5131,8 @@ export enum CtDetectorType {
 /** What takes away the soft X-rays */
 export type CtFilter = CtComponent & {
   __typename?: 'CtFilter';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   id: Scalars['ID']['output'];
   /** What it is */
   kind: CtComponentKind;
@@ -5128,6 +5150,8 @@ export type CtFilter = CtComponent & {
 
 /** The fields FILTER reads. Published for codegen; the wire type is the flat CtComponentInput */
 export type CtFilterInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** Its id in the recording, e.g. 'tube-a'. Its settings name it by this */
   id: Scalars['ID']['input'];
   /** What the part is. It fixes which of the fields below are read */
@@ -5161,6 +5185,8 @@ export type CtFilterSettingsInput = {
 /** What tube and detector turn on; on a micro-CT, what turns the subject */
 export type CtGantry = CtComponent & {
   __typename?: 'CtGantry';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   bore?: Maybe<Scalars['Length']['output']>;
   id: Scalars['ID']['output'];
   /** What it is */
@@ -5177,6 +5203,8 @@ export type CtGantry = CtComponent & {
 
 /** The fields GANTRY reads. Published for codegen; the wire type is the flat CtComponentInput */
 export type CtGantryInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (GANTRY) The opening's diameter, e.g. '70 cm' */
   bore?: InputMaybe<Scalars['Length']['input']>;
   /** Its id in the recording, e.g. 'tube-a'. Its settings name it by this */
@@ -5252,6 +5280,8 @@ export type CtRecordingInput = {
 /** The system as its maker sells it: where the maker, model and serial number of a header belong */
 export type CtScanner = CtComponent & {
   __typename?: 'CtScanner';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   id: Scalars['ID']['output'];
   /** What it is */
   kind: CtComponentKind;
@@ -5267,6 +5297,8 @@ export type CtScanner = CtComponent & {
 
 /** The fields SCANNER reads. Published for codegen; the wire type is the flat CtComponentInput */
 export type CtScannerInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** Its id in the recording, e.g. 'tube-a'. Its settings name it by this */
   id: Scalars['ID']['input'];
   /** What the part is. It fixes which of the fields below are read */
@@ -5350,6 +5382,8 @@ export type CtStateInput = {
 /** What moves the subject through */
 export type CtTable = CtComponent & {
   __typename?: 'CtTable';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   id: Scalars['ID']['output'];
   /** What it is */
   kind: CtComponentKind;
@@ -5365,6 +5399,8 @@ export type CtTable = CtComponent & {
 
 /** The fields TABLE reads. Published for codegen; the wire type is the flat CtComponentInput */
 export type CtTableInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** Its id in the recording, e.g. 'tube-a'. Its settings name it by this */
   id: Scalars['ID']['input'];
   /** What the part is. It fixes which of the fields below are read */
@@ -5401,6 +5437,8 @@ export type CtTableSettingsInput = {
 export type CtTube = CtComponent & {
   __typename?: 'CtTube';
   anode?: Maybe<Scalars['String']['output']>;
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   id: Scalars['ID']['output'];
   /** What it is */
   kind: CtComponentKind;
@@ -5418,6 +5456,8 @@ export type CtTube = CtComponent & {
 export type CtTubeInput = {
   /** (TUBE) What its anode is made of, e.g. 'W' */
   anode?: InputMaybe<Scalars['String']['input']>;
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** Its id in the recording, e.g. 'tube-a'. Its settings name it by this */
   id: Scalars['ID']['input'];
   /** What the part is. It fixes which of the fields below are read */
@@ -6041,7 +6081,7 @@ export type DerivedFromInput = {
 /** One answer, and where it came from */
 export type DerivedLength = {
   __typename?: 'DerivedLength';
-  /** What was not stated and could change it; empty when complete */
+  /** What was not stated, or only assumed, and could change it; empty when complete */
   missing: Array<Scalars['String']['output']>;
   /** Where it came from */
   source: DerivedSource;
@@ -6052,7 +6092,7 @@ export type DerivedLength = {
 /** One answer, and where it came from */
 export type DerivedNumber = {
   __typename?: 'DerivedNumber';
-  /** What was not stated and could change it; empty when complete */
+  /** What was not stated, or only assumed, and could change it; empty when complete */
   missing: Array<Scalars['String']['output']>;
   /** Where it came from */
   source: DerivedSource;
@@ -6285,6 +6325,8 @@ export enum DetectorMode {
 
 /** What DETECTOR is sold as. Published for codegen; the wire type is the flat NominalInput */
 export type DetectorNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** How many detectors are read as this one: 32 for an Airyscan */
   elements?: InputMaybe<Scalars['Int']['input']>;
   /** The modes a detector or camera can work in. One: it can only ever work in that */
@@ -6443,6 +6485,8 @@ export type DimensionPartInput = {
 
 /** What DISPERSER is sold as. Published for codegen; the wire type is the flat NominalInput */
 export type DisperserNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** After how much an etalon's spectrum repeats */
   freeSpectralRange?: InputMaybe<Scalars['Frequency']['input']>;
   /** From one line of a grating to the next */
@@ -6875,6 +6919,8 @@ export enum EmAberration {
 /** One hole. The holes of a strip are a group, of which one is engaged */
 export type EmAperture = EmComponent & {
   __typename?: 'EmAperture';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   diameter?: Maybe<Scalars['Length']['output']>;
   id: Scalars['ID']['output'];
   /** What it is */
@@ -6892,6 +6938,8 @@ export type EmAperture = EmComponent & {
 
 /** The fields APERTURE reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmApertureInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (APERTURE) The hole's diameter, e.g. '70 um'. Each hole of a strip is a part, and the strip a group */
   diameter?: InputMaybe<Scalars['Length']['input']>;
   /** Its id in the instrument, authored, e.g. 'haadf'. A state names it by this */
@@ -6924,6 +6972,8 @@ export type EmApertureSettingsInput = {
 
 /** One part of an electron microscope */
 export type EmComponent = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   /** Its id in the instrument */
   id: Scalars['ID']['output'];
   /** What it is */
@@ -6940,6 +6990,8 @@ export type EmComponent = {
 
 /** One part of an electron microscope, as a discriminated union: `kind` selects a member, and only that member's fields are read -- any other supplied field is rejected. CUSTOM takes a part no kind fits, with free settings. The member inputs annotated `@unionElementOf(union: "EmComponentInput")` say which fields each kind reads */
 export type EmComponentInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (LENS) Its Cc, e.g. '2.7 mm' */
   chromaticAberration?: InputMaybe<Scalars['Length']['input']>;
   /** (CORRECTOR) What it takes away. Empty: not stated */
@@ -7011,6 +7063,8 @@ export enum EmComponentKind {
 /** What takes a lens's aberrations away */
 export type EmCorrector = EmComponent & {
   __typename?: 'EmCorrector';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   corrects: Array<EmAberration>;
   id: Scalars['ID']['output'];
   /** What it is */
@@ -7028,6 +7082,8 @@ export type EmCorrector = EmComponent & {
 
 /** The fields CORRECTOR reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmCorrectorInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (CORRECTOR) What it takes away. Empty: not stated */
   corrects?: InputMaybe<Array<EmAberration>>;
   /** Its id in the instrument, authored, e.g. 'haadf'. A state names it by this */
@@ -7061,6 +7117,8 @@ export type EmCorrectorSettingsInput = {
 /** A part no other kind fits */
 export type EmCustomComponent = EmComponent & {
   __typename?: 'EmCustomComponent';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   customKind: Scalars['String']['output'];
   description?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
@@ -7079,6 +7137,8 @@ export type EmCustomComponent = EmComponent & {
 
 /** The fields CUSTOM reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmCustomComponentInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (CUSTOM) What it is, e.g. 'gas injector' or 'beam blanker' */
   customKind: Scalars['String']['input'];
   /** (CUSTOM) A free-form description */
@@ -7121,6 +7181,8 @@ export type EmDetectionInput = {
 /** A detector */
 export type EmDetector = EmComponent & {
   __typename?: 'EmDetector';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   detectorType?: Maybe<EmDetectorType>;
   id: Scalars['ID']['output'];
   /** What it is */
@@ -7139,6 +7201,8 @@ export type EmDetector = EmComponent & {
 
 /** The fields DETECTOR reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmDetectorInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (DETECTOR) How it turns a hit into a signal */
   detectorType?: InputMaybe<EmDetectorType>;
   /** Its id in the instrument, authored, e.g. 'haadf'. A state names it by this */
@@ -7193,6 +7257,8 @@ export enum EmEmitterType {
 /** What sorts the electrons by the energy they lost */
 export type EmEnergyFilter = EmComponent & {
   __typename?: 'EmEnergyFilter';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   id: Scalars['ID']['output'];
   inColumn?: Maybe<Scalars['Boolean']['output']>;
   /** What it is */
@@ -7209,6 +7275,8 @@ export type EmEnergyFilter = EmComponent & {
 
 /** The fields ENERGY_FILTER reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmEnergyFilterInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** Its id in the instrument, authored, e.g. 'haadf'. A state names it by this */
   id: Scalars['ID']['input'];
   /** (ENERGY_FILTER) Whether it sits in the column (an omega filter) or behind it. Null: not stated */
@@ -7282,6 +7350,8 @@ export type EmInstrumentInput = {
 /** The focused ion beam of a FIB-SEM */
 export type EmIonColumn = EmComponent & {
   __typename?: 'EmIonColumn';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   id: Scalars['ID']['output'];
   /** What it is */
   kind: EmComponentKind;
@@ -7298,6 +7368,8 @@ export type EmIonColumn = EmComponent & {
 
 /** The fields ION_COLUMN reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmIonColumnInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** Its id in the instrument, authored, e.g. 'haadf'. A state names it by this */
   id: Scalars['ID']['input'];
   /** What the part is. It fixes which of the fields below are read */
@@ -7331,6 +7403,8 @@ export type EmIonColumnSettingsInput = {
 /** A magnetic lens */
 export type EmLens = EmComponent & {
   __typename?: 'EmLens';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   chromaticAberration?: Maybe<Scalars['Length']['output']>;
   focalLength?: Maybe<Scalars['Length']['output']>;
   id: Scalars['ID']['output'];
@@ -7350,6 +7424,8 @@ export type EmLens = EmComponent & {
 
 /** The fields LENS reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmLensInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (LENS) Its Cc, e.g. '2.7 mm' */
   chromaticAberration?: InputMaybe<Scalars['Length']['input']>;
   /** (LENS) Its focal length */
@@ -7394,6 +7470,8 @@ export type EmLensSettingsInput = {
 /** The system as its maker sells it: where the maker, model and serial number of a header belong */
 export type EmMicroscope = EmComponent & {
   __typename?: 'EmMicroscope';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   id: Scalars['ID']['output'];
   /** What it is */
   kind: EmComponentKind;
@@ -7409,6 +7487,8 @@ export type EmMicroscope = EmComponent & {
 
 /** The fields MICROSCOPE reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmMicroscopeInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** Its id in the instrument, authored, e.g. 'haadf'. A state names it by this */
   id: Scalars['ID']['input'];
   /** What the part is. It fixes which of the fields below are read */
@@ -7445,6 +7525,8 @@ export enum EmMode {
 /** What narrows the beam's energies */
 export type EmMonochromator = EmComponent & {
   __typename?: 'EmMonochromator';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   energySpread?: Maybe<Scalars['GenericQuantity']['output']>;
   id: Scalars['ID']['output'];
   /** What it is */
@@ -7461,6 +7543,8 @@ export type EmMonochromator = EmComponent & {
 
 /** The fields MONOCHROMATOR reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmMonochromatorInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (SOURCE, MONOCHROMATOR) The spread of the energies it lets out, e.g. '0.7 eV' */
   energySpread?: InputMaybe<Scalars['GenericQuantity']['input']>;
   /** Its id in the instrument, authored, e.g. 'haadf'. A state names it by this */
@@ -7492,6 +7576,8 @@ export type EmMonochromatorSettingsInput = {
 /** What shifts the phase of the electrons that did not scatter */
 export type EmPhasePlate = EmComponent & {
   __typename?: 'EmPhasePlate';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   id: Scalars['ID']['output'];
   /** What it is */
   kind: EmComponentKind;
@@ -7507,6 +7593,8 @@ export type EmPhasePlate = EmComponent & {
 
 /** The fields PHASE_PLATE reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmPhasePlateInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** Its id in the instrument, authored, e.g. 'haadf'. A state names it by this */
   id: Scalars['ID']['input'];
   /** What the part is. It fixes which of the fields below are read */
@@ -7588,6 +7676,8 @@ export enum EmSignal {
 /** What frees the electrons */
 export type EmSource = EmComponent & {
   __typename?: 'EmSource';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   emitter?: Maybe<EmEmitterType>;
   energySpread?: Maybe<Scalars['GenericQuantity']['output']>;
   id: Scalars['ID']['output'];
@@ -7606,6 +7696,8 @@ export type EmSource = EmComponent & {
 
 /** The fields SOURCE reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmSourceInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (SOURCE) How it frees its electrons */
   emitter?: InputMaybe<EmEmitterType>;
   /** (SOURCE, MONOCHROMATOR) The spread of the energies it lets out, e.g. '0.7 eV' */
@@ -7643,6 +7735,8 @@ export type EmSourceSettingsInput = {
 /** What holds the specimen */
 export type EmStage = EmComponent & {
   __typename?: 'EmStage';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   cryo?: Maybe<Scalars['Boolean']['output']>;
   id: Scalars['ID']['output'];
   /** What it is */
@@ -7660,6 +7754,8 @@ export type EmStage = EmComponent & {
 
 /** The fields STAGE reads. Published for codegen; the wire type is the flat EmComponentInput */
 export type EmStageInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (STAGE) Whether it keeps the specimen cold. Null: not stated */
   cryo?: InputMaybe<Scalars['Boolean']['input']>;
   /** Its id in the instrument, authored, e.g. 'haadf'. A state names it by this */
@@ -9125,6 +9221,8 @@ export enum FilterKind {
 export type FilterNominalInput = {
   /** What a filter lets through */
   bands?: InputMaybe<Array<SpectrumInput>>;
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
 };
 
 /** The fields FILTER reads. Published for codegen; the wire type is the flat SettingsInput */
@@ -11085,9 +11183,10 @@ export type KindTag = {
   tag: Scalars['String']['output'];
 };
 
-/** How a value is known. SET: What the instrument was told to do. MEASURED: What a sensor read. ASSUMED: Neither; somebody took it to be so */
+/** How a value is known. SET: What the instrument was told to do. MEASURED: What a sensor read. INFERRED: Worked out from other values that were stated; it has a `reason`. ASSUMED: Taken from elsewhere, a data sheet or what such instruments do; it has a `reason` */
 export enum KnownBy {
   Assumed = 'ASSUMED',
+  Inferred = 'INFERRED',
   Measured = 'MEASURED',
   Set = 'SET'
 }
@@ -11981,6 +12080,8 @@ export enum LensKind {
 
 /** What LENS is sold as. Published for codegen; the wire type is the flat NominalInput */
 export type LensNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** A lens' focal length */
   focalLength?: InputMaybe<Scalars['Length']['input']>;
   /** An objective's engraved magnification, or a camera adapter's */
@@ -12655,6 +12756,8 @@ export type LinearValue = {
   axis: Scalars['String']['output'];
   /** How it is known, for every part that does not say so itself. Null: nobody said */
   knownBy?: Maybe<KnownBy>;
+  /** Why it is known like that: what it was worked out from, or where it was taken from */
+  reason?: Maybe<Scalars['String']['output']>;
   /** At the first position */
   start: Scalars['GenericQuantity']['output'];
   /** From one position to the next; null when a `stop` was stated */
@@ -12671,6 +12774,8 @@ export type LinearValueInput = {
   kind: AxisValueKind;
   /** How it is known. In PIECES and a SUM it holds for every part that does not say so itself. Left out: nobody said. A setting both set and measured is stated as measured */
   knownBy?: InputMaybe<KnownBy>;
+  /** Why it is known like that. What is INFERRED or ASSUMED has one: what it was worked out from, or where it was taken from */
+  reason?: InputMaybe<Scalars['String']['input']>;
   /** (LINEAR) At the first position, e.g. '5 mW' */
   start: Scalars['GenericQuantity']['input'];
   /** (LINEAR) From one position to the next */
@@ -12708,6 +12813,8 @@ export type ListValue = {
   knownBy?: Maybe<KnownBy>;
   /** The numbers */
   numbers?: Maybe<Array<Maybe<Scalars['Float']['output']>>>;
+  /** Why it is known like that: what it was worked out from, or where it was taken from */
+  reason?: Maybe<Scalars['String']['output']>;
   /** Or the names */
   texts?: Maybe<Array<Maybe<Scalars['String']['output']>>>;
   /** Their unit */
@@ -12726,6 +12833,8 @@ export type ListValueInput = {
   knownBy?: InputMaybe<KnownBy>;
   /** (LIST) One number per position; null where nobody knows */
   numbers?: InputMaybe<Array<InputMaybe<Scalars['Float']['input']>>>;
+  /** Why it is known like that. What is INFERRED or ASSUMED has one: what it was worked out from, or where it was taken from */
+  reason?: InputMaybe<Scalars['String']['input']>;
   /** (LIST) One name per position */
   texts?: InputMaybe<Array<InputMaybe<Scalars['String']['input']>>>;
   /** (LIST, LOOKUP) The unit of the numbers */
@@ -12800,6 +12909,8 @@ export type LookupValue = {
   knownBy?: Maybe<KnownBy>;
   /** The lowest number in it */
   low: Scalars['Float']['output'];
+  /** Why it is known like that: what it was worked out from, or where it was taken from */
+  reason?: Maybe<Scalars['String']['output']>;
   /** The unit of its numbers */
   unit?: Maybe<Scalars['String']['output']>;
 };
@@ -12816,6 +12927,8 @@ export type LookupValueInput = {
   knownBy?: InputMaybe<KnownBy>;
   /** (LOOKUP) The lowest number in it */
   low: Scalars['Float']['input'];
+  /** Why it is known like that. What is INFERRED or ASSUMED has one: what it was worked out from, or where it was taken from */
+  reason?: InputMaybe<Scalars['String']['input']>;
   /** (LIST, LOOKUP) The unit of the numbers */
   unit?: InputMaybe<Scalars['String']['input']>;
 };
@@ -13754,6 +13867,8 @@ export enum MrAcquisitionKind {
 /** A coil that transmits, receives or both */
 export type MrCoil = MrComponent & {
   __typename?: 'MrCoil';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   channels?: Maybe<Scalars['Int']['output']>;
   coilType?: Maybe<MrCoilType>;
   id: Scalars['ID']['output'];
@@ -13774,6 +13889,7 @@ export type MrCoil = MrComponent & {
 
 /** The fields a COIL part reads. Published for codegen; the wire type is the flat MrComponentInput */
 export type MrCoilInput = {
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   channels?: InputMaybe<Scalars['Int']['input']>;
   coilType?: InputMaybe<MrCoilType>;
   id: Scalars['ID']['input'];
@@ -13814,6 +13930,8 @@ export enum MrCoilType {
 
 /** One part of an MR scanner */
 export type MrComponent = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   /** Its id in the instrument */
   id: Scalars['ID']['output'];
   /** What it is */
@@ -13830,6 +13948,8 @@ export type MrComponent = {
 
 /** One part of an MR scanner, as a discriminated union: `kind` selects a member, and only that member's fields are read -- any other supplied field is rejected. CUSTOM takes a part no kind fits, with free settings. The member inputs annotated `@unionElementOf(union: "MrComponentInput")` say which fields each kind reads */
 export type MrComponentInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (MAGNET) The bore's diameter, e.g. '60 cm' */
   bore?: InputMaybe<Scalars['Length']['input']>;
   /** (COIL) How many elements it has */
@@ -13882,6 +14002,8 @@ export enum MrComponentKind {
 /** A part no other kind fits. It may have done any step */
 export type MrCustomComponent = MrComponent & {
   __typename?: 'MrCustomComponent';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   customKind: Scalars['String']['output'];
   description?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
@@ -13900,6 +14022,7 @@ export type MrCustomComponent = MrComponent & {
 
 /** The fields a CUSTOM part reads. Published for codegen; the wire type is the flat MrComponentInput */
 export type MrCustomComponentInput = {
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   customKind: Scalars['String']['input'];
   description?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['ID']['input'];
@@ -14002,6 +14125,8 @@ export type MrExciteStepInput = {
 /** The gradient system */
 export type MrGradient = MrComponent & {
   __typename?: 'MrGradient';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   id: Scalars['ID']['output'];
   /** What it is */
   kind: MrComponentKind;
@@ -14019,6 +14144,7 @@ export type MrGradient = MrComponent & {
 
 /** The fields a GRADIENT part reads. Published for codegen; the wire type is the flat MrComponentInput */
 export type MrGradientInput = {
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   id: Scalars['ID']['input'];
   kind?: MrComponentKind;
   label?: InputMaybe<Scalars['String']['input']>;
@@ -14079,6 +14205,8 @@ export type MrInstrumentInput = {
 /** The static field */
 export type MrMagnet = MrComponent & {
   __typename?: 'MrMagnet';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   bore?: Maybe<Scalars['Length']['output']>;
   fieldStrength?: Maybe<Scalars['MagneticFluxDensity']['output']>;
   id: Scalars['ID']['output'];
@@ -14096,6 +14224,7 @@ export type MrMagnet = MrComponent & {
 
 /** The fields a MAGNET part reads. Published for codegen; the wire type is the flat MrComponentInput */
 export type MrMagnetInput = {
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   bore?: InputMaybe<Scalars['Length']['input']>;
   fieldStrength?: InputMaybe<Scalars['MagneticFluxDensity']['input']>;
   id: Scalars['ID']['input'];
@@ -14263,6 +14392,8 @@ export type MrRefocusStepInput = {
 /** The system as its maker sells it: where the maker, model and serial number of a header belong */
 export type MrScanner = MrComponent & {
   __typename?: 'MrScanner';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   id: Scalars['ID']['output'];
   /** What it is */
   kind: MrComponentKind;
@@ -14278,6 +14409,7 @@ export type MrScanner = MrComponent & {
 
 /** The fields a SCANNER part reads. Published for codegen; the wire type is the flat MrComponentInput */
 export type MrScannerInput = {
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   id: Scalars['ID']['input'];
   kind?: MrComponentKind;
   label?: InputMaybe<Scalars['String']['input']>;
@@ -14312,6 +14444,8 @@ export enum MrScanningSequence {
 /** The coils that even out the static field */
 export type MrShim = MrComponent & {
   __typename?: 'MrShim';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   id: Scalars['ID']['output'];
   /** What it is */
   kind: MrComponentKind;
@@ -14327,6 +14461,7 @@ export type MrShim = MrComponent & {
 
 /** The fields a SHIM part reads. Published for codegen; the wire type is the flat MrComponentInput */
 export type MrShimInput = {
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   id: Scalars['ID']['input'];
   kind?: MrComponentKind;
   label?: InputMaybe<Scalars['String']['input']>;
@@ -14512,6 +14647,8 @@ export enum MrStepKind {
 /** What moves the subject through */
 export type MrTable = MrComponent & {
   __typename?: 'MrTable';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   id: Scalars['ID']['output'];
   /** What it is */
   kind: MrComponentKind;
@@ -14527,6 +14664,7 @@ export type MrTable = MrComponent & {
 
 /** The fields a TABLE part reads. Published for codegen; the wire type is the flat MrComponentInput */
 export type MrTableInput = {
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   id: Scalars['ID']['input'];
   kind?: MrComponentKind;
   label?: InputMaybe<Scalars['String']['input']>;
@@ -17047,6 +17185,8 @@ export type Nominal = {
   bands?: Maybe<Array<Spectrum>>;
   /** How broad a source is: the full width at half maximum */
   bandwidth?: Maybe<Scalars['Length']['output']>;
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   /** The tube lens an objective's magnification is engraved for, e.g. '200 mm' */
   designTubeLength?: Maybe<Scalars['Length']['output']>;
   /** How many detectors are read as this one: 32 for an Airyscan */
@@ -17071,8 +17211,12 @@ export type Nominal = {
   numericalAperture?: Maybe<Scalars['Float']['output']>;
   /** A camera's physical pixel, unbinned */
   pixelSize?: Maybe<Scalars['Length']['output']>;
+  /** How long a pulse is, of a laser that knows only one length, e.g. '650 ps' */
+  pulseWidth?: Maybe<Scalars['Duration']['output']>;
   /** The fraction a splitter reflects, 0-1 */
   reflects?: Maybe<Scalars['Float']['output']>;
+  /** How often a laser pulses that knows only one rate, e.g. '80 MHz' */
+  repetitionRate?: Maybe<Scalars['Frequency']['output']>;
   /** Retardance in waves: a waveplate's, or a phase ring's */
   retardance?: Maybe<Scalars['Float']['output']>;
   /** The range a source can be tuned over */
@@ -17087,12 +17231,29 @@ export type Nominal = {
   workingDistance?: Maybe<Scalars['Length']['output']>;
 };
 
-/** What a piece is sold as. Only the fields its kind has: LASER and LAMP wavelength/bandwidth/tunable/lampType; LENS focalLength/numericalAperture/magnification; OBJECTIVE magnification/designTubeLength/numericalAperture/immersion/workingDistance; FILTER bands; BEAM_SPLITTER reflects; WAVEPLATE retardance; PHASE_PLATE retardance/vortexCharge; DISPERSER lineSpacing/freeSpectralRange; DETECTOR elements/modes; CCD pixelSize/width/height/modes */
+/** How one nominal value is known, where it was not read off the part */
+export type NominalBasis = {
+  __typename?: 'NominalBasis';
+  knownBy: KnownBy;
+  of: Scalars['String']['output'];
+  reason?: Maybe<Scalars['String']['output']>;
+};
+
+/** How one nominal value is known, where it was not read off the part */
+export type NominalBasisInput = {
+  knownBy: KnownBy;
+  of: Scalars['String']['input'];
+  reason?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** What a piece is sold as. Only the fields its kind has: LASER and LAMP wavelength/bandwidth/pulseWidth/repetitionRate/tunable/lampType; LENS focalLength/numericalAperture/magnification; OBJECTIVE magnification/designTubeLength/numericalAperture/immersion/workingDistance; FILTER bands; BEAM_SPLITTER reflects; WAVEPLATE retardance; PHASE_PLATE retardance/vortexCharge; DISPERSER lineSpacing/freeSpectralRange; DETECTOR elements/modes; CCD pixelSize/width/height/modes; every kind basis */
 export type NominalInput = {
   /** What a filter lets through */
   bands?: InputMaybe<Array<SpectrumInput>>;
   /** How broad a source is: the full width at half maximum */
   bandwidth?: InputMaybe<Scalars['Length']['input']>;
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** The tube lens an objective's magnification is engraved for, e.g. '200 mm' */
   designTubeLength?: InputMaybe<Scalars['Length']['input']>;
   /** How many detectors are read as this one: 32 for an Airyscan */
@@ -17117,8 +17278,12 @@ export type NominalInput = {
   numericalAperture?: InputMaybe<Scalars['Float']['input']>;
   /** A camera's physical pixel, unbinned */
   pixelSize?: InputMaybe<Scalars['Length']['input']>;
+  /** How long a pulse is, of a laser that knows only one length, e.g. '650 ps' */
+  pulseWidth?: InputMaybe<Scalars['Duration']['input']>;
   /** The fraction a splitter reflects, 0-1 */
   reflects?: InputMaybe<Scalars['Float']['input']>;
+  /** How often a laser pulses that knows only one rate, e.g. '80 MHz' */
+  repetitionRate?: InputMaybe<Scalars['Frequency']['input']>;
   /** Retardance in waves: a waveplate's, or a phase ring's */
   retardance?: InputMaybe<Scalars['Float']['input']>;
   /** The range a source can be tuned over */
@@ -17226,6 +17391,8 @@ export enum ObjectiveImmersion {
 
 /** What OBJECTIVE is sold as. Published for codegen; the wire type is the flat NominalInput */
 export type ObjectiveNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** The tube lens an objective's magnification is engraved for, e.g. '200 mm' */
   designTubeLength?: InputMaybe<Scalars['Length']['input']>;
   /** The medium an objective is made for */
@@ -18422,6 +18589,8 @@ export type PersonIdentifierInput = {
 
 /** What PHASE_PLATE is sold as. Published for codegen; the wire type is the flat NominalInput */
 export type PhasePlateNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** Retardance in waves: a waveplate's, or a phase ring's */
   retardance?: InputMaybe<Scalars['Float']['input']>;
   /** Turns of phase a vortex plate adds around the axis: 1 makes a doughnut beam */
@@ -18724,6 +18893,8 @@ export type PiecesValue = {
   knownBy?: Maybe<KnownBy>;
   /** The parts */
   pieces: Array<Piece>;
+  /** Why it is known like that: what it was worked out from, or where it was taken from */
+  reason?: Maybe<Scalars['String']['output']>;
 };
 
 /** The fields PIECES reads. Published for codegen; the wire type is the flat AxisValueInput */
@@ -18734,6 +18905,8 @@ export type PiecesValueInput = {
   knownBy?: InputMaybe<KnownBy>;
   /** (PIECES) The parts, none overlapping another. Between them, nobody knows */
   pieces: Array<PieceInput>;
+  /** Why it is known like that. What is INFERRED or ASSUMED has one: what it was worked out from, or where it was taken from */
+  reason?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** Pin a kind to your home, or unpin it */
@@ -22332,6 +22505,8 @@ export type RgbLayerPlacementValidityArgs = {
 /** An amplifier */
 export type RigAmplifier = RigComponent & {
   __typename?: 'RigAmplifier';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   id: Scalars['ID']['output'];
   /** What it is */
   kind: RigComponentKind;
@@ -22347,6 +22522,8 @@ export type RigAmplifier = RigComponent & {
 
 /** The fields AMPLIFIER reads. Published for codegen; the wire type is the flat RigComponentInput */
 export type RigAmplifierInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** Its id in the recording, e.g. 'headstage-1' */
   id: Scalars['ID']['input'];
   /** What the part is. It fixes which of the fields below are read */
@@ -22390,6 +22567,8 @@ export type RigAmplifierSettingsInput = {
 /** What the cells lie in */
 export type RigBath = RigComponent & {
   __typename?: 'RigBath';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   id: Scalars['ID']['output'];
   /** What it is */
   kind: RigComponentKind;
@@ -22405,6 +22584,8 @@ export type RigBath = RigComponent & {
 
 /** The fields BATH reads. Published for codegen; the wire type is the flat RigComponentInput */
 export type RigBathInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** Its id in the recording, e.g. 'headstage-1' */
   id: Scalars['ID']['input'];
   /** What the part is. It fixes which of the fields below are read */
@@ -22435,6 +22616,8 @@ export type RigBathSettingsInput = {
 
 /** One part of an electrophysiology rig */
 export type RigComponent = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   /** Its id in the recording */
   id: Scalars['ID']['output'];
   /** What it is */
@@ -22451,6 +22634,8 @@ export type RigComponent = {
 
 /** One part of an electrophysiology rig, as a discriminated union: `kind` selects a member, and only that member's fields are read -- any other supplied field is rejected. CUSTOM takes a part no kind fits, with free settings. The member inputs annotated `@unionElementOf(union: "RigComponentInput")` say which fields each kind reads */
 export type RigComponentInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (DIGITIZER) How many bits a sample has */
   bits?: InputMaybe<Scalars['Int']['input']>;
   /** (ELECTRODE) How many contacts it has */
@@ -22495,6 +22680,8 @@ export enum RigComponentKind {
 /** A part no other kind fits */
 export type RigCustomComponent = RigComponent & {
   __typename?: 'RigCustomComponent';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   customKind: Scalars['String']['output'];
   description?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
@@ -22513,6 +22700,8 @@ export type RigCustomComponent = RigComponent & {
 
 /** The fields CUSTOM reads. Published for codegen; the wire type is the flat RigComponentInput */
 export type RigCustomComponentInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (CUSTOM) What it is, e.g. 'puffer' */
   customKind: Scalars['String']['input'];
   /** (CUSTOM) A free-form description */
@@ -22536,6 +22725,8 @@ export type RigCustomComponentInput = {
 /** What turns the signal into numbers */
 export type RigDigitizer = RigComponent & {
   __typename?: 'RigDigitizer';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   bits?: Maybe<Scalars['Int']['output']>;
   id: Scalars['ID']['output'];
   /** What it is */
@@ -22552,6 +22743,8 @@ export type RigDigitizer = RigComponent & {
 
 /** The fields DIGITIZER reads. Published for codegen; the wire type is the flat RigComponentInput */
 export type RigDigitizerInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (DIGITIZER) How many bits a sample has */
   bits?: InputMaybe<Scalars['Int']['input']>;
   /** Its id in the recording, e.g. 'headstage-1' */
@@ -22581,6 +22774,8 @@ export type RigDigitizerSettingsInput = {
 /** What touches the cell, or lies beside it */
 export type RigElectrode = RigComponent & {
   __typename?: 'RigElectrode';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   contacts?: Maybe<Scalars['Int']['output']>;
   electrodeType?: Maybe<RigElectrodeType>;
   filling?: Maybe<Scalars['String']['output']>;
@@ -22600,6 +22795,8 @@ export type RigElectrode = RigComponent & {
 
 /** The fields ELECTRODE reads. Published for codegen; the wire type is the flat RigComponentInput */
 export type RigElectrodeInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** (ELECTRODE) How many contacts it has */
   contacts?: InputMaybe<Scalars['Int']['input']>;
   /** (ELECTRODE) What sort it is */
@@ -22666,6 +22863,8 @@ export type RigHardwareInput = {
 /** The first amplification, right at the electrode */
 export type RigHeadstage = RigComponent & {
   __typename?: 'RigHeadstage';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   id: Scalars['ID']['output'];
   /** What it is */
   kind: RigComponentKind;
@@ -22681,6 +22880,8 @@ export type RigHeadstage = RigComponent & {
 
 /** The fields HEADSTAGE reads. Published for codegen; the wire type is the flat RigComponentInput */
 export type RigHeadstageInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** Its id in the recording, e.g. 'headstage-1' */
   id: Scalars['ID']['input'];
   /** What the part is. It fixes which of the fields below are read */
@@ -22782,6 +22983,8 @@ export type RigStateInput = {
 /** What sends current through an electrode that does not record */
 export type RigStimulator = RigComponent & {
   __typename?: 'RigStimulator';
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: Maybe<Array<NominalBasis>>;
   id: Scalars['ID']['output'];
   /** What it is */
   kind: RigComponentKind;
@@ -22797,6 +23000,8 @@ export type RigStimulator = RigComponent & {
 
 /** The fields STIMULATOR reads. Published for codegen; the wire type is the flat RigComponentInput */
 export type RigStimulatorInput = {
+  /** How some of what it is, is known. What it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** Its id in the recording, e.g. 'headstage-1' */
   id: Scalars['ID']['input'];
   /** What the part is. It fixes which of the fields below are read */
@@ -23983,7 +24188,7 @@ export type SettingAt = {
   __typename?: 'SettingAt';
   /** Yes or no */
   flag?: Maybe<Scalars['Boolean']['output']>;
-  /** How it is known. Null when nobody said, or a SUM's parts are known in different ways */
+  /** How it is known: a SUM no better than the least sure of its parts. Null when nobody said, or its parts are SET and MEASURED */
   knownBy?: Maybe<KnownBy>;
   /** Where to read it, when an array dataset holds it */
   lookup?: Maybe<LookupPosition>;
@@ -23995,6 +24200,8 @@ export type SettingAt = {
   number?: Maybe<Scalars['Float']['output']>;
   /** With its unit */
   quantity?: Maybe<Scalars['GenericQuantity']['output']>;
+  /** Why it is known like that */
+  reason?: Maybe<Scalars['String']['output']>;
   /** A name */
   text?: Maybe<Scalars['String']['output']>;
 };
@@ -24543,8 +24750,14 @@ export type SourceFileInput = {
 export type SourceNominalInput = {
   /** How broad a source is: the full width at half maximum */
   bandwidth?: InputMaybe<Scalars['Length']['input']>;
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** e.g. 'halogen', 'led' */
   lampType?: InputMaybe<Scalars['String']['input']>;
+  /** How long a pulse is, of a laser that knows only one length, e.g. '650 ps' */
+  pulseWidth?: InputMaybe<Scalars['Duration']['input']>;
+  /** How often a laser pulses that knows only one rate, e.g. '80 MHz' */
+  repetitionRate?: InputMaybe<Scalars['Frequency']['input']>;
   /** The range a source can be tuned over */
   tunable?: InputMaybe<SpectrumInput>;
   /** A source's line, e.g. '488 nm' */
@@ -24988,6 +25201,8 @@ export type SpectrumInput = {
 
 /** What BEAM_SPLITTER is sold as. Published for codegen; the wire type is the flat NominalInput */
 export type SplitterNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** The fraction a splitter reflects, 0-1 */
   reflects?: InputMaybe<Scalars['Float']['input']>;
 };
@@ -25474,6 +25689,8 @@ export type SumValue = {
   __typename?: 'SumValue';
   /** How it is known, for every part that does not say so itself. Null: nobody said */
   knownBy?: Maybe<KnownBy>;
+  /** Why it is known like that: what it was worked out from, or where it was taken from */
+  reason?: Maybe<Scalars['String']['output']>;
   /** What is added */
   values: Array<AxisValue>;
 };
@@ -25484,6 +25701,8 @@ export type SumValueInput = {
   kind: AxisValueKind;
   /** How it is known. In PIECES and a SUM it holds for every part that does not say so itself. Left out: nobody said. A setting both set and measured is stated as measured */
   knownBy?: InputMaybe<KnownBy>;
+  /** Why it is known like that. What is INFERRED or ASSUMED has one: what it was worked out from, or where it was taken from */
+  reason?: InputMaybe<Scalars['String']['input']>;
   /** (SUM) What is added: two or more, no two along the same axis, of any kind but SUM and LOOKUP. What one axis adds depending on another is one LIST over both */
   values: Array<AxisValueInput>;
 };
@@ -27510,6 +27729,8 @@ export type WaveplateElementInput = {
 
 /** What WAVEPLATE is sold as. Published for codegen; the wire type is the flat NominalInput */
 export type WaveplateNominalInput = {
+  /** How some of these are known. Those it does not name, the part or its maker says */
+  basis?: InputMaybe<Array<NominalBasisInput>>;
   /** Retardance in waves: a waveplate's, or a phase ring's */
   retardance?: InputMaybe<Scalars['Float']['input']>;
 };
@@ -30286,13 +30507,13 @@ export type ReadoutTableFragment = { __typename?: 'ReadoutTable', total: number,
       & ReadoutCandidateFragment
     )> }> };
 
-type PlainAxisValue_ConstantValue_Fragment = { __typename?: 'ConstantValue', knownBy?: KnownBy | null, quantity?: GenericQuantity | null, number?: number | null, text?: string | null, flag?: boolean | null };
+type PlainAxisValue_ConstantValue_Fragment = { __typename?: 'ConstantValue', knownBy?: KnownBy | null, reason?: string | null, quantity?: GenericQuantity | null, number?: number | null, text?: string | null, flag?: boolean | null };
 
-type PlainAxisValue_LinearValue_Fragment = { __typename?: 'LinearValue', knownBy?: KnownBy | null, axis: string, start: GenericQuantity, stop?: GenericQuantity | null, step?: GenericQuantity | null };
+type PlainAxisValue_LinearValue_Fragment = { __typename?: 'LinearValue', knownBy?: KnownBy | null, reason?: string | null, axis: string, start: GenericQuantity, stop?: GenericQuantity | null, step?: GenericQuantity | null };
 
-type PlainAxisValue_ListValue_Fragment = { __typename?: 'ListValue', knownBy?: KnownBy | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null };
+type PlainAxisValue_ListValue_Fragment = { __typename?: 'ListValue', knownBy?: KnownBy | null, reason?: string | null, axes: Array<string>, numbers?: Array<number | null> | null, unit?: string | null, texts?: Array<string | null> | null, flags?: Array<boolean | null> | null };
 
-type PlainAxisValue_LookupValue_Fragment = { __typename?: 'LookupValue', knownBy?: KnownBy | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number };
+type PlainAxisValue_LookupValue_Fragment = { __typename?: 'LookupValue', knownBy?: KnownBy | null, reason?: string | null, dataset: string, axes: Array<string>, unit?: string | null, low: number, high: number };
 
 type PlainAxisValue_PiecesValue_Fragment = { __typename?: 'PiecesValue' };
 
@@ -30321,7 +30542,7 @@ type AddedAxisValue_LookupValue_Fragment = (
 );
 
 type AddedAxisValue_PiecesValue_Fragment = (
-  { __typename?: 'PiecesValue', knownBy?: KnownBy | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: (
+  { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: (
       { __typename?: 'ConstantValue' }
       & PlainAxisValue_ConstantValue_Fragment
     ) | (
@@ -30376,7 +30597,7 @@ type PieceAxisValue_PiecesValue_Fragment = (
 );
 
 type PieceAxisValue_SumValue_Fragment = (
-  { __typename?: 'SumValue', knownBy?: KnownBy | null, values: Array<(
+  { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<(
     { __typename?: 'ConstantValue' }
     & AddedAxisValue_ConstantValue_Fragment
   ) | (
@@ -30421,7 +30642,7 @@ type AxisValue_LookupValue_Fragment = (
 );
 
 type AxisValue_PiecesValue_Fragment = (
-  { __typename?: 'PiecesValue', knownBy?: KnownBy | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: (
+  { __typename?: 'PiecesValue', knownBy?: KnownBy | null, reason?: string | null, pieces: Array<{ __typename?: 'Piece', where: Array<{ __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null }>, value: (
       { __typename?: 'ConstantValue' }
       & PieceAxisValue_ConstantValue_Fragment
     ) | (
@@ -30444,7 +30665,7 @@ type AxisValue_PiecesValue_Fragment = (
 );
 
 type AxisValue_SumValue_Fragment = (
-  { __typename?: 'SumValue', knownBy?: KnownBy | null, values: Array<(
+  { __typename?: 'SumValue', knownBy?: KnownBy | null, reason?: string | null, values: Array<(
     { __typename?: 'ConstantValue' }
     & AddedAxisValue_ConstantValue_Fragment
   ) | (
@@ -30807,7 +31028,12 @@ export type RecordingFragment = { __typename?: 'Recording', id: string, startedA
     & RecordedBlock_RecordedRoutine_Fragment
   )> };
 
-export type RecordedPieceFragment = { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: Length | null, bandwidth?: Length | null, lampType?: string | null, focalLength?: Length | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: Length | null, reflects?: number | null, pixelSize?: Length | null, width?: number | null, height?: number | null, modes?: Array<DetectorMode> | null, bands?: Array<{ __typename?: 'Spectrum', min: Length, max: Length }> | null } | null };
+export type RecordedPieceFragment = { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: Length | null, bandwidth?: Length | null, pulseWidth?: Duration | null, repetitionRate?: Frequency | null, lampType?: string | null, focalLength?: Length | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: Length | null, reflects?: number | null, pixelSize?: Length | null, width?: number | null, height?: number | null, modes?: Array<DetectorMode> | null, bands?: Array<{ __typename?: 'Spectrum', min: Length, max: Length }> | null, basis?: Array<(
+      { __typename?: 'NominalBasis' }
+      & NominalBasisFragment
+    )> | null } | null };
+
+export type NominalBasisFragment = { __typename?: 'NominalBasis', of: string, knownBy: KnownBy, reason?: string | null };
 
 export type RecordedLightPathFragment = { __typename?: 'LightPath', elements: Array<(
     { __typename?: 'LightPathElement', slot?: string | null, active?: (
@@ -30823,13 +31049,112 @@ export type RecordedLightPathFragment = { __typename?: 'LightPath', elements: Ar
     & RecordedPieceFragment
   )>, edges: Array<{ __typename?: 'LightPathEdge', source: string, target: string, roles: Array<LightRole>, photons?: number | null, via?: PathVia | null }> };
 
-export type RecordedMrFragment = { __typename?: 'MrRecording', hardware: { __typename?: 'MrHardware', components: Array<{ __typename?: 'MrCoil', coilType?: MrCoilType | null, transmits?: boolean | null, receives?: boolean | null, channels?: number | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrCustomComponent', customKind: string, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrGradient', maxAmplitude?: GenericQuantity | null, maxSlewRate?: GenericQuantity | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrMagnet', fieldStrength?: MagneticFluxDensity | null, bore?: Length | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrScanner', id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrShim', id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrTable', id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null }> } };
+export type RecordedMrFragment = { __typename?: 'MrRecording', hardware: { __typename?: 'MrHardware', components: Array<{ __typename?: 'MrCoil', coilType?: MrCoilType | null, transmits?: boolean | null, receives?: boolean | null, channels?: number | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'MrCustomComponent', customKind: string, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'MrGradient', maxAmplitude?: GenericQuantity | null, maxSlewRate?: GenericQuantity | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'MrMagnet', fieldStrength?: MagneticFluxDensity | null, bore?: Length | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'MrScanner', id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'MrShim', id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'MrTable', id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null }> } };
 
-export type RecordedEmFragment = { __typename?: 'EmRecording', mode?: EmMode | null, hardware: { __typename?: 'EmHardware', components: Array<{ __typename?: 'EmAperture', role?: EmLensRole | null, diameter?: Length | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmCorrector', role?: EmLensRole | null, corrects: Array<EmAberration>, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmCustomComponent', customKind: string, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmDetector', detectorType?: EmDetectorType | null, pixelSize?: Length | null, modes: Array<DetectorMode>, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmEnergyFilter', inColumn?: boolean | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmIonColumn', species?: string | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmLens', role?: EmLensRole | null, sphericalAberration?: Length | null, chromaticAberration?: Length | null, focalLength?: Length | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmMicroscope', id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmMonochromator', energySpread?: GenericQuantity | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmPhasePlate', id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmSource', emitter?: EmEmitterType | null, material?: string | null, energySpread?: GenericQuantity | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmStage', maxTilt?: Angle | null, cryo?: boolean | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null }> } };
+export type RecordedEmFragment = { __typename?: 'EmRecording', mode?: EmMode | null, hardware: { __typename?: 'EmHardware', components: Array<{ __typename?: 'EmAperture', role?: EmLensRole | null, diameter?: Length | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'EmCorrector', role?: EmLensRole | null, corrects: Array<EmAberration>, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'EmCustomComponent', customKind: string, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'EmDetector', detectorType?: EmDetectorType | null, pixelSize?: Length | null, modes: Array<DetectorMode>, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'EmEnergyFilter', inColumn?: boolean | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'EmIonColumn', species?: string | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'EmLens', role?: EmLensRole | null, sphericalAberration?: Length | null, chromaticAberration?: Length | null, focalLength?: Length | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'EmMicroscope', id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'EmMonochromator', energySpread?: GenericQuantity | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'EmPhasePlate', id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'EmSource', emitter?: EmEmitterType | null, material?: string | null, energySpread?: GenericQuantity | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'EmStage', maxTilt?: Angle | null, cryo?: boolean | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null }> } };
 
-export type RecordedCtFragment = { __typename?: 'CtRecording', acquisition?: CtAcquisitionKind | null, hardware: { __typename?: 'CtHardware', components: Array<{ __typename?: 'CtCustomComponent', customKind: string, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtDetector', detectorType?: CtDetectorType | null, rows?: number | null, pixelSize?: Length | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtFilter', material?: string | null, thickness?: Length | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtGantry', bore?: Length | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtScanner', id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtTable', id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtTube', anode?: string | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null }> } };
+export type RecordedCtFragment = { __typename?: 'CtRecording', acquisition?: CtAcquisitionKind | null, hardware: { __typename?: 'CtHardware', components: Array<{ __typename?: 'CtCustomComponent', customKind: string, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'CtDetector', detectorType?: CtDetectorType | null, rows?: number | null, pixelSize?: Length | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'CtFilter', material?: string | null, thickness?: Length | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'CtGantry', bore?: Length | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'CtScanner', id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'CtTable', id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'CtTube', anode?: string | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null }> } };
 
-export type RecordedRigFragment = { __typename?: 'RigRecording', hardware: { __typename?: 'RigHardware', components: Array<{ __typename?: 'RigAmplifier', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'RigBath', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'RigCustomComponent', customKind: string, id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'RigDigitizer', bits?: number | null, id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'RigElectrode', electrodeType?: RigElectrodeType | null, resistance?: ElectricalResistance | null, contacts?: number | null, filling?: string | null, id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'RigHeadstage', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'RigStimulator', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null }>, connections: Array<{ __typename?: 'DeviceConnection', source: string, target: string }> } };
+export type RecordedRigFragment = { __typename?: 'RigRecording', hardware: { __typename?: 'RigHardware', components: Array<{ __typename?: 'RigAmplifier', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'RigBath', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'RigCustomComponent', customKind: string, id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'RigDigitizer', bits?: number | null, id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'RigElectrode', electrodeType?: RigElectrodeType | null, resistance?: ElectricalResistance | null, contacts?: number | null, filling?: string | null, id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'RigHeadstage', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null } | { __typename?: 'RigStimulator', id: string, kind: RigComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null, basis?: Array<(
+        { __typename?: 'NominalBasis' }
+        & NominalBasisFragment
+      )> | null }>, connections: Array<{ __typename?: 'DeviceConnection', source: string, target: string }> } };
 
 export type RecordedPartsFragment = { __typename?: 'RecordedWith', id: string, kind: InstrumentKind, lightPath?: (
     { __typename?: 'LightPath' }
@@ -41905,6 +42230,7 @@ export const PlainAxisValueFragmentDoc = gql`
     fragment PlainAxisValue on AxisValue {
   ... on ConstantValue {
     knownBy
+    reason
     quantity
     number
     text
@@ -41912,6 +42238,7 @@ export const PlainAxisValueFragmentDoc = gql`
   }
   ... on LinearValue {
     knownBy
+    reason
     axis
     start
     stop
@@ -41919,6 +42246,7 @@ export const PlainAxisValueFragmentDoc = gql`
   }
   ... on ListValue {
     knownBy
+    reason
     axes
     numbers
     unit
@@ -41927,6 +42255,7 @@ export const PlainAxisValueFragmentDoc = gql`
   }
   ... on LookupValue {
     knownBy
+    reason
     dataset
     axes
     unit
@@ -41940,6 +42269,7 @@ export const AddedAxisValueFragmentDoc = gql`
   ...PlainAxisValue
   ... on PiecesValue {
     knownBy
+    reason
     pieces {
       where {
         axis
@@ -41958,6 +42288,7 @@ export const PieceAxisValueFragmentDoc = gql`
   ...PlainAxisValue
   ... on SumValue {
     knownBy
+    reason
     values {
       ...AddedAxisValue
     }
@@ -41970,12 +42301,14 @@ export const AxisValueFragmentDoc = gql`
   ...PlainAxisValue
   ... on SumValue {
     knownBy
+    reason
     values {
       ...AddedAxisValue
     }
   }
   ... on PiecesValue {
     knownBy
+    reason
     pieces {
       where {
         axis
@@ -42143,6 +42476,13 @@ export const RecordingFragmentDoc = gql`
 }
     ${RecordedClaimFragmentDoc}
 ${RecordedBlockFragmentDoc}`;
+export const NominalBasisFragmentDoc = gql`
+    fragment NominalBasis on NominalBasis {
+  of
+  knownBy
+  reason
+}
+    `;
 export const RecordedPieceFragmentDoc = gql`
     fragment RecordedPiece on LightPathElement {
   id
@@ -42162,6 +42502,8 @@ export const RecordedPieceFragmentDoc = gql`
   nominal {
     wavelength
     bandwidth
+    pulseWidth
+    repetitionRate
     lampType
     focalLength
     numericalAperture
@@ -42177,9 +42519,12 @@ export const RecordedPieceFragmentDoc = gql`
     width
     height
     modes
+    basis {
+      ...NominalBasis
+    }
   }
 }
-    `;
+    ${NominalBasisFragmentDoc}`;
 export const RecordedLightPathFragmentDoc = gql`
     fragment RecordedLightPath on LightPath {
   elements {
@@ -42216,6 +42561,9 @@ export const RecordedMrFragmentDoc = gql`
       label
       manufacturer
       model
+      basis {
+        ...NominalBasis
+      }
       ... on MrMagnet {
         fieldStrength
         bore
@@ -42236,7 +42584,7 @@ export const RecordedMrFragmentDoc = gql`
     }
   }
 }
-    `;
+    ${NominalBasisFragmentDoc}`;
 export const RecordedEmFragmentDoc = gql`
     fragment RecordedEm on EmRecording {
   mode
@@ -42247,6 +42595,9 @@ export const RecordedEmFragmentDoc = gql`
       label
       manufacturer
       model
+      basis {
+        ...NominalBasis
+      }
       ... on EmSource {
         emitter
         material
@@ -42290,7 +42641,7 @@ export const RecordedEmFragmentDoc = gql`
     }
   }
 }
-    `;
+    ${NominalBasisFragmentDoc}`;
 export const RecordedCtFragmentDoc = gql`
     fragment RecordedCt on CtRecording {
   acquisition
@@ -42301,6 +42652,9 @@ export const RecordedCtFragmentDoc = gql`
       label
       manufacturer
       model
+      basis {
+        ...NominalBasis
+      }
       ... on CtTube {
         anode
       }
@@ -42322,7 +42676,7 @@ export const RecordedCtFragmentDoc = gql`
     }
   }
 }
-    `;
+    ${NominalBasisFragmentDoc}`;
 export const RecordedRigFragmentDoc = gql`
     fragment RecordedRig on RigRecording {
   hardware {
@@ -42332,6 +42686,9 @@ export const RecordedRigFragmentDoc = gql`
       label
       manufacturer
       model
+      basis {
+        ...NominalBasis
+      }
       ... on RigElectrode {
         electrodeType
         resistance
@@ -42351,7 +42708,7 @@ export const RecordedRigFragmentDoc = gql`
     }
   }
 }
-    `;
+    ${NominalBasisFragmentDoc}`;
 export const RecordedPartsFragmentDoc = gql`
     fragment RecordedParts on RecordedWith {
   id

@@ -1,5 +1,6 @@
 import type {
   DetectorMode,
+  NominalBasisFragment,
   RecordedCtFragment,
   RecordedEmFragment,
   RecordedMrFragment,
@@ -26,6 +27,8 @@ export type PieceLike = {
   nominal?: {
     wavelength?: Length;
     bandwidth?: Length;
+    pulseWidth?: string | null;
+    repetitionRate?: string | null;
     lampType?: string | null;
     focalLength?: Length;
     numericalAperture?: number | null;
@@ -39,6 +42,8 @@ export type PieceLike = {
     height?: number | null;
     /** The ways it can work: one, and it only ever works like that. */
     modes?: readonly DetectorMode[] | null;
+    /** How some of these are known. */
+    basis?: readonly NominalBasisFragment[] | null;
   } | null;
 };
 

@@ -30,6 +30,8 @@ export type AxisValueLike = {
     | "LookupValue"
     | "SumValue";
   knownBy?: KnownBy | null;
+  /** Why it is known like that: of what was worked out or assumed. */
+  reason?: string | null;
   // ConstantValue
   quantity?: string | null;
   number?: number | null;
@@ -111,6 +113,17 @@ export type ValueAnswer = {
   /** Where to read it: an array dataset, and the position along its axes. */
   lookup: { dataset: string; at: AxisCoords; unit: string | null } | null;
   knownBy: KnownBy | null;
+  reason?: string | null;
+};
+
+/** What is made of several values is no surer than the least sure of them. */
+const leastSure = (answers: readonly ValueAnswer[]): Pick<ValueAnswer, "knownBy" | "reason"> => {
+  const guesses: (KnownBy | null)[] = ["ASSUMED" as KnownBy, "INFERRED" as KnownBy];
+  const knownBy = guesses.find((guess) => answers.some((one) => one.knownBy === guess)) ?? answers[0].knownBy;
+  const isGuess = guesses.includes(knownBy);
+  if (!isGuess && answers.some((one) => one.knownBy !== knownBy)) return { knownBy: null, reason: null };
+  const reasons = answers.flatMap((one) => (one.knownBy === knownBy && one.reason ? [one.reason] : []));
+  return { knownBy, reason: [...new Set(reasons)].join("; ") || null };
 };
 
 const answered = (scalar: Scalar | null): ValueAnswer => ({
@@ -231,11 +244,7 @@ const summed = (value: AxisValueLike, position: AxisCoords, extent: Extent): Val
     if (added === null) return answered(null);
     number += added;
   }
-  const known = new Set(answers.map((answer) => answer.knownBy));
-  return {
-    ...answered({ number, unit }),
-    knownBy: known.size === 1 ? answers[0].knownBy : null,
-  };
+  return { ...answered({ number, unit }), ...leastSure(answers) };
 };
 
 const answerOf = (value: AxisValueLike, position: AxisCoords, extent: Extent): ValueAnswer => {
@@ -266,5 +275,5 @@ export const valueAt = (
 ): ValueAnswer => {
   const answer = answerOf(value, position, extent);
   if ((!answer.scalar && !answer.lookup) || answer.knownBy) return answer;
-  return { ...answer, knownBy: value.knownBy ?? null };
+  return { ...answer, knownBy: value.knownBy ?? null, reason: value.reason ?? null };
 };
