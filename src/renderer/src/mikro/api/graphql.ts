@@ -2300,6 +2300,8 @@ export type BlindingLeak = {
 export type BlockInput = {
   /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI */
   at?: InputMaybe<AxisValueInput>;
+  /** (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said */
+  combined?: InputMaybe<Combination>;
   /** (LOOP, HOLD, BLOCK) The blocks in it */
   do?: InputMaybe<Array<RecordingBlockInput>>;
   /** (LOOP, HOLD, BLOCK) How the blocks in `do` ran. Left out: UNKNOWN */
@@ -2490,6 +2492,8 @@ export type CcdElementInput = {
 export type CameraNominalInput = {
   /** Pixels down */
   height?: InputMaybe<Scalars['Int']['input']>;
+  /** The modes a detector or camera can work in. One: it can only ever work in that */
+  modes?: InputMaybe<Array<DetectorMode>>;
   /** A camera's physical pixel, unbinned */
   pixelSize?: InputMaybe<Scalars['Length']['input']>;
   /** Pixels across */
@@ -2508,6 +2512,8 @@ export type CameraSettingsInput = {
   inBeam?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
   kind: SettingsKind;
+  /** (DETECTOR, CCD, EM_DETECTOR) What made it report: INTEGRATING, COUNTING, CHANGES. One of the `modes` its part has, where those are known; a part that has only one need not say it */
+  mode?: InputMaybe<AxisValueInput>;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** (DETECTOR, CCD) Its offset */
@@ -3537,6 +3543,15 @@ export type ColumnSummaryInput = {
   /** The counts per bin (y values) */
   histogram?: Array<Scalars['Float']['input']>;
 };
+
+/** How several reads became one value. SUM: Added up. MEAN: Averaged. MAX: The largest was kept. ROOT_SUM_OF_SQUARES: The root of their squares added up, as for the coils of an MR scanner. RECONSTRUCTED: No value is of one read: the image was solved from all of them, as from the lines of an MR scan, the angles of a CT, the stripes of a SIM */
+export enum Combination {
+  Max = 'MAX',
+  Mean = 'MEAN',
+  Reconstructed = 'RECONSTRUCTED',
+  RootSumOfSquares = 'ROOT_SUM_OF_SQUARES',
+  Sum = 'SUM'
+}
 
 /** A remark on an object; a thread is the comments on one object, replies under what they answer. */
 export type Comment = {
@@ -6170,6 +6185,8 @@ export type DetectorConfigInput = {
   gain?: InputMaybe<Scalars['Float']['input']>;
   /** When it counted, within each laser period */
   gate?: InputMaybe<DetectorGateInput>;
+  /** The mode a detector worked in, of those it has */
+  mode?: InputMaybe<DetectorMode>;
   /** Offset */
   offset?: InputMaybe<Scalars['Float']['input']>;
   /** How finely a photon's arrival was timed (FLIM) */
@@ -6235,10 +6252,19 @@ export type DetectorGateInput = {
   width?: InputMaybe<Scalars['Duration']['input']>;
 };
 
+/** What makes a detector report. INTEGRATING: It adds up what arrived, and is read out. COUNTING: It counts photons or electrons one by one. CHANGES: Each pixel reports by itself, when what it sees gets brighter or darker: an event camera */
+export enum DetectorMode {
+  Changes = 'CHANGES',
+  Counting = 'COUNTING',
+  Integrating = 'INTEGRATING'
+}
+
 /** What DETECTOR is sold as. Published for codegen; the wire type is the flat NominalInput */
 export type DetectorNominalInput = {
   /** How many detectors are read as this one: 32 for an Airyscan */
   elements?: InputMaybe<Scalars['Int']['input']>;
+  /** The modes a detector or camera can work in. One: it can only ever work in that */
+  modes?: InputMaybe<Array<DetectorMode>>;
 };
 
 /** The fields DETECTOR reads. Published for codegen; the wire type is the flat SettingsInput */
@@ -6253,6 +6279,8 @@ export type DetectorSettingsInput = {
   inBeam?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
   kind: SettingsKind;
+  /** (DETECTOR, CCD, EM_DETECTOR) What made it report: INTEGRATING, COUNTING, CHANGES. One of the `modes` its part has, where those are known; a part that has only one need not say it */
+  mode?: InputMaybe<AxisValueInput>;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** (DETECTOR, CCD) Its offset */
@@ -6608,6 +6636,8 @@ export type ElementConfig = {
   intensity?: Maybe<Scalars['Float']['output']>;
   /** Objective iris diameter */
   iris?: Maybe<Scalars['Length']['output']>;
+  /** The mode a detector worked in, of those it has */
+  mode?: Maybe<DetectorMode>;
   /** Offset */
   offset?: Maybe<Scalars['Float']['output']>;
   /** From one stripe of a modulator to the next, at the sample */
@@ -6640,7 +6670,7 @@ export type ElementConfig = {
   zoom?: Maybe<Scalars['Float']['output']>;
 };
 
-/** How an element was set. Only the fields its kind has: LASER and LAMP wavelength/power/intensity/repetitionRate/pulseWidth/pulseDelay; FILTER band/transmission; DETECTOR and CCD exposure/gain/offset/voltage/binning/gate/deadTime/timeResolution; SCANNER zoom/dwellTime/averaging/bidirectional; OBJECTIVE focus/correctionCollar/iris; PINHOLE and APERTURE diameter/innerDiameter; POLARIZER and WAVEPLATE angle; MODULATOR period/angle/phase/frequency; STAGE position; SAMPLE temperature/humidity/co2; CUSTOM settings */
+/** How an element was set. Only the fields its kind has: LASER and LAMP wavelength/power/intensity/repetitionRate/pulseWidth/pulseDelay; FILTER band/transmission; DETECTOR and CCD mode/exposure/gain/offset/voltage/binning/gate/deadTime/timeResolution; SCANNER zoom/dwellTime/averaging/bidirectional; OBJECTIVE focus/correctionCollar/iris; PINHOLE and APERTURE diameter/innerDiameter; POLARIZER and WAVEPLATE angle; MODULATOR period/angle/phase/frequency; STAGE position; SAMPLE temperature/humidity/co2; CUSTOM settings */
 export type ElementConfigInput = {
   /** Rotation of a polarizer or waveplate, or of a modulator's stripes */
   angle?: InputMaybe<Scalars['Angle']['input']>;
@@ -6680,6 +6710,8 @@ export type ElementConfigInput = {
   intensity?: InputMaybe<Scalars['Float']['input']>;
   /** Objective iris diameter */
   iris?: InputMaybe<Scalars['Length']['input']>;
+  /** The mode a detector worked in, of those it has */
+  mode?: InputMaybe<DetectorMode>;
   /** Offset */
   offset?: InputMaybe<Scalars['Float']['input']>;
   /** From one stripe of a modulator to the next, at the sample */
@@ -6920,6 +6952,8 @@ export type EmComponentInput = {
   maxTilt?: InputMaybe<Scalars['Angle']['input']>;
   /** The maker's model name */
   model?: InputMaybe<Scalars['String']['input']>;
+  /** (DETECTOR) The modes it can work in. One: it can only ever work in that. Empty: not stated */
+  modes?: InputMaybe<Array<DetectorMode>>;
   /** (DETECTOR) The physical pixel on the chip, e.g. '5 um'. Not the image's pixel size: that is an edge */
   pixelSize?: InputMaybe<Scalars['Length']['input']>;
   /** (LENS, APERTURE, CORRECTOR) Where in the column it acts: an aperture by the lens it belongs to, a corrector by CONDENSER for the probe and OBJECTIVE for the image */
@@ -7073,6 +7107,7 @@ export type EmDetector = EmComponent & {
   manufacturer?: Maybe<Scalars['String']['output']>;
   /** The maker's model name */
   model?: Maybe<Scalars['String']['output']>;
+  modes: Array<DetectorMode>;
   pixelSize?: Maybe<Scalars['Length']['output']>;
   /** Its serial number */
   serialNumber?: Maybe<Scalars['String']['output']>;
@@ -7092,6 +7127,8 @@ export type EmDetectorInput = {
   manufacturer?: InputMaybe<Scalars['String']['input']>;
   /** The maker's model name */
   model?: InputMaybe<Scalars['String']['input']>;
+  /** (DETECTOR) The modes it can work in. One: it can only ever work in that. Empty: not stated */
+  modes?: InputMaybe<Array<DetectorMode>>;
   /** (DETECTOR) The physical pixel on the chip, e.g. '5 um'. Not the image's pixel size: that is an edge */
   pixelSize?: InputMaybe<Scalars['Length']['input']>;
   /** Its serial number */
@@ -7100,12 +7137,12 @@ export type EmDetectorInput = {
 
 /** The fields EM_DETECTOR reads. Published for codegen; the wire type is the flat SettingsInput */
 export type EmDetectorSettingsInput = {
-  /** (EM_DETECTOR) Whether it counted single electrons */
-  counting?: InputMaybe<AxisValueInput>;
   /** (EM_DETECTOR) The smallest scattering angle it collected */
   innerAngle?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
   kind: SettingsKind;
+  /** (DETECTOR, CCD, EM_DETECTOR) What made it report: INTEGRATING, COUNTING, CHANGES. One of the `modes` its part has, where those are known; a part that has only one need not say it */
+  mode?: InputMaybe<AxisValueInput>;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** (EM_DETECTOR) The largest scattering angle it collected */
@@ -10126,6 +10163,8 @@ export enum HistoryKind {
 export type HoldInput = {
   /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI */
   at?: InputMaybe<AxisValueInput>;
+  /** (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said */
+  combined?: InputMaybe<Combination>;
   /** (LOOP, HOLD, BLOCK) The blocks in it */
   do?: InputMaybe<Array<RecordingBlockInput>>;
   /** (HOLD, READ) How long it took: an exposure, a pulse, a pixel. A HOLD without one lasted as long as what is in it */
@@ -12777,6 +12816,8 @@ export type LookupValueInput = {
 export type LoopInput = {
   /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI */
   at?: InputMaybe<AxisValueInput>;
+  /** (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said */
+  combined?: InputMaybe<Combination>;
   /** (LOOP, HOLD, BLOCK) The blocks in it */
   do?: InputMaybe<Array<RecordingBlockInput>>;
   /** (LOOP) From the start of one turn to the start of the next, e.g. '30 s' */
@@ -17143,6 +17184,8 @@ export type Nominal = {
   lineSpacing?: Maybe<Scalars['Length']['output']>;
   /** An objective's engraved magnification, or a camera adapter's */
   magnification?: Maybe<Scalars['Float']['output']>;
+  /** The modes a detector or camera can work in. One: it can only ever work in that */
+  modes?: Maybe<Array<DetectorMode>>;
   /** Numerical aperture */
   numericalAperture?: Maybe<Scalars['Float']['output']>;
   /** A camera's physical pixel, unbinned */
@@ -17163,7 +17206,7 @@ export type Nominal = {
   workingDistance?: Maybe<Scalars['Length']['output']>;
 };
 
-/** What a piece is sold as. Only the fields its kind has: LASER and LAMP wavelength/bandwidth/tunable/lampType; LENS focalLength/numericalAperture/magnification; OBJECTIVE magnification/designTubeLength/numericalAperture/immersion/workingDistance; FILTER bands; BEAM_SPLITTER reflects; WAVEPLATE retardance; PHASE_PLATE retardance/vortexCharge; DISPERSER lineSpacing/freeSpectralRange; DETECTOR elements; CCD pixelSize/width/height */
+/** What a piece is sold as. Only the fields its kind has: LASER and LAMP wavelength/bandwidth/tunable/lampType; LENS focalLength/numericalAperture/magnification; OBJECTIVE magnification/designTubeLength/numericalAperture/immersion/workingDistance; FILTER bands; BEAM_SPLITTER reflects; WAVEPLATE retardance; PHASE_PLATE retardance/vortexCharge; DISPERSER lineSpacing/freeSpectralRange; DETECTOR elements/modes; CCD pixelSize/width/height/modes */
 export type NominalInput = {
   /** What a filter lets through */
   bands?: InputMaybe<Array<SpectrumInput>>;
@@ -17187,6 +17230,8 @@ export type NominalInput = {
   lineSpacing?: InputMaybe<Scalars['Length']['input']>;
   /** An objective's engraved magnification, or a camera adapter's */
   magnification?: InputMaybe<Scalars['Float']['input']>;
+  /** The modes a detector or camera can work in. One: it can only ever work in that */
+  modes?: InputMaybe<Array<DetectorMode>>;
   /** Numerical aperture */
   numericalAperture?: InputMaybe<Scalars['Float']['input']>;
   /** A camera's physical pixel, unbinned */
@@ -21243,8 +21288,6 @@ export type QueryVisualizationOptionsArgs = {
 export type ReadInput = {
   /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI */
   at?: InputMaybe<AxisValueInput>;
-  /** (READ) True when the data adds up what several detectors saw. Otherwise two detectors cannot have made the same data */
-  combined?: InputMaybe<Scalars['Boolean']['input']>;
   /** (HOLD, READ) How long it took: an exposure, a pulse, a pixel. A HOLD without one lasted as long as what is in it */
   duration?: InputMaybe<AxisValueInput>;
   /** (READ) The axes one readout makes at once: a camera's y and x */
@@ -21685,6 +21728,8 @@ export type RecordedGroup = RecordedBlock & {
   __typename?: 'RecordedGroup';
   /** When it began, counted from the start of what is around it. Of an MR sequence's pulses and readouts, the middle. Null: nobody said */
   at?: Maybe<AxisValue>;
+  /** How the reads in it that made the same data became one value. Null: nobody said, or none did */
+  combined?: Maybe<Combination>;
   /** How the blocks in it ran */
   how: BlockOrder;
   /** Its place in the list */
@@ -21702,6 +21747,8 @@ export type RecordedHold = RecordedBlock & {
   __typename?: 'RecordedHold';
   /** When it began, counted from the start of what is around it. Of an MR sequence's pulses and readouts, the middle. Null: nobody said */
   at?: Maybe<AxisValue>;
+  /** How the reads in it that made the same data became one value. Null: nobody said, or none did */
+  combined?: Maybe<Combination>;
   /** For how long. Null: as long as what is in it */
   duration?: Maybe<AxisValue>;
   /** How the blocks in it ran */
@@ -21725,6 +21772,8 @@ export type RecordedLoop = RecordedBlock & {
   __typename?: 'RecordedLoop';
   /** When it began, counted from the start of what is around it. Of an MR sequence's pulses and readouts, the middle. Null: nobody said */
   at?: Maybe<AxisValue>;
+  /** How the reads in it that made the same data became one value. Null: nobody said, or none did */
+  combined?: Maybe<Combination>;
   /** From the start of one turn to the start of the next */
   every?: Maybe<AxisValue>;
   /** How the blocks in it ran */
@@ -21754,8 +21803,6 @@ export type RecordedRead = RecordedBlock & {
   __typename?: 'RecordedRead';
   /** When it began, counted from the start of what is around it. Of an MR sequence's pulses and readouts, the middle. Null: nobody said */
   at?: Maybe<AxisValue>;
-  /** Whether the data adds up what several detectors saw */
-  combined: Scalars['Boolean']['output'];
   /** How long it took */
   duration?: Maybe<AxisValue>;
   /** The axes one readout makes at once */
@@ -21834,8 +21881,8 @@ export type Recording = {
 export type RecordingBlockInput = {
   /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI */
   at?: InputMaybe<AxisValueInput>;
-  /** (READ) True when the data adds up what several detectors saw. Otherwise two detectors cannot have made the same data */
-  combined?: InputMaybe<Scalars['Boolean']['input']>;
+  /** (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said */
+  combined?: InputMaybe<Combination>;
   /** (LOOP, HOLD, BLOCK) The blocks in it */
   do?: InputMaybe<Array<RecordingBlockInput>>;
   /** (HOLD, READ) How long it took: an exposure, a pulse, a pixel. A HOLD without one lasted as long as what is in it */
@@ -23925,8 +23972,6 @@ export type SettingsInput = {
   convergenceAngle?: InputMaybe<AxisValueInput>;
   /** (OBJECTIVE) The correction collar, as the coverslip's thickness */
   correctionCollar?: InputMaybe<AxisValueInput>;
-  /** (EM_DETECTOR) Whether it counted single electrons */
-  counting?: InputMaybe<AxisValueInput>;
   /** (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA' */
   current?: InputMaybe<AxisValueInput>;
   /** (DETECTOR, CCD) How long it is blind after a photon */
@@ -23983,6 +24028,8 @@ export type SettingsInput = {
   lowPass?: InputMaybe<AxisValueInput>;
   /** (EM_LENS) The nominal magnification */
   magnification?: InputMaybe<AxisValueInput>;
+  /** (DETECTOR, CCD, EM_DETECTOR) What made it report: INTEGRATING, COUNTING, CHANGES. One of the `modes` its part has, where those are known; a part that has only one need not say it */
+  mode?: InputMaybe<AxisValueInput>;
   /** (MR_SEQUENCE) How many slices were excited at once */
   multibandFactor?: InputMaybe<AxisValueInput>;
   /** Settings under the maker's own names */
@@ -30345,7 +30392,7 @@ export type StatedSettingsFragment = { __typename?: 'HeldSettings', part: string
 
 export type KeptPositionsFragment = { __typename?: 'Slice', axis: string, start?: number | null, stop?: number | null, step?: number | null };
 
-type RecordedBlock_RecordedGroup_Fragment = { __typename?: 'RecordedGroup', how: BlockOrder, index: number, parent?: number | null, kind: BlockKind, where: Array<(
+type RecordedBlock_RecordedGroup_Fragment = { __typename?: 'RecordedGroup', how: BlockOrder, combined?: Combination | null, index: number, parent?: number | null, kind: BlockKind, where: Array<(
     { __typename?: 'Slice' }
     & KeptPositionsFragment
   )>, at?: (
@@ -30368,7 +30415,7 @@ type RecordedBlock_RecordedGroup_Fragment = { __typename?: 'RecordedGroup', how:
     & AxisValue_SumValue_Fragment
   ) | null };
 
-type RecordedBlock_RecordedHold_Fragment = { __typename?: 'RecordedHold', how: BlockOrder, role?: LightRole | null, index: number, parent?: number | null, kind: BlockKind, settings: Array<(
+type RecordedBlock_RecordedHold_Fragment = { __typename?: 'RecordedHold', how: BlockOrder, combined?: Combination | null, role?: LightRole | null, index: number, parent?: number | null, kind: BlockKind, settings: Array<(
     { __typename?: 'HeldSettings' }
     & StatedSettingsFragment
   )>, duration?: (
@@ -30412,7 +30459,7 @@ type RecordedBlock_RecordedHold_Fragment = { __typename?: 'RecordedHold', how: B
     & AxisValue_SumValue_Fragment
   ) | null };
 
-type RecordedBlock_RecordedLoop_Fragment = { __typename?: 'RecordedLoop', how: BlockOrder, name?: string | null, times?: number | null, ordered: boolean, index: number, parent?: number | null, kind: BlockKind, over: Array<(
+type RecordedBlock_RecordedLoop_Fragment = { __typename?: 'RecordedLoop', how: BlockOrder, combined?: Combination | null, name?: string | null, times?: number | null, ordered: boolean, index: number, parent?: number | null, kind: BlockKind, over: Array<(
     { __typename?: 'Slice' }
     & KeptPositionsFragment
   )>, every?: (
@@ -30474,7 +30521,7 @@ type RecordedBlock_RecordedLoop_Fragment = { __typename?: 'RecordedLoop', how: B
     & AxisValue_SumValue_Fragment
   ) | null };
 
-type RecordedBlock_RecordedRead_Fragment = { __typename?: 'RecordedRead', part?: string | null, gives: Array<string>, combined: boolean, index: number, parent?: number | null, kind: BlockKind, into: Array<(
+type RecordedBlock_RecordedRead_Fragment = { __typename?: 'RecordedRead', part?: string | null, gives: Array<string>, index: number, parent?: number | null, kind: BlockKind, into: Array<(
     { __typename?: 'Slice' }
     & KeptPositionsFragment
   )>, settings: Array<(
@@ -30573,7 +30620,7 @@ export type RecordingFragment = { __typename?: 'Recording', id: string, startedA
     & RecordedBlock_RecordedRead_Fragment
   )> };
 
-export type RecordedPieceFragment = { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: Length | null, bandwidth?: Length | null, lampType?: string | null, focalLength?: Length | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: Length | null, reflects?: number | null, pixelSize?: Length | null, width?: number | null, height?: number | null, bands?: Array<{ __typename?: 'Spectrum', min: Length, max: Length }> | null } | null };
+export type RecordedPieceFragment = { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: Length | null, bandwidth?: Length | null, lampType?: string | null, focalLength?: Length | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: Length | null, reflects?: number | null, pixelSize?: Length | null, width?: number | null, height?: number | null, modes?: Array<DetectorMode> | null, bands?: Array<{ __typename?: 'Spectrum', min: Length, max: Length }> | null } | null };
 
 export type RecordedLightPathFragment = { __typename?: 'LightPath', elements: Array<(
     { __typename?: 'LightPathElement', slot?: string | null, active?: (
@@ -30591,7 +30638,7 @@ export type RecordedLightPathFragment = { __typename?: 'LightPath', elements: Ar
 
 export type RecordedMrFragment = { __typename?: 'MrRecording', hardware?: { __typename?: 'MrHardware', components: Array<{ __typename?: 'MrCoil', coilType?: MrCoilType | null, transmits?: boolean | null, receives?: boolean | null, channels?: number | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrCustomComponent', customKind: string, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrGradient', maxAmplitude?: GenericQuantity | null, maxSlewRate?: GenericQuantity | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrMagnet', fieldStrength?: MagneticFluxDensity | null, bore?: Length | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrScanner', id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null }> } | null, sequence?: { __typename?: 'MrSequence', id: string, name?: string | null, families: Array<MrScanningSequence>, acquisition?: MrAcquisitionKind | null, nucleus?: MrNucleus | null, steadyState?: MrSteadyState | null, without: Array<MrPreparation>, phaseEncoding?: { __typename?: 'MrEncodingAxis', axis: string, reversed: boolean } | null, sliceEncoding?: { __typename?: 'MrEncodingAxis', axis: string, reversed: boolean } | null, steps: Array<{ __typename?: 'MrPlayedStep', id: string, kind: MrStepKind, component?: string | null, inferred: boolean, preparation?: MrPreparation | null, trajectory?: MrTrajectory | null, partialFourier?: boolean | null, spoiling?: MrSpoiling | null }> } | null };
 
-export type RecordedEmFragment = { __typename?: 'EmRecording', mode?: EmMode | null, specimen?: { __typename?: 'EmSpecimen', id: string, label?: string | null, sectioning?: EmRemovalMethod | null } | null, hardware: { __typename?: 'EmHardware', components: Array<{ __typename?: 'EmAperture', role?: EmLensRole | null, diameter?: Length | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmCorrector', role?: EmLensRole | null, corrects: Array<EmAberration>, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmCustomComponent', customKind: string, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmDetector', detectorType?: EmDetectorType | null, pixelSize?: Length | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmEnergyFilter', inColumn?: boolean | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmIonColumn', species?: string | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmLens', role?: EmLensRole | null, sphericalAberration?: Length | null, chromaticAberration?: Length | null, focalLength?: Length | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmMicroscope', id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmMonochromator', energySpread?: GenericQuantity | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmPhasePlate', id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmSource', emitter?: EmEmitterType | null, material?: string | null, energySpread?: GenericQuantity | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmStage', maxTilt?: Angle | null, cryo?: boolean | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null }> } };
+export type RecordedEmFragment = { __typename?: 'EmRecording', mode?: EmMode | null, specimen?: { __typename?: 'EmSpecimen', id: string, label?: string | null, sectioning?: EmRemovalMethod | null } | null, hardware: { __typename?: 'EmHardware', components: Array<{ __typename?: 'EmAperture', role?: EmLensRole | null, diameter?: Length | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmCorrector', role?: EmLensRole | null, corrects: Array<EmAberration>, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmCustomComponent', customKind: string, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmDetector', detectorType?: EmDetectorType | null, pixelSize?: Length | null, modes: Array<DetectorMode>, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmEnergyFilter', inColumn?: boolean | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmIonColumn', species?: string | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmLens', role?: EmLensRole | null, sphericalAberration?: Length | null, chromaticAberration?: Length | null, focalLength?: Length | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmMicroscope', id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmMonochromator', energySpread?: GenericQuantity | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmPhasePlate', id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmSource', emitter?: EmEmitterType | null, material?: string | null, energySpread?: GenericQuantity | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmStage', maxTilt?: Angle | null, cryo?: boolean | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null }> } };
 
 export type RecordedCtFragment = { __typename?: 'CtRecording', acquisition?: CtAcquisitionKind | null, contrastAgent?: string | null, reconstruction?: { __typename?: 'CtReconstruction', id: string, method?: CtReconstructionMethod | null } | null, hardware: { __typename?: 'CtHardware', components: Array<{ __typename?: 'CtCustomComponent', customKind: string, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtDetector', detectorType?: CtDetectorType | null, rows?: number | null, pixelSize?: Length | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtFilter', material?: string | null, thickness?: Length | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtGantry', bore?: Length | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtScanner', id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtTable', id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'CtTube', anode?: string | null, id: string, kind: CtComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null }> } };
 
@@ -41785,6 +41832,7 @@ export const RecordedBlockFragmentDoc = gql`
   }
   ... on RecordedLoop {
     how
+    combined
     over {
       ...KeptPositions
     }
@@ -41800,6 +41848,7 @@ export const RecordedBlockFragmentDoc = gql`
   }
   ... on RecordedHold {
     how
+    combined
     role
     settings {
       ...StatedSettings
@@ -41814,7 +41863,6 @@ export const RecordedBlockFragmentDoc = gql`
     into {
       ...KeptPositions
     }
-    combined
     settings {
       ...StatedSettings
     }
@@ -41827,6 +41875,7 @@ export const RecordedBlockFragmentDoc = gql`
   }
   ... on RecordedGroup {
     how
+    combined
   }
 }
     ${KeptPositionsFragmentDoc}
@@ -41884,6 +41933,7 @@ export const RecordedPieceFragmentDoc = gql`
     pixelSize
     width
     height
+    modes
   }
 }
     `;
@@ -42014,6 +42064,7 @@ export const RecordedEmFragmentDoc = gql`
       ... on EmDetector {
         detectorType
         pixelSize
+        modes
       }
       ... on EmStage {
         maxTilt

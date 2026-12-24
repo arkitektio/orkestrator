@@ -61,7 +61,7 @@ type AnchorLike = {
 };
 
 /** When a read was, and by what. */
-export type Read = Pick<PositionReading, "recordedBy" | "start" | "duration" | "repeats"> & {
+export type Read = Pick<PositionReading, "recordedBy" | "start" | "duration" | "repeats" | "combined"> & {
   /** In seconds after the recording's start. */
   after: number | null;
   /** The axes left open along which it made only some positions. */
@@ -114,12 +114,12 @@ const sectionsOf = ({ answer, drawing, timing }: Shown): [string, Section][] => 
   const sections: [string, Section][] = [];
   if (drawing) sections.push([`drawing|${drawingKey(drawing)}`, { kind: "drawing", drawing }]);
   if (timing) sections.push([`timing|${JSON.stringify(timing)}`, { kind: "timing", timing }]);
-  const { readout, recordedBy, start, duration, repeats } = answer;
+  const { readout, recordedBy, start, duration, repeats, combined } = answer;
   if (readout) {
     const after = readout.start;
-    const read: Read = { recordedBy, start, duration, repeats, after, needs: readout.needs };
-    if (recordedBy !== null || after !== null || duration || repeats > 1) {
-      const key = JSON.stringify([recordedBy, after, textOf(duration), repeats, readout.needs]);
+    const read: Read = { recordedBy, start, duration, repeats, combined, after, needs: readout.needs };
+    if (recordedBy !== null || after !== null || duration || repeats > 1 || combined.length > 0) {
+      const key = JSON.stringify([recordedBy, after, textOf(duration), repeats, combined, readout.needs]);
       sections.push([`read|${key}`, { kind: "read", read }]);
     }
   }

@@ -48,7 +48,7 @@ const length = (value: string | null | undefined) =>
 /** What a piece is sold as. */
 const nominalDetails = ({ nominal }: PieceLike): ElementDetail[] => {
   if (!nominal) return [];
-  const { magnification, bands, width, height, reflects } = nominal;
+  const { magnification, bands, width, height, reflects, modes } = nominal;
   const said: [string, string | number | null | undefined][] = [
     ["sold as", length(nominal.wavelength)],
     ["bandwidth", length(nominal.bandwidth)],
@@ -62,6 +62,7 @@ const nominalDetails = ({ nominal }: PieceLike): ElementDetail[] => {
     ["reflects", reflects == null ? null : `${Math.round(reflects * 100)} %`],
     ["pixel size", length(nominal.pixelSize)],
     ["pixels", width && height ? `${width} × ${height}` : null],
+    [modes?.length === 1 ? "only works by" : "can work by", modes?.join(", ").toLowerCase()],
   ];
   return said.flatMap(([label, value]) =>
     value == null || value === "" ? [] : [{ label, value: String(value) }],

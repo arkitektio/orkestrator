@@ -1,4 +1,5 @@
 import type {
+  DetectorMode,
   RecordedCtFragment,
   RecordedEmFragment,
   RecordedMrFragment,
@@ -36,6 +37,8 @@ export type PieceLike = {
     pixelSize?: Length;
     width?: number | null;
     height?: number | null;
+    /** The ways it can work: one, and it only ever works like that. */
+    modes?: readonly DetectorMode[] | null;
   } | null;
 };
 

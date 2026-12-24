@@ -29,6 +29,7 @@ const reading = (parts: Record<string, number>): PositionReading => ({
   start: null,
   duration: null,
   repeats: 1,
+  combined: [],
   parts: Object.entries(parts).map(([id, number]) => ({
     id,
     kind: SettingsKind.Laser,

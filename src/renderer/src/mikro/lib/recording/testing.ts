@@ -1,4 +1,4 @@
-import type { BlockOrder, ClaimKind, LightRole, SettingsKind } from "@/mikro/api/graphql";
+import type { BlockOrder, ClaimKind, Combination, LightRole, SettingsKind } from "@/mikro/api/graphql";
 import type { AxisValueLike } from "./axisValue";
 import type { BlockLike, RecordingLike, SettingsLike } from "./blocks";
 
@@ -38,10 +38,15 @@ export const of = (
   settings: Object.entries(settings).map(([name, said]) => ({ name, value: value(said) })),
 });
 
-type Common = { at?: string | AxisValueLike; how?: `${BlockOrder}` };
-const common = ({ at, how = "UNKNOWN" }: Common) => ({
+type Common = {
+  at?: string | AxisValueLike;
+  how?: `${BlockOrder}`;
+  combined?: `${Combination}`;
+};
+const common = ({ at, how = "UNKNOWN", combined }: Common) => ({
   at: at === undefined ? null : value(at),
   how: how as BlockOrder,
+  combined: combined as Combination | undefined,
 });
 
 /** Over axes of the dataset, or `times` over none of them. */
@@ -104,8 +109,8 @@ export const read = (
   do: [],
 });
 
-export const block = (how: `${BlockOrder}`, inside: Tree[], at?: string): Tree => ({
-  block: { __typename: "RecordedGroup", ...common({ how, at }) },
+export const block = (how: `${BlockOrder}`, inside: Tree[], at?: string, combined?: Common["combined"]): Tree => ({
+  block: { __typename: "RecordedGroup", ...common({ how, at, combined }) },
   do: inside,
 });
 

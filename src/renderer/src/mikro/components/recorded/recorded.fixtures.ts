@@ -1,4 +1,10 @@
-import type { RecordedCtFragment, RecordedEmFragment, RecordedMrFragment, RecordedRigFragment } from "@/mikro/api/graphql";
+import {
+  DetectorMode,
+  type RecordedCtFragment,
+  type RecordedEmFragment,
+  type RecordedMrFragment,
+  type RecordedRigFragment,
+} from "@/mikro/api/graphql";
 import type { RecordedLike } from "@/mikro/lib/recording/recordingAt";
 import { along, block, hold, loop, of, ramp, read, recording } from "@/mikro/lib/recording/testing";
 
@@ -30,8 +36,8 @@ export const CONFOCAL: RecordedLike = {
             { name: "2", holds: { id: "f600", kind: "FILTER", label: "600/50", nominal: { bands: [{ min: "575 nm", max: "625 nm" }] } } },
           ],
         },
-        { id: "pmt", kind: "DETECTOR", label: "PMT" },
-        { id: "hyd", kind: "DETECTOR", label: "HyD" },
+        { id: "pmt", kind: "DETECTOR", label: "PMT", nominal: { modes: [DetectorMode.Integrating] } },
+        { id: "hyd", kind: "DETECTOR", label: "HyD", nominal: { modes: [DetectorMode.Integrating, DetectorMode.Counting] } },
       ],
       edges: [
         { source: "l405", target: "dichroic", roles: EX },
@@ -57,7 +63,7 @@ export const CONFOCAL: RecordedLike = {
           read("pmt", { into: { c: 0 }, settings: [of("DETECTOR", "pmt", { voltage: "700 volt" })] }),
         ]),
         hold([of("CHANGER", "wheel", { slot: "2" }), of("LASER", "l561", { power: "12 milliwatt" })], {}, [
-          read("hyd", { into: { c: 1 }, settings: [of("DETECTOR", "hyd", { gain: 100 })] }),
+          read("hyd", { into: { c: 1 }, settings: [of("DETECTOR", "hyd", { gain: 100, mode: "COUNTING" })] }),
         ]),
       ], { how: "IN_TURN" }),
     ]),
@@ -316,7 +322,7 @@ export const PROJECTIONS: RecordedLike = {
             of("CT_GANTRY", "gantry", { angle: ramp("t", "0 degree", { step: "1 degree" }), source_to_detector: "1085.6 millimeter" }),
           ],
           {},
-          [loop([], [read("detector", { duration: "500 millisecond" })], { times: 4 })],
+          [loop([], [read("detector", { duration: "500 millisecond" })], { times: 4, combined: "RECONSTRUCTED" })],
         ),
       ]),
     ]),

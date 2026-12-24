@@ -190,6 +190,10 @@ const ctAt = ({ acquisition, contrastAgent, hardware, reconstruction }: Ct, read
       : [],
   );
   const lit: Record<string, string> = { TUBE: "tube", FILTER: "tube", GANTRY: "gantry", DETECTOR: "detector" };
+  // Each was one view of the image that was solved from them all.
+  const views = reading.combined
+    .filter(({ how }) => how === "RECONSTRUCTED")
+    .reduce((product, { of }) => product * (of ?? 1), reading.repeats);
   return {
     kind: "ct",
     state: {
@@ -207,7 +211,7 @@ const ctAt = ({ acquisition, contrastAgent, hardware, reconstruction }: Ct, read
       sourceToIsocenter: gantry.text("source_to_isocenter"),
       sliceThickness: statedAs(reading, "SLICE_THICKNESS"),
       convolutionKernel: statedAs(reading, "RECONSTRUCTION_KERNEL"),
-      projections: reading.repeats > 1 ? reading.repeats : null,
+      projections: views > 1 ? views : null,
       doseIndex: statedAs(reading, "CT_DOSE_INDEX"),
       contrastAgent,
     },

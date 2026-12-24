@@ -45,6 +45,14 @@ describe("a light path from its recording", () => {
     expect(said("stage")).toMatchObject({ carries: "Dish", temperature: "37 °C" });
   });
 
+  it("tells what a detector can do from what it did", () => {
+    const details = (c: number, id: string) =>
+      draw("light", CONFOCAL, { c, z: 0 }).path.elements.find((one) => one.id === id)!.details;
+    expect(details(0, "pmt")).toContainEqual({ label: "only works by", value: "integrating" });
+    expect(details(1, "hyd")).toContainEqual({ label: "can work by", value: "integrating, counting" });
+    expect(details(1, "hyd")).toContainEqual({ label: "mode", value: "COUNTING" });
+  });
+
   it("says what each beam was for, and leaves out the one that bleached before", () => {
     const { elements, edges } = draw("light", STED, { y: 1, x: 1 }).path;
     expect(elements.map((one) => one.id)).toEqual(["l640", "l775", "sample", "apd"]);

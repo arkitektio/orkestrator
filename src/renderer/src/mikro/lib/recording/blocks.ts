@@ -1,4 +1,4 @@
-import type { BlockOrder, ClaimKind, LightRole, SettingsKind } from "@/mikro/api/graphql";
+import type { BlockOrder, ClaimKind, Combination, LightRole, SettingsKind } from "@/mikro/api/graphql";
 import type { AxisCoords } from "../coords/axisPath";
 import {
   indexIn,
@@ -34,6 +34,8 @@ export type BlockLike = {
   at?: Value;
   // RecordedLoop, RecordedHold, RecordedGroup
   how?: BlockOrder;
+  /** How the reads in it that made the same data became one value. */
+  combined?: Combination | null;
   // RecordedLoop
   over?: readonly SliceLike[];
   name?: string | null;
@@ -50,7 +52,6 @@ export type BlockLike = {
   gives?: readonly string[];
   into?: readonly SliceLike[];
   measuredAt?: Value;
-  combined?: boolean;
 };
 
 export type RecordingLike = {

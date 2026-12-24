@@ -1,7 +1,7 @@
-import type { ClaimKind, KnownBy, SettingsKind } from "@/mikro/api/graphql";
+import type { ClaimKind, Combination, KnownBy, SettingsKind } from "@/mikro/api/graphql";
 import type { AxisCoords } from "../coords/axisPath";
 import { extentOf, valueAt, type Extent, type Scalar, type ValueAnswer } from "./axisValue";
-import { hasUnknown, isLoop, isRead, place, up, type Placed, type RecordingLike } from "./blocks";
+import { hasUnknown, isLoop, isRead, place, up, walk, type Placed, type RecordingLike } from "./blocks";
 import { isInEffect, readoutsAt, type HeldPart, type Readout, type Relation } from "./reading";
 import { recordedParts, type RecordedWithLike } from "./recorded";
 import { merged, standingsFor, textOf, type Said, type Standing } from "./route";
@@ -57,6 +57,9 @@ export type Statement = SettingReading & {
   about: string | null;
 };
 
+/** Several reads that became one value: how many, where that was said. */
+export type Combined = { how: Combination; of: number | null };
+
 export type PositionReading = {
   /** Null: the recording has no reads, only what there was. */
   readout: Readout | null;
@@ -65,8 +68,10 @@ export type PositionReading = {
   /** Null: nobody said, or it depends on an axis left open. */
   start: Date | null;
   duration: Answer | null;
-  /** How many readouts became one position, over loops the data does not show. */
+  /** How many readouts there were, over loops the data does not show that do not say what became of them. */
   repeats: number;
+  /** What became of the others, the first combined first. */
+  combined: Combined[];
   parts: PartReading[];
   stated: Statement[];
   /** What was not used there, by name: dark, out of the beam, or not what recorded it. */
@@ -130,6 +135,7 @@ const NOTHING_READ: PositionReading = {
   start: null,
   duration: null,
   repeats: 1,
+  combined: [],
   parts: [],
   stated: [],
   unused: [],
@@ -213,15 +219,25 @@ export const recordingAt = (
     parts.sort((a, b) => place(a.id) - place(b.id));
 
     const duration = found.duration && read(found.duration);
+    const hidden = up(found.read).filter(
+      (one) => !isLoop(one) || position[one.block.name ?? ""] === undefined,
+    );
     return {
       readout,
       recordedBy: found.part === null ? null : nameOf(detector ?? found.part),
       start:
         found.start === null || Number.isNaN(began) ? null : new Date(began + found.start * 1000),
       duration,
-      repeats: up(found.read)
-        .filter((one) => isLoop(one) && position[one.block.name ?? ""] === undefined)
+      repeats: hidden
+        .filter(({ block }) => !block.combined)
         .reduce((product, { block }) => product * (block.times ?? 1), 1),
+      combined: hidden.flatMap((one) => {
+        const { combined: how, times } = one.block;
+        if (!how) return [];
+        if (isLoop(one)) return [{ how, of: times ?? null }];
+        const reads = walk(one).filter(isRead).length;
+        return [{ how, of: reads > 1 ? reads : null }];
+      }),
       parts,
       stated,
       // What had its turn before or after is listed with that.
@@ -272,6 +288,18 @@ const KNOWN_BY: Record<KnownBy, string> = {
   ASSUMED: "assumed",
 };
 export const knownByText = (knownBy: KnownBy): string => KNOWN_BY[knownBy];
+
+const COMBINATIONS: Record<Combination, string> = {
+  SUM: "added up",
+  MEAN: "averaged",
+  MAX: "only the largest kept",
+  ROOT_SUM_OF_SQUARES: "combined as the root of their squares",
+  RECONSTRUCTED: "solved into the image",
+};
+
+/** What became of the reads at a position: "2 added up, 8 averaged". */
+export const combinedText = (combined: readonly Combined[]): string =>
+  combined.map(({ how, of }) => `${of === null ? "" : `${of} `}${COMBINATIONS[how]}`).join(", ");
 
 const TIMES: [number, string][] = [
   [1, "s"],

@@ -3,6 +3,7 @@ import { KnownBy } from "@/mikro/api/graphql";
 import { DWI, MPRAGE, STED } from "@/mikro/components/recorded/recorded.fixtures";
 import {
   answerText,
+  combinedText,
   lookupKey,
   recordingAt,
   saysMore,
@@ -121,6 +122,23 @@ describe("recordingAt", () => {
     const both = recording(block("TOGETHER", [read("left", { gives: ["c", "z", "y", "x"] }), read("right", { gives: ["c", "z", "y", "x"] })]));
     const readings = recordingAt({ ...DATASET, recording: both }, { c: 0 });
     expect(readings.map((one) => one.recordedBy)).toEqual(["left", "right"]);
+  });
+
+  it("says what became of the reads of one place, and counts those nobody said that of", () => {
+    const pixel = [read("left", { gives: ["c", "z", "y", "x"] })];
+    const at = (combined: "MEAN" | undefined) => {
+      const line = loop([], [loop([], pixel, { times: 2, combined: "SUM" })], { times: 8, combined });
+      return recordingAt({ ...DATASET, recording: recording(line) }, { c: 0 })[0];
+    };
+    expect([at("MEAN").repeats, combinedText(at("MEAN").combined)]).toEqual([1, "2 added up, 8 averaged"]);
+    expect([at(undefined).repeats, combinedText(at(undefined).combined)]).toEqual([8, "2 added up"]);
+  });
+
+  it("says that two detectors were added up, of each of them", () => {
+    const gives = ["c", "z", "y", "x"];
+    const both = block("TOGETHER", [read("left", { gives }), read("right", { gives })], undefined, "SUM");
+    const readings = recordingAt({ ...DATASET, recording: recording(both) }, { c: 0 });
+    expect(readings.map((one) => combinedText(one.combined))).toEqual(["2 added up", "2 added up"]);
   });
 
   it("is one bare reading where nobody said what was read", () => {
