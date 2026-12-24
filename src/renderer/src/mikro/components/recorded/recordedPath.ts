@@ -10,7 +10,7 @@ import {
   type PositionReading,
   type Statement,
 } from "@/mikro/lib/recording/recordingAt";
-import type { PathEdgeLike, PathLike, PieceLike } from "@/mikro/lib/recording/recorded";
+import { isSource, sourceName, type PathEdgeLike, type PathLike, type PieceLike } from "@/mikro/lib/recording/recorded";
 import { isZero, merged, routeAt, standingOf, type RoutedElement, type Standing } from "@/mikro/lib/recording/route";
 import {
   toNanometers,
@@ -100,14 +100,6 @@ export const nanometres = (answer: Answer | undefined): number | null => {
     : null;
 };
 
-/** A source by its name and its light, as an engine calls every line of it the same: "LED 390 nm". */
-export const sourceName = (name: string, nm: number | null): string => {
-  if (nm === null || name.includes(String(Math.floor(nm))) || name.includes(String(Math.round(nm)))) return name;
-  return `${name} ${Math.round(nm)} nm`;
-};
-
-const SOURCES: ReadonlySet<string> = new Set(["LASER", "LAMP"]);
-
 const middle = (min: number | null, max: number | null): number | null =>
   min === null || max === null ? null : (min + max) / 2;
 
@@ -144,7 +136,7 @@ const drawnElement = (
   const name = acting.label || acting.id;
   return {
     id,
-    label: SOURCES.has(acting.kind) ? sourceName(name, nm) : name,
+    label: isSource(acting) ? sourceName(name, nm, "") : name,
     kind: acting.kind as PartKind,
     nm,
     band: bandOf(acting, said),

@@ -39,8 +39,8 @@ it("says how long the read that was asked about took, and of what the whole is",
   const names = new Map([["led-390", "LED"], ["led-475", "LED"], ["camera", "Camera"]]);
   const { rerender } = render(<TimingDiagram turn={null} channels="all 2 channels" spans={spans} names={names} />);
   expect(screen.getByText("Timing of all 2 channels")).toBeTruthy();
-  expect(screen.getByText("LED 390 nm")).toBeTruthy();
-  expect(screen.getByText("LED 475 nm")).toBeTruthy();
+  expect(screen.getByTitle("LED 390 nm")).toBeTruthy();
+  expect(screen.getByTitle("LED 475 nm")).toBeTruthy();
   expect(screen.getAllByText("70 ms")).toHaveLength(1);
   rerender(<TimingDiagram turn="frame" channels="all 2 channels" spans={spans} names={names} />);
   expect(screen.getByText("Timing of one frame, all 2 channels")).toBeTruthy();

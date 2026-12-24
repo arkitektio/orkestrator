@@ -80,7 +80,7 @@ export type Read = Pick<
 export type Timing = {
   /** What one turn of the loop drawn made: null where nothing repeats. */
   turn: string | null;
-  /** The channels it made one after another: null where it was one, or all at once. */
+  /** The channels it made one after another, or that it is only of this one: null where it was one, or all at once. */
   channels: string | null;
   spans: Span[];
 };
@@ -123,9 +123,11 @@ const timingAt = (dataset: RecordedLike, { readout, ever }: PositionReading, pos
   const axes = knownAxes(dataset);
   const recorded = cycle.spans.filter(({ reads }) => reads);
   const inTurn = recorded.some((one) => recorded.some((other) => other.start >= one.end));
+  const several = axes.some(({ type, size }) => type === "CHANNEL" && size > 1);
+  const together = inTurn ? channelsOf(cycle.reads, axes) : null;
   return {
     turn: turnName(cycle.turn, readout.read, axes),
-    channels: inTurn ? channelsOf(cycle.reads, axes) : null,
+    channels: cycle.alone ? (several ? "this channel" : "this read") : together,
     spans: cycle.spans.map((span): Span => {
       const { light } = span;
       return light ? { ...span, light: { ...light, nm: light.nm ?? nmOf(light.part) } } : span;

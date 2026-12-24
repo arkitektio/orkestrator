@@ -89,3 +89,18 @@ it("has nothing to draw where nobody said how long anything took, or only someth
   const bleached = hold([of("LASER", "strong", { intensity: 1 })], { at: "0 second", duration: "2 second" });
   expect(scan(null, [bleached])).toBeNull();
 });
+
+it("is only of this read where nobody said when the others of the turn were", () => {
+  const shot = (c: number, duration: string) => hold([of("LASER", `line ${c}`, { intensity: 0.1 })], {}, [read("camera", { into: { c }, duration })]);
+  const dataset = {
+    axisNames: ["c", "y", "x"],
+    shape: [2, 4, 4],
+    recording: recording(hold([of("STAGE", "stage", { x: "1 micrometer" })], { how: "IN_TURN" }, [shot(0, "100 millisecond"), shot(1, "300 millisecond")])),
+  };
+  const drawn = (c: number) => {
+    const cycle = cycleOf(recordingAt(dataset, { c })[0].readout!, { c }, false)!;
+    return [cycle.alone, ...cycle.spans.map(({ parts, start, end }) => [parts[0], start, end])];
+  };
+  expect(drawn(0)).toEqual([true, ["line 0", 0, 0.1], ["camera", 0, 0.1]]);
+  expect(drawn(1)).toEqual([true, ["line 1", 0, 0.3], ["camera", 0, 0.3]]);
+});

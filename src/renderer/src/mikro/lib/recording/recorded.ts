@@ -6,6 +6,7 @@ import type {
   RecordedMrFragment,
   RecordedRigFragment,
 } from "@/mikro/api/graphql";
+import { convert, readQuantity } from "./units";
 
 /**
  * What a dataset was recorded with, as reading its recording needs it: whatever the
@@ -87,11 +88,30 @@ type HasLabel = { id: string; label?: string | null; __typename?: string };
 /** What a part is called. An MR scanner's gradients are coils, which their name alone does not say. */
 export const partName = ({ id, label, __typename }: HasLabel): string =>
   label || (__typename === "MrGradient" ? "Gradient coils" : id);
+const SOURCES: ReadonlySet<string> = new Set(["LASER", "LAMP"]);
+export const isSource = ({ kind }: { kind: string }): boolean => SOURCES.has(kind);
+
+/** A source by its name and its light, as an engine calls every line of it the same: "LED 390 nm". */
+export const sourceName = (name: string, nm: number | null, unit = " nm"): string =>
+  nm === null || [Math.floor(nm), Math.round(nm)].some((one) => name.includes(String(one)))
+    ? name
+    : `${name} ${Math.round(nm)}${unit}`;
+
+const nanometres = (said: Length | undefined): number | null => {
+  const quantity = said ? readQuantity(said) : null;
+  return quantity && convert(quantity.number, quantity.unit, "nanometer");
+};
+
 const part = (one: HasLabel, listens = false): RecordedPart => ({
   id: one.id,
   name: partName(one),
   listens,
 });
+
+const piecePart = (piece: PieceLike): RecordedPart => {
+  const said = part(piece, DETECTORS.has(piece.kind));
+  return isSource(piece) ? { ...said, name: sourceName(said.name, nanometres(piece.nominal?.wavelength)) } : said;
+};
 
 /** Every part, in the order the light or the beam met it. */
 export const recordedParts = (recordedWith: RecordedWithLike | null | undefined): RecordedPart[] => {
@@ -100,7 +120,7 @@ export const recordedParts = (recordedWith: RecordedWithLike | null | undefined)
   if (lightPath) {
     return lightPath.elements.flatMap((place) =>
       [place, place.active, place.holds, ...(place.slots ?? []).map((slot) => slot.holds)].flatMap(
-        (piece) => (piece ? [part(piece, DETECTORS.has(piece.kind))] : []),
+        (piece) => (piece ? [piecePart(piece)] : []),
       ),
     );
   }

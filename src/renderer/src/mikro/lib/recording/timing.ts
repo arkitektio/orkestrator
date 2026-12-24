@@ -97,8 +97,10 @@ const assumedIn = (here: Placed, turn: Placed, position: AxisCoords): string | n
 };
 
 export type Cycle = {
-  /** The loop it is a turn of, or, where nothing repeats, the outermost block. */
+  /** The loop it is a turn of; where nothing repeats, the outermost block; or what was around the read alone. */
   turn: Placed;
+  /** Of the turn it is only this read, and what was on meanwhile: nobody said when the others were. */
+  alone: boolean;
   spans: Span[];
   /** The reads that have a bar. */
   reads: Placed[];
@@ -111,22 +113,31 @@ export type Cycle = {
  * of it, or around some of it, shone for as long as that, unless it is said when
  * in there it did: a pulse, whose power is held around. What was read over and
  * over while something was held was read for as long as that. Null where all that
- * is less than two things, or nobody said how long any took.
+ * is less than two things, or nobody said how long any took. Where several were
+ * read in turn, and nobody said when each was, it is only what was around this one.
  */
 export const cycleOf = (readout: Readout, position: AxisCoords, centred: boolean): Cycle | null => {
   const [nearest, ...further] = turnsAround(readout.read);
   if (!nearest) return null;
+  const has = (cycle: Cycle | null) => cycle !== null && cycle.spans.some(({ asked }) => asked);
   const near = cycleIn(nearest, readout, position, centred);
+  if (near && has(near) && near.whole) return near;
+  const around = up(readout.read);
+  const closer = around.slice(0, around.indexOf(nearest)).reverse();
+  for (const turn of closer) {
+    const cycle = cycleIn(turn, readout, position, centred);
+    if (cycle && has(cycle) && cycle.whole) return { ...cycle, alone: true };
+  }
   if (near) return near;
   for (const turn of further) {
-    const cycle = cycleIn(turn, readout, position, centred);
     // Further out there is more than this read: its times say nothing without it.
-    if (cycle?.spans.some(({ asked }) => asked)) return cycle;
+    const cycle = cycleIn(turn, readout, position, centred);
+    if (has(cycle)) return cycle;
   }
   return null;
 };
 
-const cycleIn = (turn: Placed, { read }: Readout, position: AxisCoords, centred: boolean): Cycle | null => {
+const cycleIn = (turn: Placed, { read }: Readout, position: AxisCoords, centred: boolean): (Cycle & { whole: boolean }) | null => {
   const drawn = walk(turn).filter((one) => one !== turn && isDrawn(one, position));
   const inTurn = drawn.filter((one) => !repeatsBetween(one, turn));
   const times = new Map<Placed, Time>();
@@ -195,5 +206,7 @@ const cycleIn = (turn: Placed, { read }: Readout, position: AxisCoords, centred:
     }),
   ];
   if (spans.length < 2 || !spans.some(({ start, end }) => end > start)) return null;
-  return { turn, spans, reads: drawn.filter((one) => isRead(one) && timeOf(one)) };
+  const reads = drawn.filter(isRead);
+  const timed = reads.filter(timeOf);
+  return { turn, alone: false, spans, reads: timed, whole: timed.length === reads.length };
 };

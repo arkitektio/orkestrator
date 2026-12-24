@@ -1,9 +1,9 @@
 import { MetadataHeader } from "@/core/data/scene/metadata/MetadataChrome";
 import { cn } from "@/core/util/utils";
 import { roleText, secondsText } from "@/mikro/lib/recording/recordingAt";
+import { sourceName } from "@/mikro/lib/recording/recorded";
 import type { Span } from "@/mikro/lib/recording/timing";
 import { wavelengthToColor } from "../lightpath/lightPathModel";
-import { sourceName } from "./recordedPath";
 
 /** What was recorded is hatched, so that no colour is taken for that of a light. */
 const HATCHED = `repeating-linear-gradient(-45deg, ${[
@@ -32,13 +32,24 @@ const Took = ({ start, end, text }: { start: number; end: number; text: string }
   return (
     <span
       className={cn(
-        "absolute inset-y-0 flex items-center whitespace-nowrap px-1 text-[9px] leading-none text-foreground",
-        !beside && "left-1/2 -translate-x-1/2 rounded-sm bg-background/85",
+        "absolute inset-y-0 flex items-center whitespace-nowrap rounded-sm bg-background/85 px-1 text-[9px] leading-none text-foreground",
+        !beside && "left-1/2 -translate-x-1/2",
       )}
       style={beside ?? undefined}
     >
       {text}
     </span>
+  );
+};
+
+/** Cut short where it is long, but not of the wavelength: that is what tells two lines apart. */
+const NameOfLine = ({ name }: { name: string }) => {
+  const [, start = name, light] = /^(.+) (\d+ nm)$/.exec(name) ?? [];
+  return (
+    <>
+      <span className="min-w-0 truncate">{start}</span>
+      {light && <span className="shrink-0">{light}</span>}
+    </>
   );
 };
 
@@ -51,7 +62,7 @@ export const TimingDiagram = ({
 }: {
   /** What one turn made; null where nothing repeats. */
   turn: string | null;
-  /** The channels it made one after another; null where it was one, or all at once. */
+  /** The channels it made one after another, or "this channel"; null where it was one, or all at once. */
   channels: string | null;
   spans: readonly Span[];
   names: ReadonlyMap<string, string>;
@@ -84,8 +95,8 @@ export const TimingDiagram = ({
       <MetadataHeader>{titleOf(turn, channels)}</MetadataHeader>
       {[...lines].map(([key, { name, bars }]) => (
         <div key={key} className="flex items-center gap-2">
-          <span className="w-1/4 shrink-0 truncate text-right text-foreground/60" title={name}>
-            {name}
+          <span className="flex w-1/4 shrink-0 justify-end gap-1 text-foreground/60" title={name}>
+            <NameOfLine name={name} />
           </span>
           <div className="relative h-2.5 min-w-0 flex-1 rounded-sm bg-foreground/5">
             {bars.map((bar) => (
