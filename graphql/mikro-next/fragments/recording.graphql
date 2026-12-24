@@ -162,6 +162,18 @@ fragment RecordedBlock on RecordedBlock {
     how
     combined
   }
+  ... on RecordedRoutine {
+    how
+    name
+    parts
+    description
+    found {
+      ...StatedSettings
+    }
+    duration {
+      ...AxisValue
+    }
+  }
 }
 
 # How a dataset was recorded, once and over its axes.

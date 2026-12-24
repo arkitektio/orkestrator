@@ -139,7 +139,8 @@
       "RecordedGroup",
       "RecordedHold",
       "RecordedLoop",
-      "RecordedRead"
+      "RecordedRead",
+      "RecordedRoutine"
     ],
     "Resident": [
       "AnnotationCollection",

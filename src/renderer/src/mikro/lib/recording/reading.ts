@@ -7,9 +7,10 @@ import {
   isLoop,
   isRead,
   isThere,
+  isTold,
   lasted,
+  recordedIn,
   up,
-  walk,
   type Placed,
   type SettingsLike,
 } from "./blocks";
@@ -123,7 +124,7 @@ const beside = (
   centred: boolean,
 ): HeldPart[] => {
   const how = outer.block.how ?? "UNKNOWN";
-  const everything = walk(sibling);
+  const everything = recordedIn(sibling);
   // It made other data, and what it held was for that.
   if (how !== "TOGETHER" && everything.some(isRead)) return [];
   // The innermost first, as around a read.
@@ -203,7 +204,7 @@ export const readoutsAt = (
     placed.map((one) => [one.block.index, up(one).map((outer) => outer.block.index)]),
   );
   return placed
-    .filter((one) => isRead(one) && isThere(one, position))
+    .filter((one) => isRead(one) && !isTold(one) && isThere(one, position))
     .map((read) => {
       const { block, extent } = read;
       const last = began(read, position, { last: true, centred });

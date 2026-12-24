@@ -2302,9 +2302,9 @@ export type BlockInput = {
   at?: InputMaybe<AxisValueInput>;
   /** (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said */
   combined?: InputMaybe<Combination>;
-  /** (LOOP, HOLD, BLOCK) The blocks in it */
+  /** (LOOP, HOLD, BLOCK, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made */
   do?: InputMaybe<Array<RecordingBlockInput>>;
-  /** (LOOP, HOLD, BLOCK) How the blocks in `do` ran. Left out: UNKNOWN */
+  /** (LOOP, HOLD, BLOCK, ROUTINE) How the blocks in `do` ran. Left out: UNKNOWN */
   how?: InputMaybe<BlockOrder>;
   /** What sort of block */
   kind: BlockKind;
@@ -2312,12 +2312,13 @@ export type BlockInput = {
   where?: InputMaybe<Array<SliceInput>>;
 };
 
-/** A kind of block. LOOP: Repeats what is in it, over axes or a number of times. HOLD: Settings that were kept while everything in it ran, or for a time. READ: A detector making data. BLOCK: Only groups what is in it */
+/** A kind of block. LOOP: Repeats what is in it, over axes or a number of times. HOLD: Settings that were kept while everything in it ran, or for a time. READ: A detector making data. BLOCK: Only groups what is in it. ROUTINE: Describes how something was gone about, such as an autofocus; nothing is worked out from it */
 export enum BlockKind {
   Block = 'BLOCK',
   Hold = 'HOLD',
   Loop = 'LOOP',
-  Read = 'READ'
+  Read = 'READ',
+  Routine = 'ROUTINE'
 }
 
 /** How the blocks in a block ran. IN_TURN: One after the other, as listed. TOGETHER: At the same time. UNKNOWN: Nobody said */
@@ -10165,11 +10166,11 @@ export type HoldInput = {
   at?: InputMaybe<AxisValueInput>;
   /** (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said */
   combined?: InputMaybe<Combination>;
-  /** (LOOP, HOLD, BLOCK) The blocks in it */
+  /** (LOOP, HOLD, BLOCK, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made */
   do?: InputMaybe<Array<RecordingBlockInput>>;
-  /** (HOLD, READ) How long it took: an exposure, a pulse, a pixel. A HOLD without one lasted as long as what is in it */
+  /** (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it */
   duration?: InputMaybe<AxisValueInput>;
-  /** (LOOP, HOLD, BLOCK) How the blocks in `do` ran. Left out: UNKNOWN */
+  /** (LOOP, HOLD, BLOCK, ROUTINE) How the blocks in `do` ran. Left out: UNKNOWN */
   how?: InputMaybe<BlockOrder>;
   /** What sort of block */
   kind: BlockKind;
@@ -12818,15 +12819,15 @@ export type LoopInput = {
   at?: InputMaybe<AxisValueInput>;
   /** (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said */
   combined?: InputMaybe<Combination>;
-  /** (LOOP, HOLD, BLOCK) The blocks in it */
+  /** (LOOP, HOLD, BLOCK, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made */
   do?: InputMaybe<Array<RecordingBlockInput>>;
   /** (LOOP) From the start of one turn to the start of the next, e.g. '30 s' */
   every?: InputMaybe<AxisValueInput>;
-  /** (LOOP, HOLD, BLOCK) How the blocks in `do` ran. Left out: UNKNOWN */
+  /** (LOOP, HOLD, BLOCK, ROUTINE) How the blocks in `do` ran. Left out: UNKNOWN */
   how?: InputMaybe<BlockOrder>;
   /** What sort of block */
   kind: BlockKind;
-  /** (LOOP) What a loop the data does not show is called. With `times`, values in it can follow it as they follow an axis */
+  /** (LOOP) What a loop the data does not show is called. With `times`, values in it can follow it as they follow an axis. (ROUTINE) What it is called, e.g. 'Autofocus' */
   name?: InputMaybe<Scalars['String']['input']>;
   /** (LOOP) False when nobody said in which order it went. Left out: from the first position to the last */
   ordered?: InputMaybe<Scalars['Boolean']['input']>;
@@ -21288,7 +21289,7 @@ export type QueryVisualizationOptionsArgs = {
 export type ReadInput = {
   /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI */
   at?: InputMaybe<AxisValueInput>;
-  /** (HOLD, READ) How long it took: an exposure, a pulse, a pixel. A HOLD without one lasted as long as what is in it */
+  /** (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it */
   duration?: InputMaybe<AxisValueInput>;
   /** (READ) The axes one readout makes at once: a camera's y and x */
   gives?: InputMaybe<Array<Scalars['String']['input']>>;
@@ -21825,6 +21826,33 @@ export type RecordedRead = RecordedBlock & {
   where: Array<Slice>;
 };
 
+/** How something was gone about, such as an autofocus. Only a description: nothing the server says of a position is worked out from it, or from the blocks in it */
+export type RecordedRoutine = RecordedBlock & {
+  __typename?: 'RecordedRoutine';
+  /** When it began, counted from the start of what is around it. Of an MR sequence's pulses and readouts, the middle. Null: nobody said */
+  at?: Maybe<AxisValue>;
+  /** How it was gone about, in somebody's own words */
+  description?: Maybe<Scalars['String']['output']>;
+  /** How long it took */
+  duration?: Maybe<AxisValue>;
+  /** What it came up with. Empty: nobody said, or nothing */
+  found: Array<HeldSettings>;
+  /** How the steps in it ran */
+  how: BlockOrder;
+  /** Its place in the list */
+  index: Scalars['Int']['output'];
+  /** What sort of block */
+  kind: BlockKind;
+  /** What it is called */
+  name?: Maybe<Scalars['String']['output']>;
+  /** The place of the block it is in. Null for the outermost */
+  parent?: Maybe<Scalars['Int']['output']>;
+  /** The ids in `recordedWith` of everything that took part */
+  parts: Array<Scalars['ID']['output']>;
+  /** Only at these positions; empty: at all */
+  where: Array<Slice>;
+};
+
 /** What a dataset was recorded with: every part, and how they were connected */
 export type RecordedWith = {
   __typename?: 'RecordedWith';
@@ -21877,21 +21905,25 @@ export type Recording = {
   stated: Array<Claim>;
 };
 
-/** One block of a recording: a tree of what was held, repeated and read. What nobody mentions is not known; it is never taken to have been off. The member inputs annotated `@unionElementOf(union: "RecordingBlockInput")` say which fields each kind reads */
+/** One block of a recording: a tree of what was held, repeated and read. It says what happened, and is no program: every value is written out, nothing refers to another block, and it is looked up and never run. What nobody mentions is not known; it is never taken to have been off. The member inputs annotated `@unionElementOf(union: "RecordingBlockInput")` say which fields each kind reads */
 export type RecordingBlockInput = {
   /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI */
   at?: InputMaybe<AxisValueInput>;
   /** (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said */
   combined?: InputMaybe<Combination>;
-  /** (LOOP, HOLD, BLOCK) The blocks in it */
+  /** (ROUTINE) How it was gone about, in your own words. Only of one that ran: a file that merely plans it does not say that it did */
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** (LOOP, HOLD, BLOCK, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made */
   do?: InputMaybe<Array<RecordingBlockInput>>;
-  /** (HOLD, READ) How long it took: an exposure, a pulse, a pixel. A HOLD without one lasted as long as what is in it */
+  /** (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it */
   duration?: InputMaybe<AxisValueInput>;
   /** (LOOP) From the start of one turn to the start of the next, e.g. '30 s' */
   every?: InputMaybe<AxisValueInput>;
+  /** (ROUTINE) What it came up with, one entry per part. That is not how the part was set afterwards, which only a HOLD says */
+  found?: InputMaybe<Array<SettingsInput>>;
   /** (READ) The axes one readout makes at once: a camera's y and x */
   gives?: InputMaybe<Array<Scalars['String']['input']>>;
-  /** (LOOP, HOLD, BLOCK) How the blocks in `do` ran. Left out: UNKNOWN */
+  /** (LOOP, HOLD, BLOCK, ROUTINE) How the blocks in `do` ran. Left out: UNKNOWN */
   how?: InputMaybe<BlockOrder>;
   /** (READ) Which positions it made, along axes no loop around it runs over: its channel */
   into?: InputMaybe<Array<SliceInput>>;
@@ -21899,7 +21931,7 @@ export type RecordingBlockInput = {
   kind: BlockKind;
   /** (READ) When each readout really began, counted from the recording's `startedAt`, whatever is around it. It wins over what the blocks add up to */
   measuredAt?: InputMaybe<AxisValueInput>;
-  /** (LOOP) What a loop the data does not show is called. With `times`, values in it can follow it as they follow an axis */
+  /** (LOOP) What a loop the data does not show is called. With `times`, values in it can follow it as they follow an axis. (ROUTINE) What it is called, e.g. 'Autofocus' */
   name?: InputMaybe<Scalars['String']['input']>;
   /** (LOOP) False when nobody said in which order it went. Left out: from the first position to the last */
   ordered?: InputMaybe<Scalars['Boolean']['input']>;
@@ -21907,6 +21939,8 @@ export type RecordingBlockInput = {
   over?: InputMaybe<Array<SliceInput>>;
   /** (READ) The id in `recordedWith` of what made the data: a detector, a receiving coil, a readout of an MR sequence, or an electrode or the headstage or amplifier behind it. Left out: not known which */
   part?: InputMaybe<Scalars['ID']['input']>;
+  /** (ROUTINE) The ids in `recordedWith` of everything that took part, at least one. What no part of the instrument did is not part of a recording */
+  parts?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** (HOLD) What the light was for, where the light path does not say: DEPLETION */
   role?: InputMaybe<LightRole>;
   /** (HOLD, READ) What was held, one entry per part. A READ has those of its own part. A setting a block further in holds differently is overruled there */
@@ -22898,6 +22932,30 @@ export type RotationTransformation = Transformation & {
 /** A rotation, given as an orthonormal matrix */
 export type RotationTransformationProvenanceEntriesArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+/** The fields ROUTINE reads. Published for codegen; the wire type is the flat RecordingBlockInput */
+export type RoutineInput = {
+  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI */
+  at?: InputMaybe<AxisValueInput>;
+  /** (ROUTINE) How it was gone about, in your own words. Only of one that ran: a file that merely plans it does not say that it did */
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** (LOOP, HOLD, BLOCK, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made */
+  do?: InputMaybe<Array<RecordingBlockInput>>;
+  /** (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it */
+  duration?: InputMaybe<AxisValueInput>;
+  /** (ROUTINE) What it came up with, one entry per part. That is not how the part was set afterwards, which only a HOLD says */
+  found?: InputMaybe<Array<SettingsInput>>;
+  /** (LOOP, HOLD, BLOCK, ROUTINE) How the blocks in `do` ran. Left out: UNKNOWN */
+  how?: InputMaybe<BlockOrder>;
+  /** What sort of block */
+  kind: BlockKind;
+  /** (LOOP) What a loop the data does not show is called. With `times`, values in it can follow it as they follow an axis. (ROUTINE) What it is called, e.g. 'Autofocus' */
+  name: Scalars['String']['input'];
+  /** (ROUTINE) The ids in `recordedWith` of everything that took part, at least one. What no part of the instrument did is not part of a recording */
+  parts: Array<Scalars['ID']['input']>;
+  /** Only at these positions, e.g. every fifth frame. `stop` is excluded. Left out: at all */
+  where?: InputMaybe<Array<SliceInput>>;
 };
 
 /** What a picked row of a table reaches -- a point of a chart of values. There is no sample: the row's INDEX value IS the id, so a client holding it binds `key` and runs `hops` in order, exactly as it runs an `AttributePlan`'s after its sample. `hops[0]` is the row itself; later hops cross every fact the schema allows from it, including two only a row's plan takes: REVERSE references (a cluster's member rows) and SAME_ROWS crossings (the PCA row of a measurement row). Like an attribute plan it takes no id and reads no store, so fetch it once per table */
@@ -30586,7 +30644,51 @@ type RecordedBlock_RecordedRead_Fragment = { __typename?: 'RecordedRead', part?:
     & AxisValue_SumValue_Fragment
   ) | null };
 
-export type RecordedBlockFragment = RecordedBlock_RecordedGroup_Fragment | RecordedBlock_RecordedHold_Fragment | RecordedBlock_RecordedLoop_Fragment | RecordedBlock_RecordedRead_Fragment;
+type RecordedBlock_RecordedRoutine_Fragment = { __typename?: 'RecordedRoutine', how: BlockOrder, name?: string | null, parts: Array<string>, description?: string | null, index: number, parent?: number | null, kind: BlockKind, found: Array<(
+    { __typename?: 'HeldSettings' }
+    & StatedSettingsFragment
+  )>, duration?: (
+    { __typename?: 'ConstantValue' }
+    & AxisValue_ConstantValue_Fragment
+  ) | (
+    { __typename?: 'LinearValue' }
+    & AxisValue_LinearValue_Fragment
+  ) | (
+    { __typename?: 'ListValue' }
+    & AxisValue_ListValue_Fragment
+  ) | (
+    { __typename?: 'LookupValue' }
+    & AxisValue_LookupValue_Fragment
+  ) | (
+    { __typename?: 'PiecesValue' }
+    & AxisValue_PiecesValue_Fragment
+  ) | (
+    { __typename?: 'SumValue' }
+    & AxisValue_SumValue_Fragment
+  ) | null, where: Array<(
+    { __typename?: 'Slice' }
+    & KeptPositionsFragment
+  )>, at?: (
+    { __typename?: 'ConstantValue' }
+    & AxisValue_ConstantValue_Fragment
+  ) | (
+    { __typename?: 'LinearValue' }
+    & AxisValue_LinearValue_Fragment
+  ) | (
+    { __typename?: 'ListValue' }
+    & AxisValue_ListValue_Fragment
+  ) | (
+    { __typename?: 'LookupValue' }
+    & AxisValue_LookupValue_Fragment
+  ) | (
+    { __typename?: 'PiecesValue' }
+    & AxisValue_PiecesValue_Fragment
+  ) | (
+    { __typename?: 'SumValue' }
+    & AxisValue_SumValue_Fragment
+  ) | null };
+
+export type RecordedBlockFragment = RecordedBlock_RecordedGroup_Fragment | RecordedBlock_RecordedHold_Fragment | RecordedBlock_RecordedLoop_Fragment | RecordedBlock_RecordedRead_Fragment | RecordedBlock_RecordedRoutine_Fragment;
 
 export type RecordingFragment = { __typename?: 'Recording', id: string, startedAt?: any | null, endedAt?: any | null, stated: Array<{ __typename?: 'Claim', kind: ClaimKind, name?: string | null, part?: string | null, value: (
       { __typename?: 'ConstantValue' }
@@ -30618,6 +30720,9 @@ export type RecordingFragment = { __typename?: 'Recording', id: string, startedA
   ) | (
     { __typename?: 'RecordedRead' }
     & RecordedBlock_RecordedRead_Fragment
+  ) | (
+    { __typename?: 'RecordedRoutine' }
+    & RecordedBlock_RecordedRoutine_Fragment
   )> };
 
 export type RecordedPieceFragment = { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: Length | null, bandwidth?: Length | null, lampType?: string | null, focalLength?: Length | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: Length | null, reflects?: number | null, pixelSize?: Length | null, width?: number | null, height?: number | null, modes?: Array<DetectorMode> | null, bands?: Array<{ __typename?: 'Spectrum', min: Length, max: Length }> | null } | null };
@@ -41876,6 +41981,18 @@ export const RecordedBlockFragmentDoc = gql`
   ... on RecordedGroup {
     how
     combined
+  }
+  ... on RecordedRoutine {
+    how
+    name
+    parts
+    description
+    found {
+      ...StatedSettings
+    }
+    duration {
+      ...AxisValue
+    }
   }
 }
     ${KeptPositionsFragmentDoc}

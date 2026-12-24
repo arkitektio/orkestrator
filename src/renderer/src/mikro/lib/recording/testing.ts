@@ -1,11 +1,11 @@
 import type { BlockOrder, ClaimKind, Combination, LightRole, SettingsKind } from "@/mikro/api/graphql";
-import type { AxisValueLike } from "./axisValue";
+import type { AxisValueLike, SliceLike } from "./axisValue";
 import type { BlockLike, RecordingLike, SettingsLike } from "./blocks";
 
 /** Recordings for tests, said as a tree and handed over as the list the server sends. */
 
 type Said = string | number | boolean | AxisValueLike;
-type Tree = { block: Omit<BlockLike, "index" | "where">; do: Tree[] };
+type Tree = { block: Omit<BlockLike, "index" | "where"> & Partial<Pick<BlockLike, "where">>; do: Tree[] };
 
 const QUANTITY = /^-?[\d.]+(e-?\d+)? [a-zA-Z]/;
 export const value = (said: Said): AxisValueLike => {
@@ -114,9 +114,40 @@ export const block = (how: `${BlockOrder}`, inside: Tree[], at?: string, combine
   do: inside,
 });
 
+/** How something was gone about: its steps, if any, are only told of. */
+export const routine = (
+  name: string,
+  parts: string[],
+  {
+    where = [],
+    description,
+    found = [],
+    duration,
+    ...more
+  }: Common & {
+    where?: SliceLike[];
+    description?: string;
+    found?: SettingsLike[];
+    duration?: string;
+  } = {},
+  steps: Tree[] = [],
+): Tree => ({
+  block: {
+    __typename: "RecordedRoutine",
+    ...common(more),
+    where,
+    name,
+    parts,
+    description,
+    found,
+    duration: duration === undefined ? null : value(duration),
+  },
+  do: steps,
+});
+
 const listed = ({ block, do: inside }: Tree, parent: number | null, blocks: BlockLike[]): BlockLike[] => {
   const index = blocks.length;
-  blocks.push({ ...block, index, parent, where: [] });
+  blocks.push({ where: [], ...block, index, parent });
   for (const one of inside) listed(one, index, blocks);
   return blocks;
 };

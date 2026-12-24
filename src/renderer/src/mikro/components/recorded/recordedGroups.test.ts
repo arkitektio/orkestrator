@@ -44,6 +44,7 @@ const reading = (parts: Record<string, number>): PositionReading => ({
       },
     ],
   })),
+  routines: [],
   stated: [],
   unused: [],
   said: new Map(),
@@ -121,6 +122,26 @@ describe("groupRecorded", () => {
       { readings: ["live"], channels: [], parts: ["left"] },
       { readings: ["live"], channels: [], parts: ["right"] },
     ]);
+  });
+
+  it("tells of a routine once, where every channel shares it", () => {
+    const focus = {
+      block: 1,
+      name: "Autofocus",
+      parts: ["Stage"],
+      description: null,
+      duration: null,
+      found: [],
+      earlier: null,
+      needs: [],
+    };
+    const positions = [0, 1].map((channel) => ({ reading: "a", channel, at: { c: channel } }));
+    const answers = positions.map(() => [{ ...reading({ blue: 1 }), routines: [focus] }]);
+    const boxes = groupRecorded(
+      positions,
+      answers.map((some) => some.map((answer) => ({ answer, drawing: null, timing: null }))),
+    );
+    expect(boxes.map((box) => box.routines.map(({ name }) => name))).toEqual([["Autofocus"]]);
   });
 
   it("draws the timing of a pulsed pixel", () => {

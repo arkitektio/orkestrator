@@ -1,5 +1,17 @@
 import type { AxisCoords } from "../coords/axisPath";
-import { began, isHold, isLoop, isRead, lasted, up, walk, type Placed } from "./blocks";
+import {
+  began,
+  isHold,
+  isLoop,
+  isRead,
+  isRoutine,
+  isThere,
+  isTold,
+  lasted,
+  up,
+  walk,
+  type Placed,
+} from "./blocks";
 import type { Readout } from "./reading";
 
 /** What ran in one turn of the loop a read is in, against time: what a timing diagram draws. */
@@ -11,6 +23,8 @@ export type Span = {
   /** It is the read that was asked about. */
   asked: boolean;
   role: string | null;
+  /** Of a routine, what it is called: it is only told of. */
+  routine: string | null;
   /** In seconds from the start of the turn. */
   start: number;
   end: number;
@@ -19,6 +33,12 @@ export type Span = {
 const repeatsBetween = (here: Placed, outer: Placed): boolean => {
   const around = up(here);
   return around.slice(0, around.indexOf(outer)).some(isLoop);
+};
+
+/** What a diagram has a bar for: a routine has one, its steps have none. */
+const isDrawn = (here: Placed, position: AxisCoords): boolean => {
+  if (isRoutine(here)) return !up(here).some(isRoutine) && isThere(here, position);
+  return (isHold(here) || isRead(here)) && !isTold(here);
 };
 
 /**
@@ -31,7 +51,7 @@ export const cycleOf = ({ read }: Readout, position: AxisCoords, centred: boolea
   const turn = around.find(isLoop) ?? around[around.length - 1];
   if (!turn) return null;
   const spans = walk(turn).flatMap((one): Span[] => {
-    if (one === turn || !(isHold(one) || isRead(one)) || repeatsBetween(one, turn)) return [];
+    if (one === turn || !isDrawn(one, position) || repeatsBetween(one, turn)) return [];
     // What another channel's read is from is part of the turn as well.
     const start = began(one, position, { since: turn, centred });
     const lasting = lasted(one, position);
@@ -44,10 +64,13 @@ export const cycleOf = ({ read }: Readout, position: AxisCoords, centred: boolea
           ? block.part != null
             ? [block.part]
             : []
-          : (block.settings ?? []).map((settings) => settings.part),
+          : isRoutine(one)
+            ? [...(block.parts ?? [])]
+            : (block.settings ?? []).map((settings) => settings.part),
         reads: isRead(one),
         asked: one === read,
         role: block.role ?? null,
+        routine: isRoutine(one) ? (block.name ?? "routine") : null,
         start,
         end: start + lasting,
       },

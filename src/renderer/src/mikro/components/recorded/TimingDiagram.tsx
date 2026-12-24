@@ -18,8 +18,12 @@ export const TimingDiagram = ({
   for (const span of spans) {
     const parts = span.parts.map((part) => names.get(part) ?? part).join(", ") || "recording";
     // What a part was held at, and that it recorded meanwhile, are two lines.
-    const both = span.reads && spans.some((one) => !one.reads && one.parts.join() === span.parts.join());
-    const name = both ? "recording" : parts;
+    const both =
+      span.reads &&
+      spans.some(
+        (one) => !one.reads && !one.routine && one.parts.join() === span.parts.join(),
+      );
+    const name = span.routine ?? (both ? "recording" : parts);
     const line = lines.get(name);
     if (line) line.push(span);
     else lines.set(name, [span]);
@@ -45,7 +49,7 @@ export const TimingDiagram = ({
                   .join(" · ")}
                 className={cn(
                   "absolute inset-y-0 min-w-px rounded-sm",
-                  bar.reads ? "bg-primary" : "bg-foreground/50",
+                  bar.reads ? "bg-primary" : bar.routine ? "bg-foreground/20" : "bg-foreground/50",
                   bar.reads && !bar.asked && "opacity-40",
                   // One step right after another.
                   bars.some((one) => one.end === bar.start) && "border-l border-background",

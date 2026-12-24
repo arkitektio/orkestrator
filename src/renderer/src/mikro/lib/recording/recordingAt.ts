@@ -1,7 +1,19 @@
 import type { ClaimKind, Combination, KnownBy, SettingsKind } from "@/mikro/api/graphql";
 import type { AxisCoords } from "../coords/axisPath";
-import { extentOf, valueAt, type Extent, type Scalar, type ValueAnswer } from "./axisValue";
-import { hasUnknown, isLoop, isRead, place, up, walk, type Placed, type RecordingLike } from "./blocks";
+import { extentOf, indexIn, valueAt, type Extent, type Scalar, type ValueAnswer } from "./axisValue";
+import {
+  hasUnknown,
+  isLoop,
+  isRead,
+  isRoutine,
+  isThere,
+  isTold,
+  place,
+  recordedIn,
+  up,
+  type Placed,
+  type RecordingLike,
+} from "./blocks";
 import { isInEffect, readoutsAt, type HeldPart, type Readout, type Relation } from "./reading";
 import { recordedParts, type RecordedWithLike } from "./recorded";
 import { merged, standingsFor, textOf, type Said, type Standing } from "./route";
@@ -60,6 +72,22 @@ export type Statement = SettingReading & {
 /** Several reads that became one value: how many, where that was said. */
 export type Combined = { how: Combination; of: number | null };
 
+/** How something was gone about, as the recording tells it: nothing here is how a part was set. */
+export type RoutineReading = {
+  block: number;
+  name: string;
+  /** What took part, by name. */
+  parts: string[];
+  description: string | null;
+  duration: Answer | null;
+  /** What it came up with. */
+  found: { part: string; settings: SettingReading[] }[];
+  /** It did not run for this position: the last time was this many earlier along an axis. */
+  earlier: { axis: string; count: number } | null;
+  /** Axes left open along which it ran for only some positions. */
+  needs: string[];
+};
+
 export type PositionReading = {
   /** Null: the recording has no reads, only what there was. */
   readout: Readout | null;
@@ -73,6 +101,7 @@ export type PositionReading = {
   /** What became of the others, the first combined first. */
   combined: Combined[];
   parts: PartReading[];
+  routines: RoutineReading[];
   stated: Statement[];
   /** What was not used there, by name: dark, out of the beam, or not what recorded it. */
   unused: string[];
@@ -137,6 +166,7 @@ const NOTHING_READ: PositionReading = {
   repeats: 1,
   combined: [],
   parts: [],
+  routines: [],
   stated: [],
   unused: [],
   said: new Map(),
@@ -144,6 +174,29 @@ const NOTHING_READ: PositionReading = {
   standings: new Map(),
   lightWasFor: new Map(),
   pending: [],
+};
+
+/**
+ * The position a routine last ran for: this one, or an earlier one along the one
+ * axis it skips some of. An autofocus every fifth frame still set the four after it.
+ */
+const lastRun = (here: Placed, position: AxisCoords, dataset: Extent) => {
+  if (isThere(here, position)) return { position, earlier: null };
+  const skipped = Object.keys(position).filter(
+    (axis) => here.extent[axis] && indexIn(here.extent[axis], position[axis]) < 0,
+  );
+  const [axis] = skipped;
+  const loop = up(here).find((one) => isLoop(one) && one.block.over?.some((over) => over.axis === axis));
+  if (skipped.length > 1 || !loop || loop.block.ordered === false) return null;
+  for (let index = position[axis] - 1; index >= (dataset[axis]?.first ?? 0); index -= 1) {
+    if (indexIn(here.extent[axis], index) >= 0) {
+      return {
+        position: { ...position, [axis]: index },
+        earlier: { axis, count: position[axis] - index },
+      };
+    }
+  }
+  return null;
 };
 
 export const recordingAt = (
@@ -176,7 +229,39 @@ export const recordingAt = (
     answer: read(valueAt(claim.value, position, extent)),
   }));
 
-  if (!placed.some(isRead)) return [{ ...NOTHING_READ, stated, pending: pendingOf(stated) }];
+  const routines = placed.flatMap((here): RoutineReading[] => {
+    if (!isRoutine(here) || up(here).some(isRoutine)) return [];
+    const ran = lastRun(here, position, extent);
+    if (!ran) return [];
+    const { block } = here;
+    const answer = (value: Parameters<typeof valueAt>[0]) =>
+      read(valueAt(value, ran.position, here.extent));
+    return [
+      {
+        block: block.index,
+        name: block.name ?? "Routine",
+        parts: (block.parts ?? []).map(nameOf),
+        description: block.description || null,
+        duration: block.duration ? answer(block.duration) : null,
+        found: (block.found ?? []).map((one) => ({
+          part: nameOf(one.part),
+          settings: one.settings.map(({ name, value }) => ({ name, answer: answer(value) })),
+        })),
+        earlier: ran.earlier,
+        needs: Object.keys(extent).filter(
+          (axis) => position[axis] === undefined && here.extent[axis].length !== extent[axis].length,
+        ),
+      },
+    ];
+  });
+  const toldPending = routines.flatMap(({ found, duration }) => [
+    ...found.flatMap((one) => pendingOf(one.settings)),
+    ...pendingOf([], duration),
+  ]);
+
+  if (!placed.some((one) => isRead(one) && !isTold(one))) {
+    return [{ ...NOTHING_READ, routines, stated, pending: [...pendingOf(stated), ...toldPending] }];
+  }
 
   return readoutsAt(placed, position, extent, isCentred(dataset)).map((found) => {
     const all = found.held.map((one): HeldPart => ({
@@ -235,10 +320,11 @@ export const recordingAt = (
         const { combined: how, times } = one.block;
         if (!how) return [];
         if (isLoop(one)) return [{ how, of: times ?? null }];
-        const reads = walk(one).filter(isRead).length;
+        const reads = recordedIn(one).filter(isRead).length;
         return [{ how, of: reads > 1 ? reads : null }];
       }),
       parts,
+      routines,
       stated,
       // What had its turn before or after is listed with that.
       unused: [...unused]
@@ -250,6 +336,7 @@ export const recordingAt = (
       lightWasFor: roles,
       pending: [
         ...pendingOf(stated),
+        ...toldPending,
         ...parts.flatMap((part) => pendingOf(part.settings, part.duration)),
         ...pendingOf([], duration),
       ],
@@ -300,6 +387,12 @@ const COMBINATIONS: Record<Combination, string> = {
 /** What became of the reads at a position: "2 added up, 8 averaged". */
 export const combinedText = (combined: readonly Combined[]): string =>
   combined.map(({ how, of }) => `${of === null ? "" : `${of} `}${COMBINATIONS[how]}`).join(", ");
+
+/** Where a routine ran, if not for all of what is shown: "2 earlier along t". */
+export const ranText = ({ earlier, needs }: RoutineReading): string | null => {
+  if (earlier) return `${earlier.count} earlier along ${earlier.axis}`;
+  return needs.length > 0 ? `only for some of ${needs.join(", ")}` : null;
+};
 
 const TIMES: [number, string][] = [
   [1, "s"],

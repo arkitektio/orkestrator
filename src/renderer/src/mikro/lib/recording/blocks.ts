@@ -14,7 +14,8 @@ import { convert } from "./units";
 /**
  * A recording's blocks, each where it stands, and when each began: mikro's
  * `recordkit/blocks.py`, worked out here. A loop repeats what is in it, a hold
- * keeps settings meanwhile, a read is a detector making data.
+ * keeps settings meanwhile, a read is a detector making data. A routine only tells
+ * how something was gone about: nothing in it counts as held or read.
  */
 
 type Value = AxisValueLike | null;
@@ -52,6 +53,10 @@ export type BlockLike = {
   gives?: readonly string[];
   into?: readonly SliceLike[];
   measuredAt?: Value;
+  // RecordedRoutine
+  parts?: readonly string[];
+  description?: string | null;
+  found?: readonly SettingsLike[];
 };
 
 export type RecordingLike = {
@@ -76,8 +81,13 @@ export type Placed = {
 export const isLoop = ({ block }: Placed): boolean => block.__typename === "RecordedLoop";
 export const isHold = ({ block }: Placed): boolean => block.__typename === "RecordedHold";
 export const isRead = ({ block }: Placed): boolean => block.__typename === "RecordedRead";
+export const isRoutine = ({ block }: Placed): boolean => block.__typename === "RecordedRoutine";
 const isKnown = (placed: Placed): boolean =>
-  isLoop(placed) || isHold(placed) || isRead(placed) || placed.block.__typename === "RecordedGroup";
+  isLoop(placed) ||
+  isHold(placed) ||
+  isRead(placed) ||
+  isRoutine(placed) ||
+  placed.block.__typename === "RecordedGroup";
 
 /** Whether there is a block in it that this version has no words for. */
 export const hasUnknown = (placed: readonly Placed[]): boolean => placed.some((one) => !isKnown(one));
@@ -114,6 +124,13 @@ export const walk = (here: Placed): Placed[] => [here, ...here.inside.flatMap(wa
 export const up = (here: Placed): Placed[] =>
   here.parent ? [here.parent, ...up(here.parent)] : [];
 
+/** Itself and what is in it, less the routines. */
+export const recordedIn = (here: Placed): Placed[] =>
+  isRoutine(here) ? [] : [here, ...here.inside.flatMap(recordedIn)];
+
+/** Whether it is only told of: a routine, or a step of one. */
+export const isTold = (here: Placed): boolean => isRoutine(here) || up(here).some(isRoutine);
+
 /** Whether a position is one it ran for. */
 export const isThere = (here: Placed, position: AxisCoords): boolean =>
   Object.entries(position).every(
@@ -127,7 +144,7 @@ const secondsOf = (value: AxisValueLike, position: AxisCoords, extent: Extent): 
   return scalar && "number" in scalar ? convert(scalar.number, scalar.unit, "second") : null;
 };
 
-/** How long a hold or a read took. */
+/** How long a hold, a read or a routine took. */
 export const lasted = ({ block, extent }: Placed, position: AxisCoords): number | null =>
   block.duration ? secondsOf(block.duration, position, extent) : null;
 
@@ -227,7 +244,8 @@ export const began = (here: Placed, position: AxisCoords, timing: Timing = {}): 
     if (offset !== null && centred && (isHold(here) || isRead(here))) {
       offset -= (lasted(here, position) ?? 0) / 2;
     }
-  } else offset = isFirst(here) ? 0 : null;
+    // That a routine is listed first does not say when it began.
+  } else offset = isFirst(here) && !isRoutine(here) ? 0 : null;
   if (offset === null || !parent || parent === since) return offset;
   const around = began(parent, position, timing);
   const turn = around === null ? null : turnOf(parent, position, last);

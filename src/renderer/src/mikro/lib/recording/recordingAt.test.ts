@@ -5,12 +5,14 @@ import {
   answerText,
   combinedText,
   lookupKey,
+  ranText,
   recordingAt,
   saysMore,
   secondsText,
   type RecordedLike,
 } from "./recordingAt";
-import { block, hold, loop, of, ramp, read, recording } from "./testing";
+import { block, hold, loop, of, ramp, read, recording, routine } from "./testing";
+import { cycleOf } from "./timing";
 
 /** Two lasers taking turns, a filter wheel and a camera per channel. */
 const DATASET: RecordedLike = {
@@ -158,6 +160,111 @@ describe("what was not used", () => {
     const [sted] = recordingAt(STED, { y: 0, x: 0 });
     expect(sted.parts.map((part) => [part.id, part.relation])).toContainEqual(["bleach", "BEFORE"]);
     expect(sted.unused).toEqual([]);
+  });
+});
+
+describe("a routine", () => {
+  /** Focused every second frame, by looking at two images nobody kept. */
+  const frames = (told: boolean): RecordedLike => {
+    const focus = routine(
+      "Autofocus",
+      ["stage", "camera"],
+      {
+        where: [{ axis: "t", step: 2 }],
+        at: "-2 second",
+        duration: "1 second",
+        description: "The sharper of two images won.",
+        found: [
+          of("STAGE", "stage", {
+            z: { __typename: "ListValue", axes: ["t"], numbers: [907, 909, 911], unit: "micrometer" },
+          }),
+        ],
+      },
+      [
+        hold([of("LASER", "red", { power: "1 milliwatt" })], {}, [
+          read("camera", { duration: "5 millisecond" }),
+        ]),
+      ],
+    );
+    const taken = hold(
+      [of("STAGE", "stage", { z: "905 micrometer" })],
+      { at: "0 second", duration: "1 second" },
+      [read("camera", { at: "0 second", duration: "10 millisecond" })],
+    );
+    return {
+      axisNames: ["t", "y", "x"],
+      shape: [5, 64, 64],
+      recordedWith: {
+        lightPath: {
+          elements: [
+            { id: "red", kind: "LASER", label: "640 nm" },
+            { id: "stage", kind: "STAGE", label: "Stage" },
+            { id: "camera", kind: "CCD", label: "Camera" },
+          ],
+        },
+      },
+      recording: recording(
+        loop(["t"], [block("IN_TURN", told ? [focus, taken] : [taken])], { every: "5 second" }),
+      ),
+    };
+  };
+
+  it("says what took part and what it found, and where it last ran", () => {
+    const at = (t: number) => recordingAt(frames(true), { t })[0].routines;
+    const [now] = at(2);
+    expect(now).toMatchObject({ name: "Autofocus", parts: ["Stage", "Camera"], earlier: null });
+    expect(answerText(now.found[0].settings[0])).toBe("909 µm");
+    expect(ranText(now)).toBeNull();
+    const [before] = at(3);
+    expect(answerText(before.found[0].settings[0])).toBe("909 µm");
+    expect(ranText(before)).toBe("1 earlier along t");
+    expect(ranText(recordingAt(frames(true), {})[0].routines[0])).toBe("only for some of t");
+  });
+
+  it("changes nothing of how the data was made", () => {
+    const answer = (told: boolean) => {
+      const read = recordingAt(frames(told), { t: 2 });
+      expect(read).toHaveLength(1);
+      const { start, parts, unused, repeats, combined, readout } = read[0];
+      return [
+        start,
+        parts.map(({ name, settings }) => [name, settings.map(answerText)]),
+        unused,
+        repeats,
+        combined,
+        readout?.start,
+      ];
+    };
+    expect(answer(true)).toEqual(answer(false));
+    expect(answer(true)[1]).toEqual([["Stage", ["905 µm"]]]);
+    expect(saysMore(frames(true))).toBe(false);
+  });
+
+  it("has a bar of its own in the timing of its turn, and only of that", () => {
+    const cycle = (t: number) => {
+      const { readout } = recordingAt(frames(true), { t })[0];
+      return cycleOf(readout!, { t }, false)?.map((span) => [span.routine, span.start, span.end]);
+    };
+    expect(cycle(2)).toEqual([
+      ["Autofocus", -2, -1],
+      [null, 0, 1],
+      [null, 0, 0.01],
+    ]);
+    expect(cycle(3)).toEqual([
+      [null, 0, 1],
+      [null, 0, 0.01],
+    ]);
+  });
+
+  it("is told where nobody said what was read", () => {
+    const only: RecordedLike = {
+      axisNames: ["y", "x"],
+      shape: [4, 4],
+      recording: recording(routine("Shim", ["magnet"], {}, [read("coil")])),
+    };
+    const [{ readout, routines }] = recordingAt(only, {});
+    expect(readout).toBeNull();
+    expect(routines.map(({ name, parts }) => [name, parts])).toEqual([["Shim", ["magnet"]]]);
   });
 });
 

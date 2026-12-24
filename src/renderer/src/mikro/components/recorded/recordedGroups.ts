@@ -7,6 +7,7 @@ import {
   type PartReading,
   type PositionReading,
   type RecordedLike,
+  type RoutineReading,
   type Statement,
 } from "@/mikro/lib/recording/recordingAt";
 import { cycleOf, type Span } from "@/mikro/lib/recording/timing";
@@ -77,6 +78,7 @@ export type RecordedGroup<R> = {
   timing: Span[] | null;
   reads: Read[];
   parts: PartReading[];
+  routines: RoutineReading[];
   stated: Statement[];
   unused: string[];
 };
@@ -86,6 +88,7 @@ type Section =
   | { kind: "timing"; timing: Span[] }
   | { kind: "read"; read: Read }
   | { kind: "part"; part: PartReading }
+  | { kind: "routine"; routine: RoutineReading }
   | { kind: "stated"; stated: Statement }
   | { kind: "unused"; unused: string[] };
 
@@ -127,6 +130,14 @@ const sectionsOf = ({ answer, drawing, timing }: Shown): [string, Section][] => 
     const said = part.settings.map((one) => [one.name, ...(textOf(one.answer) ?? [])]);
     const key = JSON.stringify([part.id, part.relation, part.role, textOf(part.duration), said]);
     sections.push([`part|${key}`, { kind: "part", part }]);
+  }
+  for (const routine of answer.routines) {
+    const found = routine.found.map((one) => [
+      one.part,
+      one.settings.map((setting) => [setting.name, ...(textOf(setting.answer) ?? [])]),
+    ]);
+    const key = JSON.stringify([routine.block, routine.earlier, textOf(routine.duration), found]);
+    sections.push([`routine|${key}`, { kind: "routine", routine }]);
   }
   for (const stated of answer.stated) {
     const key = JSON.stringify([stated.kind, stated.name, stated.part, textOf(stated.answer)]);
@@ -202,6 +213,7 @@ export const groupRecorded = <R>(
         timing: null,
         reads: [],
         parts: [],
+        routines: [],
         stated: [],
         unused: [],
       };
@@ -210,6 +222,7 @@ export const groupRecorded = <R>(
         else if (section.kind === "timing") group.timing = section.timing;
         else if (section.kind === "read") group.reads.push(section.read);
         else if (section.kind === "part") group.parts.push(section.part);
+        else if (section.kind === "routine") group.routines.push(section.routine);
         else if (section.kind === "stated") group.stated.push(section.stated);
         else group.unused.push(...section.unused);
       }

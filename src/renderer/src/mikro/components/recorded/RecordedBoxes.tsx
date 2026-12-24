@@ -10,12 +10,14 @@ import {
   answerText,
   combinedText,
   knownByText,
+  ranText,
   saysMore,
   secondsText,
   settingName,
   type Answer,
   type PartReading,
   type RecordedLike,
+  type RoutineReading,
   type SettingReading,
 } from "@/mikro/lib/recording/recordingAt";
 import { recordedParts } from "@/mikro/lib/recording/recorded";
@@ -86,6 +88,35 @@ const Part = ({ part }: { part: PartReading }) => {
       {settings.map((setting) => (
         <Setting key={setting.name} setting={setting} />
       ))}
+    </div>
+  );
+};
+
+/** What was gone about, in its own words: how the parts were set is said with the parts. */
+const Routine = ({ routine }: { routine: RoutineReading }) => {
+  const { name, parts, description, duration, found } = routine;
+  const when = [
+    ranText(routine),
+    duration && `for ${answerText({ name: "duration", answer: duration })}`,
+  ].filter(Boolean);
+  return (
+    <div className="flex flex-col gap-1">
+      <MetadataHeader>
+        {name}
+        {when.length > 0 && (
+          <span className="font-normal normal-case text-foreground/40"> · {when.join(" · ")}</span>
+        )}
+      </MetadataHeader>
+      {found.flatMap((one) =>
+        one.settings.map((setting) => (
+          <Setting
+            key={`${one.part}|${setting.name}`}
+            setting={{ ...setting, name: `found ${settingName(setting.name)}, ${one.part}` }}
+          />
+        )),
+      )}
+      {parts.length > 0 && <MetadataRow label="with" value={parts.join(", ")} />}
+      {description && <p className="text-foreground/60">{description}</p>}
     </div>
   );
 };
@@ -167,6 +198,9 @@ export const RecordedBoxes = <R,>({
           ))}
           {group.parts.map((part, place) => (
             <Part key={place} part={part} />
+          ))}
+          {group.routines.map((routine) => (
+            <Routine key={routine.block} routine={routine} />
           ))}
           {group.stated.length > 0 && (
             <div className="flex flex-col gap-1">
