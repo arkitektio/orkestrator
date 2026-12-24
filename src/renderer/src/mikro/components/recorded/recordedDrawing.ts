@@ -6,16 +6,27 @@ import { fieldRows, type InspectSection } from "@/core/data/scene/metadata/schem
 import { plain, shown } from "@/core/data/scene/metadata/schematics/quantity";
 import type { ClaimKind } from "@/mikro/api/graphql";
 import type { AxisCoords } from "@/mikro/lib/coords/axisPath";
-import { began, isLoop, lasted, turnLength, up, walk, type Placed } from "@/mikro/lib/recording/blocks";
-import { isInEffect } from "@/mikro/lib/recording/reading";
+import {
+  began,
+  isHold,
+  isLoop,
+  isRead,
+  lasted,
+  recordedIn,
+  turnLength,
+  up,
+  type Placed,
+} from "@/mikro/lib/recording/blocks";
+import { isInEffect, type HeldPart } from "@/mikro/lib/recording/reading";
 import type { RecordedWithLike } from "@/mikro/lib/recording/recorded";
 import {
   answerText,
+  roleText,
   type Answer,
   type PositionReading,
   type RecordedLike,
 } from "@/mikro/lib/recording/recordingAt";
-import { textOf } from "@/mikro/lib/recording/route";
+import { merged, textOf } from "@/mikro/lib/recording/route";
 import { shortNumber } from "@/mikro/lib/recording/units";
 import type { DrawnPath } from "../lightpath/lightPathModel";
 import { recordedPathAt, settingDetails, settingRows } from "./recordedPath";
@@ -89,91 +100,131 @@ type Mr = NonNullable<RecordedWithLike["mr"]>;
 const milliseconds = (seconds: number | null): string | null =>
   seconds === null ? null : `${shortNumber(seconds * 1000)} ms`;
 
+const STEPS: Readonly<Record<string, MrStepLike["kind"]>> = {
+  EXCITATION: "EXCITE",
+  REFOCUSING: "REFOCUS",
+  DIFFUSION: "DIFFUSE",
+  SPOILING: "SPOIL",
+};
+
+const spoilingOf = (kinds: readonly string[]): string | null => {
+  const [pulse, gradient] = [kinds.includes("MR_COIL"), kinds.includes("MR_GRADIENT")];
+  if (pulse && gradient) return "RF_AND_GRADIENT";
+  if (pulse) return "RF";
+  return gradient ? "GRADIENT" : null;
+};
+
+type Pulse = { step: MrStepLike; seconds: number | null; held: HeldPart[] };
+
 /**
- * When each step was played in one repetition, by its middle and in seconds
- * from the middle of the excitation; and how long a repetition took.
+ * What was played in the repetition a read is in, in order: a hold that says
+ * what for is a pulse or a gradient, a read an echo. Times are of the middle,
+ * in seconds from that of the excitation. And how long a repetition took.
  */
-const repetitionOf = ({ readout }: PositionReading, position: AxisCoords, excitations: ReadonlySet<string>) => {
-  const middles = new Map<string, number>();
-  if (!readout) return { middles, repetition: null };
-  const partsOf = ({ block }: Placed) =>
-    block.part != null ? [block.part] : (block.settings ?? []).map((one) => one.part);
-  const around = up(readout.read);
-  const excites = (one: Placed) => partsOf(one).some((part) => excitations.has(part));
+const repetitionOf = (reading: PositionReading, position: AxisCoords, echoTrain: number | null) => {
+  const { readout } = reading;
+  const around = readout ? up(readout.read) : [];
+  const excites = ({ block }: Placed) => block.role === "EXCITATION";
   const turn =
-    around.find((one) => isLoop(one) && walk(one).some(excites)) ?? around[around.length - 1];
-  if (!turn) return { middles, repetition: null };
-  for (const one of walk(turn)) {
-    if (one === turn) continue;
+    around.find((one) => isLoop(one) && recordedIn(one).some(excites)) ?? around[around.length - 1];
+  if (!readout || !turn) return { played: [], repetition: null };
+  const middleOf = (one: Placed): number | null => {
+    // Listed first is not when: `at` is counted from the excitation, not from what came first.
+    if (!one.block.at && one.parent === turn && !excites(one)) return null;
     const start = began(one, position, { since: turn, centred: true });
-    if (start === null) continue;
-    // Of a readout with several blocks, the first.
-    for (const part of partsOf(one)) {
-      // What is only held around the others is no step of its own.
-      if (one.inside.length > 0 || middles.has(part)) continue;
-      middles.set(part, start + (lasted(one, position) ?? 0) / 2);
-    }
-  }
-  const zero = [...excitations].flatMap((id) => middles.get(id) ?? [])[0] ?? 0;
-  for (const [part, middle] of middles) middles.set(part, middle - zero);
-  return { middles, repetition: turnLength(turn, position) };
+    return start === null ? null : start + (lasted(one, position) ?? 0) / 2;
+  };
+  const steps = recordedIn(turn).filter(
+    (one) => one !== turn && (isRead(one) || (isHold(one) && one.block.role != null)),
+  );
+  const excitation = steps.find(excites);
+  const zero = (excitation && middleOf(excitation)) ?? 0;
+  const played = steps.map((one): Pulse => {
+    const { block } = one;
+    const held = readout.held.filter((part) => part.block === block.index);
+    const textOfAny = (name: string) =>
+      held.map((part) => textFor(part.settings.get(name))).find((text) => text !== null) ?? null;
+    const middle = middleOf(one);
+    const seconds = middle === null ? null : middle - zero;
+    const role = block.role ?? null;
+    const kind = isRead(one) ? "READ" : (STEPS[role ?? ""] ?? "PREPARE");
+    return {
+      seconds,
+      held,
+      step: {
+        id: `block-${block.index}`,
+        kind,
+        preparation: kind === "PREPARE" ? role : null,
+        at: milliseconds(seconds),
+        flipAngle: textOfAny("flip_angle"),
+        bValue: textOfAny("b_value"),
+        echoTrainLength: kind === "READ" ? echoTrain : null,
+        spoiling:
+          kind === "SPOIL" ? spoilingOf((block.settings ?? []).map((part) => part.kind)) : null,
+      },
+    };
+  });
+  return { played, repetition: turnLength(turn, position) };
 };
 
 const mrAt = ({ hardware, sequence }: Mr, reading: PositionReading, position: AxisCoords): Drawing => {
   const components = hardware?.components ?? [];
   const magnet = components.find((one) => one.__typename === "MrMagnet");
   const whole = reader(reading, sequence?.id);
-  const played = sequence?.steps ?? [];
-  const firstOf = (kind: string) => played.find((step) => step.kind === kind)?.id;
-  const inversion = played.find((step) => step.preparation === "INVERSION")?.id;
-  const diffusion = reader(reading, firstOf("DIFFUSE"));
-  const direction = ["x", "y", "z"].map((axis) => diffusion.number(`direction_${axis}`));
-  const bValue = diffusion.text("b_value");
-  const excitations = new Set(played.filter((step) => step.kind === "EXCITE").map((step) => step.id));
-  const { middles, repetition } = repetitionOf(reading, position, excitations);
-  const middleOf = (id: string | undefined) => (id === undefined ? null : (middles.get(id) ?? null));
-  const before = middleOf(inversion);
+  const scanner = reader(reading, components.find((one) => one.kind === "SCANNER")?.id);
+  const { played, repetition } = repetitionOf(reading, position, whole.number("echo_train_length"));
+  const firstOf = (is: (step: MrStepLike) => boolean) => played.find(({ step }) => is(step));
+  const inversion = firstOf((step) => step.preparation === "INVERSION")?.seconds ?? null;
+  const own = played.find(({ step }) => step.id === `block-${reading.readout?.read.block.index}`);
+
+  const weighting = firstOf((step) => step.kind === "DIFFUSE");
+  const gradient = weighting?.held.find((part) => part.settings.has("b_value"));
+  const bValue = weighting?.step.bValue ?? null;
+  const direction = ["x", "y", "z"].flatMap((axis) => {
+    const said = gradient?.settings.get(`direction_${axis}`)?.scalar;
+    return said && "number" in said ? [said.number] : [];
+  });
 
   const state: MrStateLike = {
     fieldStrength: magnet && "fieldStrength" in magnet ? magnet.fieldStrength : null,
-    imagingFrequency: whole.text("imaging_frequency"),
+    imagingFrequency: scanner.text("imaging_frequency"),
     sequence: sequence?.families,
     sequenceName: sequence?.name,
     acquisition: sequence?.acquisition,
     repetitionTime: milliseconds(repetition),
-    echoTime: milliseconds(middleOf(firstOf("READ"))),
-    inversionTime: before === null || before > 0 ? null : milliseconds(-before),
-    flipAngle: reader(reading, firstOf("EXCITE")).text("flip_angle"),
+    echoTime: milliseconds(own?.seconds ?? null),
+    inversionTime: inversion === null || inversion > 0 ? null : milliseconds(-inversion),
+    flipAngle: firstOf((step) => step.kind === "EXCITE")?.step.flipAngle,
     phaseEncoding: sequence?.phaseEncoding,
     sliceEncoding: sequence?.sliceEncoding,
     totalReadoutTime: textFor(reading.duration),
     inPlaneAcceleration: whole.number("in_plane_acceleration"),
     multibandFactor: whole.number("multiband_factor"),
-    diffusion:
-      bValue === null
-        ? null
-        : { bValue, direction: direction.filter((share): share is number => share !== null) },
-    steps: played.map((step): MrStepLike => {
-      const said = reader(reading, step.id);
-      return {
-        id: step.id,
-        kind: step.kind,
-        inferred: step.inferred,
-        preparation: step.preparation,
-        at: milliseconds(middleOf(step.id)),
-        flipAngle: said.text("flip_angle"),
-        bValue: said.text("b_value"),
-        echoTrainLength: said.number("echo_train_length"),
-        spoiling: step.spoiling,
-      };
-    }),
+    diffusion: bValue === null ? null : { bValue, direction },
+    steps: played.map(({ step }) => step),
   };
+
+  const names = new Map(components.map((one) => [one.id, one.label || one.id]));
+  // One coil played several pulses, each with settings of its own: those are said per pulse.
+  const held = (reading.readout?.held ?? []).filter((part) => part.role === null);
+  const lasting: PositionReading = { ...reading, ever: merged(held) };
   return {
     kind: "mr",
     state,
     parts: [
-      ...played.map((step) => section(step, reading)),
-      ...components.map((one) => section(one, reading, one === magnet ? "magnet" : undefined)),
+      ...played.flatMap(({ held, step }): InspectSection[] => {
+        const role = held[0]?.role;
+        if (!role) return [];
+        return [
+          {
+            id: step.id,
+            title: roleText(role),
+            kind: held.map((part) => names.get(part.part) ?? part.part).join(", "),
+            rows: held.flatMap((part) => settingRows(part.settings)),
+          },
+        ];
+      }),
+      ...components.map((one) => section(one, lasting, one === magnet ? "magnet" : undefined)),
     ],
   };
 };

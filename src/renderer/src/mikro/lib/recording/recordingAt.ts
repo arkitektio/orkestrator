@@ -133,7 +133,7 @@ export const preparedOf = (dataset: RecordedLike): Prepared => {
 /** Whether the recording says something this version has no words for. */
 export const saysMore = (dataset: RecordedLike): boolean => hasUnknown(preparedOf(dataset).placed);
 
-/** Of an MR sequence's pulses and echoes, `at` says the middle. */
+/** Of an MR scanner's pulses and echoes, `at` says the middle. */
 export const isCentred = ({ recordedWith }: RecordedLike): boolean => recordedWith?.mr != null;
 
 /** The pieces in slots that were not the one in the beam. */
@@ -145,12 +145,6 @@ const elsewhere = (dataset: RecordedLike, said: Said): Set<string> => {
     for (const one of slots ?? []) if (one.holds && one.name !== slot) away.add(one.holds.id);
   }
   return away;
-};
-
-/** What listened during a read. Of an MR sequence that is the coil of its step. Null: nobody said. */
-const listenerOf = ({ recordedWith }: RecordedLike, part: string | null): string | null => {
-  const step = recordedWith?.mr?.sequence?.steps.find((one) => one.id === part);
-  return step ? (step.component ?? null) : part;
 };
 
 const pendingOf = (said: readonly SettingReading[], duration: Answer | null = null): Lookup[] =>
@@ -217,7 +211,7 @@ export const recordingAt = (
   const recorded = recordedParts(dataset.recordedWith);
   const names = new Map(recorded.map(({ id, name }) => [id, name]));
   const nameOf = (id: string) => names.get(id) ?? id;
-  // As they were met or played, which is how `recordedWith` lists them.
+  // As they were met, which is how `recordedWith` lists them.
   const order = new Map(recorded.map(({ id }, index) => [id, index]));
   const began = Date.parse(dataset.recording?.startedAt ?? "");
 
@@ -274,9 +268,8 @@ export const recordingAt = (
 
     const unused = new Set<string>();
     for (const [id, one] of standings) if (one.gave === false || one.inBeam === false) unused.add(id);
-    const detector = listenerOf(dataset, found.part);
-    if (detector !== null) {
-      for (const { id, listens } of recorded) if (listens && id !== detector) unused.add(id);
+    if (found.part !== null) {
+      for (const { id, listens } of recorded) if (listens && id !== found.part) unused.add(id);
     }
 
     // As they were told: the level a cell was held at, then the steps away from it.
@@ -309,7 +302,7 @@ export const recordingAt = (
     );
     return {
       readout,
-      recordedBy: found.part === null ? null : nameOf(detector ?? found.part),
+      recordedBy: found.part === null ? null : nameOf(found.part),
       start:
         found.start === null || Number.isNaN(began) ? null : new Date(began + found.start * 1000),
       duration,
@@ -368,6 +361,8 @@ export const answerText = ({ name, answer }: SettingReading): string => {
 };
 
 export const settingName = (name: string): string => name.replaceAll("_", " ");
+/** What something was held for: "fat suppression". */
+export const roleText = (role: string): string => settingName(role.toLowerCase());
 
 const KNOWN_BY: Record<KnownBy, string> = {
   SET: "set",

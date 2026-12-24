@@ -2298,7 +2298,7 @@ export type BlindingLeak = {
 
 /** The fields BLOCK reads. Published for codegen; the wire type is the flat RecordingBlockInput */
 export type BlockInput = {
-  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI */
+  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. On an MR scanner, the middle of a pulse or a readout, counted from the middle of the first excitation: TE, and -TI */
   at?: InputMaybe<AxisValueInput>;
   /** (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said */
   combined?: InputMaybe<Combination>;
@@ -4942,7 +4942,7 @@ export type CtComponentInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   /** (DETECTOR) How it turns X-rays into a signal */
   detectorType?: InputMaybe<CtDetectorType>;
-  /** Its id in the recording, e.g. 'tube-a'. A fact names it by this */
+  /** Its id in the recording, e.g. 'tube-a'. Its settings name it by this */
   id: Scalars['ID']['input'];
   /** What the part is. It fixes which of the fields below are read */
   kind: CtComponentKind;
@@ -5002,7 +5002,7 @@ export type CtCustomComponentInput = {
   customKind: Scalars['String']['input'];
   /** (CUSTOM) A free-form description */
   description?: InputMaybe<Scalars['String']['input']>;
-  /** Its id in the recording, e.g. 'tube-a'. A fact names it by this */
+  /** Its id in the recording, e.g. 'tube-a'. Its settings name it by this */
   id: Scalars['ID']['input'];
   /** What the part is. It fixes which of the fields below are read */
   kind: CtComponentKind;
@@ -5041,7 +5041,7 @@ export type CtDetector = CtComponent & {
 export type CtDetectorInput = {
   /** (DETECTOR) How it turns X-rays into a signal */
   detectorType?: InputMaybe<CtDetectorType>;
-  /** Its id in the recording, e.g. 'tube-a'. A fact names it by this */
+  /** Its id in the recording, e.g. 'tube-a'. Its settings name it by this */
   id: Scalars['ID']['input'];
   /** What the part is. It fixes which of the fields below are read */
   kind: CtComponentKind;
@@ -5086,7 +5086,7 @@ export type CtFilter = CtComponent & {
 
 /** The fields FILTER reads. Published for codegen; the wire type is the flat CtComponentInput */
 export type CtFilterInput = {
-  /** Its id in the recording, e.g. 'tube-a'. A fact names it by this */
+  /** Its id in the recording, e.g. 'tube-a'. Its settings name it by this */
   id: Scalars['ID']['input'];
   /** What the part is. It fixes which of the fields below are read */
   kind: CtComponentKind;
@@ -5137,7 +5137,7 @@ export type CtGantry = CtComponent & {
 export type CtGantryInput = {
   /** (GANTRY) The opening's diameter, e.g. '70 cm' */
   bore?: InputMaybe<Scalars['Length']['input']>;
-  /** Its id in the recording, e.g. 'tube-a'. A fact names it by this */
+  /** Its id in the recording, e.g. 'tube-a'. Its settings name it by this */
   id: Scalars['ID']['input'];
   /** What the part is. It fixes which of the fields below are read */
   kind: CtComponentKind;
@@ -5192,7 +5192,7 @@ export type CtInstrumentInput = {
   kind: InstrumentKind;
 };
 
-/** How the volume was computed. Its kernel and slice thickness are a fact's */
+/** How the volume was computed. Its kernel and slice thickness are claims, in `stated` */
 export type CtReconstruction = {
   __typename?: 'CtReconstruction';
   /** Its id in the recording */
@@ -5201,7 +5201,7 @@ export type CtReconstruction = {
   method?: Maybe<CtReconstructionMethod>;
 };
 
-/** How the volume was computed from its projections. Its kernel and slice thickness are a CT_RECONSTRUCTION fact's */
+/** How the volume was computed from its projections. Its kernel and slice thickness are claims of the machine, in `stated` */
 export type CtReconstructionInput = {
   id: Scalars['ID']['input'];
   method?: InputMaybe<CtReconstructionMethod>;
@@ -5252,7 +5252,7 @@ export type CtScanner = CtComponent & {
 
 /** The fields SCANNER reads. Published for codegen; the wire type is the flat CtComponentInput */
 export type CtScannerInput = {
-  /** Its id in the recording, e.g. 'tube-a'. A fact names it by this */
+  /** Its id in the recording, e.g. 'tube-a'. Its settings name it by this */
   id: Scalars['ID']['input'];
   /** What the part is. It fixes which of the fields below are read */
   kind: CtComponentKind;
@@ -5350,7 +5350,7 @@ export type CtTable = CtComponent & {
 
 /** The fields TABLE reads. Published for codegen; the wire type is the flat CtComponentInput */
 export type CtTableInput = {
-  /** Its id in the recording, e.g. 'tube-a'. A fact names it by this */
+  /** Its id in the recording, e.g. 'tube-a'. Its settings name it by this */
   id: Scalars['ID']['input'];
   /** What the part is. It fixes which of the fields below are read */
   kind: CtComponentKind;
@@ -5397,7 +5397,7 @@ export type CtTube = CtComponent & {
 export type CtTubeInput = {
   /** (TUBE) What its anode is made of, e.g. 'W' */
   anode?: InputMaybe<Scalars['String']['input']>;
-  /** Its id in the recording, e.g. 'tube-a'. A fact names it by this */
+  /** Its id in the recording, e.g. 'tube-a'. Its settings name it by this */
   id: Scalars['ID']['input'];
   /** What the part is. It fixes which of the fields below are read */
   kind: CtComponentKind;
@@ -7632,7 +7632,7 @@ export type EmSourceSettingsInput = {
   voltage?: InputMaybe<AxisValueInput>;
 };
 
-/** What was imaged. Its dose, temperature and section thickness are a fact's */
+/** What was imaged. Its dose, temperature and section thickness are in the recording */
 export type EmSpecimen = {
   __typename?: 'EmSpecimen';
   /** Its id in the recording */
@@ -7643,7 +7643,7 @@ export type EmSpecimen = {
   sectioning?: Maybe<EmRemovalMethod>;
 };
 
-/** What was imaged. Its dose, temperature and section thickness are an EM_SPECIMEN fact's */
+/** What was imaged. Its dose, temperature and section thickness are EM_SPECIMEN settings, in the `recording` */
 export type EmSpecimenInput = {
   id: Scalars['ID']['input'];
   label?: InputMaybe<Scalars['String']['input']>;
@@ -10122,8 +10122,8 @@ export type HeldAt = {
   part: Scalars['ID']['output'];
   /** How it stands to the read */
   relation: HeldRelation;
-  /** What the light was for */
-  role?: Maybe<LightRole>;
+  /** What it was for */
+  role?: Maybe<HoldRole>;
   /** How it was set, less what a block closer to the read holds differently. Empty: only that it was used */
   settings: Array<SettingAt>;
 };
@@ -10162,25 +10162,48 @@ export enum HistoryKind {
 
 /** The fields HOLD reads. Published for codegen; the wire type is the flat RecordingBlockInput */
 export type HoldInput = {
-  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI */
+  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. On an MR scanner, the middle of a pulse or a readout, counted from the middle of the first excitation: TE, and -TI */
   at?: InputMaybe<AxisValueInput>;
   /** (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said */
   combined?: InputMaybe<Combination>;
   /** (LOOP, HOLD, BLOCK, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made */
   do?: InputMaybe<Array<RecordingBlockInput>>;
-  /** (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it */
+  /** (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it; with nothing in it, nobody said how long */
   duration?: InputMaybe<AxisValueInput>;
   /** (LOOP, HOLD, BLOCK, ROUTINE) How the blocks in `do` ran. Left out: UNKNOWN */
   how?: InputMaybe<BlockOrder>;
   /** What sort of block */
   kind: BlockKind;
-  /** (HOLD) What the light was for, where the light path does not say: DEPLETION */
-  role?: InputMaybe<LightRole>;
+  /** (HOLD) What it was for: a laser's DEPLETION, where the light path does not say, or an MR pulse's INVERSION */
+  role?: InputMaybe<HoldRole>;
   /** (HOLD, READ) What was held, one entry per part. A READ has those of its own part. A setting a block further in holds differently is overruled there */
   settings: Array<SettingsInput>;
   /** Only at these positions, e.g. every fifth frame. `stop` is excluded. Left out: at all */
   where?: InputMaybe<Array<SliceInput>>;
 };
+
+/** What something was held for, as light has a role. A light source's. EXCITATION: Makes the sample emit; an MR scanner's, tips the magnetization into view. DEPLETION: Switches emission off again around the spot, as in STED. ACTIVATION: Switches fluorophores on to be excited: PALM, RESOLFT. MANIPULATION: Changes the sample instead of imaging it: bleaching, uncaging, optogenetics, ablation. ILLUMINATION: Is imaged itself. REFERENCE: Interferes with the light from the sample. FOCUS: Finds or holds the focus. An MR scanner's coil or gradients. REFOCUSING: Brings the spins back together for a spin echo. INVERSION, SATURATION_RECOVERY, T2_PREPARATION: Prepares the contrast before the excitation. FAT_SUPPRESSION, WATER_SUPPRESSION, SPATIAL_SATURATION: Takes a signal away. MAGNETIZATION_TRANSFER, TAGGING, LABELLING: Marks tissue, or blood. DIFFUSION: Weights the signal by how far water moved. SPOILING: Destroys what magnetization was left over */
+export enum HoldRole {
+  Activation = 'ACTIVATION',
+  Depletion = 'DEPLETION',
+  Diffusion = 'DIFFUSION',
+  Excitation = 'EXCITATION',
+  FatSuppression = 'FAT_SUPPRESSION',
+  Focus = 'FOCUS',
+  Illumination = 'ILLUMINATION',
+  Inversion = 'INVERSION',
+  Labelling = 'LABELLING',
+  MagnetizationTransfer = 'MAGNETIZATION_TRANSFER',
+  Manipulation = 'MANIPULATION',
+  Reference = 'REFERENCE',
+  Refocusing = 'REFOCUSING',
+  SaturationRecovery = 'SATURATION_RECOVERY',
+  SpatialSaturation = 'SPATIAL_SATURATION',
+  Spoiling = 'SPOILING',
+  T2Preparation = 'T2_PREPARATION',
+  Tagging = 'TAGGING',
+  WaterSuppression = 'WATER_SUPPRESSION'
+}
 
 /** One step of a plan's chain through record-land. `hops[0]` is the landing -- the key's own target, bound from `sample` -- and every later hop binds from the rows or slice its `parent` returned, under the name `via` states, and lands one declared reference further: a `Column.references`, a matrix axis a table identifies, the same axis walked into the matrix, or a dense array derived from a table with one of its enumerating axes mapped onto the table's row ids. Nothing hops out of an array. Execute in list order; a hop's parent always precedes it. `cardinality` says whether to bind a scalar or a list. The server describes the chain and reads nothing; the client runs it hop by hop with grants it already holds */
 export type Hop = {
@@ -12815,7 +12838,7 @@ export type LookupValueInput = {
 
 /** The fields LOOP reads. Published for codegen; the wire type is the flat RecordingBlockInput */
 export type LoopInput = {
-  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI */
+  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. On an MR scanner, the middle of a pulse or a readout, counted from the middle of the first excitation: TE, and -TI */
   at?: InputMaybe<AxisValueInput>;
   /** (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said */
   combined?: InputMaybe<Combination>;
@@ -13780,12 +13803,18 @@ export type MrCoilInput = {
 
 /** The fields MR_COIL reads. Published for codegen; the wire type is the flat SettingsInput */
 export type MrCoilSettingsInput = {
+  /** (MR_COIL) How far its pulse tipped the magnetization, as it was asked for */
+  flipAngle?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
   kind: SettingsKind;
   /** Settings under the maker's own names */
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
   part: Scalars['ID']['input'];
+  /** (MR_COIL) The readout bandwidth per pixel, e.g. '240 Hz' */
+  pixelBandwidth?: InputMaybe<AxisValueInput>;
+  /** (MR_COIL) The thickness excited: a slice, or a slab */
+  thickness?: InputMaybe<AxisValueInput>;
 };
 
 /** How a coil is built, as DICOM's Receive (0018,9043) and Transmit Coil Type (0018,9051) name it */
@@ -13894,40 +13923,6 @@ export type MrCustomComponentInput = {
   settings?: Array<SettingInput>;
 };
 
-/** The fields DIFFUSE reads. Published for codegen; the wire type is the flat MrPlayedStepInput */
-export type MrDiffusePlayedInput = {
-  /** The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil */
-  component?: InputMaybe<Scalars['String']['input']>;
-  /** Its id in the recording, e.g. 'echo-2'. A fact names it by this */
-  id: Scalars['ID']['input'];
-  /** True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse */
-  inferred?: Scalars['Boolean']['input'];
-  /** What the step does */
-  kind: MrStepKind;
-};
-
-/** The fields MR_DIFFUSE reads. Published for codegen; the wire type is the flat SettingsInput */
-export type MrDiffuseSettingsInput = {
-  /** (MR_DIFFUSE) How strongly it weighted diffusion, e.g. '1000 s/mm**2'. '0 s/mm**2': not at all */
-  bValue?: InputMaybe<AxisValueInput>;
-  /** (MR_DIFFUSE) The x of the unit gradient direction, in SCANNER space and not the image's */
-  directionX?: InputMaybe<AxisValueInput>;
-  /** (MR_DIFFUSE) The y of the unit gradient direction, in SCANNER space and not the image's */
-  directionY?: InputMaybe<AxisValueInput>;
-  /** (MR_DIFFUSE) The z of the unit gradient direction, in SCANNER space and not the image's */
-  directionZ?: InputMaybe<AxisValueInput>;
-  /** (MR_DIFFUSE) How long each gradient lobe lasted (delta) */
-  gradientDuration?: InputMaybe<AxisValueInput>;
-  /** (MR_DIFFUSE) The time between the lobes' leading edges (big delta) */
-  gradientSeparation?: InputMaybe<AxisValueInput>;
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-};
-
 /** The diffusion gradients' timing. How strong and which way is the state's `diffusion`, per volume */
 export type MrDiffuseStep = MrStep & {
   __typename?: 'MrDiffuseStep';
@@ -13984,32 +13979,6 @@ export type MrEncodingAxisInput = {
   /** A dataset axis name, e.g. 'y' */
   axis: Scalars['String']['input'];
   reversed?: Scalars['Boolean']['input'];
-};
-
-/** The fields EXCITE reads. Published for codegen; the wire type is the flat MrPlayedStepInput */
-export type MrExcitePlayedInput = {
-  /** The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil */
-  component?: InputMaybe<Scalars['String']['input']>;
-  /** Its id in the recording, e.g. 'echo-2'. A fact names it by this */
-  id: Scalars['ID']['input'];
-  /** True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse */
-  inferred?: Scalars['Boolean']['input'];
-  /** What the step does */
-  kind: MrStepKind;
-};
-
-/** The fields MR_EXCITE reads. Published for codegen; the wire type is the flat SettingsInput */
-export type MrExciteSettingsInput = {
-  /** (MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle */
-  flipAngle?: InputMaybe<AxisValueInput>;
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-  /** (MR_EXCITE) The thickness excited: a slice, or a slab */
-  thickness?: InputMaybe<AxisValueInput>;
 };
 
 /** Tips the magnetization: the start of the signal */
@@ -14072,6 +14041,28 @@ export type MrGradientInput = {
   serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** The fields MR_GRADIENT reads. Published for codegen; the wire type is the flat SettingsInput */
+export type MrGradientSettingsInput = {
+  /** (MR_GRADIENT) How strongly it weighted diffusion, e.g. '1000 s/mm**2'. '0 s/mm**2': not at all */
+  bValue?: InputMaybe<AxisValueInput>;
+  /** (MR_GRADIENT) The x of the unit gradient direction, in SCANNER space and not the image's */
+  directionX?: InputMaybe<AxisValueInput>;
+  /** (MR_GRADIENT) The y of the unit gradient direction, in SCANNER space and not the image's */
+  directionY?: InputMaybe<AxisValueInput>;
+  /** (MR_GRADIENT) The z of the unit gradient direction, in SCANNER space and not the image's */
+  directionZ?: InputMaybe<AxisValueInput>;
+  /** (MR_GRADIENT) How long each gradient lobe lasted (delta) */
+  gradientDuration?: InputMaybe<AxisValueInput>;
+  /** (MR_GRADIENT) The time between the lobes' leading edges (big delta) */
+  gradientSeparation?: InputMaybe<AxisValueInput>;
+  /** What kind of part it is */
+  kind: SettingsKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+};
+
 /** An MR scanner in typed parts, their wiring and groups */
 export type MrHardware = {
   __typename?: 'MrHardware';
@@ -14091,7 +14082,7 @@ export type MrHardwareInput = {
 export type MrInstrumentInput = {
   /** What sort of instrument */
   kind: InstrumentKind;
-  /** (MR) The scanner and the sequence it played. Every step has an id: when it was played, and its flip angle, is in the `recording` */
+  /** (MR) The scanner and the sequence it played. Its pulses and echoes are in the `recording`, as holds and reads of its coils */
   mr: MrRecordingInput;
 };
 
@@ -14125,6 +14116,16 @@ export type MrMagnetInput = {
   serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** The fields MR_MAGNET reads. Published for codegen; the wire type is the flat SettingsInput */
+export type MrMagnetSettingsInput = {
+  /** What kind of part it is */
+  kind: SettingsKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+};
+
 /** The nucleus imaged, as DICOM (0018,9100) names it */
 export enum MrNucleus {
   C13 = 'C13',
@@ -14139,47 +14140,6 @@ export enum MrNucleus {
   Xe129 = 'XE129'
 }
 
-/** One step of the sequence: what was done to the spins. When and how strongly is a fact's */
-export type MrPlayedStep = {
-  __typename?: 'MrPlayedStep';
-  /** The part of the hardware that did it, by id */
-  component?: Maybe<Scalars['String']['output']>;
-  /** Its id in the recording */
-  id: Scalars['ID']['output'];
-  /** True when no header states it and it follows from what one does */
-  inferred: Scalars['Boolean']['output'];
-  /** What it does */
-  kind: MrStepKind;
-  /** Whether a readout read only part of k-space. Null: not stated */
-  partialFourier?: Maybe<Scalars['Boolean']['output']>;
-  /** Which preparation. Null for any other kind */
-  preparation?: Maybe<MrPreparation>;
-  /** How a spoiler spoiled */
-  spoiling?: Maybe<MrSpoiling>;
-  /** A readout's path through k-space */
-  trajectory?: Maybe<MrTrajectory>;
-};
-
-/** One step of the sequence a dataset was recorded with: what was done to the spins, not when or how strongly -- a fact about its `id` says that. `kind` selects a member, and only that member's fields are read. The member inputs annotated `@unionElementOf(union: "MrPlayedStepInput")` say which fields each kind reads */
-export type MrPlayedStepInput = {
-  /** The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil */
-  component?: InputMaybe<Scalars['String']['input']>;
-  /** Its id in the recording, e.g. 'echo-2'. A fact names it by this */
-  id: Scalars['ID']['input'];
-  /** True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse */
-  inferred?: Scalars['Boolean']['input'];
-  /** What the step does */
-  kind: MrStepKind;
-  /** (READ) Whether only part of k-space was read and the rest completed by symmetry. Null: not stated */
-  partialFourier?: InputMaybe<Scalars['Boolean']['input']>;
-  /** (PREPARE) Which preparation */
-  preparation?: InputMaybe<MrPreparation>;
-  /** (SPOIL) How it was done */
-  spoiling?: InputMaybe<MrSpoiling>;
-  /** (READ) The path through k-space */
-  trajectory?: InputMaybe<MrTrajectory>;
-};
-
 /** How the magnetization was prepared before the excitation, as DICOM's MR Pulse Sequence and MR Modifier modules tell them apart */
 export enum MrPreparation {
   FatSuppression = 'FAT_SUPPRESSION',
@@ -14192,32 +14152,6 @@ export enum MrPreparation {
   Tagging = 'TAGGING',
   WaterSuppression = 'WATER_SUPPRESSION'
 }
-
-/** The fields PREPARE reads. Published for codegen; the wire type is the flat MrPlayedStepInput */
-export type MrPreparePlayedInput = {
-  /** The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil */
-  component?: InputMaybe<Scalars['String']['input']>;
-  /** Its id in the recording, e.g. 'echo-2'. A fact names it by this */
-  id: Scalars['ID']['input'];
-  /** True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse */
-  inferred?: Scalars['Boolean']['input'];
-  /** What the step does */
-  kind: MrStepKind;
-  /** (PREPARE) Which preparation */
-  preparation: MrPreparation;
-};
-
-/** The fields MR_PREPARE reads. Published for codegen; the wire type is the flat SettingsInput */
-export type MrPrepareSettingsInput = {
-  /** (MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle */
-  flipAngle?: InputMaybe<AxisValueInput>;
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-};
 
 /** Prepares the magnetization before the excitation */
 export type MrPrepareStep = MrStep & {
@@ -14262,38 +14196,6 @@ export type MrPulseTrainInput = {
   steadyState?: InputMaybe<MrSteadyState>;
   steps: Array<MrStepInput>;
   without?: Array<MrPreparation>;
-};
-
-/** The fields READ reads. Published for codegen; the wire type is the flat MrPlayedStepInput */
-export type MrReadPlayedInput = {
-  /** The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil */
-  component?: InputMaybe<Scalars['String']['input']>;
-  /** Its id in the recording, e.g. 'echo-2'. A fact names it by this */
-  id: Scalars['ID']['input'];
-  /** True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse */
-  inferred?: Scalars['Boolean']['input'];
-  /** What the step does */
-  kind: MrStepKind;
-  /** (READ) Whether only part of k-space was read and the rest completed by symmetry. Null: not stated */
-  partialFourier?: InputMaybe<Scalars['Boolean']['input']>;
-  /** (READ) The path through k-space */
-  trajectory?: InputMaybe<MrTrajectory>;
-};
-
-/** The fields MR_READ reads. Published for codegen; the wire type is the flat SettingsInput */
-export type MrReadSettingsInput = {
-  /** (MR_READ) How many k-space lines were read per excitation */
-  echoTrainLength?: InputMaybe<AxisValueInput>;
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
-  /** (MR_READ) The part of k-space that was read, 0.5 to 1, e.g. 0.75 for 6/8 */
-  partialFourierFraction?: InputMaybe<AxisValueInput>;
-  /** (MR_READ) The readout bandwidth per pixel, e.g. '240 Hz' */
-  pixelBandwidth?: InputMaybe<AxisValueInput>;
 };
 
 /** Reads the signal: one echo */
@@ -14343,30 +14245,6 @@ export type MrRecording = {
 export type MrRecordingInput = {
   hardware?: InputMaybe<MrHardwareInput>;
   sequence?: InputMaybe<MrSequenceInput>;
-};
-
-/** The fields REFOCUS reads. Published for codegen; the wire type is the flat MrPlayedStepInput */
-export type MrRefocusPlayedInput = {
-  /** The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil */
-  component?: InputMaybe<Scalars['String']['input']>;
-  /** Its id in the recording, e.g. 'echo-2'. A fact names it by this */
-  id: Scalars['ID']['input'];
-  /** True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse */
-  inferred?: Scalars['Boolean']['input'];
-  /** What the step does */
-  kind: MrStepKind;
-};
-
-/** The fields MR_REFOCUS reads. Published for codegen; the wire type is the flat SettingsInput */
-export type MrRefocusSettingsInput = {
-  /** (MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle */
-  flipAngle?: InputMaybe<AxisValueInput>;
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
 };
 
 /** Turns the spins back into phase: what makes a spin echo */
@@ -14421,6 +14299,18 @@ export type MrScannerInput = {
   serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** The fields MR_SCANNER reads. Published for codegen; the wire type is the flat SettingsInput */
+export type MrScannerSettingsInput = {
+  /** (MR_SCANNER) The resonance frequency it was tuned to */
+  imagingFrequency?: InputMaybe<AxisValueInput>;
+  /** What kind of part it is */
+  kind: SettingsKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedSettingInput>>;
+  /** The part's id in `recordedWith` */
+  part: Scalars['ID']['input'];
+};
+
 /** The MR sequence family, as DICOM (0018,0020) and BIDS `ScanningSequence` name it */
 export enum MrScanningSequence {
   EchoPlanar = 'ECHO_PLANAR',
@@ -14430,7 +14320,7 @@ export enum MrScanningSequence {
   SpinEcho = 'SPIN_ECHO'
 }
 
-/** What was played, once per repetition, and how the image was encoded */
+/** Which sequence was played, and how the image was encoded. Its pulses and echoes are in the recording */
 export type MrSequence = {
   __typename?: 'MrSequence';
   /** Slice-by-slice or volume encoding */
@@ -14443,36 +14333,39 @@ export type MrSequence = {
   name?: Maybe<Scalars['String']['output']>;
   /** The nucleus imaged */
   nucleus?: Maybe<MrNucleus>;
+  /** Whether only part of k-space was read. Null: not stated */
+  partialFourier?: Maybe<Scalars['Boolean']['output']>;
   /** The axis phase encoding ran along */
   phaseEncoding?: Maybe<MrEncodingAxis>;
   /** The axis slices were stacked along */
   sliceEncoding?: Maybe<MrEncodingAxis>;
   /** Which magnetization was held in a steady state */
   steadyState?: Maybe<MrSteadyState>;
-  /** The steps, in the order they were played */
-  steps: Array<MrPlayedStep>;
+  /** The path its readouts took through k-space */
+  trajectory?: Maybe<MrTrajectory>;
   /** The preparations stated NOT to have been used */
   without: Array<MrPreparation>;
 };
 
-/** What was played, once per repetition, and how the image was encoded. Repetition time, frequency and accelerations are an MR_SEQUENCE fact's */
+/** Which sequence was played, and how the image was encoded. What was played is in the `recording`: a pulse is a HOLD of the transmit coil, an echo a READ of the receive coil, a repetition a LOOP */
 export type MrSequenceInput = {
   acquisition?: InputMaybe<MrAcquisitionKind>;
   families?: Array<MrScanningSequence>;
   id: Scalars['ID']['input'];
   name?: InputMaybe<Scalars['String']['input']>;
   nucleus?: InputMaybe<MrNucleus>;
+  partialFourier?: InputMaybe<Scalars['Boolean']['input']>;
   phaseEncoding?: InputMaybe<MrEncodingAxisInput>;
   sliceEncoding?: InputMaybe<MrEncodingAxisInput>;
   steadyState?: InputMaybe<MrSteadyState>;
-  steps?: Array<MrPlayedStepInput>;
+  trajectory?: InputMaybe<MrTrajectory>;
   without?: Array<MrPreparation>;
 };
 
 /** The fields MR_SEQUENCE reads. Published for codegen; the wire type is the flat SettingsInput */
 export type MrSequenceSettingsInput = {
-  /** (MR_SEQUENCE) The resonance frequency imaged at */
-  imagingFrequency?: InputMaybe<AxisValueInput>;
+  /** (MR_SEQUENCE) How many k-space lines were read per excitation */
+  echoTrainLength?: InputMaybe<AxisValueInput>;
   /** (MR_SEQUENCE) The in-plane parallel imaging factor */
   inPlaneAcceleration?: InputMaybe<AxisValueInput>;
   /** What kind of part it is */
@@ -14483,30 +14376,8 @@ export type MrSequenceSettingsInput = {
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
   part: Scalars['ID']['input'];
-};
-
-/** The fields SPOIL reads. Published for codegen; the wire type is the flat MrPlayedStepInput */
-export type MrSpoilPlayedInput = {
-  /** The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil */
-  component?: InputMaybe<Scalars['String']['input']>;
-  /** Its id in the recording, e.g. 'echo-2'. A fact names it by this */
-  id: Scalars['ID']['input'];
-  /** True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse */
-  inferred?: Scalars['Boolean']['input'];
-  /** What the step does */
-  kind: MrStepKind;
-  /** (SPOIL) How it was done */
-  spoiling?: InputMaybe<MrSpoiling>;
-};
-
-/** The fields MR_SPOIL reads. Published for codegen; the wire type is the flat SettingsInput */
-export type MrSpoilSettingsInput = {
-  /** What kind of part it is */
-  kind: SettingsKind;
-  /** Settings under the maker's own names */
-  named?: InputMaybe<Array<NamedSettingInput>>;
-  /** The part's id in `recordedWith` */
-  part: Scalars['ID']['input'];
+  /** (MR_SEQUENCE) The part of k-space that was read, 0.5 to 1, e.g. 0.75 for 6/8 */
+  partialFourierFraction?: InputMaybe<AxisValueInput>;
 };
 
 /** Destroys what transverse magnetization is left */
@@ -21287,9 +21158,9 @@ export type QueryVisualizationOptionsArgs = {
 
 /** The fields READ reads. Published for codegen; the wire type is the flat RecordingBlockInput */
 export type ReadInput = {
-  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI */
+  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. On an MR scanner, the middle of a pulse or a readout, counted from the middle of the first excitation: TE, and -TI */
   at?: InputMaybe<AxisValueInput>;
-  /** (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it */
+  /** (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it; with nothing in it, nobody said how long */
   duration?: InputMaybe<AxisValueInput>;
   /** (READ) The axes one readout makes at once: a camera's y and x */
   gives?: InputMaybe<Array<Scalars['String']['input']>>;
@@ -21299,7 +21170,7 @@ export type ReadInput = {
   kind: BlockKind;
   /** (READ) When each readout really began, counted from the recording's `startedAt`, whatever is around it. It wins over what the blocks add up to */
   measuredAt?: InputMaybe<AxisValueInput>;
-  /** (READ) The id in `recordedWith` of what made the data: a detector, a receiving coil, a readout of an MR sequence, or an electrode or the headstage or amplifier behind it. Left out: not known which */
+  /** (READ) The id in `recordedWith` of what made the data: a detector, a receiving coil, or an electrode or the headstage or amplifier behind it. Left out: not known which */
   part?: InputMaybe<Scalars['ID']['input']>;
   /** (HOLD, READ) What was held, one entry per part. A READ has those of its own part. A setting a block further in holds differently is overruled there */
   settings?: InputMaybe<Array<SettingsInput>>;
@@ -21760,8 +21631,8 @@ export type RecordedHold = RecordedBlock & {
   kind: BlockKind;
   /** The place of the block it is in. Null for the outermost */
   parent?: Maybe<Scalars['Int']['output']>;
-  /** What the light was for */
-  role?: Maybe<LightRole>;
+  /** What it was for */
+  role?: Maybe<HoldRole>;
   /** What was held */
   settings: Array<HeldSettings>;
   /** Only at these positions; empty: at all */
@@ -21884,7 +21755,7 @@ export type RecordedWithInput = {
   kind: InstrumentKind;
   /** (LIGHT_PATH) Every element the light could meet and every way it could go, for the whole dataset. A turret or wheel lists its `slots`. No element has a `config` */
   lightPath?: InputMaybe<LightPathInput>;
-  /** (MR) The scanner and the sequence it played. Every step has an id: when it was played, and its flip angle, is in the `recording` */
+  /** (MR) The scanner and the sequence it played. Its pulses and echoes are in the `recording`, as holds and reads of its coils */
   mr?: InputMaybe<MrRecordingInput>;
   /** (RIG) The electrophysiology rig's parts */
   rig?: InputMaybe<RigRecordingInput>;
@@ -21907,7 +21778,7 @@ export type Recording = {
 
 /** One block of a recording: a tree of what was held, repeated and read. It says what happened, and is no program: every value is written out, nothing refers to another block, and it is looked up and never run. What nobody mentions is not known; it is never taken to have been off. The member inputs annotated `@unionElementOf(union: "RecordingBlockInput")` say which fields each kind reads */
 export type RecordingBlockInput = {
-  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI */
+  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. On an MR scanner, the middle of a pulse or a readout, counted from the middle of the first excitation: TE, and -TI */
   at?: InputMaybe<AxisValueInput>;
   /** (LOOP, HOLD, BLOCK) How the reads in it became one value, where several made the same data: the turns of a loop the data does not show, or several detectors. Only what was done before the data was there; what was calculated from it later is a dataset of its own. Left out: nobody said */
   combined?: InputMaybe<Combination>;
@@ -21915,7 +21786,7 @@ export type RecordingBlockInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   /** (LOOP, HOLD, BLOCK, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made */
   do?: InputMaybe<Array<RecordingBlockInput>>;
-  /** (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it */
+  /** (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it; with nothing in it, nobody said how long */
   duration?: InputMaybe<AxisValueInput>;
   /** (LOOP) From the start of one turn to the start of the next, e.g. '30 s' */
   every?: InputMaybe<AxisValueInput>;
@@ -21937,12 +21808,12 @@ export type RecordingBlockInput = {
   ordered?: InputMaybe<Scalars['Boolean']['input']>;
   /** (LOOP) The axes it runs over, the slowest first, and which of their positions. Or, when the data does not show it, a `name` or `times` */
   over?: InputMaybe<Array<SliceInput>>;
-  /** (READ) The id in `recordedWith` of what made the data: a detector, a receiving coil, a readout of an MR sequence, or an electrode or the headstage or amplifier behind it. Left out: not known which */
+  /** (READ) The id in `recordedWith` of what made the data: a detector, a receiving coil, or an electrode or the headstage or amplifier behind it. Left out: not known which */
   part?: InputMaybe<Scalars['ID']['input']>;
   /** (ROUTINE) The ids in `recordedWith` of everything that took part, at least one. What no part of the instrument did is not part of a recording */
   parts?: InputMaybe<Array<Scalars['ID']['input']>>;
-  /** (HOLD) What the light was for, where the light path does not say: DEPLETION */
-  role?: InputMaybe<LightRole>;
+  /** (HOLD) What it was for: a laser's DEPLETION, where the light path does not say, or an MR pulse's INVERSION */
+  role?: InputMaybe<HoldRole>;
   /** (HOLD, READ) What was held, one entry per part. A READ has those of its own part. A setting a block further in holds differently is overruled there */
   settings?: InputMaybe<Array<SettingsInput>>;
   /** (LOOP) When each turn began, counted from the loop's start. This or `every` */
@@ -22936,13 +22807,13 @@ export type RotationTransformationProvenanceEntriesArgs = {
 
 /** The fields ROUTINE reads. Published for codegen; the wire type is the flat RecordingBlockInput */
 export type RoutineInput = {
-  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI */
+  /** When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. On an MR scanner, the middle of a pulse or a readout, counted from the middle of the first excitation: TE, and -TI */
   at?: InputMaybe<AxisValueInput>;
   /** (ROUTINE) How it was gone about, in your own words. Only of one that ran: a file that merely plans it does not say that it did */
   description?: InputMaybe<Scalars['String']['input']>;
   /** (LOOP, HOLD, BLOCK, ROUTINE) The blocks in it. Of a ROUTINE its steps, where they are known: what they held and read is not taken for how the data was made */
   do?: InputMaybe<Array<RecordingBlockInput>>;
-  /** (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it */
+  /** (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it; with nothing in it, nobody said how long */
   duration?: InputMaybe<AxisValueInput>;
   /** (ROUTINE) What it came up with, one entry per part. That is not how the part was set afterwards, which only a HOLD says */
   found?: InputMaybe<Array<SettingsInput>>;
@@ -24008,7 +23879,7 @@ export type SettingInput = {
 export type SettingsInput = {
   /** (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis */
   angle?: InputMaybe<AxisValueInput>;
-  /** (MR_DIFFUSE) How strongly it weighted diffusion, e.g. '1000 s/mm**2'. '0 s/mm**2': not at all */
+  /** (MR_GRADIENT) How strongly it weighted diffusion, e.g. '1000 s/mm**2'. '0 s/mm**2': not at all */
   bValue?: InputMaybe<AxisValueInput>;
   /** (FILTER) Where the band it let through ends */
   bandMax?: InputMaybe<AxisValueInput>;
@@ -24038,19 +23909,19 @@ export type SettingsInput = {
   defocus?: InputMaybe<AxisValueInput>;
   /** (PINHOLE, APERTURE) Its diameter */
   diameter?: InputMaybe<AxisValueInput>;
-  /** (MR_DIFFUSE) The x of the unit gradient direction, in SCANNER space and not the image's */
+  /** (MR_GRADIENT) The x of the unit gradient direction, in SCANNER space and not the image's */
   directionX?: InputMaybe<AxisValueInput>;
-  /** (MR_DIFFUSE) The y of the unit gradient direction, in SCANNER space and not the image's */
+  /** (MR_GRADIENT) The y of the unit gradient direction, in SCANNER space and not the image's */
   directionY?: InputMaybe<AxisValueInput>;
-  /** (MR_DIFFUSE) The z of the unit gradient direction, in SCANNER space and not the image's */
+  /** (MR_GRADIENT) The z of the unit gradient direction, in SCANNER space and not the image's */
   directionZ?: InputMaybe<AxisValueInput>;
-  /** (MR_READ) How many k-space lines were read per excitation */
+  /** (MR_SEQUENCE) How many k-space lines were read per excitation */
   echoTrainLength?: InputMaybe<AxisValueInput>;
   /** (EM_ENERGY_FILTER) The energy loss at the centre of its window, e.g. '20 eV'. '0 eV' keeps the zero-loss peak */
   energyLoss?: InputMaybe<AxisValueInput>;
   /** (EM_ENERGY_FILTER) How wide its window was */
   energyWidth?: InputMaybe<AxisValueInput>;
-  /** (MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle */
+  /** (MR_COIL) How far its pulse tipped the magnetization, as it was asked for */
   flipAngle?: InputMaybe<AxisValueInput>;
   /** (CT_TUBE) The size of its focal spot */
   focalSpot?: InputMaybe<AxisValueInput>;
@@ -24058,15 +23929,15 @@ export type SettingsInput = {
   focus?: InputMaybe<AxisValueInput>;
   /** (DETECTOR, CCD, RIG_HEADSTAGE, RIG_AMPLIFIER) Its gain */
   gain?: InputMaybe<AxisValueInput>;
-  /** (MR_DIFFUSE) How long each gradient lobe lasted (delta) */
+  /** (MR_GRADIENT) How long each gradient lobe lasted (delta) */
   gradientDuration?: InputMaybe<AxisValueInput>;
-  /** (MR_DIFFUSE) The time between the lobes' leading edges (big delta) */
+  /** (MR_GRADIENT) The time between the lobes' leading edges (big delta) */
   gradientSeparation?: InputMaybe<AxisValueInput>;
   /** (RIG_HEADSTAGE, RIG_AMPLIFIER) What is slower than this it took out of the signal, e.g. '300 Hz' */
   highPass?: InputMaybe<AxisValueInput>;
   /** (SAMPLE) The relative humidity around it, 0-1 */
   humidity?: InputMaybe<AxisValueInput>;
-  /** (MR_SEQUENCE) The resonance frequency imaged at */
+  /** (MR_SCANNER) The resonance frequency it was tuned to */
   imagingFrequency?: InputMaybe<AxisValueInput>;
   /** Whether the light, or the beam, went through it; out, it goes on as if the part were not there */
   inBeam?: InputMaybe<AxisValueInput>;
@@ -24100,13 +23971,13 @@ export type SettingsInput = {
   outerAngle?: InputMaybe<AxisValueInput>;
   /** The part's id in `recordedWith` */
   part: Scalars['ID']['input'];
-  /** (MR_READ) The part of k-space that was read, 0.5 to 1, e.g. 0.75 for 6/8 */
+  /** (MR_SEQUENCE) The part of k-space that was read, 0.5 to 1, e.g. 0.75 for 6/8 */
   partialFourierFraction?: InputMaybe<AxisValueInput>;
   /** (MODULATOR) How far its stripes were shifted; 360 deg is from one to the next */
   phase?: InputMaybe<AxisValueInput>;
   /** (CT_TABLE) The spiral pitch factor: table feed per rotation over the total collimation */
   pitch?: InputMaybe<AxisValueInput>;
-  /** (MR_READ) The readout bandwidth per pixel, e.g. '240 Hz' */
+  /** (MR_COIL) The readout bandwidth per pixel, e.g. '240 Hz' */
   pixelBandwidth?: InputMaybe<AxisValueInput>;
   /** (LASER, LAMP) Its power. At zero it gave no light */
   power?: InputMaybe<AxisValueInput>;
@@ -24132,7 +24003,7 @@ export type SettingsInput = {
   sourceToIsocenter?: InputMaybe<AxisValueInput>;
   /** (SAMPLE, EM_SPECIMEN, RIG_BATH) Its temperature, or that around it */
   temperature?: InputMaybe<AxisValueInput>;
-  /** (MR_EXCITE) The thickness excited: a slice, or a slab */
+  /** (MR_COIL) The thickness excited: a slice, or a slab */
   thickness?: InputMaybe<AxisValueInput>;
   /** (MIRROR, EM_STAGE, CT_GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at: a machine that says so makes a claim, in `stated` */
   tilt?: InputMaybe<AxisValueInput>;
@@ -24156,7 +24027,7 @@ export type SettingsInput = {
   zoom?: InputMaybe<AxisValueInput>;
 };
 
-/** Which kind of part settings are of. Those of an MR scanner and the steps of its sequence, an electron microscope, a CT scanner and an electrophysiology rig begin with MR_, EM_, CT_ and RIG_ */
+/** Which kind of part settings are of. Those of an MR scanner and its sequence, an electron microscope, a CT scanner and an electrophysiology rig begin with MR_, EM_, CT_ and RIG_ */
 export enum SettingsKind {
   Aperture = 'APERTURE',
   BeamSplitter = 'BEAM_SPLITTER',
@@ -24189,13 +24060,10 @@ export enum SettingsKind {
   Mirror = 'MIRROR',
   Modulator = 'MODULATOR',
   MrCoil = 'MR_COIL',
-  MrDiffuse = 'MR_DIFFUSE',
-  MrExcite = 'MR_EXCITE',
-  MrPrepare = 'MR_PREPARE',
-  MrRead = 'MR_READ',
-  MrRefocus = 'MR_REFOCUS',
+  MrGradient = 'MR_GRADIENT',
+  MrMagnet = 'MR_MAGNET',
+  MrScanner = 'MR_SCANNER',
   MrSequence = 'MR_SEQUENCE',
-  MrSpoil = 'MR_SPOIL',
   Objective = 'OBJECTIVE',
   PhasePlate = 'PHASE_PLATE',
   Pinhole = 'PINHOLE',
@@ -30473,7 +30341,7 @@ type RecordedBlock_RecordedGroup_Fragment = { __typename?: 'RecordedGroup', how:
     & AxisValue_SumValue_Fragment
   ) | null };
 
-type RecordedBlock_RecordedHold_Fragment = { __typename?: 'RecordedHold', how: BlockOrder, combined?: Combination | null, role?: LightRole | null, index: number, parent?: number | null, kind: BlockKind, settings: Array<(
+type RecordedBlock_RecordedHold_Fragment = { __typename?: 'RecordedHold', how: BlockOrder, combined?: Combination | null, role?: HoldRole | null, index: number, parent?: number | null, kind: BlockKind, settings: Array<(
     { __typename?: 'HeldSettings' }
     & StatedSettingsFragment
   )>, duration?: (
@@ -30741,7 +30609,7 @@ export type RecordedLightPathFragment = { __typename?: 'LightPath', elements: Ar
     & RecordedPieceFragment
   )>, edges: Array<{ __typename?: 'LightPathEdge', source: string, target: string, roles: Array<LightRole>, photons?: number | null, via?: PathVia | null }> };
 
-export type RecordedMrFragment = { __typename?: 'MrRecording', hardware?: { __typename?: 'MrHardware', components: Array<{ __typename?: 'MrCoil', coilType?: MrCoilType | null, transmits?: boolean | null, receives?: boolean | null, channels?: number | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrCustomComponent', customKind: string, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrGradient', maxAmplitude?: GenericQuantity | null, maxSlewRate?: GenericQuantity | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrMagnet', fieldStrength?: MagneticFluxDensity | null, bore?: Length | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrScanner', id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null }> } | null, sequence?: { __typename?: 'MrSequence', id: string, name?: string | null, families: Array<MrScanningSequence>, acquisition?: MrAcquisitionKind | null, nucleus?: MrNucleus | null, steadyState?: MrSteadyState | null, without: Array<MrPreparation>, phaseEncoding?: { __typename?: 'MrEncodingAxis', axis: string, reversed: boolean } | null, sliceEncoding?: { __typename?: 'MrEncodingAxis', axis: string, reversed: boolean } | null, steps: Array<{ __typename?: 'MrPlayedStep', id: string, kind: MrStepKind, component?: string | null, inferred: boolean, preparation?: MrPreparation | null, trajectory?: MrTrajectory | null, partialFourier?: boolean | null, spoiling?: MrSpoiling | null }> } | null };
+export type RecordedMrFragment = { __typename?: 'MrRecording', hardware?: { __typename?: 'MrHardware', components: Array<{ __typename?: 'MrCoil', coilType?: MrCoilType | null, transmits?: boolean | null, receives?: boolean | null, channels?: number | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrCustomComponent', customKind: string, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrGradient', maxAmplitude?: GenericQuantity | null, maxSlewRate?: GenericQuantity | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrMagnet', fieldStrength?: MagneticFluxDensity | null, bore?: Length | null, id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'MrScanner', id: string, kind: MrComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null }> } | null, sequence?: { __typename?: 'MrSequence', id: string, name?: string | null, families: Array<MrScanningSequence>, acquisition?: MrAcquisitionKind | null, nucleus?: MrNucleus | null, steadyState?: MrSteadyState | null, without: Array<MrPreparation>, trajectory?: MrTrajectory | null, partialFourier?: boolean | null, phaseEncoding?: { __typename?: 'MrEncodingAxis', axis: string, reversed: boolean } | null, sliceEncoding?: { __typename?: 'MrEncodingAxis', axis: string, reversed: boolean } | null } | null };
 
 export type RecordedEmFragment = { __typename?: 'EmRecording', mode?: EmMode | null, specimen?: { __typename?: 'EmSpecimen', id: string, label?: string | null, sectioning?: EmRemovalMethod | null } | null, hardware: { __typename?: 'EmHardware', components: Array<{ __typename?: 'EmAperture', role?: EmLensRole | null, diameter?: Length | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmCorrector', role?: EmLensRole | null, corrects: Array<EmAberration>, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmCustomComponent', customKind: string, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmDetector', detectorType?: EmDetectorType | null, pixelSize?: Length | null, modes: Array<DetectorMode>, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmEnergyFilter', inColumn?: boolean | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmIonColumn', species?: string | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmLens', role?: EmLensRole | null, sphericalAberration?: Length | null, chromaticAberration?: Length | null, focalLength?: Length | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmMicroscope', id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmMonochromator', energySpread?: GenericQuantity | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmPhasePlate', id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmSource', emitter?: EmEmitterType | null, material?: string | null, energySpread?: GenericQuantity | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null } | { __typename?: 'EmStage', maxTilt?: Angle | null, cryo?: boolean | null, id: string, kind: EmComponentKind, label?: string | null, manufacturer?: string | null, model?: string | null }> } };
 
@@ -42125,16 +41993,8 @@ export const RecordedMrFragmentDoc = gql`
       axis
       reversed
     }
-    steps {
-      id
-      kind
-      component
-      inferred
-      preparation
-      trajectory
-      partialFourier
-      spoiling
-    }
+    trajectory
+    partialFourier
   }
 }
     `;

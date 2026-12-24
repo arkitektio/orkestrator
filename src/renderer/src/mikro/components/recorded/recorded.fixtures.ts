@@ -70,10 +70,11 @@ export const CONFOCAL: RecordedLike = {
   ),
 };
 
-const mrStep = (kind: string, id: string, more: object = {}) => ({ __typename: "MrPlayedStep", id, kind, inferred: false, ...more });
 const MR_HARDWARE = {
   components: [
-    { __typename: "MrMagnet", id: "magnet", kind: "MAGNET", label: "Prisma", manufacturer: "Siemens", fieldStrength: "3 T", bore: "60 cm" },
+    { __typename: "MrScanner", id: "scanner", kind: "SCANNER", label: "Prisma" },
+    { __typename: "MrGradient", id: "gradients", kind: "GRADIENT", label: "Gradients" },
+    { __typename: "MrMagnet", id: "magnet", kind: "MAGNET", label: "Magnet", manufacturer: "Siemens", fieldStrength: "3 T", bore: "60 cm" },
     { __typename: "MrCoil", id: "body", kind: "COIL", label: "Body", transmits: true, receives: false },
     { __typename: "MrCoil", id: "head", kind: "COIL", label: "Head 64", transmits: false, receives: true, channels: 64 },
   ],
@@ -93,23 +94,21 @@ export const MPRAGE: RecordedLike = {
         acquisition: "THREE_D",
         phaseEncoding: { axis: "y", reversed: false },
         without: [],
-        steps: [
-          mrStep("PREPARE", "inversion", { preparation: "INVERSION" }),
-          mrStep("PREPARE", "fat", { preparation: "FAT_SUPPRESSION" }),
-          mrStep("EXCITE", "excite", { component: "body" }),
-          mrStep("READ", "read", { component: "head" }),
-          mrStep("SPOIL", "spoil", { spoiling: "RF_AND_GRADIENT", inferred: true }),
-        ],
       },
     } as unknown as RecordedMrFragment,
   },
   recording: recording(
-    hold([of("MR_SEQUENCE", "sequence", { imaging_frequency: "123.25 megahertz", in_plane_acceleration: 2 })], {}, [
+    hold([
+      of("MR_SCANNER", "scanner", { imaging_frequency: "123.25 megahertz" }),
+      of("MR_SEQUENCE", "sequence", { in_plane_acceleration: 2 }),
+    ], {}, [
       loop([], [
-        hold([of("MR_PREPARE", "inversion")], { at: "0 millisecond", duration: "10 millisecond" }),
-        hold([of("MR_EXCITE", "excite", { flip_angle: "9 degree" })], { at: "900 millisecond", duration: "1 millisecond" }),
-        read("read", { at: "902.98 millisecond", gives: ["x"] }),
-      ], { times: 176, every: "2300 millisecond", how: "TOGETHER" }),
+        hold([of("MR_COIL", "body", { flip_angle: "180 degree" })], { role: "INVERSION", at: "-900 millisecond" }),
+        hold([of("MR_COIL", "body")], { role: "FAT_SUPPRESSION" }),
+        hold([of("MR_COIL", "body", { flip_angle: "9 degree" })], { role: "EXCITATION", at: "0 millisecond", duration: "1 millisecond" }),
+        read("head", { at: "2.98 millisecond", gives: ["x"] }),
+        hold([of("MR_COIL", "body"), of("MR_GRADIENT", "gradients")], { role: "SPOILING" }),
+      ], { times: 176, every: "2300 millisecond", how: "IN_TURN", combined: "RECONSTRUCTED" }),
     ]),
   ),
 };
@@ -128,37 +127,30 @@ export const DWI: RecordedLike = {
         acquisition: "TWO_D",
         phaseEncoding: { axis: "y", reversed: true },
         without: [],
-        steps: [
-          mrStep("PREPARE", "fat", { preparation: "FAT_SUPPRESSION" }),
-          mrStep("EXCITE", "excite"),
-          mrStep("DIFFUSE", "diffuse"),
-          mrStep("REFOCUS", "refocus", { inferred: true }),
-          mrStep("READ", "read"),
-        ],
       },
     } as unknown as RecordedMrFragment,
   },
   recording: recording(
-    hold([of("MR_SEQUENCE", "sequence", { multiband_factor: 3 })], {}, [
+    hold([of("MR_SEQUENCE", "sequence", { multiband_factor: 3, echo_train_length: 96 })], {}, [
       loop(["t"], [
-        hold([of("MR_EXCITE", "excite", { flip_angle: "90 degree" })], { at: "0 millisecond", duration: "2 millisecond" }),
+        hold([of("MR_COIL", "body", { flip_angle: "90 degree" })], { role: "EXCITATION", at: "0 millisecond", duration: "2 millisecond" }),
         hold(
           [
-            of("MR_DIFFUSE", "diffuse", {
+            of("MR_GRADIENT", "gradients", {
               b_value: along("t", { numbers: [0, 1000, 2000], unit: "second / millimeter ** 2" }),
               direction_x: along("t", { numbers: [0, 0.7, 0] }),
               direction_y: along("t", { numbers: [0, 0.1, 1] }),
               direction_z: along("t", { numbers: [0, 0.7, 0] }),
             }),
           ],
-          { duration: "40 millisecond" },
+          { role: "DIFFUSION" },
         ),
-        read("read", {
+        read("head", {
           at: "89 millisecond",
           duration: "45.6 millisecond",
-          settings: [of("MR_READ", "read", { echo_train_length: 96 })],
+          settings: [of("MR_COIL", "head", { pixel_bandwidth: "2003 hertz" })],
         }),
-      ], { every: "3200 millisecond", how: "TOGETHER" }),
+      ], { every: "3200 millisecond", how: "IN_TURN" }),
     ]),
   ),
 };

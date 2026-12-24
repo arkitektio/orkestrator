@@ -1,4 +1,4 @@
-import type { BlockOrder, ClaimKind, Combination, LightRole, SettingsKind } from "@/mikro/api/graphql";
+import type { BlockOrder, ClaimKind, Combination, HoldRole, SettingsKind } from "@/mikro/api/graphql";
 import type { AxisCoords } from "../coords/axisPath";
 import {
   indexIn,
@@ -47,7 +47,7 @@ export type BlockLike = {
   // RecordedHold, RecordedRead
   settings?: readonly SettingsLike[];
   duration?: Value;
-  role?: LightRole | null;
+  role?: HoldRole | null;
   // RecordedRead
   part?: string | null;
   gives?: readonly string[];

@@ -150,7 +150,7 @@ describe("recordingAt", () => {
 });
 
 describe("what was not used", () => {
-  it("is no coil that the step was heard with, and nothing where nobody named one", () => {
+  it("is no coil that heard the echo, nor the one that made it", () => {
     const [mprage] = recordingAt(MPRAGE, {});
     expect([mprage.recordedBy, mprage.unused]).toEqual(["Head 64", []]);
     expect(recordingAt(DWI, { t: 0 })[0].unused).toEqual([]);

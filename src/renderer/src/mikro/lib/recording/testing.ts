@@ -1,4 +1,4 @@
-import type { BlockOrder, ClaimKind, Combination, LightRole, SettingsKind } from "@/mikro/api/graphql";
+import type { BlockOrder, ClaimKind, Combination, HoldRole, SettingsKind } from "@/mikro/api/graphql";
 import type { AxisValueLike, SliceLike } from "./axisValue";
 import type { BlockLike, RecordingLike, SettingsLike } from "./blocks";
 
@@ -68,7 +68,7 @@ export const loop = (
 
 export const hold = (
   settings: SettingsLike[],
-  { duration, role, ...more }: Common & { duration?: string; role?: `${LightRole}` },
+  { duration, role, ...more }: Common & { duration?: string; role?: `${HoldRole}` },
   inside: Tree[] = [],
 ): Tree => ({
   block: {
@@ -76,7 +76,7 @@ export const hold = (
     ...common(more),
     settings,
     duration: duration === undefined ? null : value(duration),
-    role: role as LightRole | undefined,
+    role: role as HoldRole | undefined,
   },
   do: inside,
 });

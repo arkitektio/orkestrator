@@ -257,7 +257,7 @@ fragment RecordedLightPath on LightPath {
   }
 }
 
-# An MR scanner's parts and what it played. TE, TI and flip angle are in the recording.
+# An MR scanner's parts and which sequence it played. Its pulses and echoes are in the recording.
 fragment RecordedMr on MrRecording {
   hardware {
     components {
@@ -301,16 +301,8 @@ fragment RecordedMr on MrRecording {
       axis
       reversed
     }
-    steps {
-      id
-      kind
-      component
-      inferred
-      preparation
-      trajectory
-      partialFourier
-      spoiling
-    }
+    trajectory
+    partialFourier
   }
 }
 

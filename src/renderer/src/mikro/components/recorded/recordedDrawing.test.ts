@@ -68,15 +68,26 @@ describe("a light path from its recording", () => {
 
 describe("an MR sequence from its recording", () => {
   it("draws the steps that were played", () => {
-    const { state } = draw("mr", MPRAGE);
-    expect(state).toMatchObject({ fieldStrength: "3 T", inversionTime: "900 ms", echoTime: "2.98 ms", flipAngle: "9°" });
+    const { state, parts } = draw("mr", MPRAGE);
+    expect(state).toMatchObject({ fieldStrength: "3 T", imagingFrequency: "123.25 MHz", inversionTime: "900 ms", echoTime: "2.98 ms", flipAngle: "9°" });
     const layout = buildSequenceLayout(state)!;
     expect(layout.spans.map((span) => span.text)).toEqual(["TI 900 ms", "TE 2.98 ms", "TR 2300 ms"]);
-    const drawn = new Map(layout.paths.map((path) => [path.id, path]));
-    expect([...drawn.keys()]).toEqual(expect.arrayContaining(["inversion", "fat", "excite", "read", "spoil"]));
-    // Nobody stated the spoiler.
-    expect(drawn.get("spoil")?.faint).toBe(true);
-    expect(drawn.get("excite")?.faint).toBe(false);
+    const drawn = layout.paths.map((path) => path.id);
+    expect(drawn).toEqual(expect.arrayContaining((state.steps ?? []).map((step) => step.id)));
+    expect(state.steps?.map((step) => [step.kind, step.preparation ?? step.spoiling, step.at])).toEqual([
+      ["PREPARE", "INVERSION", "-900 ms"],
+      // Nobody said when.
+      ["PREPARE", "FAT_SUPPRESSION", null],
+      ["EXCITE", null, "0 ms"],
+      ["READ", null, "2.98 ms"],
+      ["SPOIL", "RF_AND_GRADIENT", null],
+    ]);
+    // The one coil had a flip angle per pulse.
+    const angles = parts.filter((part) => part.rows.some((row) => row.label === "flip angle"));
+    expect(angles.map((part) => [part.title, part.kind])).toEqual([
+      ["inversion", "Body"],
+      ["excitation", "Body"],
+    ]);
   });
 
   it("follows what changed from one volume to the next", () => {

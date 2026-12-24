@@ -11,6 +11,7 @@ import {
   combinedText,
   knownByText,
   ranText,
+  roleText,
   saysMore,
   secondsText,
   settingName,
@@ -74,7 +75,7 @@ const Part = ({ part }: { part: PartReading }) => {
   const when = [
     RELATION[relation],
     duration && `for ${answerText({ name: "duration", answer: duration })}`,
-    role?.toLowerCase(),
+    role && roleText(role),
   ].filter(Boolean);
   return (
     <div className="flex flex-col gap-1">

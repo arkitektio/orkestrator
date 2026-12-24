@@ -85,7 +85,7 @@ const part = ({ id, label }: HasLabel, listens = false): RecordedPart => ({
   listens,
 });
 
-/** Every part, in the order it was met or played. */
+/** Every part, in the order the light or the beam met it. */
 export const recordedParts = (recordedWith: RecordedWithLike | null | undefined): RecordedPart[] => {
   if (!recordedWith) return [];
   const { lightPath, mr, em, ct, rig } = recordedWith;
@@ -99,7 +99,7 @@ export const recordedParts = (recordedWith: RecordedWithLike | null | undefined)
   if (mr) {
     const { sequence } = mr;
     return [
-      ...(sequence ? [part({ id: sequence.id, label: sequence.name }), ...sequence.steps.map((step) => part(step))] : []),
+      ...(sequence ? [part({ id: sequence.id, label: sequence.name })] : []),
       ...(mr.hardware?.components ?? []).map((one) =>
         part(one, one.__typename === "MrCoil" && one.receives !== false && one.transmits !== true),
       ),

@@ -3086,7 +3086,7 @@ The fields BLOCK reads. Published for codegen; the wire type is the flat Recordi
 """
 input BlockInput {
   """
-  When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI
+  When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. On an MR scanner, the middle of a pulse or a readout, counted from the middle of the first excitation: TE, and -TI
   """
   at: AxisValueInput = null
 
@@ -6561,7 +6561,7 @@ input CtComponentInput {
   """(DETECTOR) How it turns X-rays into a signal"""
   detectorType: CtDetectorType = null
 
-  """Its id in the recording, e.g. 'tube-a'. A fact names it by this"""
+  """Its id in the recording, e.g. 'tube-a'. Its settings name it by this"""
   id: ID!
 
   """What the part is. It fixes which of the fields below are read"""
@@ -6641,7 +6641,7 @@ input CtCustomComponentInput {
   """(CUSTOM) A free-form description"""
   description: String = null
 
-  """Its id in the recording, e.g. 'tube-a'. A fact names it by this"""
+  """Its id in the recording, e.g. 'tube-a'. Its settings name it by this"""
   id: ID!
 
   """What the part is. It fixes which of the fields below are read"""
@@ -6693,7 +6693,7 @@ input CtDetectorInput {
   """(DETECTOR) How it turns X-rays into a signal"""
   detectorType: CtDetectorType = null
 
-  """Its id in the recording, e.g. 'tube-a'. A fact names it by this"""
+  """Its id in the recording, e.g. 'tube-a'. Its settings name it by this"""
   id: ID!
 
   """What the part is. It fixes which of the fields below are read"""
@@ -6753,7 +6753,7 @@ type CtFilter implements CtComponent {
 The fields FILTER reads. Published for codegen; the wire type is the flat CtComponentInput
 """
 input CtFilterInput {
-  """Its id in the recording, e.g. 'tube-a'. A fact names it by this"""
+  """Its id in the recording, e.g. 'tube-a'. Its settings name it by this"""
   id: ID!
 
   """What the part is. It fixes which of the fields below are read"""
@@ -6825,7 +6825,7 @@ input CtGantryInput {
   """(GANTRY) The opening's diameter, e.g. '70 cm'"""
   bore: Length = null
 
-  """Its id in the recording, e.g. 'tube-a'. A fact names it by this"""
+  """Its id in the recording, e.g. 'tube-a'. Its settings name it by this"""
   id: ID!
 
   """What the part is. It fixes which of the fields below are read"""
@@ -6900,7 +6900,7 @@ input CtInstrumentInput {
 }
 
 """
-How the volume was computed. Its kernel and slice thickness are a fact's
+How the volume was computed. Its kernel and slice thickness are claims, in `stated`
 """
 type CtReconstruction {
   """Its id in the recording"""
@@ -6911,7 +6911,7 @@ type CtReconstruction {
 }
 
 """
-How the volume was computed from its projections. Its kernel and slice thickness are a CT_RECONSTRUCTION fact's
+How the volume was computed from its projections. Its kernel and slice thickness are claims of the machine, in `stated`
 """
 input CtReconstructionInput {
   id: ID!
@@ -6979,7 +6979,7 @@ type CtScanner implements CtComponent {
 The fields SCANNER reads. Published for codegen; the wire type is the flat CtComponentInput
 """
 input CtScannerInput {
-  """Its id in the recording, e.g. 'tube-a'. A fact names it by this"""
+  """Its id in the recording, e.g. 'tube-a'. Its settings name it by this"""
   id: ID!
 
   """What the part is. It fixes which of the fields below are read"""
@@ -7100,7 +7100,7 @@ type CtTable implements CtComponent {
 The fields TABLE reads. Published for codegen; the wire type is the flat CtComponentInput
 """
 input CtTableInput {
-  """Its id in the recording, e.g. 'tube-a'. A fact names it by this"""
+  """Its id in the recording, e.g. 'tube-a'. Its settings name it by this"""
   id: ID!
 
   """What the part is. It fixes which of the fields below are read"""
@@ -7166,7 +7166,7 @@ input CtTubeInput {
   """(TUBE) What its anode is made of, e.g. 'W'"""
   anode: String = null
 
-  """Its id in the recording, e.g. 'tube-a'. A fact names it by this"""
+  """Its id in the recording, e.g. 'tube-a'. Its settings name it by this"""
   id: ID!
 
   """What the part is. It fixes which of the fields below are read"""
@@ -10243,7 +10243,7 @@ input EmSourceSettingsInput {
 }
 
 """
-What was imaged. Its dose, temperature and section thickness are a fact's
+What was imaged. Its dose, temperature and section thickness are in the recording
 """
 type EmSpecimen {
   """Its id in the recording"""
@@ -10257,7 +10257,7 @@ type EmSpecimen {
 }
 
 """
-What was imaged. Its dose, temperature and section thickness are an EM_SPECIMEN fact's
+What was imaged. Its dose, temperature and section thickness are EM_SPECIMEN settings, in the `recording`
 """
 input EmSpecimenInput {
   id: ID!
@@ -13595,8 +13595,8 @@ type HeldAt {
   """How it stands to the read"""
   relation: HeldRelation!
 
-  """What the light was for"""
-  role: LightRole
+  """What it was for"""
+  role: HoldRole
 
   """
   How it was set, less what a block closer to the read holds differently. Empty: only that it was used
@@ -13644,7 +13644,7 @@ The fields HOLD reads. Published for codegen; the wire type is the flat Recordin
 """
 input HoldInput {
   """
-  When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI
+  When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. On an MR scanner, the middle of a pulse or a readout, counted from the middle of the first excitation: TE, and -TI
   """
   at: AxisValueInput = null
 
@@ -13659,7 +13659,7 @@ input HoldInput {
   do: [RecordingBlockInput!] = null
 
   """
-  (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it
+  (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it; with nothing in it, nobody said how long
   """
   duration: AxisValueInput = null
 
@@ -13672,9 +13672,9 @@ input HoldInput {
   kind: BlockKind!
 
   """
-  (HOLD) What the light was for, where the light path does not say: DEPLETION
+  (HOLD) What it was for: a laser's DEPLETION, where the light path does not say, or an MR pulse's INVERSION
   """
-  role: LightRole = null
+  role: HoldRole = null
 
   """
   (HOLD, READ) What was held, one entry per part. A READ has those of its own part. A setting a block further in holds differently is overruled there
@@ -13685,6 +13685,31 @@ input HoldInput {
   Only at these positions, e.g. every fifth frame. `stop` is excluded. Left out: at all
   """
   where: [SliceInput!] = null
+}
+
+"""
+What something was held for, as light has a role. A light source's. EXCITATION: Makes the sample emit; an MR scanner's, tips the magnetization into view. DEPLETION: Switches emission off again around the spot, as in STED. ACTIVATION: Switches fluorophores on to be excited: PALM, RESOLFT. MANIPULATION: Changes the sample instead of imaging it: bleaching, uncaging, optogenetics, ablation. ILLUMINATION: Is imaged itself. REFERENCE: Interferes with the light from the sample. FOCUS: Finds or holds the focus. An MR scanner's coil or gradients. REFOCUSING: Brings the spins back together for a spin echo. INVERSION, SATURATION_RECOVERY, T2_PREPARATION: Prepares the contrast before the excitation. FAT_SUPPRESSION, WATER_SUPPRESSION, SPATIAL_SATURATION: Takes a signal away. MAGNETIZATION_TRANSFER, TAGGING, LABELLING: Marks tissue, or blood. DIFFUSION: Weights the signal by how far water moved. SPOILING: Destroys what magnetization was left over
+"""
+enum HoldRole {
+  ACTIVATION
+  DEPLETION
+  DIFFUSION
+  EXCITATION
+  FAT_SUPPRESSION
+  FOCUS
+  ILLUMINATION
+  INVERSION
+  LABELLING
+  MAGNETIZATION_TRANSFER
+  MANIPULATION
+  REFERENCE
+  REFOCUSING
+  SATURATION_RECOVERY
+  SPATIAL_SATURATION
+  SPOILING
+  T2_PREPARATION
+  TAGGING
+  WATER_SUPPRESSION
 }
 
 """
@@ -17376,7 +17401,7 @@ The fields LOOP reads. Published for codegen; the wire type is the flat Recordin
 """
 input LoopInput {
   """
-  When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI
+  When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. On an MR scanner, the middle of a pulse or a readout, counted from the middle of the first excitation: TE, and -TI
   """
   at: AxisValueInput = null
 
@@ -18849,6 +18874,11 @@ input MrCoilInput {
 The fields MR_COIL reads. Published for codegen; the wire type is the flat SettingsInput
 """
 input MrCoilSettingsInput {
+  """
+  (MR_COIL) How far its pulse tipped the magnetization, as it was asked for
+  """
+  flipAngle: AxisValueInput = null
+
   """What kind of part it is"""
   kind: SettingsKind!
 
@@ -18857,6 +18887,12 @@ input MrCoilSettingsInput {
 
   """The part's id in `recordedWith`"""
   part: ID!
+
+  """(MR_COIL) The readout bandwidth per pixel, e.g. '240 Hz'"""
+  pixelBandwidth: AxisValueInput = null
+
+  """(MR_COIL) The thickness excited: a slice, or a slab"""
+  thickness: AxisValueInput = null
 }
 
 """
@@ -19002,67 +19038,6 @@ input MrCustomComponentInput {
 }
 
 """
-The fields DIFFUSE reads. Published for codegen; the wire type is the flat MrPlayedStepInput
-"""
-input MrDiffusePlayedInput {
-  """
-  The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil
-  """
-  component: String = null
-
-  """Its id in the recording, e.g. 'echo-2'. A fact names it by this"""
-  id: ID!
-
-  """
-  True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse
-  """
-  inferred: Boolean! = false
-
-  """What the step does"""
-  kind: MrStepKind!
-}
-
-"""
-The fields MR_DIFFUSE reads. Published for codegen; the wire type is the flat SettingsInput
-"""
-input MrDiffuseSettingsInput {
-  """
-  (MR_DIFFUSE) How strongly it weighted diffusion, e.g. '1000 s/mm**2'. '0 s/mm**2': not at all
-  """
-  bValue: AxisValueInput = null
-
-  """
-  (MR_DIFFUSE) The x of the unit gradient direction, in SCANNER space and not the image's
-  """
-  directionX: AxisValueInput = null
-
-  """
-  (MR_DIFFUSE) The y of the unit gradient direction, in SCANNER space and not the image's
-  """
-  directionY: AxisValueInput = null
-
-  """
-  (MR_DIFFUSE) The z of the unit gradient direction, in SCANNER space and not the image's
-  """
-  directionZ: AxisValueInput = null
-
-  """(MR_DIFFUSE) How long each gradient lobe lasted (delta)"""
-  gradientDuration: AxisValueInput = null
-
-  """(MR_DIFFUSE) The time between the lobes' leading edges (big delta)"""
-  gradientSeparation: AxisValueInput = null
-
-  """What kind of part it is"""
-  kind: SettingsKind!
-
-  """Settings under the maker's own names"""
-  named: [NamedSettingInput!] = null
-
-  """The part's id in `recordedWith`"""
-  part: ID!
-}
-
-"""
 The diffusion gradients' timing. How strong and which way is the state's `diffusion`, per volume
 """
 type MrDiffuseStep implements MrStep {
@@ -19131,47 +19106,6 @@ input MrEncodingAxisInput {
   """A dataset axis name, e.g. 'y'"""
   axis: String!
   reversed: Boolean! = false
-}
-
-"""
-The fields EXCITE reads. Published for codegen; the wire type is the flat MrPlayedStepInput
-"""
-input MrExcitePlayedInput {
-  """
-  The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil
-  """
-  component: String = null
-
-  """Its id in the recording, e.g. 'echo-2'. A fact names it by this"""
-  id: ID!
-
-  """
-  True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse
-  """
-  inferred: Boolean! = false
-
-  """What the step does"""
-  kind: MrStepKind!
-}
-
-"""
-The fields MR_EXCITE reads. Published for codegen; the wire type is the flat SettingsInput
-"""
-input MrExciteSettingsInput {
-  """(MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle"""
-  flipAngle: AxisValueInput = null
-
-  """What kind of part it is"""
-  kind: SettingsKind!
-
-  """Settings under the maker's own names"""
-  named: [NamedSettingInput!] = null
-
-  """The part's id in `recordedWith`"""
-  part: ID!
-
-  """(MR_EXCITE) The thickness excited: a slice, or a slab"""
-  thickness: AxisValueInput = null
 }
 
 """Tips the magnetization: the start of the signal"""
@@ -19247,6 +19181,46 @@ input MrGradientInput {
   serialNumber: String = null
 }
 
+"""
+The fields MR_GRADIENT reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input MrGradientSettingsInput {
+  """
+  (MR_GRADIENT) How strongly it weighted diffusion, e.g. '1000 s/mm**2'. '0 s/mm**2': not at all
+  """
+  bValue: AxisValueInput = null
+
+  """
+  (MR_GRADIENT) The x of the unit gradient direction, in SCANNER space and not the image's
+  """
+  directionX: AxisValueInput = null
+
+  """
+  (MR_GRADIENT) The y of the unit gradient direction, in SCANNER space and not the image's
+  """
+  directionY: AxisValueInput = null
+
+  """
+  (MR_GRADIENT) The z of the unit gradient direction, in SCANNER space and not the image's
+  """
+  directionZ: AxisValueInput = null
+
+  """(MR_GRADIENT) How long each gradient lobe lasted (delta)"""
+  gradientDuration: AxisValueInput = null
+
+  """(MR_GRADIENT) The time between the lobes' leading edges (big delta)"""
+  gradientSeparation: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+}
+
 """An MR scanner in typed parts, their wiring and groups"""
 type MrHardware {
   components: [MrComponent!]!
@@ -19271,7 +19245,7 @@ input MrInstrumentInput {
   kind: InstrumentKind!
 
   """
-  (MR) The scanner and the sequence it played. Every step has an id: when it was played, and its flip angle, is in the `recording`
+  (MR) The scanner and the sequence it played. Its pulses and echoes are in the `recording`, as holds and reads of its coils
   """
   mr: MrRecordingInput!
 }
@@ -19312,6 +19286,20 @@ input MrMagnetInput {
   serialNumber: String = null
 }
 
+"""
+The fields MR_MAGNET reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input MrMagnetSettingsInput {
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+}
+
 """The nucleus imaged, as DICOM (0018,9100) names it"""
 enum MrNucleus {
   C13
@@ -19327,70 +19315,6 @@ enum MrNucleus {
 }
 
 """
-One step of the sequence: what was done to the spins. When and how strongly is a fact's
-"""
-type MrPlayedStep {
-  """The part of the hardware that did it, by id"""
-  component: String
-
-  """Its id in the recording"""
-  id: ID!
-
-  """True when no header states it and it follows from what one does"""
-  inferred: Boolean!
-
-  """What it does"""
-  kind: MrStepKind!
-
-  """Whether a readout read only part of k-space. Null: not stated"""
-  partialFourier: Boolean
-
-  """Which preparation. Null for any other kind"""
-  preparation: MrPreparation
-
-  """How a spoiler spoiled"""
-  spoiling: MrSpoiling
-
-  """A readout's path through k-space"""
-  trajectory: MrTrajectory
-}
-
-"""
-One step of the sequence a dataset was recorded with: what was done to the spins, not when or how strongly -- a fact about its `id` says that. `kind` selects a member, and only that member's fields are read. The member inputs annotated `@unionElementOf(union: "MrPlayedStepInput")` say which fields each kind reads
-"""
-input MrPlayedStepInput {
-  """
-  The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil
-  """
-  component: String = null
-
-  """Its id in the recording, e.g. 'echo-2'. A fact names it by this"""
-  id: ID!
-
-  """
-  True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse
-  """
-  inferred: Boolean! = false
-
-  """What the step does"""
-  kind: MrStepKind!
-
-  """
-  (READ) Whether only part of k-space was read and the rest completed by symmetry. Null: not stated
-  """
-  partialFourier: Boolean = null
-
-  """(PREPARE) Which preparation"""
-  preparation: MrPreparation = null
-
-  """(SPOIL) How it was done"""
-  spoiling: MrSpoiling = null
-
-  """(READ) The path through k-space"""
-  trajectory: MrTrajectory = null
-}
-
-"""
 How the magnetization was prepared before the excitation, as DICOM's MR Pulse Sequence and MR Modifier modules tell them apart
 """
 enum MrPreparation {
@@ -19403,47 +19327,6 @@ enum MrPreparation {
   T2_PREPARATION
   TAGGING
   WATER_SUPPRESSION
-}
-
-"""
-The fields PREPARE reads. Published for codegen; the wire type is the flat MrPlayedStepInput
-"""
-input MrPreparePlayedInput {
-  """
-  The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil
-  """
-  component: String = null
-
-  """Its id in the recording, e.g. 'echo-2'. A fact names it by this"""
-  id: ID!
-
-  """
-  True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse
-  """
-  inferred: Boolean! = false
-
-  """What the step does"""
-  kind: MrStepKind!
-
-  """(PREPARE) Which preparation"""
-  preparation: MrPreparation!
-}
-
-"""
-The fields MR_PREPARE reads. Published for codegen; the wire type is the flat SettingsInput
-"""
-input MrPrepareSettingsInput {
-  """(MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle"""
-  flipAngle: AxisValueInput = null
-
-  """What kind of part it is"""
-  kind: SettingsKind!
-
-  """Settings under the maker's own names"""
-  named: [NamedSettingInput!] = null
-
-  """The part's id in `recordedWith`"""
-  part: ID!
 }
 
 """Prepares the magnetization before the excitation"""
@@ -19499,60 +19382,6 @@ input MrPulseTrainInput {
   steadyState: MrSteadyState = null
   steps: [MrStepInput!]!
   without: [MrPreparation!]! = []
-}
-
-"""
-The fields READ reads. Published for codegen; the wire type is the flat MrPlayedStepInput
-"""
-input MrReadPlayedInput {
-  """
-  The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil
-  """
-  component: String = null
-
-  """Its id in the recording, e.g. 'echo-2'. A fact names it by this"""
-  id: ID!
-
-  """
-  True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse
-  """
-  inferred: Boolean! = false
-
-  """What the step does"""
-  kind: MrStepKind!
-
-  """
-  (READ) Whether only part of k-space was read and the rest completed by symmetry. Null: not stated
-  """
-  partialFourier: Boolean = null
-
-  """(READ) The path through k-space"""
-  trajectory: MrTrajectory = null
-}
-
-"""
-The fields MR_READ reads. Published for codegen; the wire type is the flat SettingsInput
-"""
-input MrReadSettingsInput {
-  """(MR_READ) How many k-space lines were read per excitation"""
-  echoTrainLength: AxisValueInput = null
-
-  """What kind of part it is"""
-  kind: SettingsKind!
-
-  """Settings under the maker's own names"""
-  named: [NamedSettingInput!] = null
-
-  """The part's id in `recordedWith`"""
-  part: ID!
-
-  """
-  (MR_READ) The part of k-space that was read, 0.5 to 1, e.g. 0.75 for 6/8
-  """
-  partialFourierFraction: AxisValueInput = null
-
-  """(MR_READ) The readout bandwidth per pixel, e.g. '240 Hz'"""
-  pixelBandwidth: AxisValueInput = null
 }
 
 """Reads the signal: one echo"""
@@ -19611,44 +19440,6 @@ The MR scanner a dataset was recorded with, and the sequence it played. How they
 input MrRecordingInput {
   hardware: MrHardwareInput = null
   sequence: MrSequenceInput = null
-}
-
-"""
-The fields REFOCUS reads. Published for codegen; the wire type is the flat MrPlayedStepInput
-"""
-input MrRefocusPlayedInput {
-  """
-  The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil
-  """
-  component: String = null
-
-  """Its id in the recording, e.g. 'echo-2'. A fact names it by this"""
-  id: ID!
-
-  """
-  True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse
-  """
-  inferred: Boolean! = false
-
-  """What the step does"""
-  kind: MrStepKind!
-}
-
-"""
-The fields MR_REFOCUS reads. Published for codegen; the wire type is the flat SettingsInput
-"""
-input MrRefocusSettingsInput {
-  """(MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle"""
-  flipAngle: AxisValueInput = null
-
-  """What kind of part it is"""
-  kind: SettingsKind!
-
-  """Settings under the maker's own names"""
-  named: [NamedSettingInput!] = null
-
-  """The part's id in `recordedWith`"""
-  part: ID!
 }
 
 """Turns the spins back into phase: what makes a spin echo"""
@@ -19719,6 +19510,23 @@ input MrScannerInput {
 }
 
 """
+The fields MR_SCANNER reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input MrScannerSettingsInput {
+  """(MR_SCANNER) The resonance frequency it was tuned to"""
+  imagingFrequency: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+}
+
+"""
 The MR sequence family, as DICOM (0018,0020) and BIDS `ScanningSequence` name it
 """
 enum MrScanningSequence {
@@ -19729,7 +19537,9 @@ enum MrScanningSequence {
   SPIN_ECHO
 }
 
-"""What was played, once per repetition, and how the image was encoded"""
+"""
+Which sequence was played, and how the image was encoded. Its pulses and echoes are in the recording
+"""
 type MrSequence {
   """Slice-by-slice or volume encoding"""
   acquisition: MrAcquisitionKind
@@ -19746,6 +19556,9 @@ type MrSequence {
   """The nucleus imaged"""
   nucleus: MrNucleus
 
+  """Whether only part of k-space was read. Null: not stated"""
+  partialFourier: Boolean
+
   """The axis phase encoding ran along"""
   phaseEncoding: MrEncodingAxis
 
@@ -19755,15 +19568,15 @@ type MrSequence {
   """Which magnetization was held in a steady state"""
   steadyState: MrSteadyState
 
-  """The steps, in the order they were played"""
-  steps: [MrPlayedStep!]!
+  """The path its readouts took through k-space"""
+  trajectory: MrTrajectory
 
   """The preparations stated NOT to have been used"""
   without: [MrPreparation!]!
 }
 
 """
-What was played, once per repetition, and how the image was encoded. Repetition time, frequency and accelerations are an MR_SEQUENCE fact's
+Which sequence was played, and how the image was encoded. What was played is in the `recording`: a pulse is a HOLD of the transmit coil, an echo a READ of the receive coil, a repetition a LOOP
 """
 input MrSequenceInput {
   acquisition: MrAcquisitionKind = null
@@ -19771,10 +19584,11 @@ input MrSequenceInput {
   id: ID!
   name: String = null
   nucleus: MrNucleus = null
+  partialFourier: Boolean = null
   phaseEncoding: MrEncodingAxisInput = null
   sliceEncoding: MrEncodingAxisInput = null
   steadyState: MrSteadyState = null
-  steps: [MrPlayedStepInput!]! = []
+  trajectory: MrTrajectory = null
   without: [MrPreparation!]! = []
 }
 
@@ -19782,8 +19596,8 @@ input MrSequenceInput {
 The fields MR_SEQUENCE reads. Published for codegen; the wire type is the flat SettingsInput
 """
 input MrSequenceSettingsInput {
-  """(MR_SEQUENCE) The resonance frequency imaged at"""
-  imagingFrequency: AxisValueInput = null
+  """(MR_SEQUENCE) How many k-space lines were read per excitation"""
+  echoTrainLength: AxisValueInput = null
 
   """(MR_SEQUENCE) The in-plane parallel imaging factor"""
   inPlaneAcceleration: AxisValueInput = null
@@ -19799,44 +19613,11 @@ input MrSequenceSettingsInput {
 
   """The part's id in `recordedWith`"""
   part: ID!
-}
-
-"""
-The fields SPOIL reads. Published for codegen; the wire type is the flat MrPlayedStepInput
-"""
-input MrSpoilPlayedInput {
-  """
-  The part of the `hardware` that did it, by id: a transmit coil, a gradient, a receive coil
-  """
-  component: String = null
-
-  """Its id in the recording, e.g. 'echo-2'. A fact names it by this"""
-  id: ID!
 
   """
-  True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse
+  (MR_SEQUENCE) The part of k-space that was read, 0.5 to 1, e.g. 0.75 for 6/8
   """
-  inferred: Boolean! = false
-
-  """What the step does"""
-  kind: MrStepKind!
-
-  """(SPOIL) How it was done"""
-  spoiling: MrSpoiling = null
-}
-
-"""
-The fields MR_SPOIL reads. Published for codegen; the wire type is the flat SettingsInput
-"""
-input MrSpoilSettingsInput {
-  """What kind of part it is"""
-  kind: SettingsKind!
-
-  """Settings under the maker's own names"""
-  named: [NamedSettingInput!] = null
-
-  """The part's id in `recordedWith`"""
-  part: ID!
+  partialFourierFraction: AxisValueInput = null
 }
 
 """Destroys what transverse magnetization is left"""
@@ -26427,12 +26208,12 @@ The fields READ reads. Published for codegen; the wire type is the flat Recordin
 """
 input ReadInput {
   """
-  When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI
+  When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. On an MR scanner, the middle of a pulse or a readout, counted from the middle of the first excitation: TE, and -TI
   """
   at: AxisValueInput = null
 
   """
-  (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it
+  (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it; with nothing in it, nobody said how long
   """
   duration: AxisValueInput = null
 
@@ -26453,7 +26234,7 @@ input ReadInput {
   measuredAt: AxisValueInput = null
 
   """
-  (READ) The id in `recordedWith` of what made the data: a detector, a receiving coil, a readout of an MR sequence, or an electrode or the headstage or amplifier behind it. Left out: not known which
+  (READ) The id in `recordedWith` of what made the data: a detector, a receiving coil, or an electrode or the headstage or amplifier behind it. Left out: not known which
   """
   part: ID = null
 
@@ -27103,8 +26884,8 @@ type RecordedHold implements RecordedBlock {
   """The place of the block it is in. Null for the outermost"""
   parent: Int
 
-  """What the light was for"""
-  role: LightRole
+  """What it was for"""
+  role: HoldRole
 
   """What was held"""
   settings: [HeldSettings!]!
@@ -27297,7 +27078,7 @@ input RecordedWithInput {
   lightPath: LightPathInput = null
 
   """
-  (MR) The scanner and the sequence it played. Every step has an id: when it was played, and its flip angle, is in the `recording`
+  (MR) The scanner and the sequence it played. Its pulses and echoes are in the `recording`, as holds and reads of its coils
   """
   mr: MrRecordingInput = null
 
@@ -27332,7 +27113,7 @@ One block of a recording: a tree of what was held, repeated and read. It says wh
 """
 input RecordingBlockInput {
   """
-  When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI
+  When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. On an MR scanner, the middle of a pulse or a readout, counted from the middle of the first excitation: TE, and -TI
   """
   at: AxisValueInput = null
 
@@ -27352,7 +27133,7 @@ input RecordingBlockInput {
   do: [RecordingBlockInput!] = null
 
   """
-  (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it
+  (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it; with nothing in it, nobody said how long
   """
   duration: AxisValueInput = null
 
@@ -27403,7 +27184,7 @@ input RecordingBlockInput {
   over: [SliceInput!] = null
 
   """
-  (READ) The id in `recordedWith` of what made the data: a detector, a receiving coil, a readout of an MR sequence, or an electrode or the headstage or amplifier behind it. Left out: not known which
+  (READ) The id in `recordedWith` of what made the data: a detector, a receiving coil, or an electrode or the headstage or amplifier behind it. Left out: not known which
   """
   part: ID = null
 
@@ -27413,9 +27194,9 @@ input RecordingBlockInput {
   parts: [ID!] = null
 
   """
-  (HOLD) What the light was for, where the light path does not say: DEPLETION
+  (HOLD) What it was for: a laser's DEPLETION, where the light path does not say, or an MR pulse's INVERSION
   """
-  role: LightRole = null
+  role: HoldRole = null
 
   """
   (HOLD, READ) What was held, one entry per part. A READ has those of its own part. A setting a block further in holds differently is overruled there
@@ -28771,7 +28552,7 @@ The fields ROUTINE reads. Published for codegen; the wire type is the flat Recor
 """
 input RoutineInput {
   """
-  When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI
+  When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. On an MR scanner, the middle of a pulse or a readout, counted from the middle of the first excitation: TE, and -TI
   """
   at: AxisValueInput = null
 
@@ -28786,7 +28567,7 @@ input RoutineInput {
   do: [RecordingBlockInput!] = null
 
   """
-  (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it
+  (HOLD, READ, ROUTINE) How long it took: an exposure, a pulse, a pixel, a search. A HOLD without one lasted as long as what is in it; with nothing in it, nobody said how long
   """
   duration: AxisValueInput = null
 
@@ -30257,7 +30038,7 @@ input SettingsInput {
   angle: AxisValueInput = null
 
   """
-  (MR_DIFFUSE) How strongly it weighted diffusion, e.g. '1000 s/mm**2'. '0 s/mm**2': not at all
+  (MR_GRADIENT) How strongly it weighted diffusion, e.g. '1000 s/mm**2'. '0 s/mm**2': not at all
   """
   bValue: AxisValueInput = null
 
@@ -30310,21 +30091,21 @@ input SettingsInput {
   diameter: AxisValueInput = null
 
   """
-  (MR_DIFFUSE) The x of the unit gradient direction, in SCANNER space and not the image's
+  (MR_GRADIENT) The x of the unit gradient direction, in SCANNER space and not the image's
   """
   directionX: AxisValueInput = null
 
   """
-  (MR_DIFFUSE) The y of the unit gradient direction, in SCANNER space and not the image's
+  (MR_GRADIENT) The y of the unit gradient direction, in SCANNER space and not the image's
   """
   directionY: AxisValueInput = null
 
   """
-  (MR_DIFFUSE) The z of the unit gradient direction, in SCANNER space and not the image's
+  (MR_GRADIENT) The z of the unit gradient direction, in SCANNER space and not the image's
   """
   directionZ: AxisValueInput = null
 
-  """(MR_READ) How many k-space lines were read per excitation"""
+  """(MR_SEQUENCE) How many k-space lines were read per excitation"""
   echoTrainLength: AxisValueInput = null
 
   """
@@ -30335,7 +30116,9 @@ input SettingsInput {
   """(EM_ENERGY_FILTER) How wide its window was"""
   energyWidth: AxisValueInput = null
 
-  """(MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle"""
+  """
+  (MR_COIL) How far its pulse tipped the magnetization, as it was asked for
+  """
   flipAngle: AxisValueInput = null
 
   """(CT_TUBE) The size of its focal spot"""
@@ -30349,10 +30132,10 @@ input SettingsInput {
   """(DETECTOR, CCD, RIG_HEADSTAGE, RIG_AMPLIFIER) Its gain"""
   gain: AxisValueInput = null
 
-  """(MR_DIFFUSE) How long each gradient lobe lasted (delta)"""
+  """(MR_GRADIENT) How long each gradient lobe lasted (delta)"""
   gradientDuration: AxisValueInput = null
 
-  """(MR_DIFFUSE) The time between the lobes' leading edges (big delta)"""
+  """(MR_GRADIENT) The time between the lobes' leading edges (big delta)"""
   gradientSeparation: AxisValueInput = null
 
   """
@@ -30363,7 +30146,7 @@ input SettingsInput {
   """(SAMPLE) The relative humidity around it, 0-1"""
   humidity: AxisValueInput = null
 
-  """(MR_SEQUENCE) The resonance frequency imaged at"""
+  """(MR_SCANNER) The resonance frequency it was tuned to"""
   imagingFrequency: AxisValueInput = null
 
   """
@@ -30423,7 +30206,7 @@ input SettingsInput {
   part: ID!
 
   """
-  (MR_READ) The part of k-space that was read, 0.5 to 1, e.g. 0.75 for 6/8
+  (MR_SEQUENCE) The part of k-space that was read, 0.5 to 1, e.g. 0.75 for 6/8
   """
   partialFourierFraction: AxisValueInput = null
 
@@ -30437,7 +30220,7 @@ input SettingsInput {
   """
   pitch: AxisValueInput = null
 
-  """(MR_READ) The readout bandwidth per pixel, e.g. '240 Hz'"""
+  """(MR_COIL) The readout bandwidth per pixel, e.g. '240 Hz'"""
   pixelBandwidth: AxisValueInput = null
 
   """(LASER, LAMP) Its power. At zero it gave no light"""
@@ -30480,7 +30263,7 @@ input SettingsInput {
   """(SAMPLE, EM_SPECIMEN, RIG_BATH) Its temperature, or that around it"""
   temperature: AxisValueInput = null
 
-  """(MR_EXCITE) The thickness excited: a slice, or a slab"""
+  """(MR_COIL) The thickness excited: a slice, or a slab"""
   thickness: AxisValueInput = null
 
   """
@@ -30525,7 +30308,7 @@ input SettingsInput {
 }
 
 """
-Which kind of part settings are of. Those of an MR scanner and the steps of its sequence, an electron microscope, a CT scanner and an electrophysiology rig begin with MR_, EM_, CT_ and RIG_
+Which kind of part settings are of. Those of an MR scanner and its sequence, an electron microscope, a CT scanner and an electrophysiology rig begin with MR_, EM_, CT_ and RIG_
 """
 enum SettingsKind {
   APERTURE
@@ -30559,13 +30342,10 @@ enum SettingsKind {
   MIRROR
   MODULATOR
   MR_COIL
-  MR_DIFFUSE
-  MR_EXCITE
-  MR_PREPARE
-  MR_READ
-  MR_REFOCUS
+  MR_GRADIENT
+  MR_MAGNET
+  MR_SCANNER
   MR_SEQUENCE
-  MR_SPOIL
   OBJECTIVE
   PHASE_PLATE
   PINHOLE

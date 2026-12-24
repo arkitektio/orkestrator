@@ -1,6 +1,6 @@
 import { MetadataHeader } from "@/core/data/scene/metadata/MetadataChrome";
 import { cn } from "@/core/util/utils";
-import { secondsText } from "@/mikro/lib/recording/recordingAt";
+import { roleText, secondsText } from "@/mikro/lib/recording/recordingAt";
 import type { Span } from "@/mikro/lib/recording/timing";
 
 /** One turn of the loop a read is in: a line per part, a bar while it was held or recorded. */
@@ -43,7 +43,7 @@ export const TimingDiagram = ({
                 title={[
                   name,
                   `${secondsText(bar.start)} to ${secondsText(bar.end)}`,
-                  bar.role?.toLowerCase(),
+                  bar.role && roleText(bar.role),
                 ]
                   .filter(Boolean)
                   .join(" · ")}

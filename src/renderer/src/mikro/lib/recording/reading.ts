@@ -1,4 +1,4 @@
-import type { LightRole, SettingsKind } from "@/mikro/api/graphql";
+import type { HoldRole, SettingsKind } from "@/mikro/api/graphql";
 import type { AxisCoords } from "../coords/axisPath";
 import { indexIn, valueAt, type Extent, type ValueAnswer } from "./axisValue";
 import {
@@ -39,7 +39,7 @@ export type HeldPart = {
   givesLight: boolean;
   /** Less those a block inside it held differently for the whole read. */
   settings: Map<string, ValueAnswer>;
-  role: LightRole | null;
+  role: HoldRole | null;
   duration: ValueAnswer | null;
 };
 
