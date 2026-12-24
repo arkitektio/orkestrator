@@ -1,0 +1,163 @@
+import { describe, expect, it } from "vitest";
+import { SettingsKind } from "@/mikro/api/graphql";
+import type { PositionReading } from "@/mikro/lib/recording/recordingAt";
+import { recordingAt } from "@/mikro/lib/recording/recordingAt";
+import { hold, loop, of, read, recording } from "@/mikro/lib/recording/testing";
+import {
+  channelNames,
+  groupRecorded,
+  recordedPositions,
+  shownAt,
+  wholePositions,
+  type RecordedPosition,
+} from "./recordedGroups";
+import { CONFOCAL, MPRAGE, STED } from "./recorded.fixtures";
+
+const coverage = {
+  fixed: { z: 2, y: 5, x: 6 },
+  intensityAxis: "c",
+  intensityIndices: new Set([1, 0]),
+};
+const NAMES = new Map([
+  [0, "DAPI"],
+  [1, "GFP"],
+]);
+
+const reading = (parts: Record<string, number>): PositionReading => ({
+  readout: null,
+  recordedBy: null,
+  start: null,
+  duration: null,
+  repeats: 1,
+  parts: Object.entries(parts).map(([id, number]) => ({
+    id,
+    kind: SettingsKind.Laser,
+    name: id,
+    relation: "AROUND",
+    role: null,
+    duration: null,
+    settings: [
+      {
+        name: "power",
+        answer: { scalar: { number, unit: "milliwatt" }, needs: [], lookup: null, knownBy: null },
+      },
+    ],
+  })),
+  stated: [],
+  unused: [],
+  said: new Map(),
+  ever: new Map(),
+  standings: new Map(),
+  lightWasFor: new Map(),
+  pending: [],
+});
+
+const group = (positions: RecordedPosition<string>[], answers: PositionReading[][]) =>
+  groupRecorded(
+    positions,
+    answers.map((some) => some.map((answer) => ({ answer, drawing: null, timing: null }))),
+  ).map((one) => ({
+    readings: one.readings,
+    channels: one.channels.map((channel) => channel.label ?? channel.index),
+    parts: one.parts.map((part) => part.id),
+  }));
+
+describe("recordedPositions", () => {
+  it("is a place per visible channel, or one where there are none", () => {
+    expect(recordedPositions(coverage, "live").map((one) => one.at)).toEqual([
+      { c: 0, z: 2, y: 5, x: 6 },
+      { c: 1, z: 2, y: 5, x: 6 },
+    ]);
+    expect(recordedPositions({ ...coverage, intensityAxis: null }, "live")).toEqual([
+      { reading: "live", channel: null, at: { z: 2, y: 5, x: 6 } },
+    ]);
+  });
+});
+
+describe("groupRecorded", () => {
+  it("says what every channel shares once, then what is one channel's own", () => {
+    const groups = group(recordedPositions(coverage, "live", NAMES), [
+      [reading({ stage: 1, violet: 5 })],
+      [reading({ stage: 1, cyan: 7 })],
+    ]);
+    expect(groups).toEqual([
+      { readings: ["live"], channels: [], parts: ["stage"] },
+      { readings: ["live"], channels: ["DAPI"], parts: ["violet"] },
+      { readings: ["live"], channels: ["GFP"], parts: ["cyan"] },
+    ]);
+  });
+
+  it("keeps two points apart only where they differ", () => {
+    const positions = ["1", "2"].map((one) => ({ reading: one, channel: 0, label: "DAPI", at: {} }));
+    expect(group(positions, [[reading({ violet: 5, cyan: 1 })], [reading({ violet: 6, cyan: 1 })]])).toEqual([
+      { readings: ["1", "2"], channels: ["DAPI"], parts: ["cyan"] },
+      { readings: ["1"], channels: ["DAPI"], parts: ["violet"] },
+      { readings: ["2"], channels: ["DAPI"], parts: ["violet"] },
+    ]);
+  });
+
+  it("never captions a pairing that does not hold", () => {
+    // The same in channel 0 of one point and channel 1 of the other.
+    const positions = ["1", "2"].flatMap((one) =>
+      [0, 1].map((channel) => ({ reading: one, channel, at: {} })),
+    );
+    const groups = group(positions, [
+      [reading({ violet: 5 })],
+      [reading({})],
+      [reading({})],
+      [reading({ violet: 5 })],
+    ]);
+    expect(groups).toEqual([
+      { readings: ["1"], channels: [0], parts: ["violet"] },
+      { readings: ["2"], channels: [1], parts: ["violet"] },
+    ]);
+  });
+
+  it("keeps two detectors that made the same data apart, and says once what they share", () => {
+    const positions = [{ reading: "live", channel: null, at: {} }];
+    expect(group(positions, [[reading({ laser: 5, left: 1 }), reading({ laser: 5, right: 1 })]])).toEqual([
+      { readings: ["live"], channels: [], parts: ["laser"] },
+      { readings: ["live"], channels: [], parts: ["left"] },
+      { readings: ["live"], channels: [], parts: ["right"] },
+    ]);
+  });
+
+  it("draws the timing of a pulsed pixel", () => {
+    const at = { y: 1, x: 1 };
+    const [{ timing }] = shownAt(STED, at, recordingAt(STED, at));
+    expect(timing?.map(({ parts, start, end }) => [parts[0], Math.round(start * 1e12), Math.round(end * 1e12)])).toEqual([
+      ["l640", 0, 100],
+      ["l775", 100, 700],
+      ["apd", 750, 8750],
+    ]);
+  });
+});
+
+describe("wholePositions", () => {
+  it("is a place per part that was recorded another way, or the dataset as one", () => {
+    expect(wholePositions(CONFOCAL).map((one) => one.at)).toEqual([{ c: 0 }, { c: 1 }]);
+    expect(wholePositions(MPRAGE).map((one) => one.at)).toEqual([{}]);
+  });
+
+  it("is a place per channel somebody named, by its name", () => {
+    const camera = {
+      axisNames: ["c", "y", "x"],
+      shape: [2, 8, 8],
+      recording: recording(loop(["c"], [hold([of("LASER", "l", { power: "1 milliwatt" })], {}, [read("camera")])])),
+    };
+    expect(wholePositions(camera).map((one) => one.at)).toEqual([{}]);
+    const anchors = [
+      { coordinates: { c: 0 }, channelLabel: { label: "DAPI" } },
+      { coordinates: { c: 1, t: 2 }, channelLabel: { label: "never" } },
+    ];
+    expect(wholePositions(camera, channelNames(anchors))).toEqual([
+      { reading: null, channel: 0, label: "DAPI", at: { c: 0 } },
+      { reading: null, channel: 1, label: undefined, at: { c: 1 } },
+    ]);
+  });
+
+  it("takes no axis with more names than anyone would compare", () => {
+    const long = { ...CONFOCAL, shape: [500, 10, 512, 512] };
+    expect(wholePositions(long).map((one) => one.at)).toEqual([{}]);
+  });
+});

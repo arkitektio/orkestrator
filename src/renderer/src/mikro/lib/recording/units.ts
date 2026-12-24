@@ -1,9 +1,9 @@
 /**
- * The units a fact's quantities come in. The server spells them out ("5
+ * The units a recording's quantities come in. The server spells them out ("5
  * milliwatt", "0.12 siemens / centimeter ** 2"); a panel shows the symbol, and
  * adding two values or running from one to another needs them in one unit.
  *
- * Only what facts are stated in. A unit not known here is shown as it was
+ * Only what settings are stated in. A unit not known here is shown as it was
  * spelled and is never converted: a wrong factor is worse than no answer.
  */
 

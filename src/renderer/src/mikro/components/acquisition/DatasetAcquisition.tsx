@@ -2,11 +2,11 @@ import { MikroInstrument } from "@/core/linkers";
 import { ErrorNote } from "@/core/ui/error-note";
 import { formatDisplay } from "@/core/util/quantities";
 import { useGetArrayDatasetAcquisitionQuery, type AcquisitionAnchorFragment } from "@/mikro/api/graphql";
-import { useDatasetFacts } from "@/mikro/lib/facts/useDatasetFacts";
-import type { FactsLike } from "@/mikro/lib/facts/factsAt";
+import type { RecordedLike } from "@/mikro/lib/recording/recordingAt";
+import { useDatasetRecording } from "@/mikro/lib/recording/useRecording";
 import { useMemo } from "react";
-import { FactBoxes } from "../recorded/FactBoxes";
-import { wholePositions } from "../recorded/factGroups";
+import { RecordedBoxes } from "../recorded/RecordedBoxes";
+import { channelNames, wholePositions } from "../recorded/recordedGroups";
 import { instrumentTitle } from "../instrument/instrumentFacts";
 import { GraphLightPathSpoke } from "../lightpath/LightPathSpoke";
 import { MetadataDocument } from "./MetadataDocument";
@@ -105,22 +105,28 @@ const AnchorAcquisition = ({ anchor }: { anchor: AcquisitionAnchorFragment }) =>
   );
 };
 
-/** What a dataset's facts say of all of it: a box per channel where channels differ. */
-const WholeDatasetFacts = ({ dataset }: { dataset: FactsLike }) => {
-  const positions = useMemo(() => wholePositions(dataset), [dataset]);
-  return <FactBoxes dataset={dataset} positions={positions} />;
+/** How all of a dataset was recorded: a box per channel where channels differ. */
+const WholeRecording = ({
+  dataset,
+  anchors,
+}: {
+  dataset: RecordedLike;
+  anchors: readonly AcquisitionAnchorFragment[];
+}) => {
+  const positions = useMemo(() => wholePositions(dataset, channelNames(anchors)), [dataset, anchors]);
+  return <RecordedBoxes dataset={dataset} positions={positions} />;
 };
 
 /**
- * How a dataset was acquired: what its facts say, then what its anchors
- * recorded where it was made before there were facts -- when, on which light
+ * How a dataset was acquired: what its recording says, then what its anchors
+ * recorded where it was made before there were recordings -- when, on which light
  * path of which instrument, how the microscope stood -- and the two documents
  * ingest kept whole. Its own round trip, made when the tab is opened.
  */
 export const DatasetAcquisition = ({ dataset }: { dataset: { id: string } }) => {
   const { data, error, loading } = useGetArrayDatasetAcquisitionQuery({ variables: { id: dataset.id } });
 
-  const facts = useDatasetFacts(dataset.id);
+  const recorded = useDatasetRecording(dataset.id);
 
   if (error) return <ErrorNote error={error} title="Couldn't load how this was acquired" />;
   if (!data) return loading ? <div className="text-xs text-muted-foreground">Loading…</div> : null;
@@ -130,8 +136,8 @@ export const DatasetAcquisition = ({ dataset }: { dataset: { id: string } }) => 
 
   return (
     <>
-      {facts && <WholeDatasetFacts dataset={facts} />}
-      {anchors.length === 0 && !facts && (
+      {recorded && <WholeRecording dataset={recorded} anchors={anchors} />}
+      {anchors.length === 0 && !recorded && (
         <p className="text-xs text-muted-foreground">
           Nothing was recorded about how this dataset was acquired.
         </p>

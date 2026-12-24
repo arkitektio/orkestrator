@@ -1,7 +1,8 @@
 import { memo, useMemo, useState } from "react";
 import { selectionsFor } from "../../platform/model/worldSelections";
 import type { AxisCoords } from "@/mikro/lib/coords/axisPath";
-import { useDatasetFacts } from "@/mikro/lib/facts/useDatasetFacts";
+import { channelNames } from "@/mikro/components/recorded/recordedGroups";
+import { useDatasetRecording } from "@/mikro/lib/recording/useRecording";
 import { layerDisplayLabel } from "../../platform/layerui/layerIdentity";
 import { probeAxisCoords } from "../../platform/probe/probeCoords";
 import {
@@ -21,7 +22,7 @@ import {
   type PanelAnchor,
 } from "./AnchorMetadata";
 import { matchAnchor, pointCoverage } from "./anchorVisibility";
-import { FactsReadout } from "./FactsReadout";
+import { RecordedReadout } from "./RecordedReadout";
 
 /**
  * The acquisition metadata of what is being PROBED — the last section of the
@@ -38,18 +39,24 @@ import { FactsReadout } from "./FactsReadout";
  * showing (`AnchorMetadata`), as the viewport's metadata overlay used to:
  * the layer selected in the Layers tab, otherwise the probe's own target.
  *
- * A dataset may instead say it as FACTS, once each and as a function of its
- * axes; `FactsReadout` works out what they come to at the same places.
+ * A dataset may instead have a RECORDING, said once and over its axes;
+ * `RecordedReadout` works out what it comes to at the same places.
  *
  * `GetLensAnchors` (the heavy microscope state) mounts per probed layer and
  * only while this tab is open; the scene's thin projection draws meanwhile.
- * A layer with neither anchors nor facts renders nothing.
+ * A layer with neither anchors nor a recording renders nothing.
  */
 
 type Reading = { id: string; name: string; color: string; layerId: string; coords: AxisCoords };
 
 const sameLens = (prev: { layer: LayerState }, next: { layer: LayerState }) =>
   prev.layer.lens === next.layer.lens && prev.layer.phasorAxis === next.layer.phasorAxis;
+
+/** What the anchors call the channels a layer shows. */
+const channelsOf = (layer: LayerState, anchors: readonly PanelAnchor[]) => {
+  const named = channelNames(anchors);
+  return named?.axis === layer.intensityAxis ? named?.names : undefined;
+};
 
 const SectionTitle = ({ children }: { children: React.ReactNode }) => (
   <span className="block truncate text-[10px] font-medium text-foreground/60">{children}</span>
@@ -77,7 +84,8 @@ const LayerProbeMetadata = ({
   readings: readonly Reading[];
 }) => {
   const { anchors, loading } = useLayerAnchors(layer);
-  const facts = useDatasetFacts(layer.lens.dataset.id);
+  const recorded = useDatasetRecording(layer.lens.dataset.id);
+  const names = useMemo(() => channelsOf(layer, anchors), [layer, anchors]);
   const places = useMemo(
     () => readings.map((reading) => ({ reading, coords: reading.coords })),
     [readings],
@@ -98,15 +106,21 @@ const LayerProbeMetadata = ({
     return { applying, others };
   }, [anchors, layer, readings]);
 
-  if (anchors.length === 0 && !facts) return null;
+  if (anchors.length === 0 && !recorded) return null;
 
   return (
     <div className="flex min-w-0 flex-col gap-1.5 text-[10px] text-foreground/85">
       <SectionTitle>Metadata · {layerDisplayLabel(layer)}</SectionTitle>
-      {facts && (
-        <FactsReadout layer={layer} dataset={facts} places={places} caption={captionOf} />
+      {recorded && (
+        <RecordedReadout
+          layer={layer}
+          dataset={recorded}
+          places={places}
+          names={names}
+          caption={captionOf}
+        />
       )}
-      {applying.length === 0 && !facts && (
+      {applying.length === 0 && !recorded && (
         <span className="text-foreground/40">Nothing anchored at the probed points.</span>
       )}
       {applying.map(({ anchor, readings: matched }) => (
@@ -143,14 +157,21 @@ const NO_PLACES: readonly never[] = [];
 /** Nothing probed: the active layer and what it is showing. */
 const ActiveLayerMetadata = memo(({ layer }: { layer: LayerState }) => {
   const { anchors, loading } = useLayerAnchors(layer);
-  const facts = useDatasetFacts(layer.lens.dataset.id);
+  const recorded = useDatasetRecording(layer.lens.dataset.id);
+  const names = useMemo(() => channelsOf(layer, anchors), [layer, anchors]);
   const dimSelections = useLayerDimSelections(layer.id);
-  if (anchors.length === 0 && !facts) return null;
+  if (anchors.length === 0 && !recorded) return null;
   return (
     <div className="flex min-w-0 flex-col gap-1.5 text-foreground/85">
       <SectionTitle>Metadata · {layerDisplayLabel(layer)}</SectionTitle>
-      {facts && (
-        <FactsReadout layer={layer} dataset={facts} places={NO_PLACES} dimSelections={dimSelections} />
+      {recorded && (
+        <RecordedReadout
+          layer={layer}
+          dataset={recorded}
+          places={NO_PLACES}
+          dimSelections={dimSelections}
+          names={names}
+        />
       )}
       <AnchorMetadata layer={layer} anchors={anchors} loading={loading} />
     </div>

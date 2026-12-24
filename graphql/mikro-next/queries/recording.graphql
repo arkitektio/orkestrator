@@ -1,15 +1,15 @@
-# Everything that is true over a dataset, once: the client works out what holds at a position
-# itself (`mikro/lib/facts`), so probing asks the server nothing.
-query GetDatasetFacts($id: ID!) {
+# How a dataset was recorded, once and over its axes: the client works out what held at a position
+# itself (`mikro/lib/recording`), so probing asks the server nothing.
+query GetDatasetRecording($id: ID!) {
   arrayDataset(id: $id) {
     id
     axisNames
     shape
-    facts {
-      ...Fact
+    recordedWith {
+      ...RecordedParts
     }
     recording {
-      ...RecordedParts
+      ...Recording
     }
   }
 }

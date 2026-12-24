@@ -3,10 +3,10 @@ import cases from "./route.fixtures.json";
 import type { PathLike } from "./recorded";
 import { routeAt, type Standing } from "./route";
 
-type Said = { on?: boolean; in_beam?: boolean; slot?: string; power?: number; intensity?: number };
+type Said = { on?: boolean; in_beam?: boolean; slot?: string; open?: boolean; power?: number; intensity?: number };
 
 /**
- * `route.fixtures.json` is what mikro's own `factkit.route` answered for these
+ * `route.fixtures.json` is what mikro's own `recordkit.route` answered for these
  * paths and settings, most of them made up at random: the two must never part.
  */
 describe("routeAt goes the way the server does", () => {
@@ -20,6 +20,7 @@ describe("routeAt goes the way the server does", () => {
               inBeam: one.in_beam ?? null,
               gave: one.power === 0 || one.intensity === 0 ? false : (one.on ?? null),
               slot: one.slot ?? null,
+              open: one.open ?? null,
             },
           ]),
         );

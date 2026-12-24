@@ -1,21 +1,27 @@
 import type { KnownBy } from "@/mikro/api/graphql";
 import type { AxisCoords } from "../coords/axisPath";
-import { convert, readQuantity } from "./factUnits";
+import { convert, readQuantity } from "./units";
 
 /**
  * What a setting was at one position, worked out here.
  *
- * A fact says each setting once for the whole dataset, as a value over its axes
- * (mikro's `factkit/values.py`). This is the same reading of it, so a probe
- * fetches the facts once and asks the server nothing per point — the way an
- * attribute plan is fetched once and run on hover. `factValue.test.ts` holds it
+ * A recording says each setting once, as a value over the dataset's axes
+ * (mikro's `recordkit/values.py`). This is the same reading of it, so a probe
+ * fetches the recording once and asks the server nothing per point — the way an
+ * attribute plan is fetched once and run on hover. `axisValue.test.ts` holds it
  * to answers the server gave.
  */
 
-type RangeLike = { axis: string; start?: number | null; stop?: number | null };
+/** Some positions of an axis: a lens' slice. */
+export type SliceLike = {
+  axis: string;
+  start?: number | null;
+  stop?: number | null;
+  step?: number | null;
+};
 
-/** Any member of the `FactValue` union, to any depth. Told apart by `__typename`. */
-export type FactValueLike = {
+/** Any member of the `AxisValue` union, to any depth. Told apart by `__typename`. */
+export type AxisValueLike = {
   __typename?:
     | "ConstantValue"
     | "LinearValue"
@@ -45,22 +51,61 @@ export type FactValueLike = {
   low?: number;
   high?: number;
   // SumValue
-  values?: readonly FactValueLike[];
+  values?: readonly AxisValueLike[];
   // PiecesValue
-  pieces?: readonly { where: readonly RangeLike[]; value: FactValueLike }[];
+  pieces?: readonly { where: readonly SliceLike[]; value: AxisValueLike }[];
 };
 
-/** From where to where a value holds along each axis, the end excluded. */
-export type Extent = Readonly<Record<string, readonly [number, number]>>;
+/** Positions along an axis: the first, how far apart they are, and how many. */
+export type Positions = { first: number; step: number; length: number };
 
-export type FactScalar =
+/** What a value covers along each axis: it counts through these, a position is always the dataset's. */
+export type Extent = Readonly<Record<string, Positions>>;
+
+export const allOf = (length: number): Positions => ({ first: 0, step: 1, length });
+
+/** Which of these a position is; -1 where it is none of them. */
+export const indexIn = ({ first, step, length }: Positions, position: number): number => {
+  const index = (position - first) / step;
+  return Number.isInteger(index) && index >= 0 && index < length ? index : -1;
+};
+
+const lastOf = ({ first, step, length }: Positions): number => first + step * (length - 1);
+
+const same = (one: Positions, other: Positions): boolean =>
+  one.length === other.length &&
+  (one.length === 0 || (one.first === other.first && lastOf(one) === lastOf(other)));
+
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+
+/** Those of an axis' positions a slice keeps. */
+export const keptOf = (covered: Positions, { start, stop, step }: SliceLike): Positions => {
+  const by = step ?? 1;
+  const from = start ?? covered.first;
+  const until = Math.min(stop ?? Infinity, lastOf(covered) + 1);
+  const apart = (covered.step * by) / gcd(covered.step, by);
+  let first = Math.max(from, covered.first);
+  const tried = first + apart;
+  while (first < tried && !(indexIn(covered, first) >= 0 && (first - from) % by === 0)) first += 1;
+  if (first >= tried || first >= until) return { first: from, step: 1, length: 0 };
+  return { first, step: apart, length: Math.ceil((until - first) / apart) };
+};
+
+/** An extent, less what these slices leave out. */
+export const narrowed = (extent: Extent, kept: readonly SliceLike[]): Extent => {
+  const now: Record<string, Positions> = { ...extent };
+  for (const slice of kept) if (extent[slice.axis]) now[slice.axis] = keptOf(extent[slice.axis], slice);
+  return now;
+};
+
+export type Scalar =
   | { number: number; unit: string | null }
   | { text: string }
   | { flag: boolean };
 
-export type FactAnswer = {
+export type ValueAnswer = {
   /** Null: not known there. */
-  scalar: FactScalar | null;
+  scalar: Scalar | null;
   /** The axes the position leaves out and the value depends on. */
   needs: readonly string[];
   /** Where to read it: an array dataset, and the position along its axes. */
@@ -68,13 +113,13 @@ export type FactAnswer = {
   knownBy: KnownBy | null;
 };
 
-const answered = (scalar: FactScalar | null): FactAnswer => ({
+const answered = (scalar: Scalar | null): ValueAnswer => ({
   scalar,
   needs: [],
   lookup: null,
   knownBy: null,
 });
-const needing = (needs: readonly string[]): FactAnswer => ({
+const needing = (needs: readonly string[]): ValueAnswer => ({
   ...answered(null),
   needs: [...new Set(needs)],
 });
@@ -84,24 +129,25 @@ export const extentOf = (dataset: {
   axisNames: readonly string[];
   shape: readonly number[];
 }): Extent =>
-  Object.fromEntries(dataset.axisNames.map((axis, i) => [axis, [0, dataset.shape[i] ?? 0] as const]));
+  Object.fromEntries(dataset.axisNames.map((axis, i) => [axis, allOf(dataset.shape[i] ?? 0)]));
 
-const constant = (value: FactValueLike): FactScalar | null => {
+const constant = (value: AxisValueLike): Scalar | null => {
   if (value.quantity != null) return readQuantity(value.quantity);
   if (value.number != null) return { number: value.number, unit: null };
   if (value.text != null) return { text: value.text };
   return value.flag != null ? { flag: value.flag } : null;
 };
 
-const linear = (value: FactValueLike, position: AxisCoords, extent: Extent): FactAnswer => {
+const linear = (value: AxisValueLike, position: AxisCoords, extent: Extent): ValueAnswer => {
   const axis = value.axis ?? "";
   const at = position[axis];
   if (at === undefined) return needing([axis]);
-  const range = extent[axis];
+  const covered = extent[axis];
   const first = readQuantity(value.start ?? "");
   const end = readQuantity(value.step ?? value.stop ?? "");
-  if (!range || !first || !end) return answered(null);
-  const [index, size] = [at - range[0], range[1] - range[0]];
+  if (!covered || !first || !end) return answered(null);
+  const [index, size] = [indexIn(covered, at), covered.length];
+  if (index < 0) return answered(null);
   const other = convert(end.number, end.unit, first.unit, value.step != null);
   if (other === null) return answered(null);
   let number: number;
@@ -111,16 +157,17 @@ const linear = (value: FactValueLike, position: AxisCoords, extent: Extent): Fac
   return answered({ number, unit: first.unit });
 };
 
-const listed = (value: FactValueLike, position: AxisCoords, extent: Extent): FactAnswer => {
+const listed = (value: AxisValueLike, position: AxisCoords, extent: Extent): ValueAnswer => {
   const axes = value.axes ?? [];
   const missing = axes.filter((axis) => position[axis] === undefined);
   if (missing.length > 0) return needing(missing);
   let index = 0;
   // The last axis runs fastest.
   for (const axis of axes) {
-    const range = extent[axis];
-    if (!range) return answered(null);
-    index = index * (range[1] - range[0]) + position[axis] - range[0];
+    const covered = extent[axis];
+    const along = covered ? indexIn(covered, position[axis]) : -1;
+    if (along < 0) return answered(null);
+    index = index * covered.length + along;
   }
   const number = value.numbers?.[index];
   if (number != null) return answered({ number, unit: value.unit ?? null });
@@ -130,60 +177,50 @@ const listed = (value: FactValueLike, position: AxisCoords, extent: Extent): Fac
   return answered(flag != null ? { flag } : null);
 };
 
-const lookedUp = (value: FactValueLike, position: AxisCoords, extent: Extent): FactAnswer => {
+const lookedUp = (value: AxisValueLike, position: AxisCoords, extent: Extent): ValueAnswer => {
   const axes = value.axes ?? [];
   const missing = axes.filter((axis) => position[axis] === undefined);
   if (missing.length > 0) return needing(missing);
-  const at = Object.fromEntries(axes.map((axis) => [axis, position[axis] - (extent[axis]?.[0] ?? 0)]));
+  const at = Object.fromEntries(
+    axes.map((axis) => [axis, extent[axis] ? indexIn(extent[axis], position[axis]) : -1]),
+  );
+  if (Object.values(at).some((index) => index < 0)) return answered(null);
   return {
     ...answered(null),
     lookup: { dataset: value.dataset ?? "", at, unit: value.unit ?? null },
   };
 };
 
-/** The part of an extent a piece covers. Its range counts from the extent's start. */
-export const pieceExtent = (where: readonly RangeLike[], extent: Extent): Extent => {
-  const kept: Record<string, readonly [number, number]> = { ...extent };
-  for (const { axis, start, stop } of where) {
-    const [first, last] = extent[axis] ?? [0, 0];
-    kept[axis] = [first + (start ?? 0), stop == null ? last : first + stop];
-  }
-  return kept;
-};
-
-const inPieces = (value: FactValueLike, position: AxisCoords, extent: Extent): FactAnswer => {
+const inPieces = (value: AxisValueLike, position: AxisCoords, extent: Extent): ValueAnswer => {
   const needs: string[] = [];
   for (const piece of value.pieces ?? []) {
-    const box = pieceExtent(piece.where, extent);
+    const box = narrowed(extent, piece.where);
     const named = piece.where.map((range) => range.axis);
-    const elsewhere = named.some((axis) => {
-      const at = position[axis];
-      return at !== undefined && (at < box[axis][0] || at >= box[axis][1]);
-    });
+    const elsewhere = named.some(
+      (axis) => !box[axis] || (position[axis] !== undefined && indexIn(box[axis], position[axis]) < 0),
+    );
     if (elsewhere) continue;
     // A piece over all of an axis holds wherever along it the position is.
     const open = named.filter(
-      (axis) =>
-        position[axis] === undefined &&
-        (box[axis][0] !== extent[axis]?.[0] || box[axis][1] !== extent[axis]?.[1]),
+      (axis) => position[axis] === undefined && !same(box[axis], extent[axis]),
     );
-    if (open.length === 0) return factValueAt(piece.value, position, box);
+    if (open.length === 0) return valueAt(piece.value, position, box);
     needs.push(...open);
   }
   return needing(needs);
 };
 
 /** The unit a value is said in: that of its first piece, or of its first part. */
-export const unitOf = (value: FactValueLike): string | null => {
+export const unitOf = (value: AxisValueLike): string | null => {
   if (value.pieces?.length) return unitOf(value.pieces[0].value);
   if (value.values?.length) return unitOf(value.values[0]);
   const said = value.quantity ?? value.start;
   return said != null ? (readQuantity(said)?.unit ?? null) : (value.unit ?? null);
 };
 
-const summed = (value: FactValueLike, position: AxisCoords, extent: Extent): FactAnswer => {
+const summed = (value: AxisValueLike, position: AxisCoords, extent: Extent): ValueAnswer => {
   const parts = value.values ?? [];
-  const answers = parts.map((part) => factValueAt(part, position, extent));
+  const answers = parts.map((part) => valueAt(part, position, extent));
   const needs = answers.flatMap((answer) => answer.needs);
   if (needs.length > 0) return needing(needs);
   const unit = unitOf(value);
@@ -201,7 +238,7 @@ const summed = (value: FactValueLike, position: AxisCoords, extent: Extent): Fac
   };
 };
 
-const answerOf = (value: FactValueLike, position: AxisCoords, extent: Extent): FactAnswer => {
+const answerOf = (value: AxisValueLike, position: AxisCoords, extent: Extent): ValueAnswer => {
   switch (value.__typename) {
     case "ConstantValue":
       return answered(constant(value));
@@ -222,11 +259,11 @@ const answerOf = (value: FactValueLike, position: AxisCoords, extent: Extent): F
 };
 
 /** What a value is at a position, and how that is known. */
-export const factValueAt = (
-  value: FactValueLike,
+export const valueAt = (
+  value: AxisValueLike,
   position: AxisCoords,
   extent: Extent,
-): FactAnswer => {
+): ValueAnswer => {
   const answer = answerOf(value, position, extent);
   if ((!answer.scalar && !answer.lookup) || answer.knownBy) return answer;
   return { ...answer, knownBy: value.knownBy ?? null };

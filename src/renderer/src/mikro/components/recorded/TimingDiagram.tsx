@@ -1,0 +1,60 @@
+import { MetadataHeader } from "@/core/data/scene/metadata/MetadataChrome";
+import { cn } from "@/core/util/utils";
+import { secondsText } from "@/mikro/lib/recording/recordingAt";
+import type { Span } from "@/mikro/lib/recording/timing";
+
+/** One turn of the loop a read is in: a line per part, a bar while it was held or recorded. */
+export const TimingDiagram = ({
+  spans,
+  names,
+}: {
+  spans: readonly Span[];
+  names: ReadonlyMap<string, string>;
+}) => {
+  const from = Math.min(...spans.map((span) => span.start));
+  const to = Math.max(...spans.map((span) => span.end));
+  const share = (seconds: number) => ((seconds - from) / (to - from || 1)) * 100;
+  const lines = new Map<string, Span[]>();
+  for (const span of spans) {
+    const parts = span.parts.map((part) => names.get(part) ?? part).join(", ") || "recording";
+    const line = lines.get(parts);
+    if (line) line.push(span);
+    else lines.set(parts, [span]);
+  }
+  return (
+    <div className="flex w-full flex-col gap-1">
+      <MetadataHeader>Timing of one turn</MetadataHeader>
+      {[...lines].map(([name, bars]) => (
+        <div key={name} className="flex items-center gap-2">
+          <span className="w-1/4 shrink-0 truncate text-right text-foreground/60" title={name}>
+            {name}
+          </span>
+          <div className="relative h-2.5 min-w-0 flex-1 rounded-sm bg-foreground/5">
+            {bars.map((bar) => (
+              <div
+                key={bar.block}
+                title={[
+                  name,
+                  `${secondsText(bar.start)} to ${secondsText(bar.end)}`,
+                  bar.role?.toLowerCase(),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                className={cn(
+                  "absolute inset-y-0 min-w-px rounded-sm",
+                  bar.reads ? "bg-primary" : "bg-foreground/50",
+                  bar.reads && !bar.asked && "opacity-40",
+                )}
+                style={{ left: `${share(bar.start)}%`, width: `${share(bar.end) - share(bar.start)}%` }}
+              />
+            ))}
+          </div>
+        </div>
+      ))}
+      <div className="flex justify-between pl-[calc(25%+0.5rem)] text-foreground/40">
+        <span>{secondsText(from)}</span>
+        <span>{secondsText(to)}</span>
+      </div>
+    </div>
+  );
+};

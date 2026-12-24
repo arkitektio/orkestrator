@@ -5,25 +5,6 @@ directive @identified(by: String!) on OBJECT
 directive @unionElementOf(discriminator: String!, key: String!, union: String!) repeatable on INPUT_OBJECT
 
 """
-The fields ACQUIRED reads. Published for codegen; the wire type is the flat FactInput
-"""
-input AcquiredFactInput {
-  """
-  (ACQUIRED) How much later than `start` each position began. A `step` runs from the beginning of one to the beginning of the next, not the pause between. For several axes, a SUM: 1 min per frame, and 100 ms per slice
-  """
-  delay: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """(ACQUIRED) How long each position took. Left out: not known"""
-  lasting: FactValueInput = null
-
-  """(ACQUIRED) When the `delay` counts from, with a time zone"""
-  start: DateTime!
-}
-
-"""
 The file truth: what the source format said, pinned to a coordinate anchor and kept as it said it
 """
 type AcquisitionMetadata {
@@ -1471,26 +1452,27 @@ input ApertureElementInput {
 }
 
 """
-The fields APERTURE reads. Published for codegen; the wire type is the flat FactInput
+The fields APERTURE reads. Published for codegen; the wire type is the flat SettingsInput
 """
-input ApertureFactInput {
+input ApertureSettingsInput {
   """(PINHOLE, APERTURE) Its diameter"""
-  diameter: FactValueInput = null
+  diameter: AxisValueInput = null
 
   """
   Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
-  inBeam: FactValueInput = null
+  inBeam: AxisValueInput = null
 
   """(PINHOLE, APERTURE) Up to where a ring blocks the light"""
-  innerDiameter: FactValueInput = null
+  innerDiameter: AxisValueInput = null
 
-  """What it is about"""
-  kind: FactKind!
+  """What kind of part it is"""
+  kind: SettingsKind!
 
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
   part: ID!
 }
 
@@ -1555,17 +1537,12 @@ A multi-dimensional array dataset. Its dimensions and their types live on the ax
 """
 type ArrayDataset {
   """
-  When one position was acquired: the ACQUIRED fact's `delay` after its `start`. Null when no fact says
-  """
-  acquiredAt(at: [CoordinateInput!]!): MomentAt
-
-  """
-  Derived from the coordinate anchors by core.logic.acquisition.end: The latest moment its facts or anchors say it was acquired at. Null when no anchor states it, or when they disagree
+  Derived from the coordinate anchors by core.logic.acquisition.end: The latest moment its recording or anchors say it was acquired at. Null when no anchor states it, or when they disagree
   """
   acquisitionEnd: DateTime
 
   """
-  Derived from the coordinate anchors by core.logic.acquisition.start: The earliest moment its facts or anchors say it was acquired at. Null when no anchor states it, or when they disagree
+  Derived from the coordinate anchors by core.logic.acquisition.start: The earliest moment its recording or anchors say it was acquired at. Null when no anchor states it, or when they disagree
   """
   acquisitionStart: DateTime
 
@@ -1659,16 +1636,6 @@ type ArrayDataset {
   exports(filters: FileLinkFilter): [FileLink!]!
 
   """
-  What is true along its axes: what it is called, when it was acquired, and how each part of `recording` was set
-  """
-  facts: [Fact!]!
-
-  """
-  Every fact at one position. An axis left out is named by the settings that need it
-  """
-  factsAt(at: [CoordinateInput!]!): [FactAt!]!
-
-  """
   The folder this dataset is filed in. Organisational only: it says where a user keeps this dataset, never where the data sits in space -- that is `intrinsicSystem` and the edges out of it
   """
   folder: Folder
@@ -1728,7 +1695,17 @@ type ArrayDataset {
   """
   What it was recorded with: every part, and how they were connected. Null when nobody said, and on data computed from other data: ask what it was computed from
   """
+  recordedWith: RecordedWith
+
+  """
+  How it was recorded: what was held, repeated and read, and when. Null when nobody said
+  """
   recording: Recording
+
+  """
+  Every read that made one position, with what was held meanwhile, when it was, and which way the light went. An axis left out is named by what needs it. `at` can also name a loop of the recording that the data does not show
+  """
+  recordingAt(at: [CoordinateInput!]!): [ReadoutAt!]!
 
   """
   The scenes this dataset is rendered in, reached through its lenses' layers. Derived, never stored: a scene is a composition and this is a fact of the graph, so there is no dataset-to-scene column that could disagree with it. A scene shows this dataset once a layer over one of its lenses is composed there -- typically by staging one of its spaces with createSceneFromCoordinateSystem
@@ -2611,6 +2588,94 @@ enum AxisTypeChoices {
   VALUE
 }
 
+"""What a setting was, over the axes"""
+union AxisValue = ConstantValue | LinearValue | ListValue | LookupValue | PiecesValue | SumValue
+
+"""
+What something was, over the axes. No axis is special, and an axis it does not name changes nothing. In a loop it counts through the positions the loop runs over. The member inputs annotated `@unionElementOf(union: "AxisValueInput")` say which fields each kind reads
+"""
+input AxisValueInput {
+  """(LIST) The axes it lists, the last one running fastest"""
+  axes: [String!] = null
+
+  """(LINEAR) The axis it runs along"""
+  axis: String = null
+
+  """
+  (LOOKUP) The array dataset holding it. It follows that dataset's axes, which this one has under the same names and sizes; it cannot be deleted while it is used
+  """
+  dataset: ID = null
+
+  """(CONSTANT) Yes or no"""
+  flag: Boolean = null
+
+  """(LIST) One yes or no per position"""
+  flags: [Boolean] = null
+
+  """(LOOKUP) The highest number in it"""
+  high: Float = null
+
+  """How it runs over the axes"""
+  kind: AxisValueKind!
+
+  """
+  How it is known. In PIECES and a SUM it holds for every part that does not say so itself. Left out: nobody said. A setting both set and measured is stated as measured
+  """
+  knownBy: KnownBy = null
+
+  """(LOOKUP) The lowest number in it"""
+  low: Float = null
+
+  """(CONSTANT) A number that has no unit"""
+  number: Float = null
+
+  """(LIST) One number per position; null where nobody knows"""
+  numbers: [Float] = null
+
+  """
+  (PIECES) The parts, none overlapping another. Between them, nobody knows
+  """
+  pieces: [PieceInput!] = null
+
+  """(CONSTANT) With its unit, e.g. '37 degC'"""
+  quantity: GenericQuantity = null
+
+  """(LINEAR) At the first position, e.g. '5 mW'"""
+  start: GenericQuantity = null
+
+  """(LINEAR) From one position to the next"""
+  step: GenericQuantity = null
+
+  """(LINEAR) At the last position. This or `step`"""
+  stop: GenericQuantity = null
+
+  """(CONSTANT) A name"""
+  text: String = null
+
+  """(LIST) One name per position"""
+  texts: [String] = null
+
+  """(LIST, LOOKUP) The unit of the numbers"""
+  unit: String = null
+
+  """
+  (SUM) What is added: two or more, no two along the same axis, of any kind but SUM and LOOKUP. What one axis adds depending on another is one LIST over both
+  """
+  values: [AxisValueInput!] = null
+}
+
+"""
+How a value runs over the axes. CONSTANT: The same everywhere. LINEAR: In equal steps along one axis. LIST: One value per position, of one axis or several. PIECES: Another value for each part. LOOKUP: Read from an array dataset with the same axes. SUM: Several of them added, each along its own axes
+"""
+enum AxisValueKind {
+  CONSTANT
+  LINEAR
+  LIST
+  LOOKUP
+  PIECES
+  SUM
+}
+
 """
 How far one step along a lens axis reaches in a physical space: the voxel size along that axis
 """
@@ -2723,20 +2788,21 @@ input BeamSplitterElementInput {
 }
 
 """
-The fields BEAM_SPLITTER reads. Published for codegen; the wire type is the flat FactInput
+The fields BEAM_SPLITTER reads. Published for codegen; the wire type is the flat SettingsInput
 """
-input BeamSplitterFactInput {
+input BeamSplitterSettingsInput {
   """
   Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
-  inBeam: FactValueInput = null
+  inBeam: AxisValueInput = null
 
-  """What it is about"""
-  kind: FactKind!
+  """What kind of part it is"""
+  kind: SettingsKind!
 
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
   part: ID!
 }
 
@@ -3016,6 +3082,49 @@ type BlindingLeak {
 }
 
 """
+The fields BLOCK reads. Published for codegen; the wire type is the flat RecordingBlockInput
+"""
+input BlockInput {
+  """
+  When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI
+  """
+  at: AxisValueInput = null
+
+  """(LOOP, HOLD, BLOCK) The blocks in it"""
+  do: [RecordingBlockInput!] = null
+
+  """(LOOP, HOLD, BLOCK) How the blocks in `do` ran. Left out: UNKNOWN"""
+  how: BlockOrder = null
+
+  """What sort of block"""
+  kind: BlockKind!
+
+  """
+  Only at these positions, e.g. every fifth frame. `stop` is excluded. Left out: at all
+  """
+  where: [SliceInput!] = null
+}
+
+"""
+A kind of block. LOOP: Repeats what is in it, over axes or a number of times. HOLD: Settings that were kept while everything in it ran, or for a time. READ: A detector making data. BLOCK: Only groups what is in it
+"""
+enum BlockKind {
+  BLOCK
+  HOLD
+  LOOP
+  READ
+}
+
+"""
+How the blocks in a block ran. IN_TURN: One after the other, as listed. TOGETHER: At the same time. UNKNOWN: Nobody said
+"""
+enum BlockOrder {
+  IN_TURN
+  TOGETHER
+  UNKNOWN
+}
+
+"""
 The render recipe an image layer carries: which default graph createSceneFromCoordinateSystem builds, via `ScenePolicyInput.kind`.
 """
 enum BootstrapLayerKind {
@@ -3265,55 +3374,6 @@ input CCDElementInput {
 }
 
 """
-The fields CCD reads. Published for codegen; the wire type is the flat FactInput
-"""
-input CameraFactInput {
-  """(DETECTOR, CCD) Its binning"""
-  binning: FactValueInput = null
-
-  """(DETECTOR, CCD) How long it is blind after a photon"""
-  deadTime: FactValueInput = null
-
-  """
-  (DETECTOR, CCD, EM_DETECTOR, CT_TUBE) Its exposure, as a time: per image, or per projection or rotation
-  """
-  exposure: FactValueInput = null
-
-  """(DETECTOR, CCD) Its gain"""
-  gain: FactValueInput = null
-
-  """(DETECTOR, CCD) When its gate opened, within each laser period"""
-  gateDelay: FactValueInput = null
-
-  """(DETECTOR, CCD) How long its gate was open"""
-  gateWidth: FactValueInput = null
-
-  """
-  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
-  """
-  inBeam: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """(DETECTOR, CCD) Its offset"""
-  offset: FactValueInput = null
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-
-  """(DETECTOR, CCD) How finely a photon's arrival was timed"""
-  timeResolution: FactValueInput = null
-
-  """
-  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
-  """
-  voltage: FactValueInput = null
-}
-
-"""
 What CCD is sold as. Published for codegen; the wire type is the flat NominalInput
 """
 input CameraNominalInput {
@@ -3325,6 +3385,45 @@ input CameraNominalInput {
 
   """Pixels across"""
   width: Int = null
+}
+
+"""
+The fields CCD reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input CameraSettingsInput {
+  """(DETECTOR, CCD) Its binning"""
+  binning: AxisValueInput = null
+
+  """(DETECTOR, CCD) How long it is blind after a photon"""
+  deadTime: AxisValueInput = null
+
+  """(DETECTOR, CCD) Its gain"""
+  gain: AxisValueInput = null
+
+  """
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
+  """
+  inBeam: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """(DETECTOR, CCD) Its offset"""
+  offset: AxisValueInput = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """(DETECTOR, CCD) How finely a photon's arrival was timed"""
+  timeResolution: AxisValueInput = null
+
+  """
+  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
+  """
+  voltage: AxisValueInput = null
 }
 
 """
@@ -3489,24 +3588,25 @@ enum ChangeKind {
 }
 
 """
-The fields CHANGER reads. Published for codegen; the wire type is the flat FactInput
+The fields CHANGER reads. Published for codegen; the wire type is the flat SettingsInput
 """
-input ChangerFactInput {
+input ChangerSettingsInput {
   """
   Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
-  inBeam: FactValueInput = null
+  inBeam: AxisValueInput = null
 
-  """What it is about"""
-  kind: FactKind!
+  """What kind of part it is"""
+  kind: SettingsKind!
 
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
   part: ID!
 
   """(CHANGER) The slot it was at, by its name"""
-  slot: FactValueInput = null
+  slot: AxisValueInput = null
 }
 
 """One slot of a turret, wheel or slider"""
@@ -3954,6 +4054,24 @@ input ChoiceInput {
   value: String!
 }
 
+"""What the machine states about its own doing that is no part's setting"""
+type Claim {
+  """The axes it changes along; empty when it was the same everywhere"""
+  dependsOn: [String!]!
+
+  """What it claims"""
+  kind: ClaimKind!
+
+  """What the maker calls it, when it is an OTHER"""
+  name: String
+
+  """The id in `recordedWith` of the part it is about, if it is about one"""
+  part: ID
+
+  """What it says it was"""
+  value: AxisValue!
+}
+
 """
 State that a dataset lies within a structure, before any pixel alignment. Re-claiming replaces the dataset's claim in that atlas
 """
@@ -3966,6 +4084,40 @@ input ClaimAtlasStructureInput {
 
   """What to call the claim edge (the acronym); default the index"""
   name: String = null
+}
+
+"""
+Something the machine states about its own doing that is no part's setting: a dose, the angle its light met the sample at, a reconstruction kernel
+"""
+input ClaimInput {
+  """What it claims"""
+  kind: ClaimKind!
+
+  """(OTHER) What the maker calls it"""
+  name: String = null
+
+  """The id in `recordedWith` of the part it is about, if it is about one"""
+  part: ID = null
+
+  """What it says it was"""
+  value: AxisValueInput!
+}
+
+"""
+What a machine claims. INCIDENCE_ANGLE: How steeply the light met the sample, off the optical axis. SHEET_THICKNESS, FIELD_WIDTH: How thick and how wide it lit the sample. STRIPE_PERIOD: From one stripe to the next, at the sample. DOSE, DOSE_RATE: The electrons the specimen took, e.g. '40 e/angstrom**2', and per time, e.g. '5 e/angstrom**2/s'. CT_DOSE_INDEX: The volume CT dose index (CTDIvol), e.g. '12 mGy'. TUBE_CHARGE: The tube current-time product, e.g. '125 mA*s'. RECONSTRUCTION_KERNEL: As the scanner named it, e.g. 'B30f'. SLICE_THICKNESS: The nominal thickness of a slice; not from one slice to the next. OTHER: Whatever its `name` says
+"""
+enum ClaimKind {
+  CT_DOSE_INDEX
+  DOSE
+  DOSE_RATE
+  FIELD_WIDTH
+  INCIDENCE_ANGLE
+  OTHER
+  RECONSTRUCTION_KERNEL
+  SHEET_THICKNESS
+  SLICE_THICKNESS
+  STRIPE_PERIOD
+  TUBE_CHARGE
 }
 
 """
@@ -4706,14 +4858,14 @@ type ConstantValue {
 }
 
 """
-The fields CONSTANT reads. Published for codegen; the wire type is the flat FactValueInput
+The fields CONSTANT reads. Published for codegen; the wire type is the flat AxisValueInput
 """
 input ConstantValueInput {
   """(CONSTANT) Yes or no"""
   flag: Boolean = null
 
   """How it runs over the axes"""
-  kind: FactValueKind!
+  kind: AxisValueKind!
 
   """
   How it is known. In PIECES and a SUM it holds for every part that does not say so itself. Left out: nobody said. A setting both set and measured is stated as measured
@@ -5254,13 +5406,16 @@ input CreateArrayDatasetInput {
   anchors: [CoordinateAnchorInput!] = null
   axes: [AxisInput!]!
   data: ArrayLike!
-  facts: [FactInput!] = null
+  endedAt: DateTime = null
   folder: ID = null
   name: String!
   recordedWith: RecordedWithInput = null
+  recording: RecordingBlockInput = null
   scales: [ScaleInput!]! = []
   sourceCompression: SourceCompression = null
   sourceFiles: [SourceFileInput!] = null
+  startedAt: DateTime = null
+  stated: [ClaimInput!] = null
 }
 
 """
@@ -5397,7 +5552,6 @@ input CreateDerivedArrayDatasetInput {
   axes: [AxisInput!]!
   data: ArrayLike!
   derivedFrom: [DerivedFromInput!] = []
-  facts: [FactInput!] = null
   judgedFrom: [DerivedFromInput!] = null
   key: DerivationKey!
   scales: [ScaleInput!]! = []
@@ -6563,24 +6717,6 @@ type CtFilter implements CtComponent {
 }
 
 """
-The fields CT_FILTER reads. Published for codegen; the wire type is the flat FactInput
-"""
-input CtFilterFactInput {
-  """
-  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
-  """
-  inBeam: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-}
-
-"""
 The fields FILTER reads. Published for codegen; the wire type is the flat CtComponentInput
 """
 input CtFilterInput {
@@ -6609,6 +6745,25 @@ input CtFilterInput {
   thickness: Length = null
 }
 
+"""
+The fields CT_FILTER reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input CtFilterSettingsInput {
+  """
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
+  """
+  inBeam: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+}
+
 """What tube and detector turn on; on a micro-CT, what turns the subject"""
 type CtGantry implements CtComponent {
   bore: Length
@@ -6628,33 +6783,6 @@ type CtGantry implements CtComponent {
 
   """Its serial number"""
   serialNumber: String
-}
-
-"""
-The fields CT_GANTRY reads. Published for codegen; the wire type is the flat FactInput
-"""
-input CtGantryFactInput {
-  """
-  (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis
-  """
-  angle: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-
-  """(CT_GANTRY) From the X-ray source to the detector"""
-  sourceToDetector: FactValueInput = null
-
-  """(CT_GANTRY) From the X-ray source to the rotation axis"""
-  sourceToIsocenter: FactValueInput = null
-
-  """(EM_STAGE, CT_GANTRY) Its tilt: a stage's first (alpha), or a gantry's"""
-  tilt: FactValueInput = null
 }
 
 """
@@ -6681,6 +6809,36 @@ input CtGantryInput {
 
   """Its serial number"""
   serialNumber: String = null
+}
+
+"""
+The fields CT_GANTRY reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input CtGantrySettingsInput {
+  """
+  (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis
+  """
+  angle: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """(CT_GANTRY) From the X-ray source to the detector"""
+  sourceToDetector: AxisValueInput = null
+
+  """(CT_GANTRY) From the X-ray source to the rotation axis"""
+  sourceToIsocenter: AxisValueInput = null
+
+  """
+  (MIRROR, EM_STAGE, CT_GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at: a machine that says so makes a claim, in `stated`
+  """
+  tilt: AxisValueInput = null
 }
 
 """A CT scanner in typed parts and their wiring"""
@@ -6720,32 +6878,6 @@ type CtReconstruction {
 }
 
 """
-The fields CT_RECONSTRUCTION reads. Published for codegen; the wire type is the flat FactInput
-"""
-input CtReconstructionFactInput {
-  """
-  (CT_RECONSTRUCTION) The reconstruction kernel as the scanner named it, e.g. 'B30f'
-  """
-  kernel: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-
-  """(CT_RECONSTRUCTION) How many projections the volume was computed from"""
-  projections: FactValueInput = null
-
-  """
-  (CT_RECONSTRUCTION) The nominal thickness of a slice. Not from one slice to the next: that is the voxel size, an edge
-  """
-  sliceThickness: FactValueInput = null
-}
-
-"""
 How the volume was computed from its projections. Its kernel and slice thickness are a CT_RECONSTRUCTION fact's
 """
 input CtReconstructionInput {
@@ -6779,7 +6911,7 @@ type CtRecording {
 }
 
 """
-The CT scanner a dataset was recorded with. How it was set -- tube voltage, tilt, pitch, kernel -- is in `facts`
+The CT scanner a dataset was recorded with. How it was set -- tube voltage, tilt, pitch, kernel -- is in the `recording`
 """
 input CtRecordingInput {
   acquisition: CtAcquisitionKind = null
@@ -6811,27 +6943,6 @@ type CtScanner implements CtComponent {
 }
 
 """
-The fields CT_SCANNER reads. Published for codegen; the wire type is the flat FactInput
-"""
-input CtScannerFactInput {
-  """(CT_SCANNER) The volume CT dose index (CTDIvol), e.g. '12 mGy'"""
-  doseIndex: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-
-  """
-  (CUSTOM, MR_SEQUENCE, EM_MICROSCOPE, CT_SCANNER) Settings under the vendor's own names
-  """
-  settings: [NamedSettingInput!] = null
-}
-
-"""
 The fields SCANNER reads. Published for codegen; the wire type is the flat CtComponentInput
 """
 input CtScannerInput {
@@ -6852,6 +6963,20 @@ input CtScannerInput {
 
   """Its serial number"""
   serialNumber: String = null
+}
+
+"""
+The fields CT_SCANNER reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input CtScannerSettingsInput {
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
 }
 
 """
@@ -6939,24 +7064,6 @@ type CtTable implements CtComponent {
 }
 
 """
-The fields CT_TABLE reads. Published for codegen; the wire type is the flat FactInput
-"""
-input CtTableFactInput {
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-
-  """
-  (CT_TABLE) The spiral pitch factor: table feed per rotation over the total collimation
-  """
-  pitch: FactValueInput = null
-}
-
-"""
 The fields TABLE reads. Published for codegen; the wire type is the flat CtComponentInput
 """
 input CtTableInput {
@@ -6979,6 +7086,25 @@ input CtTableInput {
   serialNumber: String = null
 }
 
+"""
+The fields CT_TABLE reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input CtTableSettingsInput {
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """
+  (CT_TABLE) The spiral pitch factor: table feed per rotation over the total collimation
+  """
+  pitch: AxisValueInput = null
+}
+
 """What makes the X-rays"""
 type CtTube implements CtComponent {
   anode: String
@@ -6998,40 +7124,6 @@ type CtTube implements CtComponent {
 
   """Its serial number"""
   serialNumber: String
-}
-
-"""
-The fields CT_TUBE reads. Published for codegen; the wire type is the flat FactInput
-"""
-input CtTubeFactInput {
-  """(CT_TUBE) The tube current-time product, e.g. '125 mA*s'"""
-  charge: FactValueInput = null
-
-  """
-  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA'
-  """
-  current: FactValueInput = null
-
-  """
-  (DETECTOR, CCD, EM_DETECTOR, CT_TUBE) Its exposure, as a time: per image, or per projection or rotation
-  """
-  exposure: FactValueInput = null
-
-  """(CT_TUBE) The size of its focal spot"""
-  focalSpot: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-
-  """
-  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
-  """
-  voltage: FactValueInput = null
 }
 
 """
@@ -7058,6 +7150,33 @@ input CtTubeInput {
 
   """Its serial number"""
   serialNumber: String = null
+}
+
+"""
+The fields CT_TUBE reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input CtTubeSettingsInput {
+  """
+  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA'
+  """
+  current: AxisValueInput = null
+
+  """(CT_TUBE) The size of its focal spot"""
+  focalSpot: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """
+  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
+  """
+  voltage: AxisValueInput = null
 }
 
 """
@@ -7158,26 +7277,22 @@ input CustomElementInput {
 }
 
 """
-The fields CUSTOM reads. Published for codegen; the wire type is the flat FactInput
+The fields CUSTOM reads. Published for codegen; the wire type is the flat SettingsInput
 """
-input CustomFactInput {
+input CustomSettingsInput {
   """
   Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
-  inBeam: FactValueInput = null
+  inBeam: AxisValueInput = null
 
-  """What it is about"""
-  kind: FactKind!
+  """What kind of part it is"""
+  kind: SettingsKind!
 
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
   part: ID!
-
-  """
-  (CUSTOM, MR_SEQUENCE, EM_MICROSCOPE, CT_SCANNER) Settings under the vendor's own names
-  """
-  settings: [NamedSettingInput!] = null
 }
 
 """
@@ -8185,55 +8300,6 @@ input DetectorElementInput {
   serialNumber: String = null
 }
 
-"""
-The fields DETECTOR reads. Published for codegen; the wire type is the flat FactInput
-"""
-input DetectorFactInput {
-  """(DETECTOR, CCD) Its binning"""
-  binning: FactValueInput = null
-
-  """(DETECTOR, CCD) How long it is blind after a photon"""
-  deadTime: FactValueInput = null
-
-  """
-  (DETECTOR, CCD, EM_DETECTOR, CT_TUBE) Its exposure, as a time: per image, or per projection or rotation
-  """
-  exposure: FactValueInput = null
-
-  """(DETECTOR, CCD) Its gain"""
-  gain: FactValueInput = null
-
-  """(DETECTOR, CCD) When its gate opened, within each laser period"""
-  gateDelay: FactValueInput = null
-
-  """(DETECTOR, CCD) How long its gate was open"""
-  gateWidth: FactValueInput = null
-
-  """
-  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
-  """
-  inBeam: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """(DETECTOR, CCD) Its offset"""
-  offset: FactValueInput = null
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-
-  """(DETECTOR, CCD) How finely a photon's arrival was timed"""
-  timeResolution: FactValueInput = null
-
-  """
-  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
-  """
-  voltage: FactValueInput = null
-}
-
 """When a detector counted, within each laser period"""
 type DetectorGate {
   """When it opens"""
@@ -8258,6 +8324,45 @@ What DETECTOR is sold as. Published for codegen; the wire type is the flat Nomin
 input DetectorNominalInput {
   """How many detectors are read as this one: 32 for an Airyscan"""
   elements: Int = null
+}
+
+"""
+The fields DETECTOR reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input DetectorSettingsInput {
+  """(DETECTOR, CCD) Its binning"""
+  binning: AxisValueInput = null
+
+  """(DETECTOR, CCD) How long it is blind after a photon"""
+  deadTime: AxisValueInput = null
+
+  """(DETECTOR, CCD) Its gain"""
+  gain: AxisValueInput = null
+
+  """
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
+  """
+  inBeam: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """(DETECTOR, CCD) Its offset"""
+  offset: AxisValueInput = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """(DETECTOR, CCD) How finely a photon's arrival was timed"""
+  timeResolution: AxisValueInput = null
+
+  """
+  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
+  """
+  voltage: AxisValueInput = null
 }
 
 """
@@ -8395,24 +8500,6 @@ input DimensionPartInput {
 }
 
 """
-The fields DISPERSER reads. Published for codegen; the wire type is the flat FactInput
-"""
-input DisperserFactInput {
-  """
-  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
-  """
-  inBeam: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-}
-
-"""
 What DISPERSER is sold as. Published for codegen; the wire type is the flat NominalInput
 """
 input DisperserNominalInput {
@@ -8421,6 +8508,25 @@ input DisperserNominalInput {
 
   """From one line of a grating to the next"""
   lineSpacing: Length = null
+}
+
+"""
+The fields DISPERSER reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input DisperserSettingsInput {
+  """
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
+  """
+  inBeam: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
 }
 
 """
@@ -8988,24 +9094,6 @@ type EmAperture implements EmComponent {
 }
 
 """
-The fields EM_APERTURE reads. Published for codegen; the wire type is the flat FactInput
-"""
-input EmApertureFactInput {
-  """
-  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
-  """
-  inBeam: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-}
-
-"""
 The fields APERTURE reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmApertureInput {
@@ -9038,6 +9126,25 @@ input EmApertureInput {
 
   """Its serial number"""
   serialNumber: String = null
+}
+
+"""
+The fields EM_APERTURE reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input EmApertureSettingsInput {
+  """
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
+  """
+  inBeam: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
 }
 
 """One part of an electron microscope"""
@@ -9189,24 +9296,6 @@ type EmCorrector implements EmComponent {
 }
 
 """
-The fields EM_CORRECTOR reads. Published for codegen; the wire type is the flat FactInput
-"""
-input EmCorrectorFactInput {
-  """
-  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
-  """
-  inBeam: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-}
-
-"""
 The fields CORRECTOR reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmCorrectorInput {
@@ -9237,6 +9326,25 @@ input EmCorrectorInput {
 
   """Its serial number"""
   serialNumber: String = null
+}
+
+"""
+The fields EM_CORRECTOR reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input EmCorrectorSettingsInput {
+  """
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
+  """
+  inBeam: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
 }
 
 """A part no other kind fits"""
@@ -9337,44 +9445,6 @@ type EmDetector implements EmComponent {
 }
 
 """
-The fields EM_DETECTOR reads. Published for codegen; the wire type is the flat FactInput
-"""
-input EmDetectorFactInput {
-  """(EM_DETECTOR) Whether it counted single electrons"""
-  counting: FactValueInput = null
-
-  """(SCANNER, EM_DETECTOR) The time spent on a pixel of a scan"""
-  dwellTime: FactValueInput = null
-
-  """
-  (DETECTOR, CCD, EM_DETECTOR, CT_TUBE) Its exposure, as a time: per image, or per projection or rotation
-  """
-  exposure: FactValueInput = null
-
-  """(EM_DETECTOR) How many frames were taken in one exposure"""
-  frames: FactValueInput = null
-
-  """(EM_DETECTOR) The smallest scattering angle it collected"""
-  innerAngle: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """(EM_DETECTOR) The largest scattering angle it collected"""
-  outerAngle: FactValueInput = null
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-
-  """
-  (EM_DETECTOR) What it heard: TRANSMITTED, BRIGHT_FIELD, DARK_FIELD, HIGH_ANGLE_DARK_FIELD, DIFFRACTION, ENERGY_LOSS, SECONDARY, BACKSCATTERED, XRAY, CATHODOLUMINESCENCE, SPECIMEN_CURRENT
-  """
-  signal: FactValueInput = null
-}
-
-"""
 The fields DETECTOR reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmDetectorInput {
@@ -9405,6 +9475,34 @@ input EmDetectorInput {
 
   """Its serial number"""
   serialNumber: String = null
+}
+
+"""
+The fields EM_DETECTOR reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input EmDetectorSettingsInput {
+  """(EM_DETECTOR) Whether it counted single electrons"""
+  counting: AxisValueInput = null
+
+  """(EM_DETECTOR) The smallest scattering angle it collected"""
+  innerAngle: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """(EM_DETECTOR) The largest scattering angle it collected"""
+  outerAngle: AxisValueInput = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """
+  (EM_DETECTOR) What it heard: TRANSMITTED, BRIGHT_FIELD, DARK_FIELD, HIGH_ANGLE_DARK_FIELD, DIFFRACTION, ENERGY_LOSS, SECONDARY, BACKSCATTERED, XRAY, CATHODOLUMINESCENCE, SPECIMEN_CURRENT
+  """
+  signal: AxisValueInput = null
 }
 
 """How a detector turns what hits it into a signal"""
@@ -9446,32 +9544,6 @@ type EmEnergyFilter implements EmComponent {
 }
 
 """
-The fields EM_ENERGY_FILTER reads. Published for codegen; the wire type is the flat FactInput
-"""
-input EmEnergyFilterFactInput {
-  """
-  (EM_ENERGY_FILTER) The energy loss at the centre of its window, e.g. '20 eV'. '0 eV' keeps the zero-loss peak
-  """
-  energyLoss: FactValueInput = null
-
-  """(EM_ENERGY_FILTER) How wide its window was"""
-  energyWidth: FactValueInput = null
-
-  """
-  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
-  """
-  inBeam: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-}
-
-"""
 The fields ENERGY_FILTER reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmEnergyFilterInput {
@@ -9499,6 +9571,33 @@ input EmEnergyFilterInput {
 
   """Its serial number"""
   serialNumber: String = null
+}
+
+"""
+The fields EM_ENERGY_FILTER reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input EmEnergyFilterSettingsInput {
+  """
+  (EM_ENERGY_FILTER) The energy loss at the centre of its window, e.g. '20 eV'. '0 eV' keeps the zero-loss peak
+  """
+  energyLoss: AxisValueInput = null
+
+  """(EM_ENERGY_FILTER) How wide its window was"""
+  energyWidth: AxisValueInput = null
+
+  """
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
+  """
+  inBeam: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
 }
 
 """The energy loss an energy filter let through"""
@@ -9566,29 +9665,6 @@ type EmIonColumn implements EmComponent {
 }
 
 """
-The fields EM_ION_COLUMN reads. Published for codegen; the wire type is the flat FactInput
-"""
-input EmIonColumnFactInput {
-  """
-  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA'
-  """
-  current: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-
-  """
-  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
-  """
-  voltage: FactValueInput = null
-}
-
-"""
 The fields ION_COLUMN reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmIonColumnInput {
@@ -9616,6 +9692,30 @@ input EmIonColumnInput {
   species: String = null
 }
 
+"""
+The fields EM_ION_COLUMN reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input EmIonColumnSettingsInput {
+  """
+  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA'
+  """
+  current: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """
+  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
+  """
+  voltage: AxisValueInput = null
+}
+
 """A magnetic lens"""
 type EmLens implements EmComponent {
   chromaticAberration: Length
@@ -9638,34 +9738,6 @@ type EmLens implements EmComponent {
   """Its serial number"""
   serialNumber: String
   sphericalAberration: Length
-}
-
-"""
-The fields EM_LENS reads. Published for codegen; the wire type is the flat FactInput
-"""
-input EmLensFactInput {
-  """(EM_LENS) The camera length of a diffraction pattern"""
-  cameraLength: FactValueInput = null
-
-  """(EM_LENS) The half-angle of the beam's cone at the specimen"""
-  convergenceAngle: FactValueInput = null
-
-  """(EM_LENS) How far out of focus it was; negative is underfocus"""
-  defocus: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """(EM_LENS) The nominal magnification"""
-  magnification: FactValueInput = null
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-
-  """(EM_LENS) From the lens to the specimen"""
-  workingDistance: FactValueInput = null
 }
 
 """
@@ -9715,6 +9787,35 @@ enum EmLensRole {
 }
 
 """
+The fields EM_LENS reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input EmLensSettingsInput {
+  """(EM_LENS) The camera length of a diffraction pattern"""
+  cameraLength: AxisValueInput = null
+
+  """(EM_LENS) The half-angle of the beam's cone at the specimen"""
+  convergenceAngle: AxisValueInput = null
+
+  """(EM_LENS) How far out of focus it was; negative is underfocus"""
+  defocus: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """(EM_LENS) The nominal magnification"""
+  magnification: AxisValueInput = null
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """(EM_LENS) From the lens to the specimen"""
+  workingDistance: AxisValueInput = null
+}
+
+"""
 The system as its maker sells it: where the maker, model and serial number of a header belong
 """
 type EmMicroscope implements EmComponent {
@@ -9734,27 +9835,6 @@ type EmMicroscope implements EmComponent {
 
   """Its serial number"""
   serialNumber: String
-}
-
-"""
-The fields EM_MICROSCOPE reads. Published for codegen; the wire type is the flat FactInput
-"""
-input EmMicroscopeFactInput {
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-
-  """(EM_MICROSCOPE) The pressure in its chamber"""
-  pressure: FactValueInput = null
-
-  """
-  (CUSTOM, MR_SEQUENCE, EM_MICROSCOPE, CT_SCANNER) Settings under the vendor's own names
-  """
-  settings: [NamedSettingInput!] = null
 }
 
 """
@@ -9780,6 +9860,23 @@ input EmMicroscopeInput {
 
   """Its serial number"""
   serialNumber: String = null
+}
+
+"""
+The fields EM_MICROSCOPE reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input EmMicroscopeSettingsInput {
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """(EM_MICROSCOPE) The pressure in its chamber"""
+  pressure: AxisValueInput = null
 }
 
 """
@@ -9813,24 +9910,6 @@ type EmMonochromator implements EmComponent {
 }
 
 """
-The fields EM_MONOCHROMATOR reads. Published for codegen; the wire type is the flat FactInput
-"""
-input EmMonochromatorFactInput {
-  """
-  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
-  """
-  inBeam: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-}
-
-"""
 The fields MONOCHROMATOR reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmMonochromatorInput {
@@ -9860,6 +9939,25 @@ input EmMonochromatorInput {
   serialNumber: String = null
 }
 
+"""
+The fields EM_MONOCHROMATOR reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input EmMonochromatorSettingsInput {
+  """
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
+  """
+  inBeam: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+}
+
 """What shifts the phase of the electrons that did not scatter"""
 type EmPhasePlate implements EmComponent {
   id: ID!
@@ -9878,24 +9976,6 @@ type EmPhasePlate implements EmComponent {
 
   """Its serial number"""
   serialNumber: String
-}
-
-"""
-The fields EM_PHASE_PLATE reads. Published for codegen; the wire type is the flat FactInput
-"""
-input EmPhasePlateFactInput {
-  """
-  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
-  """
-  inBeam: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
 }
 
 """
@@ -9924,6 +10004,25 @@ input EmPhasePlateInput {
 }
 
 """
+The fields EM_PHASE_PLATE reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input EmPhasePlateSettingsInput {
+  """
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
+  """
+  inBeam: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+}
+
+"""
 The electron microscope, how its beam met the specimen, and the specimen
 """
 type EmRecording {
@@ -9938,7 +10037,7 @@ type EmRecording {
 }
 
 """
-The electron microscope a dataset was recorded with. How it was set -- voltage, defocus, tilt, which aperture was in -- is in `facts`
+The electron microscope a dataset was recorded with. How it was set -- voltage, defocus, tilt, which aperture was in -- is in the `recording`
 """
 input EmRecordingInput {
   hardware: EmHardwareInput!
@@ -10010,29 +10109,6 @@ type EmSource implements EmComponent {
 }
 
 """
-The fields EM_SOURCE reads. Published for codegen; the wire type is the flat FactInput
-"""
-input EmSourceFactInput {
-  """
-  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA'
-  """
-  current: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-
-  """
-  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
-  """
-  voltage: FactValueInput = null
-}
-
-"""
 The fields SOURCE reads. Published for codegen; the wire type is the flat EmComponentInput
 """
 input EmSourceInput {
@@ -10069,6 +10145,30 @@ input EmSourceInput {
 }
 
 """
+The fields EM_SOURCE reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input EmSourceSettingsInput {
+  """
+  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA'
+  """
+  current: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """
+  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
+  """
+  voltage: AxisValueInput = null
+}
+
+"""
 What was imaged. Its dose, temperature and section thickness are a fact's
 """
 type EmSpecimen {
@@ -10083,37 +10183,32 @@ type EmSpecimen {
 }
 
 """
-The fields EM_SPECIMEN reads. Published for codegen; the wire type is the flat FactInput
-"""
-input EmSpecimenFactInput {
-  """(EM_SPECIMEN) The dose it took, e.g. '40 e/angstrom**2'"""
-  dose: FactValueInput = null
-
-  """(EM_SPECIMEN) The dose it took per time, e.g. '5 e/angstrom**2/s'"""
-  doseRate: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-
-  """(EM_SPECIMEN) What was taken off between one section and the next"""
-  sectionThickness: FactValueInput = null
-
-  """(SAMPLE, EM_SPECIMEN) Its temperature, or that around it"""
-  temperature: FactValueInput = null
-}
-
-"""
 What was imaged. Its dose, temperature and section thickness are an EM_SPECIMEN fact's
 """
 input EmSpecimenInput {
   id: ID!
   label: String = null
   sectioning: EmRemovalMethod = null
+}
+
+"""
+The fields EM_SPECIMEN reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input EmSpecimenSettingsInput {
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """(EM_SPECIMEN) What was taken off between one section and the next"""
+  sectionThickness: AxisValueInput = null
+
+  """(SAMPLE, EM_SPECIMEN) Its temperature, or that around it"""
+  temperature: AxisValueInput = null
 }
 
 """What holds the specimen"""
@@ -10136,42 +10231,6 @@ type EmStage implements EmComponent {
 
   """Its serial number"""
   serialNumber: String
-}
-
-"""
-The fields EM_STAGE reads. Published for codegen; the wire type is the flat FactInput
-"""
-input EmStageFactInput {
-  """
-  (EM_STAGE) The specimen's own voltage, negative where it slows the beam
-  """
-  bias: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-
-  """(EM_STAGE) How it was turned in its plane"""
-  rotation: FactValueInput = null
-
-  """(EM_STAGE) Its second tilt (beta)"""
-  secondTilt: FactValueInput = null
-
-  """(EM_STAGE, CT_GANTRY) Its tilt: a stage's first (alpha), or a gantry's"""
-  tilt: FactValueInput = null
-
-  """(STAGE, EM_STAGE) Where it was along x, as the stage reads"""
-  x: FactValueInput = null
-
-  """(STAGE, EM_STAGE) Where it was along y, as the stage reads"""
-  y: FactValueInput = null
-
-  """(STAGE, EM_STAGE) Where it was along z, as the stage reads"""
-  z: FactValueInput = null
 }
 
 """
@@ -10223,6 +10282,45 @@ input EmStagePoseInput {
   x: Length = null
   y: Length = null
   z: Length = null
+}
+
+"""
+The fields EM_STAGE reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input EmStageSettingsInput {
+  """
+  (EM_STAGE) The specimen's own voltage, negative where it slows the beam
+  """
+  bias: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """(EM_STAGE) How it was turned in its plane"""
+  rotation: AxisValueInput = null
+
+  """(EM_STAGE) Its second tilt (beta)"""
+  secondTilt: AxisValueInput = null
+
+  """
+  (MIRROR, EM_STAGE, CT_GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at: a machine that says so makes a claim, in `stated`
+  """
+  tilt: AxisValueInput = null
+
+  """(STAGE, EM_STAGE) Where it was along x, as the stage reads"""
+  x: AxisValueInput = null
+
+  """(STAGE, EM_STAGE) Where it was along y, as the stage reads"""
+  y: AxisValueInput = null
+
+  """(STAGE, EM_STAGE) Where it was along z, as the stage reads"""
+  z: AxisValueInput = null
 }
 
 """
@@ -11536,526 +11634,6 @@ type FabriksUploadGrant {
 }
 
 """
-One thing that is true over the whole dataset: what it is called, when it was acquired, or how one part was set
-"""
-type Fact {
-  """Its id"""
-  id: ID!
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in the recording. Null for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID
-
-  """
-  Its settings. One that is not here, nobody stated. A LABEL and a RECORDED_BY have a `value`; an ACQUIRED has a `start`, a `delay` and `lasting`
-  """
-  settings: [StatedSetting!]!
-}
-
-"""What one fact says at one position"""
-type FactAt {
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in the recording. Null for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID
-
-  """Its settings there"""
-  settings: [SettingAt!]!
-}
-
-"""
-What the data is called, when it was acquired, or how one part was set, over the whole dataset: every setting is a value over the axes. Leave out what nobody knows. The member inputs annotated `@unionElementOf(union: "FactInput")` say which settings each kind has
-"""
-input FactInput {
-  """
-  (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis
-  """
-  angle: FactValueInput = null
-
-  """
-  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) When its centre was, from the centre of the first excitation. A readout's is its echo: TE. An inversion's is before zero: -TI
-  """
-  at: FactValueInput = null
-
-  """(MR_SEQUENCE) How often the signal was averaged"""
-  averages: FactValueInput = null
-
-  """(SCANNER) How often a line or frame was averaged"""
-  averaging: FactValueInput = null
-
-  """
-  (MR_DIFFUSE) How strongly it weighted diffusion, e.g. '1000 s/mm**2'. '0 s/mm**2': not at all
-  """
-  bValue: FactValueInput = null
-
-  """(FILTER) Where the band it let through ends"""
-  bandMax: FactValueInput = null
-
-  """(FILTER) Where the band it let through begins"""
-  bandMin: FactValueInput = null
-
-  """
-  (EM_STAGE) The specimen's own voltage, negative where it slows the beam
-  """
-  bias: FactValueInput = null
-
-  """(SCANNER) Whether it scanned both ways"""
-  bidirectional: FactValueInput = null
-
-  """(DETECTOR, CCD) Its binning"""
-  binning: FactValueInput = null
-
-  """(EM_LENS) The camera length of a diffraction pattern"""
-  cameraLength: FactValueInput = null
-
-  """(CT_TUBE) The tube current-time product, e.g. '125 mA*s'"""
-  charge: FactValueInput = null
-
-  """(SAMPLE) The fraction of CO2 around it"""
-  co2: FactValueInput = null
-
-  """(EM_LENS) The half-angle of the beam's cone at the specimen"""
-  convergenceAngle: FactValueInput = null
-
-  """(OBJECTIVE) The correction collar, as the coverslip's thickness"""
-  correctionCollar: FactValueInput = null
-
-  """(EM_DETECTOR) Whether it counted single electrons"""
-  counting: FactValueInput = null
-
-  """
-  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA'
-  """
-  current: FactValueInput = null
-
-  """(DETECTOR, CCD) How long it is blind after a photon"""
-  deadTime: FactValueInput = null
-
-  """(EM_LENS) How far out of focus it was; negative is underfocus"""
-  defocus: FactValueInput = null
-
-  """
-  (ACQUIRED) How much later than `start` each position began. A `step` runs from the beginning of one to the beginning of the next, not the pause between. For several axes, a SUM: 1 min per frame, and 100 ms per slice
-  """
-  delay: FactValueInput = null
-
-  """(PINHOLE, APERTURE) Its diameter"""
-  diameter: FactValueInput = null
-
-  """
-  (MR_DIFFUSE) The x of the unit gradient direction, in SCANNER space and not the image's
-  """
-  directionX: FactValueInput = null
-
-  """
-  (MR_DIFFUSE) The y of the unit gradient direction, in SCANNER space and not the image's
-  """
-  directionY: FactValueInput = null
-
-  """
-  (MR_DIFFUSE) The z of the unit gradient direction, in SCANNER space and not the image's
-  """
-  directionZ: FactValueInput = null
-
-  """(EM_SPECIMEN) The dose it took, e.g. '40 e/angstrom**2'"""
-  dose: FactValueInput = null
-
-  """(CT_SCANNER) The volume CT dose index (CTDIvol), e.g. '12 mGy'"""
-  doseIndex: FactValueInput = null
-
-  """(EM_SPECIMEN) The dose it took per time, e.g. '5 e/angstrom**2/s'"""
-  doseRate: FactValueInput = null
-
-  """
-  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) How long it took. A readout's runs along phase encoding, from its first echo to its last
-  """
-  duration: FactValueInput = null
-
-  """(SCANNER, EM_DETECTOR) The time spent on a pixel of a scan"""
-  dwellTime: FactValueInput = null
-
-  """(MR_READ) How many k-space lines were read per excitation"""
-  echoTrainLength: FactValueInput = null
-
-  """
-  (EM_ENERGY_FILTER) The energy loss at the centre of its window, e.g. '20 eV'. '0 eV' keeps the zero-loss peak
-  """
-  energyLoss: FactValueInput = null
-
-  """(EM_ENERGY_FILTER) How wide its window was"""
-  energyWidth: FactValueInput = null
-
-  """
-  (DETECTOR, CCD, EM_DETECTOR, CT_TUBE) Its exposure, as a time: per image, or per projection or rotation
-  """
-  exposure: FactValueInput = null
-
-  """(MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle"""
-  flipAngle: FactValueInput = null
-
-  """(CT_TUBE) The size of its focal spot"""
-  focalSpot: FactValueInput = null
-
-  """
-  (OBJECTIVE) The focus drive, when the objective moves and not the stage
-  """
-  focus: FactValueInput = null
-
-  """(EM_DETECTOR) How many frames were taken in one exposure"""
-  frames: FactValueInput = null
-
-  """(MODULATOR) How fast it switched the beam"""
-  frequency: FactValueInput = null
-
-  """(DETECTOR, CCD) Its gain"""
-  gain: FactValueInput = null
-
-  """(DETECTOR, CCD) When its gate opened, within each laser period"""
-  gateDelay: FactValueInput = null
-
-  """(DETECTOR, CCD) How long its gate was open"""
-  gateWidth: FactValueInput = null
-
-  """(MR_DIFFUSE) How long each gradient lobe lasted (delta)"""
-  gradientDuration: FactValueInput = null
-
-  """(MR_DIFFUSE) The time between the lobes' leading edges (big delta)"""
-  gradientSeparation: FactValueInput = null
-
-  """(SAMPLE) The relative humidity around it, 0-1"""
-  humidity: FactValueInput = null
-
-  """(MR_SEQUENCE) The resonance frequency imaged at"""
-  imagingFrequency: FactValueInput = null
-
-  """
-  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
-  """
-  inBeam: FactValueInput = null
-
-  """(MR_SEQUENCE) The in-plane parallel imaging factor"""
-  inPlaneAcceleration: FactValueInput = null
-
-  """(EM_DETECTOR) The smallest scattering angle it collected"""
-  innerAngle: FactValueInput = null
-
-  """(PINHOLE, APERTURE) Up to where a ring blocks the light"""
-  innerDiameter: FactValueInput = null
-
-  """(LASER, LAMP) Its share of full power, 0-1. At zero it gave no light"""
-  intensity: FactValueInput = null
-
-  """(OBJECTIVE) The diameter of its iris"""
-  iris: FactValueInput = null
-
-  """
-  (CT_RECONSTRUCTION) The reconstruction kernel as the scanner named it, e.g. 'B30f'
-  """
-  kernel: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """(ACQUIRED) How long each position took. Left out: not known"""
-  lasting: FactValueInput = null
-
-  """(EM_LENS) The nominal magnification"""
-  magnification: FactValueInput = null
-
-  """(MR_SEQUENCE) How many slices were excited at once"""
-  multibandFactor: FactValueInput = null
-
-  """(DETECTOR, CCD) Its offset"""
-  offset: FactValueInput = null
-
-  """(LASER, LAMP) Whether it gave light"""
-  on: FactValueInput = null
-
-  """(EM_DETECTOR) The largest scattering angle it collected"""
-  outerAngle: FactValueInput = null
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID = null
-
-  """
-  (MR_READ) The part of k-space that was read, 0.5 to 1, e.g. 0.75 for 6/8
-  """
-  partialFourierFraction: FactValueInput = null
-
-  """(MODULATOR) From one stripe to the next, at the sample"""
-  period: FactValueInput = null
-
-  """(MODULATOR) How far the stripes were shifted; 360 deg is one period"""
-  phase: FactValueInput = null
-
-  """
-  (CT_TABLE) The spiral pitch factor: table feed per rotation over the total collimation
-  """
-  pitch: FactValueInput = null
-
-  """(MR_READ) The readout bandwidth per pixel, e.g. '240 Hz'"""
-  pixelBandwidth: FactValueInput = null
-
-  """(LASER, LAMP) Its power. At zero it gave no light"""
-  power: FactValueInput = null
-
-  """(EM_MICROSCOPE) The pressure in its chamber"""
-  pressure: FactValueInput = null
-
-  """(CT_RECONSTRUCTION) How many projections the volume was computed from"""
-  projections: FactValueInput = null
-
-  """
-  (LASER, LAMP) When it fired, on the clock a detector's gate counts from
-  """
-  pulseDelay: FactValueInput = null
-
-  """(LASER, LAMP) How long a pulse was"""
-  pulseWidth: FactValueInput = null
-
-  """(LASER, LAMP) How often it fired"""
-  repetitionRate: FactValueInput = null
-
-  """(MR_SEQUENCE) From one excitation to the next: TR"""
-  repetitionTime: FactValueInput = null
-
-  """(EM_STAGE) How it was turned in its plane"""
-  rotation: FactValueInput = null
-
-  """(EM_STAGE) Its second tilt (beta)"""
-  secondTilt: FactValueInput = null
-
-  """(EM_SPECIMEN) What was taken off between one section and the next"""
-  sectionThickness: FactValueInput = null
-
-  """
-  (CUSTOM, MR_SEQUENCE, EM_MICROSCOPE, CT_SCANNER) Settings under the vendor's own names
-  """
-  settings: [NamedSettingInput!] = null
-
-  """
-  (EM_DETECTOR) What it heard: TRANSMITTED, BRIGHT_FIELD, DARK_FIELD, HIGH_ANGLE_DARK_FIELD, DIFFRACTION, ENERGY_LOSS, SECONDARY, BACKSCATTERED, XRAY, CATHODOLUMINESCENCE, SPECIMEN_CURRENT
-  """
-  signal: FactValueInput = null
-
-  """
-  (CT_RECONSTRUCTION) The nominal thickness of a slice. Not from one slice to the next: that is the voxel size, an edge
-  """
-  sliceThickness: FactValueInput = null
-
-  """(CHANGER) The slot it was at, by its name"""
-  slot: FactValueInput = null
-
-  """(CT_GANTRY) From the X-ray source to the detector"""
-  sourceToDetector: FactValueInput = null
-
-  """(CT_GANTRY) From the X-ray source to the rotation axis"""
-  sourceToIsocenter: FactValueInput = null
-
-  """(ACQUIRED) When the `delay` counts from, with a time zone"""
-  start: DateTime = null
-
-  """(SAMPLE, EM_SPECIMEN) Its temperature, or that around it"""
-  temperature: FactValueInput = null
-
-  """(MR_EXCITE) The thickness excited: a slice, or a slab"""
-  thickness: FactValueInput = null
-
-  """(EM_STAGE, CT_GANTRY) Its tilt: a stage's first (alpha), or a gantry's"""
-  tilt: FactValueInput = null
-
-  """(DETECTOR, CCD) How finely a photon's arrival was timed"""
-  timeResolution: FactValueInput = null
-
-  """(FILTER) The fraction let through, 0-1"""
-  transmission: FactValueInput = null
-
-  """(MR_COIL) Whether it was used"""
-  used: FactValueInput = null
-
-  """
-  (LABEL) What the data at each position is called. (RECORDED_BY) The id of the detector, or receiving coil, that recorded it
-  """
-  value: FactValueInput = null
-
-  """
-  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
-  """
-  voltage: FactValueInput = null
-
-  """(LASER, LAMP) The wavelength it was tuned to"""
-  wavelength: FactValueInput = null
-
-  """(EM_LENS) From the lens to the specimen"""
-  workingDistance: FactValueInput = null
-
-  """(STAGE, EM_STAGE) Where it was along x, as the stage reads"""
-  x: FactValueInput = null
-
-  """(STAGE, EM_STAGE) Where it was along y, as the stage reads"""
-  y: FactValueInput = null
-
-  """(STAGE, EM_STAGE) Where it was along z, as the stage reads"""
-  z: FactValueInput = null
-
-  """(SCANNER) The scan zoom"""
-  zoom: FactValueInput = null
-}
-
-"""
-What a fact is about. LABEL: What the data at each position is called, a channel's stain for one. ACQUIRED: When each position was acquired. RECORDED_BY: Which detector, or receiving coil, recorded each position. Any other: A part of that kind, and how it was set. Those of an MR scanner, an electron microscope and a CT scanner begin with MR_, EM_ and CT_
-"""
-enum FactKind {
-  ACQUIRED
-  APERTURE
-  BEAM_SPLITTER
-  CCD
-  CHANGER
-  CT_FILTER
-  CT_GANTRY
-  CT_RECONSTRUCTION
-  CT_SCANNER
-  CT_TABLE
-  CT_TUBE
-  CUSTOM
-  DETECTOR
-  DISPERSER
-  EM_APERTURE
-  EM_CORRECTOR
-  EM_DETECTOR
-  EM_ENERGY_FILTER
-  EM_ION_COLUMN
-  EM_LENS
-  EM_MICROSCOPE
-  EM_MONOCHROMATOR
-  EM_PHASE_PLATE
-  EM_SOURCE
-  EM_SPECIMEN
-  EM_STAGE
-  FILTER
-  LABEL
-  LAMP
-  LASER
-  LENS
-  MIRROR
-  MODULATOR
-  MR_COIL
-  MR_DIFFUSE
-  MR_EXCITE
-  MR_PREPARE
-  MR_READ
-  MR_REFOCUS
-  MR_SEQUENCE
-  MR_SPOIL
-  OBJECTIVE
-  PHASE_PLATE
-  PINHOLE
-  POLARIZER
-  RECORDED_BY
-  SAMPLE
-  SCANNER
-  STAGE
-  WAVEPLATE
-}
-
-"""What a setting was, over the axes"""
-union FactValue = ConstantValue | LinearValue | ListValue | LookupValue | PiecesValue | SumValue
-
-"""
-What one setting was, over the axes. No axis is special, and an axis it does not name changes nothing. The member inputs annotated `@unionElementOf(union: "FactValueInput")` say which fields each kind reads
-"""
-input FactValueInput {
-  """(LIST) The axes it lists, the last one running fastest"""
-  axes: [String!] = null
-
-  """(LINEAR) The axis it runs along"""
-  axis: String = null
-
-  """
-  (LOOKUP) The array dataset holding it. It follows that dataset's axes, which this one has under the same names and sizes; it cannot be deleted while it is used
-  """
-  dataset: ID = null
-
-  """(CONSTANT) Yes or no"""
-  flag: Boolean = null
-
-  """(LIST) One yes or no per position"""
-  flags: [Boolean] = null
-
-  """(LOOKUP) The highest number in it"""
-  high: Float = null
-
-  """How it runs over the axes"""
-  kind: FactValueKind!
-
-  """
-  How it is known. In PIECES and a SUM it holds for every part that does not say so itself. Left out: nobody said. A setting both set and measured is stated as measured
-  """
-  knownBy: KnownBy = null
-
-  """(LOOKUP) The lowest number in it"""
-  low: Float = null
-
-  """(CONSTANT) A number that has no unit"""
-  number: Float = null
-
-  """(LIST) One number per position; null where nobody knows"""
-  numbers: [Float] = null
-
-  """
-  (PIECES) The parts, none overlapping another. Between them, nobody knows
-  """
-  pieces: [PieceInput!] = null
-
-  """(CONSTANT) With its unit, e.g. '37 degC'"""
-  quantity: GenericQuantity = null
-
-  """(LINEAR) At the first position, e.g. '5 mW'"""
-  start: GenericQuantity = null
-
-  """(LINEAR) From one position to the next"""
-  step: GenericQuantity = null
-
-  """(LINEAR) At the last position. This or `step`"""
-  stop: GenericQuantity = null
-
-  """(CONSTANT) A name"""
-  text: String = null
-
-  """(LIST) One name per position"""
-  texts: [String] = null
-
-  """(LIST, LOOKUP) The unit of the numbers"""
-  unit: String = null
-
-  """
-  (SUM) What is added: two or more, no two along the same axis, of any kind but SUM and LOOKUP. What one axis adds depending on another is one LIST over both
-  """
-  values: [FactValueInput!] = null
-}
-
-"""
-How a value runs over the axes. CONSTANT: The same everywhere. LINEAR: In equal steps along one axis. LIST: One value per position, of one axis or several. PIECES: Another value for each part. LOOKUP: Read from an array dataset with the same axes. SUM: Several of them added, each along its own axes
-"""
-enum FactValueKind {
-  CONSTANT
-  LINEAR
-  LIST
-  LOOKUP
-  PIECES
-  SUM
-}
-
-"""
 How many places may be one entity's feature: ONE (a start, a soma) or MANY (widths, puncta)
 """
 enum FeatureCardinality {
@@ -12770,33 +12348,6 @@ input FilterElementInput {
   transmittance: Float = null
 }
 
-"""
-The fields FILTER reads. Published for codegen; the wire type is the flat FactInput
-"""
-input FilterFactInput {
-  """(FILTER) Where the band it let through ends"""
-  bandMax: FactValueInput = null
-
-  """(FILTER) Where the band it let through begins"""
-  bandMin: FactValueInput = null
-
-  """
-  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
-  """
-  inBeam: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-
-  """(FILTER) The fraction let through, 0-1"""
-  transmission: FactValueInput = null
-}
-
 enum FilterKind {
   BAND_PASS
   DICHROIC
@@ -12814,6 +12365,34 @@ What FILTER is sold as. Published for codegen; the wire type is the flat Nominal
 input FilterNominalInput {
   """What a filter lets through"""
   bands: [SpectrumInput!] = null
+}
+
+"""
+The fields FILTER reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input FilterSettingsInput {
+  """(FILTER) Where the band it let through ends"""
+  bandMax: AxisValueInput = null
+
+  """(FILTER) Where the band it let through begins"""
+  bandMin: AxisValueInput = null
+
+  """
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
+  """
+  inBeam: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """(FILTER) The fraction let through, 0-1"""
+  transmission: AxisValueInput = null
 }
 
 input FinishBigFileUploadInput {
@@ -13919,6 +13498,56 @@ type HeatmapGridLayer implements GridLayer {
   visible: Boolean!
 }
 
+"""How one block held a part, seen from a read"""
+type HeldAt {
+  """The place of the block that held it in the recording's `blocks`"""
+  block: Int!
+
+  """For how long. Null: as long as what is in the block"""
+  duration: SettingAt
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """How it stands to the read"""
+  relation: HeldRelation!
+
+  """What the light was for"""
+  role: LightRole
+
+  """
+  How it was set, less what a block closer to the read holds differently. Empty: only that it was used
+  """
+  settings: [SettingAt!]!
+}
+
+"""
+How a held setting stands to a read. AROUND: It was held while the read ran. TOGETHER: It ran at the same time. PARALLEL: It ran alongside, on its own clock, and nobody said whether at that moment. BEFORE, AFTER: Its turn came earlier, or later. UNKNOWN: Both belong together, but nobody said how
+"""
+enum HeldRelation {
+  AFTER
+  AROUND
+  BEFORE
+  PARALLEL
+  TOGETHER
+  UNKNOWN
+}
+
+"""One part's settings, as a block held them"""
+type HeldSettings {
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """How it was set. Empty: only that it was used, a laser that was on"""
+  settings: [StatedSetting!]!
+}
+
 """The type of change that was made."""
 enum HistoryKind {
   ARCHIVE
@@ -13928,6 +13557,45 @@ enum HistoryKind {
   TRASH
   UNARCHIVE
   UPDATE
+}
+
+"""
+The fields HOLD reads. Published for codegen; the wire type is the flat RecordingBlockInput
+"""
+input HoldInput {
+  """
+  When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI
+  """
+  at: AxisValueInput = null
+
+  """(LOOP, HOLD, BLOCK) The blocks in it"""
+  do: [RecordingBlockInput!] = null
+
+  """
+  (HOLD, READ) How long it took: an exposure, a pulse, a pixel. A HOLD without one lasted as long as what is in it
+  """
+  duration: AxisValueInput = null
+
+  """(LOOP, HOLD, BLOCK) How the blocks in `do` ran. Left out: UNKNOWN"""
+  how: BlockOrder = null
+
+  """What sort of block"""
+  kind: BlockKind!
+
+  """
+  (HOLD) What the light was for, where the light path does not say: DEPLETION
+  """
+  role: LightRole = null
+
+  """
+  (HOLD, READ) What was held, one entry per part. A READ has those of its own part. A setting a block further in holds differently is overruled there
+  """
+  settings: [SettingsInput!]!
+
+  """
+  Only at these positions, e.g. every fifth frame. `stop` is excluded. Left out: at all
+  """
+  where: [SliceInput!] = null
 }
 
 """
@@ -15431,19 +15099,6 @@ input LabelColorByInput {
 }
 
 """
-The fields LABEL reads. Published for codegen; the wire type is the flat FactInput
-"""
-input LabelFactInput {
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  (LABEL) What the data at each position is called. (RECORDED_BY) The id of the detector, or receiving coil, that recorded it
-  """
-  value: FactValueInput!
-}
-
-"""
 One entry of a label layer's filter picker: draw only the objects whose row in the keyed table satisfies this rule. The sibling of `LabelColorBy` over the same FIELD edge -- same table, same column check -- deciding whether an object is drawn rather than what colour it takes
 """
 type LabelFilterBy {
@@ -15716,44 +15371,31 @@ input LampElementInput {
 }
 
 """
-The fields LAMP reads. Published for codegen; the wire type is the flat FactInput
+The fields LAMP reads. Published for codegen; the wire type is the flat SettingsInput
 """
-input LampFactInput {
+input LampSettingsInput {
   """
   Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
-  inBeam: FactValueInput = null
+  inBeam: AxisValueInput = null
 
   """(LASER, LAMP) Its share of full power, 0-1. At zero it gave no light"""
-  intensity: FactValueInput = null
+  intensity: AxisValueInput = null
 
-  """What it is about"""
-  kind: FactKind!
+  """What kind of part it is"""
+  kind: SettingsKind!
 
-  """(LASER, LAMP) Whether it gave light"""
-  on: FactValueInput = null
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
 
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
+  """The part's id in `recordedWith`"""
   part: ID!
 
   """(LASER, LAMP) Its power. At zero it gave no light"""
-  power: FactValueInput = null
-
-  """
-  (LASER, LAMP) When it fired, on the clock a detector's gate counts from
-  """
-  pulseDelay: FactValueInput = null
-
-  """(LASER, LAMP) How long a pulse was"""
-  pulseWidth: FactValueInput = null
-
-  """(LASER, LAMP) How often it fired"""
-  repetitionRate: FactValueInput = null
+  power: AxisValueInput = null
 
   """(LASER, LAMP) The wavelength it was tuned to"""
-  wavelength: FactValueInput = null
+  wavelength: AxisValueInput = null
 }
 
 """Light source"""
@@ -15824,44 +15466,31 @@ input LaserElementInput {
 }
 
 """
-The fields LASER reads. Published for codegen; the wire type is the flat FactInput
+The fields LASER reads. Published for codegen; the wire type is the flat SettingsInput
 """
-input LaserFactInput {
+input LaserSettingsInput {
   """
   Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
-  inBeam: FactValueInput = null
+  inBeam: AxisValueInput = null
 
   """(LASER, LAMP) Its share of full power, 0-1. At zero it gave no light"""
-  intensity: FactValueInput = null
+  intensity: AxisValueInput = null
 
-  """What it is about"""
-  kind: FactKind!
+  """What kind of part it is"""
+  kind: SettingsKind!
 
-  """(LASER, LAMP) Whether it gave light"""
-  on: FactValueInput = null
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
 
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
+  """The part's id in `recordedWith`"""
   part: ID!
 
   """(LASER, LAMP) Its power. At zero it gave no light"""
-  power: FactValueInput = null
-
-  """
-  (LASER, LAMP) When it fired, on the clock a detector's gate counts from
-  """
-  pulseDelay: FactValueInput = null
-
-  """(LASER, LAMP) How long a pulse was"""
-  pulseWidth: FactValueInput = null
-
-  """(LASER, LAMP) How often it fired"""
-  repetitionRate: FactValueInput = null
+  power: AxisValueInput = null
 
   """(LASER, LAMP) The wavelength it was tuned to"""
-  wavelength: FactValueInput = null
+  wavelength: AxisValueInput = null
 }
 
 """
@@ -16299,24 +15928,6 @@ type LensEvent {
   update: Lens
 }
 
-"""
-The fields LENS reads. Published for codegen; the wire type is the flat FactInput
-"""
-input LensFactInput {
-  """
-  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
-  """
-  inBeam: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-}
-
 """Numeric/aggregatable fields of Lens"""
 enum LensField {
   PK
@@ -16545,6 +16156,25 @@ type LensPlacement {
 input LensRelationInput {
   annotation: ID = null
   relation: AnnotationLensRelation! = OVERLAPS
+}
+
+"""
+The fields LENS reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input LensSettingsInput {
+  """
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
+  """
+  inBeam: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
 }
 
 type LensStats {
@@ -17411,14 +17041,14 @@ type LinearValue {
 }
 
 """
-The fields LINEAR reads. Published for codegen; the wire type is the flat FactValueInput
+The fields LINEAR reads. Published for codegen; the wire type is the flat AxisValueInput
 """
 input LinearValueInput {
   """(LINEAR) The axis it runs along"""
   axis: String!
 
   """How it runs over the axes"""
-  kind: FactValueKind!
+  kind: AxisValueKind!
 
   """
   How it is known. In PIECES and a SUM it holds for every part that does not say so itself. Left out: nobody said. A setting both set and measured is stated as measured
@@ -17485,7 +17115,7 @@ type ListValue {
 }
 
 """
-The fields LIST reads. Published for codegen; the wire type is the flat FactValueInput
+The fields LIST reads. Published for codegen; the wire type is the flat AxisValueInput
 """
 input ListValueInput {
   """(LIST) The axes it lists, the last one running fastest"""
@@ -17495,7 +17125,7 @@ input ListValueInput {
   flags: [Boolean] = null
 
   """How it runs over the axes"""
-  kind: FactValueKind!
+  kind: AxisValueKind!
 
   """
   How it is known. In PIECES and a SUM it holds for every part that does not say so itself. Left out: nobody said. A setting both set and measured is stated as measured
@@ -17625,7 +17255,7 @@ type LookupValue {
 }
 
 """
-The fields LOOKUP reads. Published for codegen; the wire type is the flat FactValueInput
+The fields LOOKUP reads. Published for codegen; the wire type is the flat AxisValueInput
 """
 input LookupValueInput {
   """
@@ -17637,7 +17267,7 @@ input LookupValueInput {
   high: Float!
 
   """How it runs over the axes"""
-  kind: FactValueKind!
+  kind: AxisValueKind!
 
   """
   How it is known. In PIECES and a SUM it holds for every part that does not say so itself. Left out: nobody said. A setting both set and measured is stated as measured
@@ -17649,6 +17279,58 @@ input LookupValueInput {
 
   """(LIST, LOOKUP) The unit of the numbers"""
   unit: String = null
+}
+
+"""
+The fields LOOP reads. Published for codegen; the wire type is the flat RecordingBlockInput
+"""
+input LoopInput {
+  """
+  When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI
+  """
+  at: AxisValueInput = null
+
+  """(LOOP, HOLD, BLOCK) The blocks in it"""
+  do: [RecordingBlockInput!] = null
+
+  """
+  (LOOP) From the start of one turn to the start of the next, e.g. '30 s'
+  """
+  every: AxisValueInput = null
+
+  """(LOOP, HOLD, BLOCK) How the blocks in `do` ran. Left out: UNKNOWN"""
+  how: BlockOrder = null
+
+  """What sort of block"""
+  kind: BlockKind!
+
+  """
+  (LOOP) What a loop the data does not show is called. With `times`, values in it can follow it as they follow an axis
+  """
+  name: String = null
+
+  """
+  (LOOP) False when nobody said in which order it went. Left out: from the first position to the last
+  """
+  ordered: Boolean = null
+
+  """
+  (LOOP) The axes it runs over, the slowest first, and which of their positions. Or, when the data does not show it, a `name` or `times`
+  """
+  over: [SliceInput!] = null
+
+  """
+  (LOOP) When each turn began, counted from the loop's start. This or `every`
+  """
+  starts: AxisValueInput = null
+
+  """(LOOP) How often a loop the data does not show ran"""
+  times: Int = null
+
+  """
+  Only at these positions, e.g. every fifth frame. `stop` is excluded. Left out: at all
+  """
+  where: [SliceInput!] = null
 }
 
 """A magnetic flux density (``"3 T"``, ``"50 mT"``)."""
@@ -18893,21 +18575,27 @@ input MirrorElementInput {
 }
 
 """
-The fields MIRROR reads. Published for codegen; the wire type is the flat FactInput
+The fields MIRROR reads. Published for codegen; the wire type is the flat SettingsInput
 """
-input MirrorFactInput {
+input MirrorSettingsInput {
   """
   Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
-  inBeam: FactValueInput = null
+  inBeam: AxisValueInput = null
 
-  """What it is about"""
-  kind: FactKind!
+  """What kind of part it is"""
+  kind: SettingsKind!
 
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
   part: ID!
+
+  """
+  (MIRROR, EM_STAGE, CT_GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at: a machine that says so makes a claim, in `stated`
+  """
+  tilt: AxisValueInput = null
 }
 
 """A change made to a model."""
@@ -18946,49 +18634,37 @@ input ModulatorConfigInput {
 }
 
 """
-The fields MODULATOR reads. Published for codegen; the wire type is the flat FactInput
+The fields MODULATOR reads. Published for codegen; the wire type is the flat SettingsInput
 """
-input ModulatorFactInput {
+input ModulatorSettingsInput {
   """
   (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis
   """
-  angle: FactValueInput = null
-
-  """(MODULATOR) How fast it switched the beam"""
-  frequency: FactValueInput = null
+  angle: AxisValueInput = null
 
   """
   Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
-  inBeam: FactValueInput = null
+  inBeam: AxisValueInput = null
 
-  """What it is about"""
-  kind: FactKind!
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
 
   """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
+  (MODULATOR) Whether it let light through: a shutter, or a modulator used as one
   """
+  open: AxisValueInput = null
+
+  """The part's id in `recordedWith`"""
   part: ID!
 
-  """(MODULATOR) From one stripe to the next, at the sample"""
-  period: FactValueInput = null
-
-  """(MODULATOR) How far the stripes were shifted; 360 deg is one period"""
-  phase: FactValueInput = null
-}
-
-"""When one position was acquired"""
-type MomentAt {
-  """Until when. Null when nobody said how long it lasted"""
-  end: DateTime
-
-  """The axes the position left out and the time changes along"""
-  needs: [String!]!
-
   """
-  From when. Null when it `needs` another axis, or the delay is not known or is held in an array dataset, which `factsAt` names
+  (MODULATOR) How far its stripes were shifted; 360 deg is from one to the next
   """
-  start: DateTime
+  phase: AxisValueInput = null
 }
 
 """Re-point a class mention: its id and who made it stay"""
@@ -19054,22 +18730,6 @@ type MrCoil implements MrComponent {
 }
 
 """
-The fields MR_COIL reads. Published for codegen; the wire type is the flat FactInput
-"""
-input MrCoilFactInput {
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-
-  """(MR_COIL) Whether it was used"""
-  used: FactValueInput = null
-}
-
-"""
 The fields a COIL part reads. Published for codegen; the wire type is the flat MrComponentInput
 """
 input MrCoilInput {
@@ -19084,6 +18744,20 @@ input MrCoilInput {
   receives: Boolean = null
   serialNumber: String = null
   transmits: Boolean = null
+}
+
+"""
+The fields MR_COIL reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input MrCoilSettingsInput {
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
 }
 
 """
@@ -19229,55 +18903,6 @@ input MrCustomComponentInput {
 }
 
 """
-The fields MR_DIFFUSE reads. Published for codegen; the wire type is the flat FactInput
-"""
-input MrDiffuseFactInput {
-  """
-  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) When its centre was, from the centre of the first excitation. A readout's is its echo: TE. An inversion's is before zero: -TI
-  """
-  at: FactValueInput = null
-
-  """
-  (MR_DIFFUSE) How strongly it weighted diffusion, e.g. '1000 s/mm**2'. '0 s/mm**2': not at all
-  """
-  bValue: FactValueInput = null
-
-  """
-  (MR_DIFFUSE) The x of the unit gradient direction, in SCANNER space and not the image's
-  """
-  directionX: FactValueInput = null
-
-  """
-  (MR_DIFFUSE) The y of the unit gradient direction, in SCANNER space and not the image's
-  """
-  directionY: FactValueInput = null
-
-  """
-  (MR_DIFFUSE) The z of the unit gradient direction, in SCANNER space and not the image's
-  """
-  directionZ: FactValueInput = null
-
-  """
-  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) How long it took. A readout's runs along phase encoding, from its first echo to its last
-  """
-  duration: FactValueInput = null
-
-  """(MR_DIFFUSE) How long each gradient lobe lasted (delta)"""
-  gradientDuration: FactValueInput = null
-
-  """(MR_DIFFUSE) The time between the lobes' leading edges (big delta)"""
-  gradientSeparation: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-}
-
-"""
 The fields DIFFUSE reads. Published for codegen; the wire type is the flat MrPlayedStepInput
 """
 input MrDiffusePlayedInput {
@@ -19296,6 +18921,46 @@ input MrDiffusePlayedInput {
 
   """What the step does"""
   kind: MrStepKind!
+}
+
+"""
+The fields MR_DIFFUSE reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input MrDiffuseSettingsInput {
+  """
+  (MR_DIFFUSE) How strongly it weighted diffusion, e.g. '1000 s/mm**2'. '0 s/mm**2': not at all
+  """
+  bValue: AxisValueInput = null
+
+  """
+  (MR_DIFFUSE) The x of the unit gradient direction, in SCANNER space and not the image's
+  """
+  directionX: AxisValueInput = null
+
+  """
+  (MR_DIFFUSE) The y of the unit gradient direction, in SCANNER space and not the image's
+  """
+  directionY: AxisValueInput = null
+
+  """
+  (MR_DIFFUSE) The z of the unit gradient direction, in SCANNER space and not the image's
+  """
+  directionZ: AxisValueInput = null
+
+  """(MR_DIFFUSE) How long each gradient lobe lasted (delta)"""
+  gradientDuration: AxisValueInput = null
+
+  """(MR_DIFFUSE) The time between the lobes' leading edges (big delta)"""
+  gradientSeparation: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
 }
 
 """
@@ -19370,35 +19035,6 @@ input MrEncodingAxisInput {
 }
 
 """
-The fields MR_EXCITE reads. Published for codegen; the wire type is the flat FactInput
-"""
-input MrExciteFactInput {
-  """
-  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) When its centre was, from the centre of the first excitation. A readout's is its echo: TE. An inversion's is before zero: -TI
-  """
-  at: FactValueInput = null
-
-  """
-  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) How long it took. A readout's runs along phase encoding, from its first echo to its last
-  """
-  duration: FactValueInput = null
-
-  """(MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle"""
-  flipAngle: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-
-  """(MR_EXCITE) The thickness excited: a slice, or a slab"""
-  thickness: FactValueInput = null
-}
-
-"""
 The fields EXCITE reads. Published for codegen; the wire type is the flat MrPlayedStepInput
 """
 input MrExcitePlayedInput {
@@ -19417,6 +19053,26 @@ input MrExcitePlayedInput {
 
   """What the step does"""
   kind: MrStepKind!
+}
+
+"""
+The fields MR_EXCITE reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input MrExciteSettingsInput {
+  """(MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle"""
+  flipAngle: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """(MR_EXCITE) The thickness excited: a slice, or a slab"""
+  thickness: AxisValueInput = null
 }
 
 """Tips the magnetization: the start of the signal"""
@@ -19516,7 +19172,7 @@ input MrInstrumentInput {
   kind: InstrumentKind!
 
   """
-  (MR) The scanner and the sequence it played. Every step has an id: TE, TI and flip angle are facts about the steps
+  (MR) The scanner and the sequence it played. Every step has an id: when it was played, and its flip angle, is in the `recording`
   """
   mr: MrRecordingInput!
 }
@@ -19651,32 +19307,6 @@ enum MrPreparation {
 }
 
 """
-The fields MR_PREPARE reads. Published for codegen; the wire type is the flat FactInput
-"""
-input MrPrepareFactInput {
-  """
-  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) When its centre was, from the centre of the first excitation. A readout's is its echo: TE. An inversion's is before zero: -TI
-  """
-  at: FactValueInput = null
-
-  """
-  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) How long it took. A readout's runs along phase encoding, from its first echo to its last
-  """
-  duration: FactValueInput = null
-
-  """(MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle"""
-  flipAngle: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-}
-
-"""
 The fields PREPARE reads. Published for codegen; the wire type is the flat MrPlayedStepInput
 """
 input MrPreparePlayedInput {
@@ -19698,6 +19328,23 @@ input MrPreparePlayedInput {
 
   """(PREPARE) Which preparation"""
   preparation: MrPreparation!
+}
+
+"""
+The fields MR_PREPARE reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input MrPrepareSettingsInput {
+  """(MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle"""
+  flipAngle: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
 }
 
 """Prepares the magnetization before the excitation"""
@@ -19756,40 +19403,6 @@ input MrPulseTrainInput {
 }
 
 """
-The fields MR_READ reads. Published for codegen; the wire type is the flat FactInput
-"""
-input MrReadFactInput {
-  """
-  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) When its centre was, from the centre of the first excitation. A readout's is its echo: TE. An inversion's is before zero: -TI
-  """
-  at: FactValueInput = null
-
-  """
-  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) How long it took. A readout's runs along phase encoding, from its first echo to its last
-  """
-  duration: FactValueInput = null
-
-  """(MR_READ) How many k-space lines were read per excitation"""
-  echoTrainLength: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-
-  """
-  (MR_READ) The part of k-space that was read, 0.5 to 1, e.g. 0.75 for 6/8
-  """
-  partialFourierFraction: FactValueInput = null
-
-  """(MR_READ) The readout bandwidth per pixel, e.g. '240 Hz'"""
-  pixelBandwidth: FactValueInput = null
-}
-
-"""
 The fields READ reads. Published for codegen; the wire type is the flat MrPlayedStepInput
 """
 input MrReadPlayedInput {
@@ -19816,6 +19429,31 @@ input MrReadPlayedInput {
 
   """(READ) The path through k-space"""
   trajectory: MrTrajectory = null
+}
+
+"""
+The fields MR_READ reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input MrReadSettingsInput {
+  """(MR_READ) How many k-space lines were read per excitation"""
+  echoTrainLength: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """
+  (MR_READ) The part of k-space that was read, 0.5 to 1, e.g. 0.75 for 6/8
+  """
+  partialFourierFraction: AxisValueInput = null
+
+  """(MR_READ) The readout bandwidth per pixel, e.g. '240 Hz'"""
+  pixelBandwidth: AxisValueInput = null
 }
 
 """Reads the signal: one echo"""
@@ -19869,37 +19507,11 @@ type MrRecording {
 }
 
 """
-The MR scanner a dataset was recorded with, and the sequence it played. How they were set is in `facts`
+The MR scanner a dataset was recorded with, and the sequence it played. How they were set is in the `recording`
 """
 input MrRecordingInput {
   hardware: MrHardwareInput = null
   sequence: MrSequenceInput = null
-}
-
-"""
-The fields MR_REFOCUS reads. Published for codegen; the wire type is the flat FactInput
-"""
-input MrRefocusFactInput {
-  """
-  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) When its centre was, from the centre of the first excitation. A readout's is its echo: TE. An inversion's is before zero: -TI
-  """
-  at: FactValueInput = null
-
-  """
-  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) How long it took. A readout's runs along phase encoding, from its first echo to its last
-  """
-  duration: FactValueInput = null
-
-  """(MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle"""
-  flipAngle: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
 }
 
 """
@@ -19921,6 +19533,23 @@ input MrRefocusPlayedInput {
 
   """What the step does"""
   kind: MrStepKind!
+}
+
+"""
+The fields MR_REFOCUS reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input MrRefocusSettingsInput {
+  """(MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle"""
+  flipAngle: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
 }
 
 """Turns the spins back into phase: what makes a spin echo"""
@@ -20035,39 +19664,6 @@ type MrSequence {
 }
 
 """
-The fields MR_SEQUENCE reads. Published for codegen; the wire type is the flat FactInput
-"""
-input MrSequenceFactInput {
-  """(MR_SEQUENCE) How often the signal was averaged"""
-  averages: FactValueInput = null
-
-  """(MR_SEQUENCE) The resonance frequency imaged at"""
-  imagingFrequency: FactValueInput = null
-
-  """(MR_SEQUENCE) The in-plane parallel imaging factor"""
-  inPlaneAcceleration: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """(MR_SEQUENCE) How many slices were excited at once"""
-  multibandFactor: FactValueInput = null
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-
-  """(MR_SEQUENCE) From one excitation to the next: TR"""
-  repetitionTime: FactValueInput = null
-
-  """
-  (CUSTOM, MR_SEQUENCE, EM_MICROSCOPE, CT_SCANNER) Settings under the vendor's own names
-  """
-  settings: [NamedSettingInput!] = null
-}
-
-"""
 What was played, once per repetition, and how the image was encoded. Repetition time, frequency and accelerations are an MR_SEQUENCE fact's
 """
 input MrSequenceInput {
@@ -20084,25 +19680,25 @@ input MrSequenceInput {
 }
 
 """
-The fields MR_SPOIL reads. Published for codegen; the wire type is the flat FactInput
+The fields MR_SEQUENCE reads. Published for codegen; the wire type is the flat SettingsInput
 """
-input MrSpoilFactInput {
-  """
-  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) When its centre was, from the centre of the first excitation. A readout's is its echo: TE. An inversion's is before zero: -TI
-  """
-  at: FactValueInput = null
+input MrSequenceSettingsInput {
+  """(MR_SEQUENCE) The resonance frequency imaged at"""
+  imagingFrequency: AxisValueInput = null
 
-  """
-  (MR_PREPARE, MR_EXCITE, MR_REFOCUS, MR_DIFFUSE, MR_READ, MR_SPOIL) How long it took. A readout's runs along phase encoding, from its first echo to its last
-  """
-  duration: FactValueInput = null
+  """(MR_SEQUENCE) The in-plane parallel imaging factor"""
+  inPlaneAcceleration: AxisValueInput = null
 
-  """What it is about"""
-  kind: FactKind!
+  """What kind of part it is"""
+  kind: SettingsKind!
 
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
+  """(MR_SEQUENCE) How many slices were excited at once"""
+  multibandFactor: AxisValueInput = null
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
   part: ID!
 }
 
@@ -20128,6 +19724,20 @@ input MrSpoilPlayedInput {
 
   """(SPOIL) How it was done"""
   spoiling: MrSpoiling = null
+}
+
+"""
+The fields MR_SPOIL reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input MrSpoilSettingsInput {
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
 }
 
 """Destroys what transverse magnetization is left"""
@@ -21423,9 +21033,9 @@ type Mutation {
   shareWorkflow(input: ShareWorkflowInput!): WorkflowShare!
 
   """
-  Say what is true along a dataset's axes, or correct it: what its positions are called, when each was acquired, and how the parts it was recorded with were set. Data computed from other data takes a LABEL only
+  Say how a dataset was recorded, or correct it: with what, what was held, repeated and read, and when. Not on data computed from other data: its source says it
   """
-  stateFacts(input: StateFactsInput!): ArrayDataset!
+  stateRecording(input: StateRecordingInput!): ArrayDataset!
 
   """Two stored entities trade places in one transaction"""
   swapPlacements(input: SwapPlacementsInput!): [Placement!]!
@@ -21658,7 +21268,7 @@ input NamedSettingInput {
   name: String!
 
   """What it was"""
-  value: FactValueInput!
+  value: AxisValueInput!
 }
 
 """
@@ -22424,35 +22034,6 @@ input ObjectiveElementInput {
   workingDistance: Length = null
 }
 
-"""
-The fields OBJECTIVE reads. Published for codegen; the wire type is the flat FactInput
-"""
-input ObjectiveFactInput {
-  """(OBJECTIVE) The correction collar, as the coverslip's thickness"""
-  correctionCollar: FactValueInput = null
-
-  """
-  (OBJECTIVE) The focus drive, when the objective moves and not the stage
-  """
-  focus: FactValueInput = null
-
-  """
-  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
-  """
-  inBeam: FactValueInput = null
-
-  """(OBJECTIVE) The diameter of its iris"""
-  iris: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-}
-
 enum ObjectiveImmersion {
   AIR
   GLYCEROL
@@ -22483,6 +22064,36 @@ input ObjectiveNominalInput {
 
   """Working distance"""
   workingDistance: Length = null
+}
+
+"""
+The fields OBJECTIVE reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input ObjectiveSettingsInput {
+  """(OBJECTIVE) The correction collar, as the coverslip's thickness"""
+  correctionCollar: AxisValueInput = null
+
+  """
+  (OBJECTIVE) The focus drive, when the objective moves and not the stage
+  """
+  focus: AxisValueInput = null
+
+  """
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
+  """
+  inBeam: AxisValueInput = null
+
+  """(OBJECTIVE) The diameter of its iris"""
+  iris: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
 }
 
 """A vendor's offer: who sells it, under which number, in which pack"""
@@ -24123,24 +23734,6 @@ A person's name, as written. Personal data: only where the server stores identit
 scalar PersonalName
 
 """
-The fields PHASE_PLATE reads. Published for codegen; the wire type is the flat FactInput
-"""
-input PhasePlateFactInput {
-  """
-  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
-  """
-  inBeam: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-}
-
-"""
 What PHASE_PLATE is sold as. Published for codegen; the wire type is the flat NominalInput
 """
 input PhasePlateNominalInput {
@@ -24151,6 +23744,25 @@ input PhasePlateNominalInput {
   Turns of phase a vortex plate adds around the axis: 1 makes a doughnut beam
   """
   vortexCharge: Int = null
+}
+
+"""
+The fields PHASE_PLATE reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input PhasePlateSettingsInput {
+  """
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
+  """
+  inBeam: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
 }
 
 """
@@ -24475,34 +24087,24 @@ input PhysicalAxisInput {
 
 """One part of the dataset, and what a setting was there"""
 type Piece {
-  """What it was there, counted from the part's start"""
-  value: FactValue!
+  """What it was there, counted through the part"""
+  value: AxisValue!
 
   """Which part"""
-  where: [PieceRange!]!
+  where: [Slice!]!
 }
 
 """One part of the dataset, and what a setting was there"""
 input PieceInput {
   """
-  What it was there: any kind but PIECES. A LINEAR or a LIST counts from the start of the part
+  What it was there: any kind but PIECES. A LINEAR or a LIST counts through the part
   """
-  value: FactValueInput!
+  value: AxisValueInput!
 
-  """Which positions, along each axis it names. `stop` is excluded"""
+  """
+  Which of the dataset's positions, along each axis it names. `stop` is excluded
+  """
   where: [SliceInput!]!
-}
-
-"""The positions a piece covers along one axis"""
-type PieceRange {
-  """The axis"""
-  axis: String!
-
-  """The first; null: from the start"""
-  start: Int
-
-  """The one after the last; null: to the end"""
-  stop: Int
 }
 
 """Another value for each part; between them, nobody knows"""
@@ -24517,11 +24119,11 @@ type PiecesValue {
 }
 
 """
-The fields PIECES reads. Published for codegen; the wire type is the flat FactValueInput
+The fields PIECES reads. Published for codegen; the wire type is the flat AxisValueInput
 """
 input PiecesValueInput {
   """How it runs over the axes"""
-  kind: FactValueKind!
+  kind: AxisValueKind!
 
   """
   How it is known. In PIECES and a SUM it holds for every part that does not say so itself. Left out: nobody said. A setting both set and measured is stated as measured
@@ -24622,26 +24224,27 @@ input PinholeElementInput {
 }
 
 """
-The fields PINHOLE reads. Published for codegen; the wire type is the flat FactInput
+The fields PINHOLE reads. Published for codegen; the wire type is the flat SettingsInput
 """
-input PinholeFactInput {
+input PinholeSettingsInput {
   """(PINHOLE, APERTURE) Its diameter"""
-  diameter: FactValueInput = null
+  diameter: AxisValueInput = null
 
   """
   Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
-  inBeam: FactValueInput = null
+  inBeam: AxisValueInput = null
 
   """(PINHOLE, APERTURE) Up to where a ring blocks the light"""
-  innerDiameter: FactValueInput = null
+  innerDiameter: AxisValueInput = null
 
-  """What it is about"""
-  kind: FactKind!
+  """What kind of part it is"""
+  kind: SettingsKind!
 
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
   part: ID!
 }
 
@@ -25308,25 +24911,26 @@ input PolarizerElementInput {
 }
 
 """
-The fields POLARIZER reads. Published for codegen; the wire type is the flat FactInput
+The fields POLARIZER reads. Published for codegen; the wire type is the flat SettingsInput
 """
-input PolarizerFactInput {
+input PolarizerSettingsInput {
   """
   (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis
   """
-  angle: FactValueInput = null
+  angle: AxisValueInput = null
 
   """
   Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
-  inBeam: FactValueInput = null
+  inBeam: AxisValueInput = null
 
-  """What it is about"""
-  kind: FactKind!
+  """What kind of part it is"""
+  kind: SettingsKind!
 
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
   part: ID!
 }
 
@@ -26709,6 +26313,57 @@ type Query {
 """The Color scalar type represents a color as a list of 4 values RGBA"""
 scalar RGBAColor
 
+"""
+The fields READ reads. Published for codegen; the wire type is the flat RecordingBlockInput
+"""
+input ReadInput {
+  """
+  When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI
+  """
+  at: AxisValueInput = null
+
+  """
+  (READ) True when the data adds up what several detectors saw. Otherwise two detectors cannot have made the same data
+  """
+  combined: Boolean = null
+
+  """
+  (HOLD, READ) How long it took: an exposure, a pulse, a pixel. A HOLD without one lasted as long as what is in it
+  """
+  duration: AxisValueInput = null
+
+  """(READ) The axes one readout makes at once: a camera's y and x"""
+  gives: [String!] = null
+
+  """
+  (READ) Which positions it made, along axes no loop around it runs over: its channel
+  """
+  into: [SliceInput!] = null
+
+  """What sort of block"""
+  kind: BlockKind!
+
+  """
+  (READ) When each readout really began, counted from the recording's `startedAt`, whatever is around it. It wins over what the blocks add up to
+  """
+  measuredAt: AxisValueInput = null
+
+  """
+  (READ) The id in `recordedWith` of what made the data: a detector, a receiving coil, or a readout of an MR sequence. Left out: not known which
+  """
+  part: ID = null
+
+  """
+  (HOLD, READ) What was held, one entry per part. A READ has those of its own part. A setting a block further in holds differently is overruled there
+  """
+  settings: [SettingsInput!] = null
+
+  """
+  Only at these positions, e.g. every fifth frame. `stop` is excluded. Left out: at all
+  """
+  where: [SliceInput!] = null
+}
+
 """How a readout makes one value of the many it may find"""
 enum ReadoutAggregate {
   COUNT
@@ -26719,6 +26374,52 @@ enum ReadoutAggregate {
   MIN
   ONLY
   SUM
+}
+
+"""One read that made a position, and what was so meanwhile"""
+type ReadoutAt {
+  """
+  How long after the recording's start it began, whether or not anyone said when that was
+  """
+  after: Duration
+
+  """The read's place in the recording's `blocks`"""
+  block: Int!
+
+  """How long one readout took"""
+  duration: SettingAt
+
+  """When it was over, the last time. Null when nobody said"""
+  end: DateTime
+
+  """What was held, the closest to the read first"""
+  held: [HeldAt!]!
+
+  """
+  What the detector saw -- magnification, pixel at the sample, resolution -- calculated from `lightPath`
+  """
+  imaging: [Imaging!]!
+
+  """
+  What the light met on its way to this read, each element as it was set: worked out from what was held around it and together with it. Null when no light path recorded it, or nothing was used
+  """
+  lightPath: LightPath
+
+  """
+  The axes the position left out along which this read made only some positions
+  """
+  needs: [String!]!
+
+  """The id in `recordedWith` of what made the data. Null: nobody said"""
+  part: ID
+
+  """
+  When it began; the first time, if a loop the data does not show repeated it. Null when nobody said, or the position leaves out an axis it needs
+  """
+  start: DateTime
+
+  """The axes nobody said how it went through"""
+  unsaid: [String!]!
 }
 
 """
@@ -27220,20 +26921,206 @@ input RecordStockCheckInput {
 }
 
 """
-The fields RECORDED_BY reads. Published for codegen; the wire type is the flat FactInput
+One block of a recording. They are listed as they were said, each before what is in it. A client that does not know a block's type says that there is something it cannot show
 """
-input RecordedByFactInput {
-  """What it is about"""
-  kind: FactKind!
+interface RecordedBlock {
+  """
+  When it began, counted from the start of what is around it. Of an MR sequence's pulses and readouts, the middle. Null: nobody said
+  """
+  at: AxisValue
 
+  """Its place in the list"""
+  index: Int!
+
+  """What sort of block"""
+  kind: BlockKind!
+
+  """The place of the block it is in. Null for the outermost"""
+  parent: Int
+
+  """Only at these positions; empty: at all"""
+  where: [Slice!]!
+}
+
+"""Several blocks as one"""
+type RecordedGroup implements RecordedBlock {
   """
-  (LABEL) What the data at each position is called. (RECORDED_BY) The id of the detector, or receiving coil, that recorded it
+  When it began, counted from the start of what is around it. Of an MR sequence's pulses and readouts, the middle. Null: nobody said
   """
-  value: FactValueInput!
+  at: AxisValue
+
+  """How the blocks in it ran"""
+  how: BlockOrder!
+
+  """Its place in the list"""
+  index: Int!
+
+  """What sort of block"""
+  kind: BlockKind!
+
+  """The place of the block it is in. Null for the outermost"""
+  parent: Int
+
+  """Only at these positions; empty: at all"""
+  where: [Slice!]!
 }
 
 """
-What a dataset was recorded with: what was there and how it was connected. How it was set is in `facts`. The member inputs annotated `@unionElementOf(union: "RecordedWithInput")` say which field each kind reads
+Settings that were kept, for a `duration` or while everything in it ran
+"""
+type RecordedHold implements RecordedBlock {
+  """
+  When it began, counted from the start of what is around it. Of an MR sequence's pulses and readouts, the middle. Null: nobody said
+  """
+  at: AxisValue
+
+  """For how long. Null: as long as what is in it"""
+  duration: AxisValue
+
+  """How the blocks in it ran"""
+  how: BlockOrder!
+
+  """Its place in the list"""
+  index: Int!
+
+  """What sort of block"""
+  kind: BlockKind!
+
+  """The place of the block it is in. Null for the outermost"""
+  parent: Int
+
+  """What the light was for"""
+  role: LightRole
+
+  """What was held"""
+  settings: [HeldSettings!]!
+
+  """Only at these positions; empty: at all"""
+  where: [Slice!]!
+}
+
+"""Repeats what is in it"""
+type RecordedLoop implements RecordedBlock {
+  """
+  When it began, counted from the start of what is around it. Of an MR sequence's pulses and readouts, the middle. Null: nobody said
+  """
+  at: AxisValue
+
+  """From the start of one turn to the start of the next"""
+  every: AxisValue
+
+  """How the blocks in it ran"""
+  how: BlockOrder!
+
+  """Its place in the list"""
+  index: Int!
+
+  """What sort of block"""
+  kind: BlockKind!
+
+  """
+  What a loop the data does not show is called; values in it can follow it
+  """
+  name: String
+
+  """
+  Whether it went from the first position to the last. False: nobody said
+  """
+  ordered: Boolean!
+
+  """
+  The axes it runs over, the slowest first. Empty for a loop the data does not show
+  """
+  over: [Slice!]!
+
+  """The place of the block it is in. Null for the outermost"""
+  parent: Int
+
+  """When each turn began, counted from the loop's start"""
+  starts: AxisValue
+
+  """How often a loop the data does not show ran"""
+  times: Int
+
+  """Only at these positions; empty: at all"""
+  where: [Slice!]!
+}
+
+"""A detector making data"""
+type RecordedRead implements RecordedBlock {
+  """
+  When it began, counted from the start of what is around it. Of an MR sequence's pulses and readouts, the middle. Null: nobody said
+  """
+  at: AxisValue
+
+  """Whether the data adds up what several detectors saw"""
+  combined: Boolean!
+
+  """How long it took"""
+  duration: AxisValue
+
+  """The axes one readout makes at once"""
+  gives: [String!]!
+
+  """Its place in the list"""
+  index: Int!
+
+  """Which positions it made"""
+  into: [Slice!]!
+
+  """What sort of block"""
+  kind: BlockKind!
+
+  """
+  When each readout really began, counted from the recording's `startedAt`
+  """
+  measuredAt: AxisValue
+
+  """The place of the block it is in. Null for the outermost"""
+  parent: Int
+
+  """The id in `recordedWith` of what made the data. Null: nobody said"""
+  part: ID
+
+  """How it was set itself"""
+  settings: [HeldSettings!]!
+
+  """Only at these positions; empty: at all"""
+  where: [Slice!]!
+}
+
+"""
+What a dataset was recorded with: every part, and how they were connected
+"""
+type RecordedWith {
+  """The CT scanner. Null for any other instrument"""
+  ct: CtRecording
+
+  """The electron microscope. Null for any other instrument"""
+  em: EmRecording
+
+  """Its id"""
+  id: ID!
+
+  """What sort of instrument it was"""
+  kind: InstrumentKind!
+
+  """
+  Every element the light could meet and every way it could go. No element says how it was set: the `recording` does. Null when no light path recorded it
+  """
+  lightPath: LightPath
+
+  """
+  The MR scanner and the sequence it played. Null for any other instrument
+  """
+  mr: MrRecording
+
+  """The hardware its elements are, by their names"""
+  parts: [Part!]!
+}
+
+"""
+What a dataset was recorded with: what was there and how it was connected. How it was set is in the `recording`. The member inputs annotated `@unionElementOf(union: "RecordedWithInput")` say which field each kind reads
 """
 input RecordedWithInput {
   """(CT) The CT scanner's parts, how it moved, and the reconstruction"""
@@ -27251,49 +27138,121 @@ input RecordedWithInput {
   lightPath: LightPathInput = null
 
   """
-  (MR) The scanner and the sequence it played. Every step has an id: TE, TI and flip angle are facts about the steps
+  (MR) The scanner and the sequence it played. Every step has an id: when it was played, and its flip angle, is in the `recording`
   """
   mr: MrRecordingInput = null
 }
 
 """
-What a dataset was recorded with: every part, and how they were connected
+How a dataset was recorded: what was held, repeated and read, and when. What nobody mentioned is not known; it was not necessarily off
 """
 type Recording {
-  """The CT scanner. Null for any other instrument"""
-  ct: CtRecording
+  """Its blocks, each before what is in it: a tree, by their `parent`"""
+  blocks: [RecordedBlock!]!
 
-  """The electron microscope. Null for any other instrument"""
-  em: EmRecording
+  """When it was over, as somebody said it. Null: nobody said"""
+  endedAt: DateTime
 
   """Its id"""
   id: ID!
 
-  """
-  What the detector saw at one position -- magnification, pixel at the sample, resolution -- calculated from `lightPathAt`
-  """
-  imagingAt(at: [CoordinateInput!]!): [Imaging!]!
-
-  """What sort of instrument it was"""
-  kind: InstrumentKind!
+  """When it began; every time in it counts from here. Null: nobody said"""
+  startedAt: DateTime
 
   """
-  Every element the light could meet and every way it could go. No element says how it was set: `lightPathAt` does. Null when no light path recorded it
+  What the machine states about its own doing: a dose, the angle its light met the sample at
   """
-  lightPath: LightPath
+  stated: [Claim!]!
+}
+
+"""
+One block of a recording: a tree of what was held, repeated and read. What nobody mentions is not known; it is never taken to have been off. The member inputs annotated `@unionElementOf(union: "RecordingBlockInput")` say which fields each kind reads
+"""
+input RecordingBlockInput {
+  """
+  When it began, counted from the start of what is around it: a loop's turn, a hold, or at the outside the recording's `startedAt`. Can be negative. For the pulses and readouts of an MR sequence, its middle, counted from the middle of the first excitation: TE, and -TI
+  """
+  at: AxisValueInput = null
 
   """
-  What the light met at one position, each element as it was set there: worked out from the facts. Every axis left out is one the answer may depend on, and is then not set
+  (READ) True when the data adds up what several detectors saw. Otherwise two detectors cannot have made the same data
   """
-  lightPathAt(at: [CoordinateInput!]!): LightPath
+  combined: Boolean = null
+
+  """(LOOP, HOLD, BLOCK) The blocks in it"""
+  do: [RecordingBlockInput!] = null
 
   """
-  The MR scanner and the sequence it played. Null for any other instrument
+  (HOLD, READ) How long it took: an exposure, a pulse, a pixel. A HOLD without one lasted as long as what is in it
   """
-  mr: MrRecording
+  duration: AxisValueInput = null
 
-  """The hardware its elements are, by their names"""
-  parts: [Part!]!
+  """
+  (LOOP) From the start of one turn to the start of the next, e.g. '30 s'
+  """
+  every: AxisValueInput = null
+
+  """(READ) The axes one readout makes at once: a camera's y and x"""
+  gives: [String!] = null
+
+  """(LOOP, HOLD, BLOCK) How the blocks in `do` ran. Left out: UNKNOWN"""
+  how: BlockOrder = null
+
+  """
+  (READ) Which positions it made, along axes no loop around it runs over: its channel
+  """
+  into: [SliceInput!] = null
+
+  """What sort of block"""
+  kind: BlockKind!
+
+  """
+  (READ) When each readout really began, counted from the recording's `startedAt`, whatever is around it. It wins over what the blocks add up to
+  """
+  measuredAt: AxisValueInput = null
+
+  """
+  (LOOP) What a loop the data does not show is called. With `times`, values in it can follow it as they follow an axis
+  """
+  name: String = null
+
+  """
+  (LOOP) False when nobody said in which order it went. Left out: from the first position to the last
+  """
+  ordered: Boolean = null
+
+  """
+  (LOOP) The axes it runs over, the slowest first, and which of their positions. Or, when the data does not show it, a `name` or `times`
+  """
+  over: [SliceInput!] = null
+
+  """
+  (READ) The id in `recordedWith` of what made the data: a detector, a receiving coil, or a readout of an MR sequence. Left out: not known which
+  """
+  part: ID = null
+
+  """
+  (HOLD) What the light was for, where the light path does not say: DEPLETION
+  """
+  role: LightRole = null
+
+  """
+  (HOLD, READ) What was held, one entry per part. A READ has those of its own part. A setting a block further in holds differently is overruled there
+  """
+  settings: [SettingsInput!] = null
+
+  """
+  (LOOP) When each turn began, counted from the loop's start. This or `every`
+  """
+  starts: AxisValueInput = null
+
+  """(LOOP) How often a loop the data does not show ran"""
+  times: Int = null
+
+  """
+  Only at these positions, e.g. every fifth frame. `stop` is excluded. Left out: at all
+  """
+  where: [SliceInput!] = null
 }
 
 input RefreshUploadInput {
@@ -28084,25 +28043,26 @@ input SampleElementInput {
 }
 
 """
-The fields SAMPLE reads. Published for codegen; the wire type is the flat FactInput
+The fields SAMPLE reads. Published for codegen; the wire type is the flat SettingsInput
 """
-input SampleFactInput {
+input SampleSettingsInput {
   """(SAMPLE) The fraction of CO2 around it"""
-  co2: FactValueInput = null
+  co2: AxisValueInput = null
 
   """(SAMPLE) The relative humidity around it, 0-1"""
-  humidity: FactValueInput = null
+  humidity: AxisValueInput = null
 
-  """What it is about"""
-  kind: FactKind!
+  """What kind of part it is"""
+  kind: SettingsKind!
 
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
   part: ID!
 
   """(SAMPLE, EM_SPECIMEN) Its temperature, or that around it"""
-  temperature: FactValueInput = null
+  temperature: AxisValueInput = null
 }
 
 """
@@ -28521,33 +28481,28 @@ input ScannerConfigInput {
 }
 
 """
-The fields SCANNER reads. Published for codegen; the wire type is the flat FactInput
+The fields SCANNER reads. Published for codegen; the wire type is the flat SettingsInput
 """
-input ScannerFactInput {
-  """(SCANNER) How often a line or frame was averaged"""
-  averaging: FactValueInput = null
-
+input ScannerSettingsInput {
   """(SCANNER) Whether it scanned both ways"""
-  bidirectional: FactValueInput = null
-
-  """(SCANNER, EM_DETECTOR) The time spent on a pixel of a scan"""
-  dwellTime: FactValueInput = null
+  bidirectional: AxisValueInput = null
 
   """
   Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
-  inBeam: FactValueInput = null
+  inBeam: AxisValueInput = null
 
-  """What it is about"""
-  kind: FactKind!
+  """What kind of part it is"""
+  kind: SettingsKind!
 
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
   part: ID!
 
   """(SCANNER) The scan zoom"""
-  zoom: FactValueInput = null
+  zoom: AxisValueInput = null
 }
 
 """
@@ -29366,7 +29321,7 @@ type Setting {
 }
 
 """
-A setting at one position. One of its values is filled, unless it `needs` another axis, is held in a `lookup`, or nobody knows
+What something was at one position. One of its values is filled, unless it `needs` another axis, is held in a `lookup`, or nobody knows
 """
 type SettingAt {
   """Yes or no"""
@@ -29405,6 +29360,304 @@ input SettingInput {
   number: Float = null
   quantity: GenericQuantity = null
   text: String = null
+}
+
+"""
+How one part was set. Without any setting: that it was used, a laser that was on. A part says only its own settings, not what they did at the sample. The member inputs annotated `@unionElementOf(union: "SettingsInput")` say which settings each kind has
+"""
+input SettingsInput {
+  """
+  (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis
+  """
+  angle: AxisValueInput = null
+
+  """
+  (MR_DIFFUSE) How strongly it weighted diffusion, e.g. '1000 s/mm**2'. '0 s/mm**2': not at all
+  """
+  bValue: AxisValueInput = null
+
+  """(FILTER) Where the band it let through ends"""
+  bandMax: AxisValueInput = null
+
+  """(FILTER) Where the band it let through begins"""
+  bandMin: AxisValueInput = null
+
+  """
+  (EM_STAGE) The specimen's own voltage, negative where it slows the beam
+  """
+  bias: AxisValueInput = null
+
+  """(SCANNER) Whether it scanned both ways"""
+  bidirectional: AxisValueInput = null
+
+  """(DETECTOR, CCD) Its binning"""
+  binning: AxisValueInput = null
+
+  """(EM_LENS) The camera length of a diffraction pattern"""
+  cameraLength: AxisValueInput = null
+
+  """(SAMPLE) The fraction of CO2 around it"""
+  co2: AxisValueInput = null
+
+  """(EM_LENS) The half-angle of the beam's cone at the specimen"""
+  convergenceAngle: AxisValueInput = null
+
+  """(OBJECTIVE) The correction collar, as the coverslip's thickness"""
+  correctionCollar: AxisValueInput = null
+
+  """(EM_DETECTOR) Whether it counted single electrons"""
+  counting: AxisValueInput = null
+
+  """
+  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA'
+  """
+  current: AxisValueInput = null
+
+  """(DETECTOR, CCD) How long it is blind after a photon"""
+  deadTime: AxisValueInput = null
+
+  """(EM_LENS) How far out of focus it was; negative is underfocus"""
+  defocus: AxisValueInput = null
+
+  """(PINHOLE, APERTURE) Its diameter"""
+  diameter: AxisValueInput = null
+
+  """
+  (MR_DIFFUSE) The x of the unit gradient direction, in SCANNER space and not the image's
+  """
+  directionX: AxisValueInput = null
+
+  """
+  (MR_DIFFUSE) The y of the unit gradient direction, in SCANNER space and not the image's
+  """
+  directionY: AxisValueInput = null
+
+  """
+  (MR_DIFFUSE) The z of the unit gradient direction, in SCANNER space and not the image's
+  """
+  directionZ: AxisValueInput = null
+
+  """(MR_READ) How many k-space lines were read per excitation"""
+  echoTrainLength: AxisValueInput = null
+
+  """
+  (EM_ENERGY_FILTER) The energy loss at the centre of its window, e.g. '20 eV'. '0 eV' keeps the zero-loss peak
+  """
+  energyLoss: AxisValueInput = null
+
+  """(EM_ENERGY_FILTER) How wide its window was"""
+  energyWidth: AxisValueInput = null
+
+  """(MR_PREPARE, MR_EXCITE, MR_REFOCUS) The pulse's flip angle"""
+  flipAngle: AxisValueInput = null
+
+  """(CT_TUBE) The size of its focal spot"""
+  focalSpot: AxisValueInput = null
+
+  """
+  (OBJECTIVE) The focus drive, when the objective moves and not the stage
+  """
+  focus: AxisValueInput = null
+
+  """(DETECTOR, CCD) Its gain"""
+  gain: AxisValueInput = null
+
+  """(MR_DIFFUSE) How long each gradient lobe lasted (delta)"""
+  gradientDuration: AxisValueInput = null
+
+  """(MR_DIFFUSE) The time between the lobes' leading edges (big delta)"""
+  gradientSeparation: AxisValueInput = null
+
+  """(SAMPLE) The relative humidity around it, 0-1"""
+  humidity: AxisValueInput = null
+
+  """(MR_SEQUENCE) The resonance frequency imaged at"""
+  imagingFrequency: AxisValueInput = null
+
+  """
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
+  """
+  inBeam: AxisValueInput = null
+
+  """(MR_SEQUENCE) The in-plane parallel imaging factor"""
+  inPlaneAcceleration: AxisValueInput = null
+
+  """(EM_DETECTOR) The smallest scattering angle it collected"""
+  innerAngle: AxisValueInput = null
+
+  """(PINHOLE, APERTURE) Up to where a ring blocks the light"""
+  innerDiameter: AxisValueInput = null
+
+  """(LASER, LAMP) Its share of full power, 0-1. At zero it gave no light"""
+  intensity: AxisValueInput = null
+
+  """(OBJECTIVE) The diameter of its iris"""
+  iris: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """(EM_LENS) The nominal magnification"""
+  magnification: AxisValueInput = null
+
+  """(MR_SEQUENCE) How many slices were excited at once"""
+  multibandFactor: AxisValueInput = null
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """(DETECTOR, CCD) Its offset"""
+  offset: AxisValueInput = null
+
+  """
+  (MODULATOR) Whether it let light through: a shutter, or a modulator used as one
+  """
+  open: AxisValueInput = null
+
+  """(EM_DETECTOR) The largest scattering angle it collected"""
+  outerAngle: AxisValueInput = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
+
+  """
+  (MR_READ) The part of k-space that was read, 0.5 to 1, e.g. 0.75 for 6/8
+  """
+  partialFourierFraction: AxisValueInput = null
+
+  """
+  (MODULATOR) How far its stripes were shifted; 360 deg is from one to the next
+  """
+  phase: AxisValueInput = null
+
+  """
+  (CT_TABLE) The spiral pitch factor: table feed per rotation over the total collimation
+  """
+  pitch: AxisValueInput = null
+
+  """(MR_READ) The readout bandwidth per pixel, e.g. '240 Hz'"""
+  pixelBandwidth: AxisValueInput = null
+
+  """(LASER, LAMP) Its power. At zero it gave no light"""
+  power: AxisValueInput = null
+
+  """(EM_MICROSCOPE) The pressure in its chamber"""
+  pressure: AxisValueInput = null
+
+  """(EM_STAGE) How it was turned in its plane"""
+  rotation: AxisValueInput = null
+
+  """(EM_STAGE) Its second tilt (beta)"""
+  secondTilt: AxisValueInput = null
+
+  """(EM_SPECIMEN) What was taken off between one section and the next"""
+  sectionThickness: AxisValueInput = null
+
+  """
+  (EM_DETECTOR) What it heard: TRANSMITTED, BRIGHT_FIELD, DARK_FIELD, HIGH_ANGLE_DARK_FIELD, DIFFRACTION, ENERGY_LOSS, SECONDARY, BACKSCATTERED, XRAY, CATHODOLUMINESCENCE, SPECIMEN_CURRENT
+  """
+  signal: AxisValueInput = null
+
+  """(CHANGER) The slot it was at, by its name"""
+  slot: AxisValueInput = null
+
+  """(CT_GANTRY) From the X-ray source to the detector"""
+  sourceToDetector: AxisValueInput = null
+
+  """(CT_GANTRY) From the X-ray source to the rotation axis"""
+  sourceToIsocenter: AxisValueInput = null
+
+  """(SAMPLE, EM_SPECIMEN) Its temperature, or that around it"""
+  temperature: AxisValueInput = null
+
+  """(MR_EXCITE) The thickness excited: a slice, or a slab"""
+  thickness: AxisValueInput = null
+
+  """
+  (MIRROR, EM_STAGE, CT_GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at: a machine that says so makes a claim, in `stated`
+  """
+  tilt: AxisValueInput = null
+
+  """(DETECTOR, CCD) How finely a photon's arrival was timed"""
+  timeResolution: AxisValueInput = null
+
+  """(FILTER) The fraction let through, 0-1"""
+  transmission: AxisValueInput = null
+
+  """
+  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV'
+  """
+  voltage: AxisValueInput = null
+
+  """(LASER, LAMP) The wavelength it was tuned to"""
+  wavelength: AxisValueInput = null
+
+  """(EM_LENS) From the lens to the specimen"""
+  workingDistance: AxisValueInput = null
+
+  """(STAGE, EM_STAGE) Where it was along x, as the stage reads"""
+  x: AxisValueInput = null
+
+  """(STAGE, EM_STAGE) Where it was along y, as the stage reads"""
+  y: AxisValueInput = null
+
+  """(STAGE, EM_STAGE) Where it was along z, as the stage reads"""
+  z: AxisValueInput = null
+
+  """(SCANNER) The scan zoom"""
+  zoom: AxisValueInput = null
+}
+
+"""
+Which kind of part settings are of. Those of an MR scanner and the steps of its sequence, an electron microscope and a CT scanner begin with MR_, EM_ and CT_
+"""
+enum SettingsKind {
+  APERTURE
+  BEAM_SPLITTER
+  CCD
+  CHANGER
+  CT_FILTER
+  CT_GANTRY
+  CT_SCANNER
+  CT_TABLE
+  CT_TUBE
+  CUSTOM
+  DETECTOR
+  DISPERSER
+  EM_APERTURE
+  EM_CORRECTOR
+  EM_DETECTOR
+  EM_ENERGY_FILTER
+  EM_ION_COLUMN
+  EM_LENS
+  EM_MICROSCOPE
+  EM_MONOCHROMATOR
+  EM_PHASE_PLATE
+  EM_SOURCE
+  EM_SPECIMEN
+  EM_STAGE
+  FILTER
+  LAMP
+  LASER
+  LENS
+  MIRROR
+  MODULATOR
+  MR_COIL
+  MR_DIFFUSE
+  MR_EXCITE
+  MR_PREPARE
+  MR_READ
+  MR_REFOCUS
+  MR_SEQUENCE
+  MR_SPOIL
+  OBJECTIVE
+  PHASE_PLATE
+  PINHOLE
+  POLARIZER
+  SAMPLE
+  SCANNER
+  STAGE
+  WAVEPLATE
 }
 
 """
@@ -30512,25 +30765,26 @@ input StageConfigInput {
 }
 
 """
-The fields STAGE reads. Published for codegen; the wire type is the flat FactInput
+The fields STAGE reads. Published for codegen; the wire type is the flat SettingsInput
 """
-input StageFactInput {
-  """What it is about"""
-  kind: FactKind!
+input StageSettingsInput {
+  """What kind of part it is"""
+  kind: SettingsKind!
 
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
   part: ID!
 
   """(STAGE, EM_STAGE) Where it was along x, as the stage reads"""
-  x: FactValueInput = null
+  x: AxisValueInput = null
 
   """(STAGE, EM_STAGE) Where it was along y, as the stage reads"""
-  y: FactValueInput = null
+  y: AxisValueInput = null
 
   """(STAGE, EM_STAGE) Where it was along z, as the stage reads"""
-  z: FactValueInput = null
+  z: AxisValueInput = null
 }
 
 """Where the stage was, per axis, as physical lengths"""
@@ -30558,11 +30812,16 @@ input StainsInput {
   vector: [Float!] = null
 }
 
-"""Input for saying, or correcting, what is true along a dataset's axes"""
-input StateFactsInput {
+"""
+Input for saying, or correcting, how a dataset was recorded. What is given replaces what was said before, whole; what is left out stays
+"""
+input StateRecordingInput {
   dataset: ID!
-  facts: [FactInput!]! = []
+  endedAt: DateTime = null
   recordedWith: RecordedWithInput = null
+  recording: RecordingBlockInput = null
+  startedAt: DateTime = null
+  stated: [ClaimInput!] = null
 }
 
 """How the machine came by a stated value"""
@@ -30629,7 +30888,7 @@ input StatedPixelSizeInput {
   y: Length = null
 }
 
-"""One setting of a part, over the whole dataset"""
+"""One setting of a part, as a block held it"""
 type StatedSetting {
   """The axes it changes along; empty when it was the same everywhere"""
   dependsOn: [String!]!
@@ -30638,7 +30897,7 @@ type StatedSetting {
   name: String!
 
   """What it was"""
-  value: FactValue!
+  value: AxisValue!
 }
 
 """
@@ -31059,15 +31318,15 @@ type SumValue {
   knownBy: KnownBy
 
   """What is added"""
-  values: [FactValue!]!
+  values: [AxisValue!]!
 }
 
 """
-The fields SUM reads. Published for codegen; the wire type is the flat FactValueInput
+The fields SUM reads. Published for codegen; the wire type is the flat AxisValueInput
 """
 input SumValueInput {
   """How it runs over the axes"""
-  kind: FactValueKind!
+  kind: AxisValueKind!
 
   """
   How it is known. In PIECES and a SUM it holds for every part that does not say so itself. Left out: nobody said. A setting both set and measured is stated as measured
@@ -31077,7 +31336,7 @@ input SumValueInput {
   """
   (SUM) What is added: two or more, no two along the same axis, of any kind but SUM and LOOKUP. What one axis adds depending on another is one LIST over both
   """
-  values: [FactValueInput!]!
+  values: [AxisValueInput!]!
 }
 
 """Two stored entities trade places, in one transaction"""
@@ -33783,34 +34042,35 @@ input WaveplateElementInput {
 }
 
 """
-The fields WAVEPLATE reads. Published for codegen; the wire type is the flat FactInput
-"""
-input WaveplateFactInput {
-  """
-  (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis
-  """
-  angle: FactValueInput = null
-
-  """
-  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
-  """
-  inBeam: FactValueInput = null
-
-  """What it is about"""
-  kind: FactKind!
-
-  """
-  The part's id in `recordedWith`. Left out for LABEL, ACQUIRED and RECORDED_BY
-  """
-  part: ID!
-}
-
-"""
 What WAVEPLATE is sold as. Published for codegen; the wire type is the flat NominalInput
 """
 input WaveplateNominalInput {
   """Retardance in waves: a waveplate's, or a phase ring's"""
   retardance: Float = null
+}
+
+"""
+The fields WAVEPLATE reads. Published for codegen; the wire type is the flat SettingsInput
+"""
+input WaveplateSettingsInput {
+  """
+  (POLARIZER, WAVEPLATE, MODULATOR, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis
+  """
+  angle: AxisValueInput = null
+
+  """
+  Whether the light, or the beam, went through it; out, it goes on as if the part were not there
+  """
+  inBeam: AxisValueInput = null
+
+  """What kind of part it is"""
+  kind: SettingsKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedSettingInput!] = null
+
+  """The part's id in `recordedWith`"""
+  part: ID!
 }
 
 """

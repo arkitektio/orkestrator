@@ -1,0 +1,289 @@
+import type { ClaimKind, KnownBy, SettingsKind } from "@/mikro/api/graphql";
+import type { AxisCoords } from "../coords/axisPath";
+import { extentOf, valueAt, type Extent, type Scalar, type ValueAnswer } from "./axisValue";
+import { hasUnknown, isLoop, isRead, place, up, type Placed, type RecordingLike } from "./blocks";
+import { isInEffect, readoutsAt, type HeldPart, type Readout, type Relation } from "./reading";
+import { recordedParts, type RecordedWithLike } from "./recorded";
+import { merged, standingsFor, textOf, type Said, type Standing } from "./route";
+import { shortNumber, unitSymbol } from "./units";
+
+/**
+ * Everything a dataset's recording says at one position: per read that made it,
+ * when that was, what was held meanwhile and what the machine stated. Pure, and
+ * off a recording fetched once (`GetDatasetRecording`).
+ */
+
+export type RecordedLike = {
+  axisNames: readonly string[];
+  shape: readonly number[];
+  recordedWith?: RecordedWithLike | null;
+  recording?: RecordingLike | null;
+};
+
+export type Lookup = NonNullable<ValueAnswer["lookup"]>;
+
+/** What was read out of lookup arrays so far. Null: read, and there is none. */
+export type HeldNumbers = ReadonlyMap<string, number | null | "failed">;
+
+export const lookupKey = ({ dataset, at }: Lookup): string =>
+  `${dataset}|${Object.keys(at)
+    .sort()
+    .map((axis) => `${axis}=${at[axis]}`)
+    .join(",")}`;
+
+/** `failed`: it is in an array that could not be read, which is not the same as unknown. */
+export type Answer = ValueAnswer & { failed?: boolean };
+export type SettingReading = { name: string; answer: Answer };
+
+/** One part, as one block held it. */
+export type PartReading = {
+  id: string;
+  kind: SettingsKind;
+  /** The part as `recordedWith` calls it. */
+  name: string;
+  relation: Relation;
+  /** What its light was for. */
+  role: string | null;
+  duration: Answer | null;
+  /** Empty: only that it was used. */
+  settings: SettingReading[];
+};
+
+/** Something the machine says of its own doing: a dose, an angle at the sample. */
+export type Statement = SettingReading & {
+  kind: ClaimKind;
+  part: string | null;
+  /** That part's name. */
+  about: string | null;
+};
+
+export type PositionReading = {
+  /** Null: the recording has no reads, only what there was. */
+  readout: Readout | null;
+  /** Who recorded it, by name. Null: nobody said. */
+  recordedBy: string | null;
+  /** Null: nobody said, or it depends on an axis left open. */
+  start: Date | null;
+  duration: Answer | null;
+  /** How many readouts became one position, over loops the data does not show. */
+  repeats: number;
+  parts: PartReading[];
+  stated: Statement[];
+  /** What was not used there, by name: dark, out of the beam, or not what recorded it. */
+  unused: string[];
+  /** What was so during the read, of parts that were not used too. */
+  said: Said;
+  /** The same, and where nothing was held then, what was held before or after. */
+  ever: Said;
+  standings: ReadonlyMap<string, Standing>;
+  lightWasFor: ReadonlyMap<string, string>;
+  /** Numbers still to be read out of an array: only of what is shown. */
+  pending: Lookup[];
+};
+
+const IN_BEAM = "in_beam";
+
+type Prepared = { extent: Extent; placed: Placed[] };
+const prepared = new WeakMap<RecordedLike, Prepared>();
+
+/** A dataset's blocks where they stand: the same for every position, so done once. */
+export const preparedOf = (dataset: RecordedLike): Prepared => {
+  const known = prepared.get(dataset);
+  if (known) return known;
+  const extent = extentOf(dataset);
+  const made = { extent, placed: place(dataset.recording?.blocks ?? [], extent) };
+  prepared.set(dataset, made);
+  return made;
+};
+
+/** Whether the recording says something this version has no words for. */
+export const saysMore = (dataset: RecordedLike): boolean => hasUnknown(preparedOf(dataset).placed);
+
+/** Of an MR sequence's pulses and echoes, `at` says the middle. */
+export const isCentred = ({ recordedWith }: RecordedLike): boolean => recordedWith?.mr != null;
+
+/** The pieces in slots that were not the one in the beam. */
+const elsewhere = (dataset: RecordedLike, said: Said): Set<string> => {
+  const away = new Set<string>();
+  for (const { id, slots } of dataset.recordedWith?.lightPath?.elements ?? []) {
+    const slot = textOf(said.get(id)?.get("slot"));
+    if (slot === null) continue;
+    for (const one of slots ?? []) if (one.holds && one.name !== slot) away.add(one.holds.id);
+  }
+  return away;
+};
+
+/** What listened during a read. Of an MR sequence that is the coil of its step. Null: nobody said. */
+const listenerOf = ({ recordedWith }: RecordedLike, part: string | null): string | null => {
+  const step = recordedWith?.mr?.sequence?.steps.find((one) => one.id === part);
+  return step ? (step.component ?? null) : part;
+};
+
+const pendingOf = (said: readonly SettingReading[], duration: Answer | null = null): Lookup[] =>
+  [...said.map((one) => one.answer), duration].flatMap((answer) =>
+    answer?.lookup ? [answer.lookup] : [],
+  );
+
+const NOTHING_READ: PositionReading = {
+  readout: null,
+  recordedBy: null,
+  start: null,
+  duration: null,
+  repeats: 1,
+  parts: [],
+  stated: [],
+  unused: [],
+  said: new Map(),
+  ever: new Map(),
+  standings: new Map(),
+  lightWasFor: new Map(),
+  pending: [],
+};
+
+export const recordingAt = (
+  dataset: RecordedLike,
+  position: AxisCoords,
+  held: HeldNumbers = new Map(),
+): PositionReading[] => {
+  const { extent, placed } = preparedOf(dataset);
+  const read = (answer: ValueAnswer): Answer => {
+    if (!answer.lookup) return answer;
+    const number = held.get(lookupKey(answer.lookup));
+    if (number === undefined) return answer;
+    if (number === "failed") return { ...answer, lookup: null, failed: true };
+    const scalar = number === null ? null : { number, unit: answer.lookup.unit };
+    return { ...answer, lookup: null, scalar };
+  };
+
+  const recorded = recordedParts(dataset.recordedWith);
+  const names = new Map(recorded.map(({ id, name }) => [id, name]));
+  const nameOf = (id: string) => names.get(id) ?? id;
+  // As they were met or played, which is how `recordedWith` lists them.
+  const order = new Map(recorded.map(({ id }, index) => [id, index]));
+  const began = Date.parse(dataset.recording?.startedAt ?? "");
+
+  const stated = (dataset.recording?.stated ?? []).map((claim): Statement => ({
+    kind: claim.kind,
+    name: claim.name || claim.kind.toLowerCase(),
+    part: claim.part ?? null,
+    about: claim.part ? nameOf(claim.part) : null,
+    answer: read(valueAt(claim.value, position, extent)),
+  }));
+
+  if (!placed.some(isRead)) return [{ ...NOTHING_READ, stated, pending: pendingOf(stated) }];
+
+  return readoutsAt(placed, position, extent, isCentred(dataset)).map((found) => {
+    const all = found.held.map((one): HeldPart => ({
+      ...one,
+      settings: new Map([...one.settings].map(([name, answer]) => [name, read(answer)])),
+    }));
+    const readout = { ...found, held: all };
+    const { said, standings, roles } = standingsFor(placed, readout);
+    const away = elsewhere(dataset, said);
+
+    const unused = new Set<string>();
+    for (const [id, one] of standings) if (one.gave === false || one.inBeam === false) unused.add(id);
+    const detector = listenerOf(dataset, found.part);
+    if (detector !== null) {
+      for (const { id, listens } of recorded) if (listens && id !== detector) unused.add(id);
+    }
+
+    const parts = all.flatMap((one): PartReading[] => {
+      if (away.has(one.part) || (isInEffect(one) && unused.has(one.part))) return [];
+      const settings = [...one.settings]
+        // That it was in the beam goes without saying, unless it depends.
+        .filter(([name, answer]) => name !== IN_BEAM || answer.needs.length > 0)
+        .map(([name, answer]) => ({ name, answer }));
+      if (settings.length === 0 && one.settings.size > 0) return [];
+      return [
+        {
+          id: one.part,
+          kind: one.kind,
+          name: nameOf(one.part),
+          relation: one.relation,
+          role: one.role,
+          duration: one.duration && read(one.duration),
+          settings,
+        },
+      ];
+    });
+    const place = (id: string) => order.get(id) ?? order.size;
+    parts.sort((a, b) => place(a.id) - place(b.id));
+
+    const duration = found.duration && read(found.duration);
+    return {
+      readout,
+      recordedBy: found.part === null ? null : nameOf(detector ?? found.part),
+      start:
+        found.start === null || Number.isNaN(began) ? null : new Date(began + found.start * 1000),
+      duration,
+      repeats: up(found.read)
+        .filter((one) => isLoop(one) && position[one.block.name ?? ""] === undefined)
+        .reduce((product, { block }) => product * (block.times ?? 1), 1),
+      parts,
+      stated,
+      // What had its turn before or after is listed with that.
+      unused: [...unused]
+        .filter((id) => !away.has(id) && !parts.some((part) => part.id === id))
+        .map(nameOf),
+      said,
+      ever: merged([...all.filter(isInEffect), ...all.filter((one) => !isInEffect(one))]),
+      standings,
+      lightWasFor: roles,
+      pending: [
+        ...pendingOf(stated),
+        ...parts.flatMap((part) => pendingOf(part.settings, part.duration)),
+        ...pendingOf([], duration),
+      ],
+    };
+  });
+};
+
+/** Stated as a share of one, read as a percentage. */
+const SHARES: ReadonlySet<string> = new Set(["humidity", "co2", "transmission"]);
+
+export const scalarText = (scalar: Scalar, name?: string): string => {
+  if ("text" in scalar) return scalar.text;
+  if ("flag" in scalar) return scalar.flag ? "on" : "off";
+  if (scalar.unit === null) {
+    return name && SHARES.has(name)
+      ? `${shortNumber(scalar.number * 100)} %`
+      : shortNumber(scalar.number);
+  }
+  const unit = unitSymbol(scalar.unit);
+  return `${shortNumber(scalar.number)}${unit === "°" ? "" : " "}${unit}`;
+};
+
+/** What a panel prints for a setting: its value, or why there is none. */
+export const answerText = ({ name, answer }: SettingReading): string => {
+  if (answer.scalar) return scalarText(answer.scalar, name);
+  if (answer.needs.length > 0) return `varies along ${answer.needs.join(", ")}`;
+  if (answer.failed) return "could not be read";
+  return answer.lookup ? "…" : "not known";
+};
+
+export const settingName = (name: string): string => name.replaceAll("_", " ");
+
+const KNOWN_BY: Record<KnownBy, string> = {
+  SET: "set",
+  MEASURED: "measured",
+  ASSUMED: "assumed",
+};
+export const knownByText = (knownBy: KnownBy): string => KNOWN_BY[knownBy];
+
+const TIMES: [number, string][] = [
+  [1, "s"],
+  [1e-3, "ms"],
+  [1e-6, "µs"],
+  [1e-9, "ns"],
+  [1e-12, "ps"],
+  [1e-15, "fs"],
+];
+
+/** Some seconds, in the unit they are said in: 0.0025 is "2.5 ms". */
+export const secondsText = (seconds: number): string => {
+  const size = Math.abs(seconds);
+  const [scale, unit] =
+    TIMES.find(([one]) => size >= one * (1 - 1e-9)) ?? (size === 0 ? TIMES[0] : TIMES[TIMES.length - 1]);
+  return `${shortNumber(seconds / scale)} ${unit}`;
+};

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FactKind, KnownBy } from "@/mikro/api/graphql";
-import type { FactsLike } from "@/mikro/lib/facts/factsAt";
+import { KnownBy } from "@/mikro/api/graphql";
+import type { RecordedLike } from "@/mikro/lib/recording/recordingAt";
+import { hold, loop, of, ramp, read, recording } from "@/mikro/lib/recording/testing";
 import type { LayerState } from "../../platform/stores/sceneStore";
 
 const query = vi.fn();
@@ -17,7 +18,7 @@ vi.mock("@/mikro/lib/attributes/AttributeServiceProvider", () => ({
   useAttributeServiceOrNull: () => service,
 }));
 
-import { FactsReadout } from "./FactsReadout";
+import { RecordedReadout } from "./RecordedReadout";
 
 const layer = {
   id: "1",
@@ -36,55 +37,46 @@ const layer = {
   },
 } as unknown as LayerState;
 
-const dataset: FactsLike = {
+const dataset: RecordedLike = {
   axisNames: ["c", "z", "y", "x"],
   shape: [1, 3, 8, 8],
-  facts: [
-    {
-      kind: FactKind.Laser,
-      part: "laser",
-      settings: [
-        {
-          name: "power",
-          value: {
-            __typename: "LinearValue",
-            axis: "z",
-            start: "5 milliwatt",
-            stop: "15 milliwatt",
-            knownBy: KnownBy.Set,
-          },
-        },
+  recording: recording(
+    loop(
+      ["z"],
+      [
+        hold(
+          [
+            of("LASER", "laser", {
+              power: { ...ramp("z", "5 milliwatt", { stop: "15 milliwatt" }), knownBy: KnownBy.Set },
+            }),
+            of("SAMPLE", "sample", {
+              temperature: {
+                __typename: "LookupValue",
+                dataset: "7",
+                axes: ["x", "y"],
+                unit: "degree_Celsius",
+                low: 36,
+                high: 38,
+              },
+            }),
+          ],
+          {},
+          [read("camera")],
+        ),
       ],
-    },
-    {
-      kind: FactKind.Sample,
-      part: "sample",
-      settings: [
-        {
-          name: "temperature",
-          value: {
-            __typename: "LookupValue",
-            dataset: "7",
-            axes: ["x", "y"],
-            unit: "degree_Celsius",
-            low: 36,
-            high: 38,
-          },
-        },
-      ],
-    },
-  ],
+    ),
+  ),
 };
 
 const text = () => document.body.textContent ?? "";
 
-describe("FactsReadout", () => {
+describe("RecordedReadout", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
     query.mockReset().mockResolvedValue({
       data: {
         arrayDataset: {
-          // Its own axis order, not the one the fact names them in.
+          // Its own axis order, not the one the setting names them in.
           axisNames: ["y", "x"],
           dataArrays: [
             { level: 1, store: { id: "small" } },
@@ -99,7 +91,7 @@ describe("FactsReadout", () => {
   it("says what holds at a probed place, reading only the number an array holds", async () => {
     const places = [{ reading: "live", coords: { z: 1, y: 2, x: 5 } }];
     render(
-      <FactsReadout layer={layer} dataset={dataset} places={places} caption={(readings) => <i>{readings}</i>} />,
+      <RecordedReadout layer={layer} dataset={dataset} places={places} caption={(readings) => <i>{readings}</i>} />,
     );
     expect(text()).toContain("10 mW · set");
     expect(screen.getAllByText("live").length).toBeGreaterThan(0);
@@ -109,7 +101,7 @@ describe("FactsReadout", () => {
   });
 
   it("names the axes that are open while nothing is probed, and reads nothing", () => {
-    render(<FactsReadout layer={layer} dataset={dataset} places={[]} />);
+    render(<RecordedReadout layer={layer} dataset={dataset} places={[]} />);
     expect(text()).toContain("varies along z");
     expect(text()).toContain("varies along x, y");
     expect(query).not.toHaveBeenCalled();

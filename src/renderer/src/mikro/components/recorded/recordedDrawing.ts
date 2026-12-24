@@ -3,16 +3,25 @@ import type { EmPartLike, EmStateLike } from "@/core/data/scene/metadata/schemat
 import type { MrStateLike, MrStepLike } from "@/core/data/scene/metadata/schematics/mrScene";
 import { fieldRows, type InspectSection } from "@/core/data/scene/metadata/schematics/SchematicInspector";
 import { plain, shown } from "@/core/data/scene/metadata/schematics/quantity";
-import { shortNumber, unitSymbol } from "@/mikro/lib/facts/factUnits";
-import { answerText, textOf, type Answer, type PositionReading } from "@/mikro/lib/facts/factsAt";
-import type { RecordingLike } from "@/mikro/lib/facts/recorded";
+import type { ClaimKind } from "@/mikro/api/graphql";
+import type { AxisCoords } from "@/mikro/lib/coords/axisPath";
+import { began, isLoop, lasted, turnLength, up, walk, type Placed } from "@/mikro/lib/recording/blocks";
+import type { RecordedWithLike } from "@/mikro/lib/recording/recorded";
+import {
+  answerText,
+  type Answer,
+  type PositionReading,
+  type RecordedLike,
+} from "@/mikro/lib/recording/recordingAt";
+import { textOf } from "@/mikro/lib/recording/route";
+import { shortNumber } from "@/mikro/lib/recording/units";
 import type { DrawnPath } from "../lightpath/lightPathModel";
 import { recordedPathAt, settingDetails, settingRows } from "./recordedPath";
 
 /**
  * What a dataset was recorded with, as it was set at one position, ready to be
  * drawn: a light path, an MR scanner and its sequence, an electron microscope
- * or a CT scanner. All of it is worked out from the facts; none of it is stored.
+ * or a CT scanner. All of it is worked out from the recording; none of it is stored.
  */
 export type Drawing =
   | { kind: "light"; path: DrawnPath }
@@ -20,29 +29,29 @@ export type Drawing =
   | { kind: "em"; state: EmStateLike }
   | { kind: "ct"; state: CtStateLike; parts: InspectSection[] };
 
-/** One part's settings as the drawings take them. Null: not said, or not known there. */
+const textFor = (answer: Answer | null | undefined): string | null => {
+  const said = answer?.scalar;
+  if (!said) return null;
+  return "number" in said && said.unit === null
+    ? shortNumber(said.number)
+    : answerText({ name: "", answer });
+};
+
+/**
+ * One part's settings as the drawings take them. Null: not said, or not known
+ * there. What a machine did to it before its read counts as well: a pulse is
+ * over by the time of its echo.
+ */
 const reader = (reading: PositionReading, part: string | undefined) => {
-  const settings = part === undefined ? undefined : reading.said.get(part);
+  const settings = part === undefined ? undefined : reading.ever.get(part);
   const scalar = (name: string) => settings?.get(name)?.scalar ?? null;
   return {
     settings,
     /** A quantity, by its symbol: "2.98 ms". */
-    text: (name: string): string | null => {
-      const said = scalar(name);
-      if (!said) return null;
-      return "number" in said && said.unit === null
-        ? shortNumber(said.number)
-        : answerText({ name: "", answer: settings?.get(name) as Answer });
-    },
+    text: (name: string): string | null => textFor(settings?.get(name)),
     number: (name: string): number | null => {
       const said = scalar(name);
       return said && "number" in said ? said.number : null;
-    },
-    /** A time before zero, as how long before. */
-    before: (name: string): string | null => {
-      const said = scalar(name);
-      if (!said || !("number" in said) || said.unit === null || said.number > 0) return null;
-      return `${shortNumber(-said.number)} ${unitSymbol(said.unit)}`;
     },
     isOff: (name: string): boolean => {
       const said = scalar(name);
@@ -50,6 +59,10 @@ const reader = (reading: PositionReading, part: string | undefined) => {
     },
   };
 };
+
+/** What the machine stated of its own doing. */
+const statedAs = (reading: PositionReading, kind: `${ClaimKind}`): string | null =>
+  textFor(reading.stated.find((one) => one.kind === kind)?.answer);
 
 const words = (kind: string): string => kind.toLowerCase().replaceAll("_", " ");
 
@@ -63,22 +76,59 @@ const section = (part: Component, reading: PositionReading, lights?: string): In
   kind: words(part.kind),
   rows: [
     ...fieldRows(part, ["id", "kind", "label"]).filter((row) => row.value !== null),
-    ...settingRows(reading.said.get(part.id)),
+    ...settingRows(reading.ever.get(part.id)),
   ],
 });
 
-type Mr = NonNullable<RecordingLike["mr"]>;
+type Mr = NonNullable<RecordedWithLike["mr"]>;
 
-const mrAt = ({ hardware, sequence }: Mr, reading: PositionReading): Drawing => {
+const milliseconds = (seconds: number | null): string | null =>
+  seconds === null ? null : `${shortNumber(seconds * 1000)} ms`;
+
+/**
+ * When each step was played in one repetition, by its middle and in seconds
+ * from the middle of the excitation; and how long a repetition took.
+ */
+const repetitionOf = ({ readout }: PositionReading, position: AxisCoords, excitations: ReadonlySet<string>) => {
+  const middles = new Map<string, number>();
+  if (!readout) return { middles, repetition: null };
+  const partsOf = ({ block }: Placed) =>
+    block.part != null ? [block.part] : (block.settings ?? []).map((one) => one.part);
+  const around = up(readout.read);
+  const excites = (one: Placed) => partsOf(one).some((part) => excitations.has(part));
+  const turn =
+    around.find((one) => isLoop(one) && walk(one).some(excites)) ?? around[around.length - 1];
+  if (!turn) return { middles, repetition: null };
+  for (const one of walk(turn)) {
+    if (one === turn) continue;
+    const start = began(one, position, { since: turn, centred: true });
+    if (start === null) continue;
+    // Of a readout with several blocks, the first.
+    for (const part of partsOf(one)) {
+      // What is only held around the others is no step of its own.
+      if (one.inside.length > 0 || middles.has(part)) continue;
+      middles.set(part, start + (lasted(one, position) ?? 0) / 2);
+    }
+  }
+  const zero = [...excitations].flatMap((id) => middles.get(id) ?? [])[0] ?? 0;
+  for (const [part, middle] of middles) middles.set(part, middle - zero);
+  return { middles, repetition: turnLength(turn, position) };
+};
+
+const mrAt = ({ hardware, sequence }: Mr, reading: PositionReading, position: AxisCoords): Drawing => {
   const components = hardware?.components ?? [];
   const magnet = components.find((one) => one.__typename === "MrMagnet");
   const whole = reader(reading, sequence?.id);
   const played = sequence?.steps ?? [];
-  const first = (kind: string) => reader(reading, played.find((step) => step.kind === kind)?.id);
-  const inversion = played.find((step) => step.preparation === "INVERSION");
-  const diffusion = first("DIFFUSE");
+  const firstOf = (kind: string) => played.find((step) => step.kind === kind)?.id;
+  const inversion = played.find((step) => step.preparation === "INVERSION")?.id;
+  const diffusion = reader(reading, firstOf("DIFFUSE"));
   const direction = ["x", "y", "z"].map((axis) => diffusion.number(`direction_${axis}`));
   const bValue = diffusion.text("b_value");
+  const excitations = new Set(played.filter((step) => step.kind === "EXCITE").map((step) => step.id));
+  const { middles, repetition } = repetitionOf(reading, position, excitations);
+  const middleOf = (id: string | undefined) => (id === undefined ? null : (middles.get(id) ?? null));
+  const before = middleOf(inversion);
 
   const state: MrStateLike = {
     fieldStrength: magnet && "fieldStrength" in magnet ? magnet.fieldStrength : null,
@@ -86,13 +136,13 @@ const mrAt = ({ hardware, sequence }: Mr, reading: PositionReading): Drawing => 
     sequence: sequence?.families,
     sequenceName: sequence?.name,
     acquisition: sequence?.acquisition,
-    repetitionTime: whole.text("repetition_time"),
-    echoTime: first("READ").text("at"),
-    inversionTime: reader(reading, inversion?.id).before("at"),
-    flipAngle: first("EXCITE").text("flip_angle"),
+    repetitionTime: milliseconds(repetition),
+    echoTime: milliseconds(middleOf(firstOf("READ"))),
+    inversionTime: before === null || before > 0 ? null : milliseconds(-before),
+    flipAngle: reader(reading, firstOf("EXCITE")).text("flip_angle"),
     phaseEncoding: sequence?.phaseEncoding,
     sliceEncoding: sequence?.sliceEncoding,
-    totalReadoutTime: first("READ").text("duration"),
+    totalReadoutTime: textFor(reading.duration),
     inPlaneAcceleration: whole.number("in_plane_acceleration"),
     multibandFactor: whole.number("multiband_factor"),
     diffusion:
@@ -106,7 +156,7 @@ const mrAt = ({ hardware, sequence }: Mr, reading: PositionReading): Drawing => 
         kind: step.kind,
         inferred: step.inferred,
         preparation: step.preparation,
-        at: said.text("at"),
+        at: milliseconds(middleOf(step.id)),
         flipAngle: said.text("flip_angle"),
         bValue: said.text("b_value"),
         echoTrainLength: said.number("echo_train_length"),
@@ -124,13 +174,12 @@ const mrAt = ({ hardware, sequence }: Mr, reading: PositionReading): Drawing => 
   };
 };
 
-type Ct = NonNullable<RecordingLike["ct"]>;
+type Ct = NonNullable<RecordedWithLike["ct"]>;
 
 const ctAt = ({ acquisition, contrastAgent, hardware, reconstruction }: Ct, reading: PositionReading): Drawing => {
   const { components } = hardware;
   const of = (kind: string) => reader(reading, components.find((one) => one.kind === kind)?.id);
-  const [scanner, tube, gantry, table] = ["SCANNER", "TUBE", "GANTRY", "TABLE"].map(of);
-  const image = reader(reading, reconstruction?.id);
+  const [tube, gantry, table] = ["TUBE", "GANTRY", "TABLE"].map(of);
   const filters = components.flatMap((one) =>
     one.__typename === "CtFilter" && !reader(reading, one.id).isOff("in_beam")
       ? [[one.material || one.label || one.id, shown(one.thickness)].filter(Boolean).join(" ")]
@@ -142,8 +191,8 @@ const ctAt = ({ acquisition, contrastAgent, hardware, reconstruction }: Ct, read
     state: {
       tubeVoltage: tube.text("voltage"),
       tubeCurrent: tube.text("current"),
-      exposureTime: tube.text("exposure"),
-      exposure: tube.text("charge"),
+      exposureTime: textFor(reading.duration),
+      exposure: statedAs(reading, "TUBE_CHARGE"),
       focalSpot: tube.text("focal_spot"),
       filtration: filters.join(", ") || null,
       acquisition,
@@ -152,10 +201,10 @@ const ctAt = ({ acquisition, contrastAgent, hardware, reconstruction }: Ct, read
       gantryAngle: gantry.text("angle"),
       sourceToDetector: gantry.text("source_to_detector"),
       sourceToIsocenter: gantry.text("source_to_isocenter"),
-      sliceThickness: image.text("slice_thickness"),
-      convolutionKernel: textOf(image.settings?.get("kernel")),
-      projections: image.number("projections"),
-      doseIndex: scanner.text("dose_index"),
+      sliceThickness: statedAs(reading, "SLICE_THICKNESS"),
+      convolutionKernel: statedAs(reading, "RECONSTRUCTION_KERNEL"),
+      projections: reading.repeats > 1 ? reading.repeats : null,
+      doseIndex: statedAs(reading, "CT_DOSE_INDEX"),
       contrastAgent,
     },
     parts: [
@@ -165,7 +214,7 @@ const ctAt = ({ acquisition, contrastAgent, hardware, reconstruction }: Ct, read
   };
 };
 
-type Em = NonNullable<RecordingLike["em"]>;
+type Em = NonNullable<RecordedWithLike["em"]>;
 
 /** Heard around the beam, not in it. */
 const AROUND: ReadonlySet<string> = new Set(["DARK_FIELD", "HIGH_ANGLE_DARK_FIELD"]);
@@ -183,6 +232,7 @@ const joined = (...said: (string | null | undefined)[]): string | null =>
   said.filter(Boolean).join(" · ") || null;
 
 const emAt = ({ mode, hardware, specimen }: Em, reading: PositionReading): Drawing => {
+  const detector = reading.readout?.part ?? null;
   const parts = hardware.components.map((one): EmPartLike => {
     const said = reader(reading, one.id);
     const signal = textOf(said.settings?.get("signal"));
@@ -195,11 +245,11 @@ const emAt = ({ mode, hardware, specimen }: Em, reading: PositionReading): Drawi
         magnification === null ? null : `${plain(magnification)}×`,
       ),
       ENERGY_FILTER: said.text("energy_width"),
-      DETECTOR: joined(signal && (SIGNAL[signal] ?? words(signal)), said.text("exposure") ?? said.text("dwell_time")),
+      DETECTOR: joined(signal && (SIGNAL[signal] ?? words(signal)), one.id === detector ? textFor(reading.duration) : null),
       STAGE: joined(said.text("tilt") && `tilt ${said.text("tilt")}`, said.text("bias")),
       ION_COLUMN: joined("species" in one ? one.species : null, said.text("voltage")),
     };
-    const unheard = one.kind === "DETECTOR" && reading.recordedBy !== null && reading.recordedBy !== one.id;
+    const unheard = one.kind === "DETECTOR" && detector !== null && detector !== one.id;
     const rows = section(one, reading).rows;
     return {
       id: one.id,
@@ -223,7 +273,7 @@ const emAt = ({ mode, hardware, specimen }: Em, reading: PositionReading): Drawi
       specimen: specimen && {
         id: specimen.id,
         name: specimen.label || "Specimen",
-        caption: joined(held.text("dose"), held.text("section_thickness")),
+        caption: joined(statedAs(reading, "DOSE"), held.text("section_thickness")),
         details: [
           ...(specimen.sectioning ? [{ label: "sectioning", value: words(specimen.sectioning) }] : []),
           ...settingDetails(held.settings),
@@ -239,16 +289,17 @@ const emAt = ({ mode, hardware, specimen }: Em, reading: PositionReading): Drawi
 
 /** Null: nobody said what it was recorded with, or none of it was used there. */
 export const drawingAt = (
-  recording: RecordingLike | null | undefined,
+  { recordedWith }: RecordedLike,
   reading: PositionReading,
+  position: AxisCoords,
 ): Drawing | null => {
-  if (recording?.lightPath) {
-    const path = recordedPathAt(recording.lightPath, reading);
+  if (recordedWith?.lightPath) {
+    const path = recordedPathAt(recordedWith.lightPath, reading);
     return path && { kind: "light", path };
   }
-  if (recording?.mr) return mrAt(recording.mr, reading);
-  if (recording?.em) return emAt(recording.em, reading);
-  if (recording?.ct) return ctAt(recording.ct, reading);
+  if (recordedWith?.mr) return mrAt(recordedWith.mr, reading, position);
+  if (recordedWith?.em) return emAt(recordedWith.em, reading);
+  if (recordedWith?.ct) return ctAt(recordedWith.ct, reading);
   return null;
 };
 

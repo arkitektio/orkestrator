@@ -1,8 +1,8 @@
 import type { RecordedCtFragment, RecordedEmFragment, RecordedMrFragment } from "@/mikro/api/graphql";
 
 /**
- * What a dataset was recorded with, as reading its facts needs it: whatever the
- * instrument, it is parts with an id each, and a fact is about one of them.
+ * What a dataset was recorded with, as reading its recording needs it: whatever the
+ * instrument, it is parts with an id each, and the recording is about those.
  */
 
 type Length = string | null;
@@ -52,14 +52,14 @@ export type PathEdgeLike = {
 
 export type PathLike = { elements: readonly PlaceLike[]; edges?: readonly PathEdgeLike[] };
 
-export type RecordingLike = {
+export type RecordedWithLike = {
   lightPath?: PathLike | null;
   mr?: RecordedMrFragment | null;
   em?: RecordedEmFragment | null;
   ct?: RecordedCtFragment | null;
 };
 
-/** Something a fact can be about, as a panel names it. */
+/** Something a recording can be about, as a panel names it. */
 export type RecordedPart = {
   id: string;
   name: string;
@@ -77,9 +77,9 @@ const part = ({ id, label }: HasLabel, listens = false): RecordedPart => ({
 });
 
 /** Every part, in the order it was met or played. */
-export const recordedParts = (recording: RecordingLike | null | undefined): RecordedPart[] => {
-  if (!recording) return [];
-  const { lightPath, mr, em, ct } = recording;
+export const recordedParts = (recordedWith: RecordedWithLike | null | undefined): RecordedPart[] => {
+  if (!recordedWith) return [];
+  const { lightPath, mr, em, ct } = recordedWith;
   if (lightPath) {
     return lightPath.elements.flatMap((place) =>
       [place, place.active, place.holds, ...(place.slots ?? []).map((slot) => slot.holds)].flatMap(

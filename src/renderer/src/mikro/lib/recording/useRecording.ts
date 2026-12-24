@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   GetLookupArrayDocument,
-  useGetDatasetFactsQuery,
+  useGetDatasetRecordingQuery,
   type GetLookupArrayQuery,
   type GetLookupArrayQueryVariables,
 } from "@/mikro/api/graphql";
@@ -9,44 +9,45 @@ import { useMikro } from "@/mikro/api/funcs";
 import { useAttributeServiceOrNull } from "../attributes/AttributeServiceProvider";
 import type { AxisCoords } from "../coords/axisPath";
 import {
-  factsAt,
+  recordingAt,
   lookupKey,
-  type FactsLike,
+  type RecordedLike,
   type HeldNumbers,
   type PositionReading,
-} from "./factsAt";
+} from "./recordingAt";
 
-/** A dataset's facts, fetched once. Null while loading, and when it states none. */
-export const useDatasetFacts = (datasetId: string): FactsLike | null => {
-  const { data } = useGetDatasetFactsQuery({
+/** How a dataset was recorded, fetched once. Null while loading, and when nobody said. */
+export const useDatasetRecording = (datasetId: string): RecordedLike | null => {
+  const { data } = useGetDatasetRecordingQuery({
     variables: { id: datasetId },
     fetchPolicy: "cache-first",
   });
   const dataset = data?.arrayDataset;
-  return dataset && dataset.facts.length > 0 ? dataset : null;
+  return dataset?.recordedWith || dataset?.recording ? dataset : null;
 };
 
 /**
- * What a dataset's facts say at each of these positions, worked out here. Only
- * a number held in an array of its own is read, one element of it, the way an
- * attribute plan samples an array; its reading says so until it has landed.
+ * What a dataset's recording says at each of these positions, a reading per read
+ * that made one, worked out here. Only a number held in an array of its own is
+ * read, one element of it, the way an attribute plan samples an array; its
+ * reading says so until it has landed.
  */
-export const useFactsAt = (
-  dataset: FactsLike | null,
+export const useRecordingAt = (
+  dataset: RecordedLike | null,
   positions: readonly AxisCoords[],
-): PositionReading[] => {
+): PositionReading[][] => {
   const client = useMikro();
   const service = useAttributeServiceOrNull();
   const [held, setHeld] = useState<HeldNumbers>(new Map());
   const readings = useMemo(
-    () => (dataset ? positions.map((position) => factsAt(dataset, position, held)) : []),
+    () => (dataset ? positions.map((position) => recordingAt(dataset, position, held)) : []),
     [dataset, positions, held],
   );
 
   useEffect(() => {
     if (!service) return;
     const wanted = new Map(
-      readings.flatMap((reading) => reading.pending).map((lookup) => [lookupKey(lookup), lookup]),
+      readings.flat().flatMap((reading) => reading.pending).map((lookup) => [lookupKey(lookup), lookup]),
     );
     if (wanted.size === 0) return;
     void Promise.all(
@@ -66,7 +67,7 @@ export const useFactsAt = (
           const number = value === null ? Number.NaN : Number(value);
           return [key, Number.isFinite(number) ? number : null];
         } catch (error) {
-          console.warn("[facts] could not read a value out of its array", error);
+          console.warn("[recording] could not read a value out of its array", error);
           return [key, "failed"];
         }
       }),

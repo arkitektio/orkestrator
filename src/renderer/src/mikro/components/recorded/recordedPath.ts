@@ -6,9 +6,9 @@ import {
   settingName,
   type Answer,
   type PositionReading,
-} from "@/mikro/lib/facts/factsAt";
-import type { PathEdgeLike, PathLike, PieceLike } from "@/mikro/lib/facts/recorded";
-import { routeAt, standingsOf, type RoutedElement } from "@/mikro/lib/facts/route";
+} from "@/mikro/lib/recording/recordingAt";
+import type { PathEdgeLike, PathLike, PieceLike } from "@/mikro/lib/recording/recorded";
+import { routeAt, type RoutedElement } from "@/mikro/lib/recording/route";
 import {
   toNanometers,
   type DrawnEdge,
@@ -19,10 +19,10 @@ import {
   type Phase,
 } from "../lightpath/lightPathModel";
 
-/** The light path of one position of a dataset, ready to be drawn: worked out from its facts. */
+/** The light path of one position of a dataset, ready to be drawn: worked out from its recording. */
 
 /** Said by where the light goes, or by the element's own name in the picture. */
-const IN_THE_PICTURE: ReadonlySet<string> = new Set(["in_beam", "on", "slot"]);
+const IN_THE_PICTURE: ReadonlySet<string> = new Set(["in_beam", "open", "slot"]);
 
 /** What was said of one part, as a hover card or an inspector lists it. */
 export const settingDetails = (
@@ -171,7 +171,12 @@ const drawnEdge = (
 
 /** Null where nothing of the path was used. */
 export const recordedPathAt = (recorded: PathLike, reading: PositionReading): DrawnPath | null => {
-  const route = routeAt(recorded, standingsOf(reading.said), reading.recordedBy);
+  const route = routeAt(
+    recorded,
+    reading.standings,
+    reading.readout?.part ?? null,
+    reading.lightWasFor,
+  );
   if (route.elements.length === 0) return null;
   const elements = route.elements.map((element) => drawnElement(element, reading));
   const bands = new Map(

@@ -6,6 +6,14 @@
       }
       const result: PossibleTypesResultData = {
   "possibleTypes": {
+    "AxisValue": [
+      "ConstantValue",
+      "LinearValue",
+      "ListValue",
+      "LookupValue",
+      "PiecesValue",
+      "SumValue"
+    ],
     "ChartLayer": [
       "AnnotationChartLayer",
       "DistributionChartLayer",
@@ -35,14 +43,6 @@
       "EmPhasePlate",
       "EmSource",
       "EmStage"
-    ],
-    "FactValue": [
-      "ConstantValue",
-      "LinearValue",
-      "ListValue",
-      "LookupValue",
-      "PiecesValue",
-      "SumValue"
     ],
     "FileLinkContainer": [
       "AnnotationCollection",
@@ -134,6 +134,12 @@
       "SampleElement",
       "ShutterElement",
       "WaveplateElement"
+    ],
+    "RecordedBlock": [
+      "RecordedGroup",
+      "RecordedHold",
+      "RecordedLoop",
+      "RecordedRead"
     ],
     "Resident": [
       "AnnotationCollection",

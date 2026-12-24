@@ -1,34 +1,17 @@
-import type { FactKind, RecordedCtFragment, RecordedEmFragment, RecordedMrFragment } from "@/mikro/api/graphql";
-import type { FactsLike } from "@/mikro/lib/facts/factsAt";
-import type { FactValueLike } from "@/mikro/lib/facts/factValue";
+import type { RecordedCtFragment, RecordedEmFragment, RecordedMrFragment } from "@/mikro/api/graphql";
+import type { RecordedLike } from "@/mikro/lib/recording/recordingAt";
+import { along, block, hold, loop, of, ramp, read, recording } from "@/mikro/lib/recording/testing";
 
-/** Datasets as the server says them: what recorded them, and how it was set over the axes. */
-
-type Said = string | number | boolean | FactValueLike;
-
-const QUANTITY = /^-?[\d.]+(e-?\d+)? [a-zA-Z]/;
-const value = (said: Said): FactValueLike => {
-  if (typeof said === "number") return { __typename: "ConstantValue", number: said };
-  if (typeof said === "boolean") return { __typename: "ConstantValue", flag: said };
-  if (typeof said !== "string") return said;
-  return QUANTITY.test(said) ? { __typename: "ConstantValue", quantity: said } : { __typename: "ConstantValue", text: said };
-};
-const facts = (said: [`${FactKind}`, string | null, Record<string, Said>][]): FactsLike["facts"] =>
-  said.map(([kind, part, settings]) => ({
-    kind: kind as FactKind,
-    part,
-    settings: Object.entries(settings).map(([name, one]) => ({ name, value: value(one) })),
-  }));
-const along = (axis: string, values: Partial<FactValueLike>): FactValueLike => ({ __typename: "ListValue", axes: [axis], ...values });
+/** Datasets as the server says them: what recorded them, and what was held, repeated and read. */
 
 const EX = ["EXCITATION"];
 const EM = ["EMISSION"];
 
 /** A two-channel confocal: a laser, an emission filter and a detector per channel. */
-export const CONFOCAL: FactsLike = {
+export const CONFOCAL: RecordedLike = {
   axisNames: ["c", "z", "y", "x"],
   shape: [2, 10, 512, 512],
-  recording: {
+  recordedWith: {
     lightPath: {
       elements: [
         { id: "l405", kind: "LASER", label: "405 nm", nominal: { wavelength: "405 nm" } },
@@ -66,17 +49,19 @@ export const CONFOCAL: FactsLike = {
       ],
     },
   },
-  facts: facts([
-    ["LABEL", null, { value: along("c", { texts: ["DAPI", "mCherry"] }) }],
-    ["RECORDED_BY", null, { value: along("c", { texts: ["pmt", "hyd"] }) }],
-    ["LASER", "l405", { on: along("c", { flags: [true, false] }), power: { __typename: "LinearValue", axis: "z", start: "5 milliwatt", stop: "14 milliwatt" } }],
-    ["LASER", "l561", { on: along("c", { flags: [false, true] }), power: "12 milliwatt" }],
-    ["CHANGER", "wheel", { slot: along("c", { texts: ["1", "2"] }) }],
-    ["PINHOLE", "pinhole", { diameter: "50 micrometer" }],
-    ["DETECTOR", "pmt", { voltage: "700 volt" }],
-    ["DETECTOR", "hyd", { gain: 100 }],
-    ["SAMPLE", "dish", { temperature: "37 degree_Celsius" }],
-  ]),
+  // One channel after the other in every slice.
+  recording: recording(
+    hold([of("PINHOLE", "pinhole", { diameter: "50 micrometer" }), of("SAMPLE", "dish", { temperature: "37 degree_Celsius" })], {}, [
+      loop(["z"], [
+        hold([of("CHANGER", "wheel", { slot: "1" }), of("LASER", "l405", { power: ramp("z", "5 milliwatt", { stop: "14 milliwatt" }) })], {}, [
+          read("pmt", { into: { c: 0 }, settings: [of("DETECTOR", "pmt", { voltage: "700 volt" })] }),
+        ]),
+        hold([of("CHANGER", "wheel", { slot: "2" }), of("LASER", "l561", { power: "12 milliwatt" })], {}, [
+          read("hyd", { into: { c: 1 }, settings: [of("DETECTOR", "hyd", { gain: 100 })] }),
+        ]),
+      ], { how: "IN_TURN" }),
+    ]),
+  ),
 };
 
 const mrStep = (kind: string, id: string, more: object = {}) => ({ __typename: "MrPlayedStep", id, kind, inferred: false, ...more });
@@ -89,10 +74,10 @@ const MR_HARDWARE = {
 };
 
 /** An inversion-prepared 3D gradient echo. */
-export const MPRAGE: FactsLike = {
+export const MPRAGE: RecordedLike = {
   axisNames: ["z", "y", "x"],
   shape: [176, 256, 256],
-  recording: {
+  recordedWith: {
     mr: {
       hardware: MR_HARDWARE,
       sequence: {
@@ -112,19 +97,22 @@ export const MPRAGE: FactsLike = {
       },
     } as unknown as RecordedMrFragment,
   },
-  facts: facts([
-    ["MR_SEQUENCE", "sequence", { repetition_time: "2300 millisecond", imaging_frequency: "123.25 megahertz", in_plane_acceleration: 2 }],
-    ["MR_PREPARE", "inversion", { at: "-900 millisecond" }],
-    ["MR_EXCITE", "excite", { flip_angle: "9 degree" }],
-    ["MR_READ", "read", { at: "2.98 millisecond" }],
-  ]),
+  recording: recording(
+    hold([of("MR_SEQUENCE", "sequence", { imaging_frequency: "123.25 megahertz", in_plane_acceleration: 2 })], {}, [
+      loop([], [
+        hold([of("MR_PREPARE", "inversion")], { at: "0 millisecond", duration: "10 millisecond" }),
+        hold([of("MR_EXCITE", "excite", { flip_angle: "9 degree" })], { at: "900 millisecond", duration: "1 millisecond" }),
+        read("read", { at: "902.98 millisecond", gives: ["x"] }),
+      ], { times: 176, every: "2300 millisecond", how: "TOGETHER" }),
+    ]),
+  ),
 };
 
 /** A diffusion-weighted echo-planar series: the weighting and its direction change over time. */
-export const DWI: FactsLike = {
+export const DWI: RecordedLike = {
   axisNames: ["t", "z", "y", "x"],
   shape: [3, 60, 128, 128],
-  recording: {
+  recordedWith: {
     mr: {
       hardware: MR_HARDWARE,
       sequence: {
@@ -144,30 +132,38 @@ export const DWI: FactsLike = {
       },
     } as unknown as RecordedMrFragment,
   },
-  facts: facts([
-    ["MR_SEQUENCE", "sequence", { repetition_time: "3200 millisecond", multiband_factor: 3 }],
-    ["MR_EXCITE", "excite", { flip_angle: "90 degree" }],
-    [
-      "MR_DIFFUSE",
-      "diffuse",
-      {
-        b_value: along("t", { numbers: [0, 1000, 2000], unit: "second / millimeter ** 2" }),
-        direction_x: along("t", { numbers: [0, 0.7, 0] }),
-        direction_y: along("t", { numbers: [0, 0.1, 1] }),
-        direction_z: along("t", { numbers: [0, 0.7, 0] }),
-      },
-    ],
-    ["MR_READ", "read", { at: "89 millisecond", duration: "45.6 millisecond", echo_train_length: 96 }],
-  ]),
+  recording: recording(
+    hold([of("MR_SEQUENCE", "sequence", { multiband_factor: 3 })], {}, [
+      loop(["t"], [
+        hold([of("MR_EXCITE", "excite", { flip_angle: "90 degree" })], { at: "0 millisecond", duration: "2 millisecond" }),
+        hold(
+          [
+            of("MR_DIFFUSE", "diffuse", {
+              b_value: along("t", { numbers: [0, 1000, 2000], unit: "second / millimeter ** 2" }),
+              direction_x: along("t", { numbers: [0, 0.7, 0] }),
+              direction_y: along("t", { numbers: [0, 0.1, 1] }),
+              direction_z: along("t", { numbers: [0, 0.7, 0] }),
+            }),
+          ],
+          { duration: "40 millisecond" },
+        ),
+        read("read", {
+          at: "89 millisecond",
+          duration: "45.6 millisecond",
+          settings: [of("MR_READ", "read", { echo_train_length: 96 })],
+        }),
+      ], { every: "3200 millisecond", how: "TOGETHER" }),
+    ]),
+  ),
 };
 
 const em = (kind: string, id: string, label: string, more: object = {}) => ({ id, kind, label, manufacturer: null, model: null, ...more });
 
 /** A cryo tilt series on a transmission microscope. */
-export const TILT_SERIES: FactsLike = {
+export const TILT_SERIES: RecordedLike = {
   axisNames: ["t", "y", "x"],
   shape: [41, 4096, 4096],
-  recording: {
+  recordedWith: {
     em: {
       mode: "TEM",
       specimen: { __typename: "EmSpecimen", id: "lamella", label: "Lamella 3", sectioning: null },
@@ -187,23 +183,34 @@ export const TILT_SERIES: FactsLike = {
       },
     } as unknown as RecordedEmFragment,
   },
-  facts: facts([
-    ["EM_SOURCE", "gun", { voltage: "300 kilovolt" }],
-    ["EM_LENS", "objective", { defocus: "-3.5 micrometer" }],
-    ["EM_LENS", "projector", { magnification: 53000 }],
-    ["EM_PHASE_PLATE", "vpp", { in_beam: false }],
-    ["EM_ENERGY_FILTER", "filter", { energy_width: "20 electron_volt" }],
-    ["EM_DETECTOR", "k3", { exposure: "0.5 second", counting: true }],
-    ["EM_STAGE", "stage", { tilt: { __typename: "LinearValue", axis: "t", start: "-60 degree", stop: "60 degree" } }],
-    ["EM_SPECIMEN", "lamella", { temperature: "80 kelvin", dose: "3 elementary_charge / angstrom ** 2" }],
-  ]),
+  recording: recording(
+    hold(
+      [
+        of("EM_SOURCE", "gun", { voltage: "300 kilovolt" }),
+        of("EM_LENS", "objective", { defocus: "-3.5 micrometer" }),
+        of("EM_LENS", "projector", { magnification: 53000 }),
+        of("EM_PHASE_PLATE", "vpp", { in_beam: false }),
+        of("EM_ENERGY_FILTER", "filter", { energy_width: "20 electron_volt" }),
+        of("EM_SPECIMEN", "lamella", { temperature: "80 kelvin" }),
+      ],
+      {},
+      [
+        loop(["t"], [
+          hold([of("EM_STAGE", "stage", { tilt: ramp("t", "-60 degree", { stop: "60 degree" }) })], {}, [
+            read("k3", { duration: "0.5 second", settings: [of("EM_DETECTOR", "k3", { counting: true })] }),
+          ]),
+        ]),
+      ],
+    ),
+    { stated: [["DOSE", "lamella", "3 elementary_charge / angstrom ** 2"]] },
+  ),
 };
 
 /** Two detectors of a scanning transmission microscope, a channel each. */
-export const STEM: FactsLike = {
+export const STEM: RecordedLike = {
   axisNames: ["c", "y", "x"],
   shape: [2, 1024, 1024],
-  recording: {
+  recordedWith: {
     em: {
       mode: "STEM",
       specimen: null,
@@ -221,20 +228,21 @@ export const STEM: FactsLike = {
       },
     } as unknown as RecordedEmFragment,
   },
-  facts: facts([
-    ["RECORDED_BY", null, { value: along("c", { texts: ["haadf", "bf"] }) }],
-    ["EM_SOURCE", "gun", { voltage: "200 kilovolt", current: "50 picoampere" }],
-    ["EM_LENS", "objective", { convergence_angle: "25 milliradian" }],
-    ["EM_DETECTOR", "haadf", { signal: "HIGH_ANGLE_DARK_FIELD", dwell_time: "10 microsecond" }],
-    ["EM_DETECTOR", "bf", { signal: "BRIGHT_FIELD", dwell_time: "10 microsecond" }],
-  ]),
+  recording: recording(
+    hold([of("EM_SOURCE", "gun", { voltage: "200 kilovolt", current: "50 picoampere" }), of("EM_LENS", "objective", { convergence_angle: "25 milliradian" })], {}, [
+      loop(["y", "x"], [
+        read("haadf", { into: { c: 0 }, gives: [], duration: "10 microsecond", settings: [of("EM_DETECTOR", "haadf", { signal: "HIGH_ANGLE_DARK_FIELD" })] }),
+        read("bf", { into: { c: 1 }, gives: [], duration: "10 microsecond", settings: [of("EM_DETECTOR", "bf", { signal: "BRIGHT_FIELD" })] }),
+      ], { how: "TOGETHER" }),
+    ]),
+  ),
 };
 
 /** A block milled by an ion beam and imaged section by section. */
-export const FIB_SEM: FactsLike = {
+export const FIB_SEM: RecordedLike = {
   axisNames: ["c", "z", "y", "x"],
   shape: [2, 800, 2048, 2048],
-  recording: {
+  recordedWith: {
     em: {
       mode: "SEM",
       specimen: { __typename: "EmSpecimen", id: "block", label: "Resin block", sectioning: "ION_BEAM" },
@@ -252,24 +260,36 @@ export const FIB_SEM: FactsLike = {
       },
     } as unknown as RecordedEmFragment,
   },
-  facts: facts([
-    ["EM_SOURCE", "gun", { voltage: "1.5 kilovolt", current: "1 nanoampere" }],
-    ["EM_LENS", "objective", { working_distance: "5 millimeter" }],
-    ["EM_STAGE", "stage", { tilt: "54 degree" }],
-    ["EM_DETECTOR", "se", { signal: "SECONDARY" }],
-    ["EM_DETECTOR", "esb", { signal: "BACKSCATTERED" }],
-    ["EM_ION_COLUMN", "fib", { voltage: "30 kilovolt", current: "700 picoampere" }],
-    ["EM_SPECIMEN", "block", { section_thickness: "8 nanometer" }],
-  ]),
+  // The ion beam takes a section off after every picture.
+  recording: recording(
+    hold(
+      [
+        of("EM_SOURCE", "gun", { voltage: "1.5 kilovolt", current: "1 nanoampere" }),
+        of("EM_LENS", "objective", { working_distance: "5 millimeter" }),
+        of("EM_STAGE", "stage", { tilt: "54 degree" }),
+        of("EM_SPECIMEN", "block", { section_thickness: "8 nanometer" }),
+      ],
+      {},
+      [
+        loop(["z"], [
+          block("TOGETHER", [
+            read("se", { into: { c: 0 }, settings: [of("EM_DETECTOR", "se", { signal: "SECONDARY" })] }),
+            read("esb", { into: { c: 1 }, settings: [of("EM_DETECTOR", "esb", { signal: "BACKSCATTERED" })] }),
+          ]),
+          hold([of("EM_ION_COLUMN", "fib", { voltage: "30 kilovolt", current: "700 picoampere" })], { duration: "20 second" }),
+        ], { how: "IN_TURN" }),
+      ],
+    ),
+  ),
 };
 
 const ct = (kind: string, id: string, label: string, more: object = {}) => ({ id, kind, label, manufacturer: null, model: null, ...more });
 
 /** The projections of a micro-CT, before anything was reconstructed: the tube goes round with `t`. */
-export const PROJECTIONS: FactsLike = {
+export const PROJECTIONS: RecordedLike = {
   axisNames: ["t", "y", "x"],
   shape: [361, 512, 512],
-  recording: {
+  recordedWith: {
     ct: {
       acquisition: "SEQUENCED",
       contrastAgent: "Iohexol",
@@ -287,11 +307,60 @@ export const PROJECTIONS: FactsLike = {
       },
     } as unknown as RecordedCtFragment,
   },
-  facts: facts([
-    ["CT_SCANNER", "scanner", { dose_index: "45.3 milligray" }],
-    ["CT_TUBE", "tube", { voltage: "120 kilovolt", current: "200 milliampere", exposure: "500 millisecond", charge: "100 milliampere * second" }],
-    ["CT_FILTER", "cu", { in_beam: false }],
-    ["CT_GANTRY", "gantry", { angle: { __typename: "LinearValue", axis: "t", start: "0 degree", step: "1 degree" }, source_to_detector: "1085.6 millimeter" }],
-    ["CT_RECONSTRUCTION", "image", { kernel: "STANDARD", slice_thickness: "1.25 millimeter", projections: 361 }],
-  ]),
+  recording: recording(
+    hold([of("CT_FILTER", "cu", { in_beam: false })], {}, [
+      loop(["t"], [
+        hold(
+          [
+            of("CT_TUBE", "tube", { voltage: "120 kilovolt", current: "200 milliampere" }),
+            of("CT_GANTRY", "gantry", { angle: ramp("t", "0 degree", { step: "1 degree" }), source_to_detector: "1085.6 millimeter" }),
+          ],
+          {},
+          [loop([], [read("detector", { duration: "500 millisecond" })], { times: 4 })],
+        ),
+      ]),
+    ]),
+    {
+      stated: [
+        ["CT_DOSE_INDEX", null, "45.3 milligray"],
+        ["TUBE_CHARGE", "tube", "100 milliampere * second"],
+        ["RECONSTRUCTION_KERNEL", "image", "STANDARD"],
+        ["SLICE_THICKNESS", "image", "1.25 millimeter"],
+      ],
+    },
+  ),
+};
+
+/** One pixel of a STED channel: excite, deplete, and listen until long after. */
+export const STED: RecordedLike = {
+  axisNames: ["y", "x"],
+  shape: [64, 64],
+  recordedWith: {
+    lightPath: {
+      elements: [
+        { id: "l640", kind: "LASER", label: "640 nm" },
+        { id: "l775", kind: "LASER", label: "775 nm" },
+        { id: "bleach", kind: "LASER", label: "405 nm" },
+        { id: "sample", kind: "SAMPLE" },
+        { id: "apd", kind: "DETECTOR", label: "APD" },
+      ],
+      edges: [
+        { source: "l640", target: "sample" },
+        { source: "l775", target: "sample" },
+        { source: "bleach", target: "sample" },
+        { source: "sample", target: "apd", roles: EM },
+      ],
+    },
+  },
+  recording: recording(
+    block("IN_TURN", [
+      hold([of("LASER", "bleach", { power: "9 milliwatt" })], { duration: "1 second", role: "MANIPULATION" }),
+      loop(["y", "x"], [
+        hold([of("LASER", "l640", { power: "1 milliwatt" })], { duration: "100 picosecond", role: "EXCITATION" }),
+        hold([of("LASER", "l775", { power: "200 milliwatt" })], { at: "100 picosecond", duration: "600 picosecond", role: "DEPLETION" }),
+        read("apd", { gives: [], at: "750 picosecond", duration: "8 nanosecond" }),
+      ], { how: "TOGETHER", every: "10 microsecond" }),
+    ]),
+    { startedAt: "2026-12-01T10:00:00+00:00" },
+  ),
 };

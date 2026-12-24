@@ -1,21 +1,21 @@
 import { describe, expect, it } from "vitest";
-import cases from "./factValue.fixtures.json";
-import { factValueAt, type Extent, type FactValueLike } from "./factValue";
-import { convert, readQuantity, unitSymbol } from "./factUnits";
+import cases from "./axisValue.fixtures.json";
+import { valueAt, type AxisValueLike, type Extent } from "./axisValue";
+import { convert, readQuantity, unitSymbol } from "./units";
 
 /**
- * `factValue.fixtures.json` is what mikro's own `factkit.values` answered for
+ * `axisValue.fixtures.json` is what mikro's own `recordkit.values` answered for
  * these values and positions: the two readings must never part.
  */
-describe("factValueAt answers as the server does", () => {
-  for (const { name, value, size, answers } of cases) {
+describe("valueAt answers as the server does", () => {
+  for (const { name, value, extent: covered, answers } of cases) {
     it(name, () => {
       const extent: Extent = Object.fromEntries(
-        Object.entries(size).map(([axis, length]) => [axis, [0, length] as const]),
+        Object.entries(covered).map(([axis, [first, step, length]]) => [axis, { first, step, length }]),
       );
       for (const { at, scalar, needs, lookup, knownBy } of answers) {
         const position = at as Record<string, number>;
-        const answer = factValueAt(value as FactValueLike, position, extent);
+        const answer = valueAt(value as AxisValueLike, position, extent);
         const said = scalar as { number?: number; unit?: string | null } | null;
         if (said?.number !== undefined) {
           const got = answer.scalar as { number: number; unit: string | null };
@@ -32,8 +32,8 @@ describe("factValueAt answers as the server does", () => {
   }
 
   it("says nothing for a kind it does not know", () => {
-    const value = { __typename: "SplineValue" } as unknown as FactValueLike;
-    expect(factValueAt(value, {}, {}).scalar).toBeNull();
+    const value = { __typename: "SplineValue" } as unknown as AxisValueLike;
+    expect(valueAt(value, {}, {}).scalar).toBeNull();
   });
 });
 
