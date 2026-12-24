@@ -1,5 +1,4 @@
-import { applyPatch } from "fast-json-patch";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import type { RekuestSession } from "../session/client";
 import {
   materialize,
@@ -9,7 +8,7 @@ import {
   type WirePatch,
 } from "../session/frames";
 import { useRekuestSession } from "../session/hooks";
-import { createLiveStateStore, EMPTY_LIVE_STATE, toOperations } from "./liveStateStore";
+import { createLiveStateStore, EMPTY_LIVE_STATE } from "./liveStateStore";
 
 /**
  * One subscription per `(agentID, interface)` shared by every consumer, patches
@@ -81,54 +80,52 @@ export const useAgentLiveState = ({
 }
 
 
+/** The name `agentStatesStore` holds an agent's states under: it follows all of them. */
+const ALL_STATES = "*";
 
-export const useAgentStates = ({
-  agentID
-}: {
-  agentID: string;
-}) => {
-  const session = useRekuestSession();
-  const [liveValue, setLiveValue] = useState<Record<string, Record<string, unknown>> | null>(null);
-  const [revision, setRevision] = useState<number | null>(null);
-  const valueRef = useRef<Record<string, Record<string, unknown>> | null>(null);
-
-  useEffect(() => {
-    if (!agentID) return undefined;
-
-    const onSnapshot = (values: Record<string, Record<string, unknown>>, rev: number) => {
-      valueRef.current = values;
-      setLiveValue(values);
-      setRevision(rev);
-    };
-    const onPatch = (stateKey: string, ops: Parameters<typeof toOperations>[0], rev: number) => {
-      // Apply the update to one state entry in the map.
-      const currentMap = valueRef.current ?? {};
-      const result = applyPatch(currentMap[stateKey] || {}, toOperations(ops), false, false);
-      const nextMap = { ...currentMap, [stateKey]: result.newDocument };
-      valueRef.current = nextMap;
-      setLiveValue(nextMap);
-      setRevision(rev);
-    };
-
-    return session.watch(`states:${agentID}`, {
+/**
+ * All of an agent's states, by state id (`states:<agent>`), one watch per agent, patches
+ * coalesced as above.
+ */
+const agentStatesStore = createLiveStateStore<RekuestSession>({
+  subscribe: (session, variables, handlers) => {
+    const known = new Set<string>();
+    return session.watch(`states:${variables.agentID}`, {
       onData: (item) => {
         const patch = item as WirePatch;
-        onPatch(String(patch.state), toStatePatchEvent(patch).ops, patch.global_rev);
+        const state = String(patch.state);
+        const ops = patch.ops.map((op) => ({ ...op, path: `/${state}${op.path}` }));
+        // A state the agent had not reported when the snapshot was taken.
+        if (!known.has(state)) ops.unshift({ op: "add", path: `/${state}`, value: {} });
+        known.add(state);
+        handlers.next({ __typename: "StatePatchEvent", ops, globalRevision: patch.global_rev });
       },
       onResync: (snapshot) => {
         const states = snapshot as StatesSnapshot;
-        // Keyed by state id, as the states page reads them.
-        const values: Record<string, Record<string, unknown>> = {};
+        const value: Record<string, unknown> = {};
+        known.clear();
         for (const state of Object.values(states.states)) {
-          values[String(state.state)] = materialize(state.value) as Record<string, unknown>;
+          known.add(String(state.state));
+          value[String(state.state)] = materialize(state.value);
         }
-        onSnapshot(values, states.global_rev);
+        handlers.next({ __typename: "StateSnapshotEvent", value, globalRevision: states.global_rev });
       },
+      onRefused: (error) => handlers.error(new Error(error)),
     });
-  }, [agentID, session]);
+  },
+});
 
+export const useAgentStates = ({ agentID }: { agentID: string }) => {
+  const session = useRekuestSession();
+  const subscribe = useCallback(
+    (onStoreChange: () => void) =>
+      agentID ? agentStatesStore.acquire(session, agentID, ALL_STATES, onStoreChange) : () => {},
+    [session, agentID],
+  );
+  const getSnapshot = useCallback(() => agentStatesStore.getSnapshot(agentID, ALL_STATES), [agentID]);
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   return {
-    value: liveValue,
-    revision,
+    value: snapshot.value as Record<string, Record<string, unknown>> | null,
+    revision: snapshot.revision,
   };
 };

@@ -33,7 +33,11 @@ export const ChildTaskUpdater = (props: { taskId: string }) => {
     }) => {
       if (change.update) {
         mapReference(change.update.id, change.update.reference);
-        applyTaskChangeScalars(client, change.update);
+        const known = applyTaskChangeScalars(client, change.update);
+        // One whose start was not heard.
+        if (known === "unknown" && isDirectChild(change.update, taskId)) {
+          void hydrateChildIntoDetailTask(client, change.update.id, taskId);
+        }
         return;
       }
       if (change.create) {
@@ -58,9 +62,8 @@ export const ChildTaskUpdater = (props: { taskId: string }) => {
       onResync: (snapshot, reason) => {
         if (reason === "new") return;
         // Back after a drop: what changed meanwhile, then the tree as it is.
-        for (const row of (snapshot as ListSnapshot<WireTaskChange>).rows ?? []) {
-          applyTaskChangeScalars(client, toTaskChange(row));
-        }
+        const rows = (snapshot as ListSnapshot<WireTaskChange>).rows ?? [];
+        client.cache.batch({ update: () => rows.forEach((row) => applyTaskChangeScalars(client, toTaskChange(row))) });
         void refetch().catch((e) => console.warn("[rekuest] reading the task again failed:", e));
       },
     });

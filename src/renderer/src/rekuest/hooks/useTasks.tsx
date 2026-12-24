@@ -92,22 +92,14 @@ export const useFilteredTasks = (options?: FilterOptions) => {
         }
 
         if (options.identifier && options.object) {
-          let matches = false;
-          for (const port of a.action.args) {
-            if (
+          // On any of its ports, not only the first.
+          const takesIt = a.action.args.some(
+            (port) =>
               port.kind == PortKind.Structure &&
-              port.identifier == options.identifier
-            ) {
-              if (a.args[port.key] == options.object) {
-                matches = true;
-                break;
-              }
-            }
-
-            if (!matches) {
-              return false;
-            }
-          }
+              port.identifier == options.identifier &&
+              a.args[port.key] == options.object,
+          );
+          if (!takesIt) return false;
         }
 
         return true;

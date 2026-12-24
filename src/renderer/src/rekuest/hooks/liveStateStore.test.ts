@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  applyStateOps,
   createLiveStateStore,
   EMPTY_LIVE_STATE,
   type LiveStateEvent,
 } from "./liveStateStore";
+import { applyStateOps } from "../session/patch";
 
 type Handlers = { next: (event: LiveStateEvent) => void; error: (e: unknown) => void };
 
@@ -280,5 +280,19 @@ describe("applyStateOps", () => {
 
   it("has nothing to patch without a document", () => {
     expect(applyStateOps(null, [{ op: "replace", path: "/x", value: 2 }])).toBeNull();
+  });
+
+  it("keeps what an update does not touch the same object, and never writes into an update's value", () => {
+    const doc = { stage: { x: 1 }, camera: { frames: [1, 2] } };
+    const added = { gain: 1 };
+    const next = applyStateOps(doc, [
+      { op: "replace", path: "/stage/x", value: 2 },
+      { op: "add", path: "/laser", value: added },
+      { op: "replace", path: "/laser/gain", value: 3 },
+    ]);
+    expect(next).toEqual({ stage: { x: 2 }, camera: { frames: [1, 2] }, laser: { gain: 3 } });
+    expect(next?.camera).toBe(doc.camera);
+    expect(doc.stage.x).toBe(1);
+    expect(added.gain).toBe(1);
   });
 });

@@ -24,16 +24,26 @@ const builder: ServiceBuilder<RekuestService> = (options) => {
   const service = graphql(options);
   const session = new RekuestSession({
     url: aliasToWsPath(options.alias, "session"),
-    getToken: async () => (await options.getToken()).access_token,
+    getToken: async (refresh) => (await options.getToken(refresh)).access_token,
     clientInfo: {
       app: "orkestrator",
       window: typeof window !== "undefined" ? window.name || "main" : "main",
     },
   });
+  // Back on a network, or shown again: an open socket is asked whether it is still there, one
+  // that is not is replaced now instead of after its backoff.
+  const wake = () => {
+    if (document.visibilityState === "visible") session.wake();
+  };
+  const online = () => session.wake();
+  window.addEventListener("online", online);
+  document.addEventListener("visibilitychange", wake);
   return {
     ...service,
     session,
     dispose: () => {
+      window.removeEventListener("online", online);
+      document.removeEventListener("visibilitychange", wake);
       session.dispose();
       service.dispose?.();
     },

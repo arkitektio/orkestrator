@@ -1,13 +1,10 @@
 import { useRekuest } from "@/rekuest/api/hooks";
-import {
-  TaskEventChangeFragment,
-} from "@/rekuest/api/graphql";
-import { writeTaskEventToCache } from "@/rekuest/lib/taskCache";
+import { applyTaskChangeScalars, createTaskEventQueue } from "@/rekuest/lib/taskCache";
 import {
   referenceForId,
   taskEventChangeToEvent,
 } from "@/rekuest/lib/taskTracker";
-import { toTaskEventChange, type WireTaskEvent } from "@/rekuest/session/frames";
+import { toTaskChange, toTaskEventChange, type WireTaskChange, type WireTaskEvent } from "@/rekuest/session/frames";
 import { useRekuestSession } from "@/rekuest/session/hooks";
 import { useEffect } from "react";
 
@@ -46,32 +43,23 @@ export const OrgTasksUpdater = ({ queries = LIST_QUERIES }: { queries?: readonly
       }, REFETCH_DEBOUNCE_MS);
     };
 
-    const onChange = ({
-      event,
-      create,
-    }: {
-      event?: TaskEventChangeFragment | null;
-      create?: unknown;
-    }) => {
-      if (event) {
-        writeTaskEventToCache(
-          client,
-          event,
-          taskEventChangeToEvent(event, referenceForId(event.task)),
-        );
-      }
-      if (create) {
-        scheduleListRefetch();
-      }
-    };
+    // Collected, one broadcast per flush; a task no list holds is skipped.
+    const events = createTaskEventQueue(client, () => undefined);
 
     const stop = session.watch("tasks:org", {
         onData: (item) => {
-          const change = item as { event?: WireTaskEvent | null; create?: unknown };
-          onChange({
-            event: change.event ? toTaskEventChange(change.event) : null,
-            create: change.create,
-          });
+          const change = item as {
+            event?: WireTaskEvent | null;
+            create?: unknown;
+            update?: WireTaskChange | null;
+          };
+          if (change.event) {
+            const event = toTaskEventChange(change.event);
+            events.push(event, taskEventChangeToEvent(event, referenceForId(event.task)));
+          }
+          // The task as it is now, after a message this feed lost.
+          if (change.update) applyTaskChangeScalars(client, toTaskChange(change.update));
+          if (change.create) scheduleListRefetch();
         },
         // Back after a drop: the lists as they are now.
         onResync: (_, reason) => {
@@ -81,6 +69,7 @@ export const OrgTasksUpdater = ({ queries = LIST_QUERIES }: { queries?: readonly
 
     return () => {
       stop();
+      events.flush();
       if (timeout) clearTimeout(timeout);
     };
   }, [client, session, queries]);

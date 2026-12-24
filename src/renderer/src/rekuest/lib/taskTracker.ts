@@ -4,6 +4,9 @@ import {
   TaskEventFragment,
   TaskEventKind,
 } from "../api/graphql";
+import type { RekuestSession } from "../session/client";
+import { followTask, TERMINAL_KINDS } from "../session/follow";
+import { toTaskEventChange } from "../session/frames";
 
 /**
  * Callbacks keyed by the client-generated task reference. Components
@@ -17,7 +20,7 @@ export const registeredCallbacks = new Map<
 >();
 
 /**
- * Kinds that end a task. Drives the callback teardown in `TaskUpdater` and the
+ * Whether a kind ends a task. Drives the callback teardown below and the
  * `finishedAt` write in `taskCache`.
  *
  * `LOST` is terminal and final: the task's agent died while it ran and the
@@ -35,18 +38,8 @@ export const registeredCallbacks = new Map<
  * `UNASSIGN` is retained by the server for historical rows only and never
  * written for new tasks; it is left out.
  */
-export const TERMINAL_EVENT_KINDS = [
-  TaskEventKind.Completed,
-  TaskEventKind.Cancelled,
-  TaskEventKind.Critical,
-  TaskEventKind.Failed,
-  TaskEventKind.Interrupted,
-  TaskEventKind.Lost,
-  TaskEventKind.Denied,
-] as const;
-
 export const isTerminalEvent = (kind: TaskEventKind) =>
-  (TERMINAL_EVENT_KINDS as readonly TaskEventKind[]).includes(kind);
+  (TERMINAL_KINDS as readonly string[]).includes(kind);
 
 /**
  * What to say for a failed ending that came without a message. A LOST task
@@ -71,10 +64,9 @@ export const isTaskLive = (task: {
 }) => !task.isDone && !isTerminalEvent(task.latestEventKind);
 
 /**
- * Register a callback for an task reference. Call this BEFORE awaiting
- * the assign mutation so no early subscription events are missed. Returns an
- * unregister function for cleanup (also called automatically by the
- * subscription handler when a terminal event arrives).
+ * Register a callback for a task reference, BEFORE the assign: its answer
+ * starts the following ({@link followTracked}). Returns an unregister function
+ * for cleanup (the task's terminal event unregisters by itself).
  */
 export const trackTask = (
   reference: string,
@@ -83,19 +75,34 @@ export const trackTask = (
 ): (() => void) => {
   registeredCallbacks.set(reference, callback);
   if (options?.notifyGlobally) globallyNotified.add(reference);
-  return () => {
-    registeredCallbacks.delete(reference);
-    globallyNotified.delete(reference);
-    deliveredEvents.delete(reference);
-  };
+  return () => endTracking(reference);
+};
+
+/** What follows a tracked task, by reference. */
+const followers = new Map<string, () => void>();
+
+const endTracking = (reference: string) => {
+  registeredCallbacks.delete(reference);
+  globallyNotified.delete(reference);
+  followers.get(reference)?.();
+  followers.delete(reference);
 };
 
 /**
- * The events a tracker was already handed, by reference. An event can come
- * twice: from the subscription, and from the task's own history when the
- * socket came back and what it missed is read (`catchUpTrackedTasks`).
+ * The assign was answered: hand its tracker, if a component registered one,
+ * every event of the task off the task's own topic. That topic loses nothing,
+ * unlike the `tasks:mine` list, and says after a drop what was missed.
  */
-const deliveredEvents = new Map<string, Set<string>>();
+export const followTracked = (session: RekuestSession, task: string, reference: string) => {
+  if (!registeredCallbacks.has(reference)) return;
+  followers.get(reference)?.();
+  followers.set(
+    reference,
+    followTask(session, task, (event) =>
+      deliverToCallback(reference, taskEventChangeToEvent(toTaskEventChange(event), reference)),
+    ),
+  );
+};
 
 /**
  * References whose task wants the rail island ANYWAY.
@@ -134,12 +141,8 @@ export const consumeSilenced = (reference: string) =>
   silencedReferences.delete(reference);
 
 /**
- * Bridge between a task's id and its client-generated reference.
- *
- * The non-traversable `TaskEventChange` only carries the task **id**, while
- * local trackers (`registeredCallbacks`) are keyed by the client `reference`.
- * The `TaskChange` (create) payload carries both, so we record the mapping on
- * create and use it to route later id-only events back to the right callback.
+ * A task's client-generated reference by its id: an event's delta names its task
+ * by id alone, and the cached event carries both.
  */
 const idToReference = new Map<string, string>();
 const MAX_ID_REFERENCE = 1000;
@@ -156,41 +159,18 @@ export const mapReference = (id: string, reference?: string | null) => {
 export const referenceForId = (id: string): string | undefined =>
   idToReference.get(id);
 
-export const forgetId = (id: string) => idToReference.delete(id);
-
 /**
  * Hand an event to whoever tracks its task locally. The terminal event is the
- * last one a task produces, so it also ends the tracking: the callback is
- * unregistered and the id → reference bridge forgotten.
+ * last one a task produces, so it also ends the tracking.
  */
 export const deliverToCallback = (
   reference: string,
   event: TaskEventFragment,
 ) => {
   const callback = registeredCallbacks.get(reference);
-  if (callback) {
-    let delivered = deliveredEvents.get(reference);
-    if (!delivered) {
-      delivered = new Set();
-      deliveredEvents.set(reference, delivered);
-    }
-    if (delivered.has(event.id)) return;
-    delivered.add(event.id);
-    callback(event);
-  }
-  if (isTerminalEvent(event.kind)) {
-    registeredCallbacks.delete(reference);
-    globallyNotified.delete(reference);
-    deliveredEvents.delete(reference);
-    forgetId(event.task.id);
-  }
+  if (isTerminalEvent(event.kind)) endTracking(reference);
+  callback?.(event);
 };
-
-/** The tasks a component still tracks locally and whose id is known. */
-export const trackedTasks = (): { id: string; reference: string }[] =>
-  [...idToReference]
-    .filter(([, reference]) => registeredCallbacks.has(reference))
-    .map(([id, reference]) => ({ id, reference }));
 
 /**
  * Synthesize a cache-shaped `TaskEvent` from the thin `TaskEventChange` delta.
@@ -257,43 +237,4 @@ export const takeBufferedEvents = (
   const events = bufferedEvents[taskId] || [];
   delete bufferedEvents[taskId];
   return events;
-};
-
-/**
- * Events no local tracker could be told about yet. An id-only event cannot be
- * routed until its task's reference is known — from the subscription's `create`
- * payload or the assign response, whichever lands first — and the buffer above
- * feeds the cache alone. Held here separately so handing them over consumes
- * them: both channels may call {@link deliverHeldEvents}, only the first
- * delivers.
- */
-const heldForCallback = new Map<string, TaskEventChangeFragment[]>();
-const MAX_HELD_PER_TASK = 50;
-
-export const holdForCallback = (
-  taskId: string,
-  event: TaskEventChangeFragment,
-) => {
-  if (!heldForCallback.has(taskId) && heldForCallback.size >= MAX_BUFFERED_TASKS) {
-    const oldest = heldForCallback.keys().next().value;
-    if (oldest !== undefined) heldForCallback.delete(oldest);
-  }
-  // Most held tasks are never claimed — anything not started from this window
-  // has no local tracker — so a chatty one must not grow without bound.
-  heldForCallback.set(
-    taskId,
-    [...(heldForCallback.get(taskId) ?? []), event].slice(-MAX_HELD_PER_TASK),
-  );
-};
-
-/** The task's reference is known now: hand over what was held, oldest first. */
-export const deliverHeldEvents = (taskId: string) => {
-  const reference = referenceForId(taskId);
-  if (!reference) return;
-
-  const held = heldForCallback.get(taskId) ?? [];
-  heldForCallback.delete(taskId);
-  for (const change of held) {
-    deliverToCallback(reference, taskEventChangeToEvent(change, reference));
-  }
 };

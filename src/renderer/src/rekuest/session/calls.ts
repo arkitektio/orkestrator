@@ -8,7 +8,7 @@ import { useRekuestSession } from "./hooks";
  * `/session`): the answer comes back on the same socket, and a call re-sent
  * after a drop is applied once. A refusal rejects with the server's sentence;
  * the caller reports it (CLAUDE.md §8). A call made while the socket is down
- * goes out once it is back.
+ * goes out once it is back, if that is soon (`SessionUnanswered` otherwise).
  */
 
 export type TaskControlKind = "CANCEL" | "INTERRUPT" | "PAUSE" | "RESUME";

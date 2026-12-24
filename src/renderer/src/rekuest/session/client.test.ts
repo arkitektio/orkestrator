@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RekuestSession, SessionRefusal } from "./client";
+import { RekuestSession, SessionRefusal, SessionUnanswered } from "./client";
 
 /** A socket the test drives: what the client sent, and frames pushed from "the server". */
 class FakeSocket {
@@ -282,5 +282,61 @@ describe("RekuestSession", () => {
       socket.push({ type: "DATA", pos: 1 + rev, topic: "state:3/position", item: { global_rev: rev } });
     }
     expect(revs).toEqual([5, 6]);
+  });
+
+  it("sends a topic's snapshot again for a listener that joins late, one that wants none aside", async () => {
+    const session = make();
+    const first: string[] = [];
+    const late: string[] = [];
+    session.watch("task:7", { onData: () => {}, onResync: (_, reason) => first.push(reason) });
+    const socket = await welcome();
+    const snapshot = { type: "RESYNC", topic: "task:7", reason: "new", snapshot: { events: [] } };
+    socket.push({ ...snapshot, pos: 1 });
+
+    session.watch("task:7", { onData: () => {} });
+    expect(socket.ofType("WATCH")).toHaveLength(1);
+    session.watch("task:7", { onData: () => {}, onResync: (_, reason) => late.push(reason) });
+    expect(socket.sent.slice(-2)).toEqual([
+      { type: "UNWATCH", topic: "task:7" },
+      { type: "WATCH", topic: "task:7" },
+    ]);
+    socket.push({ ...snapshot, pos: 2 });
+    // Unasked: the server forgot the topic, so what was missed is unknown.
+    socket.push({ ...snapshot, pos: 3 });
+    expect(late).toEqual(["new", "session_expired"]);
+    expect(first).toEqual(["new", "new", "session_expired"]);
+  });
+
+  it("takes a server that stops answering for gone, and connects again", async () => {
+    const session = make();
+    const first = await welcome();
+    vi.advanceTimersByTime(15_000);
+    first.push({ type: "PONG" });
+    vi.advanceTimersByTime(15_000);
+    expect(session.getStatus()).toBe("open");
+    vi.advanceTimersByTime(20_000);
+    expect(session.getStatus()).toBe("reconnecting");
+    vi.advanceTimersByTime(3_000);
+    expect(FakeSocket.all.at(-1)).not.toBe(first);
+  });
+
+  it("gives up a call that could not be sent, and never sends it later", async () => {
+    const session = make();
+    const first = await welcome();
+    first.drop();
+    const call = session.call({ type: "ASSIGN", input: { action: "1", args: {} } }).catch((e: Error) => e);
+    vi.advanceTimersByTime(31_000);
+    expect(await call).toBeInstanceOf(SessionUnanswered);
+    const second = await welcome("s-1", true);
+    expect(second.ofType("ASSIGN")).toEqual([]);
+
+    // Sent and unanswered is another matter: again, under the same request and reference.
+    void session.call({ type: "ASSIGN", input: { action: "1", args: {} } });
+    const [sent] = second.ofType("ASSIGN");
+    expect(sent.input.reference).toBeTruthy();
+    second.drop();
+    vi.advanceTimersByTime(3_000);
+    const third = await welcome("s-1", true);
+    expect(third.ofType("ASSIGN")).toEqual([sent]);
   });
 });

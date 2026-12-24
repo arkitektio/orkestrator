@@ -133,9 +133,8 @@ export const AgentUpdater = () => {
         onResync: (snapshot, reason) => {
           if (reason === "new") return;
           // Back after a drop: each agent as it is now, and the lists again.
-          for (const row of (snapshot as ListSnapshot<WireAgentChange>).rows ?? []) {
-            applyAgentScalars(client, toAgentChange(row));
-          }
+          const rows = (snapshot as ListSnapshot<WireAgentChange>).rows ?? [];
+          client.cache.batch({ update: () => rows.forEach((row) => applyAgentScalars(client, toAgentChange(row))) });
           scheduleRefetch(AGENT_LIST_QUERIES);
         },
       });

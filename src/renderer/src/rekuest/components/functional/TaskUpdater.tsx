@@ -4,14 +4,10 @@ import {
   MyTasksDocument,
   MyTasksQuery,
   TaskChangeFragment,
-  TaskEventChangeFragment,
   useMyTasksQuery,
 } from "../../api/graphql";
 import {
   bufferEvent,
-  deliverHeldEvents,
-  deliverToCallback,
-  holdForCallback,
   consumeSilenced,
   isGloballyNotified,
   isTaskLive,
@@ -22,10 +18,9 @@ import {
 } from "../../lib/taskTracker";
 import {
   applyTaskChangeScalars,
-  catchUpTrackedTasks,
   createTaskEventQueue,
-  flushBufferedEvents,
   hydrateAndInsertMyTask,
+  hydrateTask,
 } from "../../lib/taskCache";
 import {
   toTaskChange,
@@ -41,9 +36,16 @@ import {
   notifyMany as notifyTasks,
 } from "../../lib/taskNotifications";
 
+/** The tasks whose start was handled: said again (the feed heals a loss that way), it is not new. */
+const started = new Set<string>();
+const MAX_STARTED = 1000;
+
+const listedTask = (client: Parameters<typeof hydrateAndInsertMyTask>[0] | undefined, id: string) =>
+  client?.readQuery<MyTasksQuery>({ query: MyTasksDocument })?.myTasks.find((task) => task.id === id);
+
 /** The task as the rail's list holds it now, while it is still live: what a reminder re-reads. */
 const liveTask = (client: Parameters<typeof hydrateAndInsertMyTask>[0] | undefined, id: string) => {
-  const task = client?.readQuery<MyTasksQuery>({ query: MyTasksDocument })?.myTasks.find((candidate) => candidate.id === id);
+  const task = listedTask(client, id);
   return task && isTaskLive(task) ? task : null;
 };
 
@@ -93,98 +95,77 @@ export const TaskUpdater = () => {
     // whose task is not cached yet is buffered for its hydration to replay.
     const events = createTaskEventQueue(client, (event) => bufferEvent(event.task, event));
 
-    const onChange = ({
-      event,
-      create,
-    }: {
-      event?: TaskEventChangeFragment | null;
-      create?: TaskChangeFragment | null;
-    }) => {
-      if (event) {
-        const reference = referenceForId(event.task);
-        const synth = taskEventChangeToEvent(event, reference);
+    /** A task this caller started, here or elsewhere: into the list, and into the rail island. */
+    const onStarted = (change: TaskChangeFragment) => {
+      if (started.has(change.id)) return;
+      if (started.size >= MAX_STARTED) started.delete(started.values().next().value as string);
+      started.add(change.id);
+      mapReference(change.id, change.reference);
 
-        // Deliver to locally tracking components at once, outside the
-        // (collected) cache update.
-        if (reference) {
-          deliverToCallback(reference, synth);
-        } else {
-          // Not routable until the task's reference is known.
-          holdForCallback(event.task, event);
-        }
+      // Decided now: a tracked task that ends while it is read is not tracked any more then.
+      const { reference } = change;
+      const silenced = !!reference && consumeSilenced(reference);
+      // Already tracked locally by a component that is showing the progress itself — unless
+      // it asked for both, which is what a tracker inside a surface that closes (the command
+      // palette) does.
+      const shownLocally = !!reference && registeredCallbacks.has(reference) && !isGloballyNotified(reference);
 
-        events.push(event, synth);
-      }
-
-      if (create) {
-        mapReference(create.id, create.reference);
-        // Events that arrived before this payload had no reference to be
-        // routed by; the local tracker gets them now.
-        deliverHeldEvents(create.id);
-
-        const existing = client.readQuery<MyTasksQuery>({
-          query: MyTasksDocument,
-        });
-        if (existing?.myTasks.some((t) => t.id === create.id)) {
-          flushBufferedEvents(client, create.id);
-          return;
-        }
-
-        void hydrateAndInsertMyTask(client, create).then((task) => {
-          if (!task) {
-            return;
-          }
-          if (create.reference && consumeSilenced(create.reference)) {
-            return;
-          }
-          if (
-            create.reference &&
-            registeredCallbacks.has(create.reference) &&
-            !isGloballyNotified(create.reference)
-          ) {
-            // Already tracked locally by a component that is showing the
-            // progress itself, so skip the global notification — unless it
-            // asked for both, which is what a tracker inside a surface that
-            // closes (the command palette) does.
-            return;
-          }
-          // Planned: shown shortly before its time, not now.
-          if (startsLater(task)) remindBefore(task.id, () => liveTask(client, task.id), notifyTask);
-          else notifyTask(create.id);
-        });
-      }
+      // The assign that made it reads it into the list too, and may be done already.
+      const held = listedTask(client, change.id);
+      const listed = held ? Promise.resolve(held) : hydrateAndInsertMyTask(client, change);
+      if (silenced || shownLocally) return;
+      void listed.then((task) => {
+        if (!task) return;
+        // Planned: shown shortly before its time, not now.
+        if (startsLater(task)) remindBefore(task.id, () => liveTask(client, task.id), notifyTask);
+        else notifyTask(task.id);
+      });
     };
 
-    // What a feed that dropped and came back did not send: the list is read
-    // again, and the tasks a component tracks locally are told what they
-    // missed.
-    const catchUp = () => {
-      void catchUpTrackedTasks(client).catch((e) =>
-        console.warn("[rekuest] catching up tracked tasks failed:", e),
-      );
+    /** The task as it is now, said after a message this feed lost. */
+    const onUpdate = (change: TaskChangeFragment) => {
+      // The events heard before it first.
+      events.flush();
+      const known = applyTaskChangeScalars(client, change);
+      if (!change.isDone) onStarted(change);
+      // Over, and how was not heard: its events say it.
+      else if (known === "ended") void hydrateTask(client, change.id);
     };
 
-    // The window's caller session: a resume replays nothing of a list, it
-    // resends it (`RESYNC resumed`), and a window back after its grace gets it
-    // as `session_expired`: then the list is read again and the tasks a
-    // component tracks locally are told what they missed.
     const stop = session.watch("tasks:mine", {
       onData: (item) => {
-        const change = item as { event?: WireTaskEvent | null; create?: WireTaskChange | null };
-        onChange({
-          event: change.event ? toTaskEventChange(change.event) : null,
-          create: change.create ? toTaskChange(change.create) : null,
-        });
+        const change = item as {
+          event?: WireTaskEvent | null;
+          create?: WireTaskChange | null;
+          update?: WireTaskChange | null;
+        };
+        if (change.event) {
+          const event = toTaskEventChange(change.event);
+          events.push(event, taskEventChangeToEvent(event, referenceForId(event.task)));
+        }
+        if (change.create) onStarted(toTaskChange(change.create));
+        if (change.update) onUpdate(toTaskChange(change.update));
       },
+      // Back after a drop, a list is sent again whole: what it says at once, then the list is
+      // read (one query, for the events missed), then what started meanwhile is announced.
       onResync: (snapshot, reason) => {
         if (reason === "new") return;
-        for (const row of (snapshot as ListSnapshot<WireTaskChange>).rows ?? []) {
-          applyTaskChangeScalars(client, toTaskChange(row));
-        }
+        const rows = ((snapshot as ListSnapshot<WireTaskChange>).rows ?? []).map(toTaskChange);
+        const startedMeanwhile = rows.filter((row) => !row.isDone && !started.has(row.id) && !listedTask(client, row.id));
+        const ended: TaskChangeFragment[] = [];
+        client.cache.batch({
+          update: () => {
+            for (const row of rows) if (applyTaskChangeScalars(client, row) === "ended") ended.push(row);
+          },
+        });
         void client
           .refetchQueries({ include: [MyTasksDocument] })
-          .catch((e) => console.warn("[rekuest] reading my tasks again failed:", e));
-        catchUp();
+          .catch((e) => console.warn("[rekuest] reading my tasks again failed:", e))
+          .then(() => {
+            startedMeanwhile.forEach(onStarted);
+            // `myTasks` answers the running ones only: what ended meanwhile stays, with its end.
+            ended.forEach((row) => void hydrateAndInsertMyTask(client, row));
+          });
       },
     });
     return () => {

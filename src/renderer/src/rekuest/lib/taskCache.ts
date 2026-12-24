@@ -17,12 +17,10 @@ import {
   MyTasksQuery,
 } from "../api/graphql";
 import {
-  deliverToCallback,
   isTerminalEvent,
   referenceForId,
   takeBufferedEvents,
   taskEventChangeToEvent,
-  trackedTasks,
 } from "./taskTracker";
 
 /**
@@ -54,7 +52,10 @@ export const writeTaskEventToCache = (
   client: RekuestClient,
   event: TaskEventChangeFragment,
   synth: TaskEventFragment,
-): boolean =>
+): boolean => {
+  // Asked of a modifier: `modify` itself answers whether anything changed, and an event the
+  // task already has changes nothing.
+  let cached = false;
   client.cache.modify({
     id: client.cache.identify({ __typename: "Task", id: event.task }),
     fields: {
@@ -97,7 +98,10 @@ export const writeTaskEventToCache = (
       // The server sets isDone on EVERY terminal kind, not just COMPLETED;
       // mirror it, or a failed / cancelled / lost task reads as running (and
       // every clock keyed on isDone ticks on forever).
-      isDone: (prev: boolean) => prev || isTerminalEvent(event.kind),
+      isDone: (prev: boolean) => {
+        cached = true;
+        return prev || isTerminalEvent(event.kind);
+      },
       finishedAt: (prev: string | null) =>
         isTerminalEvent(event.kind) ? event.createdAt : prev,
       // The task's latest report, as the server keeps it (takt `insert_event`).
@@ -107,6 +111,8 @@ export const writeTaskEventToCache = (
       latestReturns: (prev: unknown) => (event.kind === TaskEventKind.Yield ? (event.returns ?? null) : prev),
     },
   });
+  return cached;
+};
 
 /**
  * How long task events collect before they reach the cache. A task reporting
@@ -210,28 +216,6 @@ export const hydrateChildTask = (
   fetchTask<ChildTaskQuery>(client, ChildTaskDocument, id);
 
 /**
- * The subscription socket came back: whatever the locally tracked tasks
- * reported while it was down was never sent. Read each one again and hand its
- * tracker what it has not seen, oldest first, so a form waiting for a task
- * that ended in the gap hears of it. What a tracker already has is skipped
- * (`deliverToCallback`); the read also brings the cached task up to date.
- */
-export const catchUpTrackedTasks = async (client: RekuestClient) => {
-  await Promise.all(
-    trackedTasks().map(async ({ id, reference }) => {
-      const task = await hydrateTask(client, id);
-      if (!task) return;
-      const oldestFirst = [...task.events].sort(
-        (a, b) =>
-          new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime() ||
-          Number(a.id) - Number(b.id),
-      );
-      for (const event of oldestFirst) deliverToCallback(reference, event);
-    }),
-  );
-};
-
-/**
  * A thin `create` carries only ids, so fetch the full task once and insert it
  * into the global list cache. Returns the hydrated task (for the toast decision).
  */
@@ -274,20 +258,32 @@ const hydrateAndInsert = async (
  * A task `update` is a non-traversable `TaskChange` (`__typename: "TaskChange"`),
  * so it does NOT auto-normalize into the `Task:<id>` entity. Write its hot
  * scalars onto the normalized task explicitly — every query referencing that
- * entity (detail children, list rows, …) updates in place.
+ * entity (detail children, list rows, …) updates in place. An ended task stays
+ * ended, whatever a change read before its end says.
+ *
+ * Answers what the cache knew: `"unknown"` when it has no such task, `"ended"`
+ * when this change is what says it is over (its last events were not heard),
+ * else `"known"`.
  */
 export const applyTaskChangeScalars = (
   client: RekuestClient,
   change: TaskChangeFragment,
-) => {
+): "unknown" | "known" | "ended" => {
+  let was: boolean | undefined;
   client.cache.modify({
     id: client.cache.identify({ __typename: "Task", id: change.id }),
     fields: {
-      latestEventKind: () => change.latestEventKind,
-      isDone: () => change.isDone,
-      finishedAt: () => change.finishedAt ?? null,
+      isDone: (prev: boolean) => {
+        was = prev;
+        return prev || change.isDone;
+      },
+      latestEventKind: (prev: TaskEventKind) =>
+        prev && isTerminalEvent(prev) && !isTerminalEvent(change.latestEventKind) ? prev : change.latestEventKind,
+      finishedAt: (prev: string | null) => change.finishedAt ?? prev,
     },
   });
+  if (was === undefined) return "unknown";
+  return !was && change.isDone ? "ended" : "known";
 };
 
 /**
@@ -339,7 +335,26 @@ export const hydrateAndInsertAgentTask = async (
 
   // Apply any events that arrived during the hydration round-trip.
   flushBufferedEvents(client, create.id);
+  prependAgentTask(client, task.id, agentId);
+  return task;
+};
 
+/**
+ * Back after a drop: what the agent's tasks are now (newest first, as the
+ * topic's snapshot has them). The page lists the newest few; only those are read.
+ */
+export const catchUpAgentTasks = async (
+  client: RekuestClient,
+  rows: readonly TaskChangeFragment[],
+  agentId: string,
+) => {
+  client.cache.batch({ update: () => rows.forEach((row) => applyTaskChangeScalars(client, row)) });
+  const newest = await Promise.all(rows.slice(0, AGENT_TASKS_LIMIT).map((row) => hydrateTask(client, row.id)));
+  // Oldest first, each put in front of the one before it.
+  for (const task of newest.reverse()) if (task) prependAgentTask(client, task.id, agentId);
+};
+
+const prependAgentTask = (client: RekuestClient, taskId: string, agentId: string) =>
   client.cache.modify({
     id: client.cache.identify({ __typename: "Agent", id: agentId }),
     fields: {
@@ -347,14 +362,11 @@ export const hydrateAndInsertAgentTask = async (
         const list: readonly Reference[] = Array.isArray(existing)
           ? existing
           : [];
-        if (list.some((ref) => readField("id", ref) === task.id)) {
+        if (list.some((ref) => readField("id", ref) === taskId)) {
           return list;
         }
-        const ref = toReference({ __typename: "Task", id: task.id });
+        const ref = toReference({ __typename: "Task", id: taskId });
         return ref ? [ref, ...list].slice(0, AGENT_TASKS_LIMIT) : list;
       },
     },
   });
-
-  return task;
-};

@@ -1,4 +1,4 @@
-import { applyPatch, type Operation } from "fast-json-patch";
+import { applyStateOps, type StateOp } from "../session/patch";
 
 /**
  * A module-level store for agent live state, one websocket subscription per
@@ -34,13 +34,6 @@ export type LiveStateEvent =
       globalRevision: number;
     };
 
-/** One RFC 6902 operation of a state update, as the server sends it. */
-export type StateOp = { op: string; path: string; value?: any };
-
-/** An update's operations as `fast-json-patch` takes them. */
-export const toOperations = (ops: readonly StateOp[]): Operation[] =>
-  ops.map((op) => ({ op: op.op, path: op.path, value: op.value }) as Operation);
-
 export type LiveStateVariables = { agentID: string; interface: string };
 
 /** Open the underlying subscription; return the function that closes it. */
@@ -67,6 +60,8 @@ export const liveStateKey = (agentID: string, stateInterface: string) =>
   `${agentID}:${stateInterface}`;
 
 type Entry = {
+  /** What it is subscribed through: a rebuilt connection brings another. */
+  client: unknown;
   refs: number;
   listeners: Set<() => void>;
   unsubscribe: () => void;
@@ -75,7 +70,7 @@ type Entry = {
   /** A full snapshot received since the last flush, if any. */
   pendingSnapshot: LiveStateValue | null | undefined;
   /** Patches received since the last flush (after `pendingSnapshot`, if set). */
-  pendingOps: Operation[];
+  pendingOps: StateOp[];
   pendingRevision: number | null;
   frame: unknown | null;
 };
@@ -91,30 +86,6 @@ export const defaultCancel = (handle: unknown) => {
   } else {
     clearTimeout(handle as ReturnType<typeof setTimeout>);
   }
-};
-
-/**
- * Apply `ops` to `doc` without touching it: the first patch clones (the
- * published value and the network snapshot must stay untouched), the rest
- * mutate that one clone in place — one deep copy per call instead of one per
- * patch. A patch that does not apply is dropped, the rest still land.
- */
-export const applyStateOps = (
-  doc: LiveStateValue | null,
-  ops: readonly Operation[],
-): LiveStateValue | null => {
-  if (doc === null) return null;
-  let next = doc;
-  let owned = false;
-  for (const op of ops) {
-    try {
-      next = applyPatch(next, [op], false, owned).newDocument;
-      owned = true;
-    } catch (error) {
-      console.warn("[liveState] dropping patch that failed to apply:", op, error);
-    }
-  }
-  return next;
 };
 
 export const createLiveStateStore = <C>(options: LiveStateStoreOptions<C>) => {
@@ -163,7 +134,7 @@ export const createLiveStateStore = <C>(options: LiveStateStoreOptions<C>) => {
       if (!hasBase) return;
       // An update is flushed whole: its operations enter the same frame together, so a
       // consumer never renders the state between two of them.
-      entry.pendingOps.push(...toOperations(event.ops));
+      entry.pendingOps.push(...event.ops);
       entry.pendingRevision = event.globalRevision;
       requestFlush(entry);
     }
@@ -183,8 +154,24 @@ export const createLiveStateStore = <C>(options: LiveStateStoreOptions<C>) => {
     ): () => void {
       const key = liveStateKey(agentID, stateInterface);
       let entry = entries.get(key);
+      if (entry && entry.client !== client) {
+        // The connection was rebuilt: its first consumer back moves the subscription onto the
+        // new client (the old one is closed). What is held and who listens stay.
+        const moved = entry;
+        moved.unsubscribe();
+        moved.client = client;
+        moved.unsubscribe = options.subscribe(
+          client,
+          { agentID, interface: stateInterface },
+          {
+            next: (event) => onEvent(moved, event),
+            error: (error) => console.error("Error in state subscription:", error),
+          },
+        );
+      }
       if (!entry) {
         const created: Entry = {
+          client,
           refs: 0,
           listeners: new Set(),
           unsubscribe: () => {},

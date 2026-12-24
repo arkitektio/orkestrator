@@ -11,7 +11,7 @@ export type FakeLatestFeed = {
 /** A message of the feed as the session's `latest:` topic carries it. */
 const deliver = (listener: TopicListener, message: LatestTaskMessage) => {
   if (message.__typename === 'LatestTaskSnapshot') {
-    listener.onResync(
+    listener.onResync?.(
       {
         implementation: message.implementation ?? null,
         latest: message.latest

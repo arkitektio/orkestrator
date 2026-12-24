@@ -26,7 +26,6 @@ export const useRefetchOnRegistration = (agent: string | undefined, refetch: () 
         if (timer) clearTimeout(timer);
         timer = setTimeout(() => void latest.current(), SETTLE_MS);
       },
-      onResync: () => undefined,
     });
     return () => {
       stop();

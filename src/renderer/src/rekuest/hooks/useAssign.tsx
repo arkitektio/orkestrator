@@ -12,7 +12,7 @@ import { hydrateAndInsertMyTask } from "../lib/taskCache";
 import { toTaskChange, toWireAssignInput, type AssignedAnswer } from "../session/frames";
 import { useRekuestSession } from "../session/hooks";
 import {
-  deliverHeldEvents,
+  followTracked,
   mapReference,
   trackTask,
 } from "../lib/taskTracker";
@@ -72,10 +72,9 @@ export const useAssign = (): useActionReturn => {
           throw toAssignError(error);
         });
 
-      // Routing a task's events to its local tracker must not wait for the
-      // tasks feed's create, which can lag this answer.
       mapReference(answer.task, answer.reference);
-      deliverHeldEvents(answer.task);
+      // Its local tracker, if it has one, hears the task's own topic.
+      followTracked(session, answer.task, answer.reference);
       // Into my tasks (one read, shared with the tasks feed's create of it).
       if (answer.record) void hydrateAndInsertMyTask(apollo, toTaskChange(answer.record));
       return {

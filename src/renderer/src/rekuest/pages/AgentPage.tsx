@@ -37,6 +37,7 @@ import { useEffect, useMemo } from "react";
 import Timestamp from "@/core/ui/timestamp";
 import {
   applyTaskChangeScalars,
+  catchUpAgentTasks,
   hydrateAndInsertAgentTask,
 } from "../lib/taskCache";
 import MaterializedBlokById from "../components/MaterializedBlokById";
@@ -236,11 +237,8 @@ const AppAgentView = ({ data, subscribeToMore }: AgentViewProps) => {
           if (reason === "new") return;
           // Back after a drop: its tasks as they are now (newest first); one it
           // started meanwhile joins the list.
-          for (const row of (snapshot as ListSnapshot<WireTaskChange>).rows ?? []) {
-            const change = toTaskChange(row);
-            applyTaskChangeScalars(client, change);
-            void hydrateAndInsertAgentTask(client, change, agentId);
-          }
+          const rows = (snapshot as ListSnapshot<WireTaskChange>).rows ?? [];
+          void catchUpAgentTasks(client, rows.map(toTaskChange), agentId);
         },
       });
     }, [client, agentId, session]);
