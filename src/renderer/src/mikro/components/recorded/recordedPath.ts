@@ -4,8 +4,10 @@ import {
   answerText,
   knownByText,
   settingName,
+  statedOf,
   type Answer,
   type PositionReading,
+  type Statement,
 } from "@/mikro/lib/recording/recordingAt";
 import type { PathEdgeLike, PathLike, PieceLike } from "@/mikro/lib/recording/recorded";
 import { isZero, merged, routeAt, standingOf, type RoutedElement, type Standing } from "@/mikro/lib/recording/route";
@@ -38,6 +40,15 @@ export const settingRows = (settings: ReadonlyMap<string, Answer> | undefined): 
   [...(settings ?? [])].map(([name, answer]) => ({
     label: settingName(name),
     value: [answerText({ name, answer }), answer.knownBy && knownByText(answer.knownBy)]
+      .filter(Boolean)
+      .join(" · "),
+  }));
+
+/** What the machine stated, marked as that: no part was set to it. */
+export const claimRows = (stated: readonly Statement[]): InspectRow[] =>
+  stated.map(({ name, of, answer }) => ({
+    label: of ? `${name}, ${of}` : name,
+    value: [answerText({ name, answer }), answer.knownBy && knownByText(answer.knownBy), "stated"]
       .filter(Boolean)
       .join(" · "),
   }));
@@ -89,7 +100,7 @@ const bandOf = (piece: PieceLike, said: ReadonlyMap<string, Answer> | undefined)
 
 const drawnElement = (
   { id, place, acting, slot }: RoutedElement,
-  { said: during, ever }: PositionReading,
+  { said: during, ever, stated }: PositionReading,
   when: string | null,
 ): DrawnElement => {
   const settings = when ? ever : during;
@@ -107,7 +118,7 @@ const drawnElement = (
     });
   }
   if (place.holds) around.push({ label: "carries", value: place.holds.label || place.holds.id });
-  const held = place.holds ? settings.get(place.holds.id) : undefined;
+  const claimed = claimRows(statedOf(stated, acting.id));
   return {
     id,
     label: acting.label || acting.id,
@@ -119,14 +130,14 @@ const drawnElement = (
       ...around,
       ...nominalDetails(acting),
       ...settingDetails(said, IN_THE_PICTURE),
-      ...settingDetails(held),
+      ...claimed.map(({ label, value }) => ({ label, value: value ?? "" })),
     ],
     rows: [
       ...around,
       ...nominalDetails(acting),
       ...settingRows(said),
       ...(acting === place ? [] : settingRows(settings.get(place.id))),
-      ...settingRows(held),
+      ...claimed,
       ...(acting.identifiers ?? []).map(({ value }) => ({ label: "identifier", value })),
       ...(acting.pose ? fieldRows({ pose: acting.pose }) : []),
     ],

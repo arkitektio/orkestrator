@@ -35,6 +35,17 @@ export type SettingsLike = {
   settings: readonly { name: string; value: AxisValueLike }[];
 };
 
+/** What the machine says came of the settings: a flip angle, a magnification. */
+export type ClaimLike = {
+  kind: ClaimKind;
+  name?: string | null;
+  /** What it is of, where the machine states several. */
+  of?: string | null;
+  /** Null: of all of what it stands on. */
+  part?: string | null;
+  value: AxisValueLike;
+};
+
 /** An axis of what was read, of which the dataset only has what was calculated from it. */
 export type RawAxisLike = {
   name: string;
@@ -79,6 +90,7 @@ export type BlockLike = {
   corrections?: readonly string[];
   // RecordedHold, RecordedRead
   settings?: readonly SettingsLike[];
+  stated?: readonly ClaimLike[];
   duration?: Value;
   role?: HoldRole | null;
   // RecordedRead
@@ -98,14 +110,8 @@ export type RecordingLike = {
   startedAt?: string | null;
   endedAt?: string | null;
   blocks: readonly BlockLike[];
-  stated: readonly {
-    kind: ClaimKind;
-    name?: string | null;
-    /** What it is of, where the machine states several. */
-    of?: string | null;
-    part?: string | null;
-    value: AxisValueLike;
-  }[];
+  /** What it all came to. */
+  stated: readonly ClaimLike[];
 };
 
 export type Placed = {

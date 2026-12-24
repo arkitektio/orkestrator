@@ -16,7 +16,15 @@ import {
   type RawAxisLike,
   type RecordingLike,
 } from "./blocks";
-import { isInEffect, readoutsAt, type HeldPart, type Readout, type Relation } from "./reading";
+import {
+  isInEffect,
+  readoutsAt,
+  statedAt,
+  type HeldPart,
+  type Readout,
+  type Relation,
+  type StatedPart,
+} from "./reading";
 import { recordedParts, type RecordedWithLike } from "./recorded";
 import { merged, standingsFor, textOf, type Said, type Standing } from "./route";
 import { shortNumber, unitSymbol } from "./units";
@@ -63,11 +71,16 @@ export type PartReading = {
   untilRead: number | null;
   /** Empty: only that it was used. */
   settings: SettingReading[];
+  /** What the machine says that came to. */
+  stated: Statement[];
 };
 
-/** Something the machine says of its own doing: a dose, an angle at the sample. */
+/** Something the machine says its settings came to: a dose, a flip angle, a magnification. */
 export type Statement = SettingReading & {
   kind: ClaimKind;
+  /** The block it stands on. Null: the whole recording. */
+  block: number | null;
+  relation: Relation;
   part: string | null;
   /** Which of several the machine states. */
   of: string | null;
@@ -120,6 +133,7 @@ export type PositionReading = {
   calculated: Calculated[];
   parts: PartReading[];
   routines: RoutineReading[];
+  /** All of it, the closest to the read first: what stands with a part as well. */
   stated: Statement[];
   /** What was not used there, by name: dark, out of the beam, or not what recorded it. */
   unused: string[];
@@ -234,14 +248,14 @@ export const recordingAt = (
   const order = new Map(recorded.map(({ id }, index) => [id, index]));
   const began = Date.parse(dataset.recording?.startedAt ?? "");
 
-  const stated = (dataset.recording?.stated ?? []).map((claim): Statement => ({
-    kind: claim.kind,
-    name: claim.name || CLAIMS[claim.kind] || claim.kind.toLowerCase(),
-    part: claim.part ?? null,
-    of: claim.of ?? null,
-    about: [claim.part && nameOf(claim.part), claim.of].filter(Boolean).join(", ") || null,
-    answer: read(valueAt(claim.value, position, extent)),
-  }));
+  const statement = ({ name, part, of, answer, ...claim }: StatedPart): Statement => ({
+    ...claim,
+    name: claimName({ kind: claim.kind, name }),
+    part,
+    of,
+    about: [part && nameOf(part), of].filter(Boolean).join(", ") || null,
+    answer: read(answer),
+  });
 
   const routines = placed.flatMap((here): RoutineReading[] => {
     if (!isRoutine(here) || here.described) return [];
@@ -277,12 +291,14 @@ export const recordingAt = (
   ]);
 
   if (!placed.some((one) => isRead(one) && !one.described)) {
+    const claims = dataset.recording?.stated ?? [];
+    const stated = statedAt(null, claims, position, extent, "AROUND").map(statement);
     return [{ ...NOTHING_READ, routines, stated, pending: [...pendingOf(stated), ...toldPending] }];
   }
 
   const centred = isCentred(dataset);
   const byIndex = new Map(placed.map((one) => [one.block.index, one]));
-  return readoutsAt(placed, position, extent, centred).map((found) => {
+  return readoutsAt(placed, position, extent, centred, dataset.recording?.stated).map((found) => {
     const all = found.held.map((one): HeldPart => ({
       ...one,
       settings: new Map([...one.settings].map(([name, answer]) => [name, read(answer)])),
@@ -297,15 +313,22 @@ export const recordingAt = (
       for (const { id, listens } of recorded) if (listens && id !== found.part) unused.add(id);
     }
 
+    const isElsewhere = (part: string, relation: Relation) =>
+      away.has(part) || (isInEffect({ relation }) && unused.has(part));
+    const stated = found.stated
+      .filter(({ block, part, relation }) => block === null || part === null || !isElsewhere(part, relation))
+      .map(statement);
+
     // As they were told: the level a cell was held at, then the steps away from it.
     const told = [...all].sort((a, b) => a.block - b.block);
     const parts = told.flatMap((one): PartReading[] => {
-      if (away.has(one.part) || (isInEffect(one) && unused.has(one.part))) return [];
+      if (isElsewhere(one.part, one.relation)) return [];
+      const cameTo = stated.filter(({ block, part }) => block === one.block && part === one.part);
       const settings = [...one.settings]
         // That it was in the beam goes without saying, unless it depends.
         .filter(([name, answer]) => name !== IN_BEAM || answer.needs.length > 0)
         .map(([name, answer]) => ({ name, answer }));
-      if (settings.length === 0 && one.settings.size > 0) return [];
+      if (settings.length === 0 && one.settings.size > 0 && cameTo.length === 0) return [];
       return [
         {
           id: one.part,
@@ -316,6 +339,7 @@ export const recordingAt = (
           duration: one.duration && read(one.duration),
           untilRead: centred && one.role !== null ? one.untilRead : null,
           settings,
+          stated: cameTo,
         },
       ];
     });
@@ -422,6 +446,21 @@ const CLAIMS: Partial<Record<ClaimKind, string>> = {
   SAR: "SAR",
   B1_RMS: "B1 RMS",
   DB_DT: "dB/dt",
+  B_VALUE: "b-value",
+};
+
+export const claimName = ({ kind, name }: { kind: ClaimKind; name?: string | null }): string =>
+  name || CLAIMS[kind] || settingName(kind.toLowerCase());
+
+/** What the machine stated of a part, once each: what was so during the read before anything else. */
+export const statedOf = (stated: readonly Statement[], part: string): Statement[] => {
+  const own = new Map<string, Statement>();
+  const all = stated.filter((one) => one.part === part);
+  for (const one of [...all.filter(isInEffect), ...all]) {
+    const key = JSON.stringify([one.kind, one.name, one.of]);
+    if (!own.has(key)) own.set(key, one);
+  }
+  return [...own.values()];
 };
 
 const CALCULATED: Record<ReconstructedBy, string> = {

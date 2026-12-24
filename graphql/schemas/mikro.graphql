@@ -3443,7 +3443,7 @@ input CameraSettingsInput {
   timeResolution: AxisValueInput = null
 
   """
-  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
+  (DETECTOR, CCD, MR_COIL, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
   """
   voltage: AxisValueInput = null
 }
@@ -4076,7 +4076,9 @@ input ChoiceInput {
   value: String!
 }
 
-"""What the machine states about its own doing that is no part's setting"""
+"""
+What the machine says its settings came to, and no part's setting: a flip angle, a magnification, a dose
+"""
 type Claim {
   """The axes it changes along; empty when it was the same everywhere"""
   dependsOn: [String!]!
@@ -4112,7 +4114,7 @@ input ClaimAtlasStructureInput {
 }
 
 """
-Something the machine states about its own doing that is no part's setting: a dose, the angle its light met the sample at, what it calls its sequence
+What the machine says its settings came to, and no part's setting: a flip angle, a magnification, a dose. It stands where it holds: on the HOLD or the READ it came of, or on the whole recording
 """
 input ClaimInput {
   """What it claims"""
@@ -4126,7 +4128,9 @@ input ClaimInput {
   """
   of: String = null
 
-  """The id in `recordedWith` of the part it is about, if it is about one"""
+  """
+  The id in `recordedWith` of the part it is about, if it is about one. In a HOLD or a READ, one of those it has settings of
+  """
   part: ID = null
 
   """What it says it was"""
@@ -4134,26 +4138,45 @@ input ClaimInput {
 }
 
 """
-What a machine claims. INCIDENCE_ANGLE: How steeply the light met the sample, off the optical axis. SHEET_THICKNESS, FIELD_WIDTH: How thick and how wide it lit the sample. STRIPE_PERIOD: From one stripe to the next, at the sample. DOSE, DOSE_RATE: The electrons the specimen took, e.g. '40 e/angstrom**2', and per time, e.g. '5 e/angstrom**2/s'. CT_DOSE_INDEX: The volume CT dose index (CTDIvol), e.g. '12 mGy'. TUBE_CHARGE: The tube current-time product, e.g. '125 mA*s'. DOSE_LENGTH_PRODUCT: The dose along the whole scan, e.g. '500 mGy*cm'. SLICE_THICKNESS: The nominal thickness of a slice; not from one slice to the next. SERIES_RESISTANCE, MEMBRANE_CAPACITANCE: What an amplifier measured of the cell, e.g. '12 Mohm' and '25 pF'. SAR: What an MR scanner's pulses heated, e.g. '0.1 W/kg'; `of` says which part of the body. B1_RMS: How strong they were over time, e.g. '1.5 uT'. DB_DT: How fast its gradients changed the field, e.g. '10 T/s'. SEQUENCE: Which sequence it says it played, by any of its names, e.g. 'tfl3d1_16ns' or 'gradient echo': what was really played are the blocks. OTHER: Whatever its `name` says
+What a machine claims. PIXEL_SIZE: A detector's pixel at the sample, along x. PINHOLE_AIRY: A pinhole's diameter in Airy units. INCIDENCE_ANGLE: How steeply the light met the sample, off the optical axis. SHEET_THICKNESS: How thick it lit the sample. FIELD_WIDTH: How wide it lit the sample. STRIPE_PERIOD: From one stripe to the next, at the sample. MAGNIFICATION: The nominal magnification of a lens. DEFOCUS: How far out of focus it was; negative is underfocus. WORKING_DISTANCE: From the lens to where it was in focus. CONVERGENCE_ANGLE: The half-angle of the beam's cone at the specimen. CAMERA_LENGTH: The camera length of a diffraction pattern. INNER_COLLECTION_ANGLE: The smallest scattering angle a detector collected. OUTER_COLLECTION_ANGLE: The largest. DOSE: The electrons the specimen took, e.g. '40 e/angstrom**2'. DOSE_RATE: The same per time, e.g. '5 e/angstrom**2/s'. CT_DOSE_INDEX: The volume CT dose index (CTDIvol), e.g. '12 mGy'. TUBE_CHARGE: The tube current-time product, e.g. '125 mA*s'. DOSE_LENGTH_PRODUCT: The dose along the whole scan, e.g. '500 mGy*cm'. PITCH: A spiral's pitch factor: table feed per rotation over the total collimation. ROW_WIDTH: How wide one row of a detector was, at the axis it turned around. COLLIMATION: How wide all the rows it used were together, there. SLICE_THICKNESS: The nominal thickness of a slice, of a section that was cut or milled, or of what a pulse excited: a slice or a slab. Not from one slice to the next. SERIES_RESISTANCE: Between a pipette and the inside of its cell, e.g. '12 Mohm'. FLIP_ANGLE: How far an MR pulse tipped the magnetization, as it was asked for. MULTIBAND_FACTOR: How many slices a pulse excited at once. SELECTS: What a pulse excited alone: WATER, FAT. B_VALUE: How strongly gradients weighted diffusion, e.g. '1000 s/mm**2'. '0 s/mm**2': not at all. VELOCITY_ENCODING: The speed that turns the phase by half a turn, e.g. '150 cm/s'. FLOW_COMPENSATED: Whether steady flow left no trace. TRAJECTORY: The path through the frequencies: RECTILINEAR, RADIAL, SPIRAL. PIXEL_BANDWIDTH: The readout bandwidth per pixel, e.g. '240 Hz'. SAR: What an MR scanner's pulses heated, e.g. '0.1 W/kg'; `of` says which part of the body. B1_RMS: How strong its pulses were over time, e.g. '1.5 uT'. DB_DT: How fast its gradients changed the field, e.g. '10 T/s'. SEQUENCE: Which sequence it says it played, by any of its names, e.g. 'tfl3d1_16ns' or 'gradient echo': what was really played are the blocks. OTHER: Whatever its `name` says
 """
 enum ClaimKind {
   B1_RMS
+  B_VALUE
+  CAMERA_LENGTH
+  COLLIMATION
+  CONVERGENCE_ANGLE
   CT_DOSE_INDEX
   DB_DT
+  DEFOCUS
   DOSE
   DOSE_LENGTH_PRODUCT
   DOSE_RATE
   FIELD_WIDTH
+  FLIP_ANGLE
+  FLOW_COMPENSATED
   INCIDENCE_ANGLE
-  MEMBRANE_CAPACITANCE
+  INNER_COLLECTION_ANGLE
+  MAGNIFICATION
+  MULTIBAND_FACTOR
   OTHER
+  OUTER_COLLECTION_ANGLE
+  PINHOLE_AIRY
+  PITCH
+  PIXEL_BANDWIDTH
+  PIXEL_SIZE
+  ROW_WIDTH
   SAR
+  SELECTS
   SEQUENCE
   SERIES_RESISTANCE
   SHEET_THICKNESS
   SLICE_THICKNESS
   STRIPE_PERIOD
+  TRAJECTORY
   TUBE_CHARGE
+  VELOCITY_ENCODING
+  WORKING_DISTANCE
 }
 
 """
@@ -6744,11 +6767,6 @@ input CtDetectorInput {
 The fields CT_DETECTOR reads. Published for codegen; the wire type is the flat SettingsInput
 """
 input CtDetectorSettingsInput {
-  """
-  (CT_DETECTOR) How wide all the rows it used were together, at the axis it turned around
-  """
-  collimation: AxisValueInput = null
-
   """What kind of part it is"""
   kind: SettingsKind!
 
@@ -6757,11 +6775,6 @@ input CtDetectorSettingsInput {
 
   """The part's id in `recordedWith`"""
   part: ID!
-
-  """
-  (CT_DETECTOR) How wide one of its rows was, at the axis it turned around
-  """
-  rowWidth: AxisValueInput = null
 }
 
 """How a detector turns X-rays into a signal"""
@@ -6913,7 +6926,7 @@ input CtGantrySettingsInput {
   sourceToIsocenter: AxisValueInput = null
 
   """
-  (MIRROR, EM_STAGE, CT_GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at: a machine that says so makes a claim, in `stated`
+  (MIRROR, EM_STAGE, CT_GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at, which is `stated`
   """
   tilt: AxisValueInput = null
 }
@@ -6948,9 +6961,6 @@ type CtRecording {
   """How the gantry and table moved"""
   acquisition: CtAcquisitionKind
 
-  """What the subject was given"""
-  contrastAgent: String
-
   """The scanner's parts"""
   hardware: CtHardware!
 }
@@ -6960,7 +6970,6 @@ The CT scanner a dataset was recorded with. How it was set -- tube voltage, tilt
 """
 input CtRecordingInput {
   acquisition: CtAcquisitionKind = null
-  contrastAgent: String = null
   hardware: CtHardwareInput!
 }
 
@@ -7149,11 +7158,6 @@ input CtTableSettingsInput {
   patientPosition: AxisValueInput = null
 
   """
-  (CT_TABLE) The spiral pitch factor: table feed per rotation over the total collimation
-  """
-  pitch: AxisValueInput = null
-
-  """
   (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along x, as the stage reads
   """
   x: AxisValueInput = null
@@ -7221,7 +7225,7 @@ The fields CT_TUBE reads. Published for codegen; the wire type is the flat Setti
 """
 input CtTubeSettingsInput {
   """
-  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA'
+  (EM_SOURCE, EM_LENS, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA'
   """
   current: AxisValueInput = null
 
@@ -7243,7 +7247,7 @@ input CtTubeSettingsInput {
   part: ID!
 
   """
-  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
+  (DETECTOR, CCD, MR_COIL, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
   """
   voltage: AxisValueInput = null
 }
@@ -8451,7 +8455,7 @@ input DetectorSettingsInput {
   timeResolution: AxisValueInput = null
 
   """
-  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
+  (DETECTOR, CCD, MR_COIL, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
   """
   voltage: AxisValueInput = null
 }
@@ -9589,9 +9593,6 @@ input EmDetectorInput {
 The fields EM_DETECTOR reads. Published for codegen; the wire type is the flat SettingsInput
 """
 input EmDetectorSettingsInput {
-  """(EM_DETECTOR) The smallest scattering angle it collected"""
-  innerAngle: AxisValueInput = null
-
   """What kind of part it is"""
   kind: SettingsKind!
 
@@ -9602,9 +9603,6 @@ input EmDetectorSettingsInput {
 
   """Settings under the maker's own names"""
   named: [NamedSettingInput!] = null
-
-  """(EM_DETECTOR) The largest scattering angle it collected"""
-  outerAngle: AxisValueInput = null
 
   """The part's id in `recordedWith`"""
   part: ID!
@@ -9746,7 +9744,7 @@ input EmHardwareInput {
 The fields EM reads. Published for codegen; the wire type is the flat RecordedWithInput
 """
 input EmInstrumentInput {
-  """(EM) The electron microscope's parts, and the specimen"""
+  """(EM) The electron microscope's parts"""
   em: EmRecordingInput!
 
   """What sort of instrument"""
@@ -9807,7 +9805,7 @@ The fields EM_ION_COLUMN reads. Published for codegen; the wire type is the flat
 """
 input EmIonColumnSettingsInput {
   """
-  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA'
+  (EM_SOURCE, EM_LENS, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA'
   """
   current: AxisValueInput = null
 
@@ -9821,7 +9819,7 @@ input EmIonColumnSettingsInput {
   part: ID!
 
   """
-  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
+  (DETECTOR, CCD, MR_COIL, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
   """
   voltage: AxisValueInput = null
 }
@@ -9900,29 +9898,19 @@ enum EmLensRole {
 The fields EM_LENS reads. Published for codegen; the wire type is the flat SettingsInput
 """
 input EmLensSettingsInput {
-  """(EM_LENS) The camera length of a diffraction pattern"""
-  cameraLength: AxisValueInput = null
-
-  """(EM_LENS) The half-angle of the beam's cone at the specimen"""
-  convergenceAngle: AxisValueInput = null
-
-  """(EM_LENS) How far out of focus it was; negative is underfocus"""
-  defocus: AxisValueInput = null
+  """
+  (EM_SOURCE, EM_LENS, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA'
+  """
+  current: AxisValueInput = null
 
   """What kind of part it is"""
   kind: SettingsKind!
-
-  """(EM_LENS) The nominal magnification"""
-  magnification: AxisValueInput = null
 
   """Settings under the maker's own names"""
   named: [NamedSettingInput!] = null
 
   """The part's id in `recordedWith`"""
   part: ID!
-
-  """(EM_LENS) From the lens to the specimen"""
-  workingDistance: AxisValueInput = null
 }
 
 """
@@ -10132,27 +10120,21 @@ input EmPhasePlateSettingsInput {
   part: ID!
 }
 
-"""
-The electron microscope, how its beam met the specimen, and the specimen
-"""
+"""The electron microscope, and how its beam met the specimen"""
 type EmRecording {
   """Its parts, in the order the beam meets them"""
   hardware: EmHardware!
 
   """How the beam met the specimen"""
   mode: EmMode
-
-  """What was imaged"""
-  specimen: EmSpecimen
 }
 
 """
-The electron microscope a dataset was recorded with. How it was set -- voltage, defocus, tilt, which aperture was in -- is in the `recording`
+The electron microscope a dataset was recorded with. How it was set -- voltage, defocus, tilt, which aperture was in -- is in the `recording`, and what the specimen was is said by what `measures` the dataset
 """
 input EmRecordingInput {
   hardware: EmHardwareInput!
   mode: EmMode = null
-  specimen: EmSpecimenInput = null
 }
 
 """What was taken off between one section of a volume and the next"""
@@ -10259,7 +10241,7 @@ The fields EM_SOURCE reads. Published for codegen; the wire type is the flat Set
 """
 input EmSourceSettingsInput {
   """
-  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA'
+  (EM_SOURCE, EM_LENS, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA'
   """
   current: AxisValueInput = null
 
@@ -10273,52 +10255,9 @@ input EmSourceSettingsInput {
   part: ID!
 
   """
-  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
+  (DETECTOR, CCD, MR_COIL, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
   """
   voltage: AxisValueInput = null
-}
-
-"""
-What was imaged. Its dose, temperature and section thickness are in the recording
-"""
-type EmSpecimen {
-  """Its id in the recording"""
-  id: ID!
-
-  """A display label"""
-  label: String
-
-  """How a volume's sections were taken"""
-  sectioning: EmRemovalMethod
-}
-
-"""
-What was imaged. Its dose, temperature and section thickness are EM_SPECIMEN settings, in the `recording`
-"""
-input EmSpecimenInput {
-  id: ID!
-  label: String = null
-  sectioning: EmRemovalMethod = null
-}
-
-"""
-The fields EM_SPECIMEN reads. Published for codegen; the wire type is the flat SettingsInput
-"""
-input EmSpecimenSettingsInput {
-  """What kind of part it is"""
-  kind: SettingsKind!
-
-  """Settings under the maker's own names"""
-  named: [NamedSettingInput!] = null
-
-  """The part's id in `recordedWith`"""
-  part: ID!
-
-  """(EM_SPECIMEN) What was taken off between one section and the next"""
-  sectionThickness: AxisValueInput = null
-
-  """(SAMPLE, EM_SPECIMEN, RIG_BATH) Its temperature, or that around it"""
-  temperature: AxisValueInput = null
 }
 
 """What holds the specimen"""
@@ -10418,8 +10357,11 @@ input EmStageSettingsInput {
   """(EM_STAGE) Its second tilt (beta)"""
   secondTilt: AxisValueInput = null
 
+  """(STAGE, EM_STAGE, RIG_BATH) The temperature it kept"""
+  temperature: AxisValueInput = null
+
   """
-  (MIRROR, EM_STAGE, CT_GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at: a machine that says so makes a claim, in `stated`
+  (MIRROR, EM_STAGE, CT_GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at, which is `stated`
   """
   tilt: AxisValueInput = null
 
@@ -13721,6 +13663,11 @@ input HoldInput {
   (HOLD, READ) What was held, one entry per part. A READ has those of its own part. A setting a block further in holds differently is overruled there
   """
   settings: [SettingsInput!]!
+
+  """
+  (HOLD, READ) What the machine says came of those settings: the flip angle of a pulse, the magnification of a lens. One a block further in states differently is overruled there
+  """
+  stated: [ClaimInput!] = null
 
   """
   Only at these positions, e.g. every fifth frame. `stop` is excluded. Left out: at all
@@ -18765,7 +18712,7 @@ input MirrorSettingsInput {
   part: ID!
 
   """
-  (MIRROR, EM_STAGE, CT_GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at: a machine that says so makes a claim, in `stated`
+  (MIRROR, EM_STAGE, CT_GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at, which is `stated`
   """
   tilt: AxisValueInput = null
 }
@@ -18927,16 +18874,8 @@ input MrCoilSettingsInput {
   """
   elements: AxisValueInput = null
 
-  """
-  (MR_COIL) How far its pulse tipped the magnetization, as it was asked for
-  """
-  flipAngle: AxisValueInput = null
-
   """What kind of part it is"""
   kind: SettingsKind!
-
-  """(MR_COIL) How many slices its pulse excited at once"""
-  multibandFactor: AxisValueInput = null
 
   """Settings under the maker's own names"""
   named: [NamedSettingInput!] = null
@@ -18944,19 +18883,15 @@ input MrCoilSettingsInput {
   """The part's id in `recordedWith`"""
   part: ID!
 
-  """(MR_COIL) The readout bandwidth per pixel, e.g. '240 Hz'"""
-  pixelBandwidth: AxisValueInput = null
-
   """
   (MR_COIL) What it was calibrated to need for a standard pulse, e.g. '213.4 V'
   """
   referenceVoltage: AxisValueInput = null
 
-  """(MR_COIL) What its pulse excited alone: WATER, FAT"""
-  selects: AxisValueInput = null
-
-  """(MR_COIL) The thickness excited: a slice, or a slab"""
-  thickness: AxisValueInput = null
+  """
+  (DETECTOR, CCD, MR_COIL, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
+  """
+  voltage: AxisValueInput = null
 }
 
 """
@@ -19257,11 +19192,6 @@ input MrGradientSettingsInput {
   angle: AxisValueInput = null
 
   """
-  (MR_GRADIENT) How strongly it weighted diffusion, e.g. '1000 s/mm**2'. '0 s/mm**2': not at all
-  """
-  bValue: AxisValueInput = null
-
-  """
   (MR_GRADIENT) The x of the unit gradient direction, in SCANNER space and not the image's
   """
   directionX: AxisValueInput = null
@@ -19275,11 +19205,6 @@ input MrGradientSettingsInput {
   (MR_GRADIENT) The z of the unit gradient direction, in SCANNER space and not the image's
   """
   directionZ: AxisValueInput = null
-
-  """
-  (MR_GRADIENT) Whether it was played so that steady flow leaves no trace
-  """
-  flowCompensated: AxisValueInput = null
 
   """(MR_GRADIENT) How long each gradient lobe lasted (delta)"""
   gradientDuration: AxisValueInput = null
@@ -19296,15 +19221,8 @@ input MrGradientSettingsInput {
   """The part's id in `recordedWith`"""
   part: ID!
 
-  """
-  (MR_GRADIENT) The path it took through the frequencies: RECTILINEAR, RADIAL, SPIRAL
-  """
-  trajectory: AxisValueInput = null
-
-  """
-  (MR_GRADIENT) The speed that turns the phase by half a turn, e.g. '150 cm/s'
-  """
-  velocityEncoding: AxisValueInput = null
+  """(MR_GRADIENT) How strong a gradient it made, e.g. '40 mT/m'"""
+  strength: AxisValueInput = null
 }
 
 """An MR scanner in typed parts, their wiring and groups"""
@@ -19513,9 +19431,6 @@ input MrReadStepInput {
 
 """The MR scanner"""
 type MrRecording {
-  """What the subject was given"""
-  contrastAgent: String
-
   """The scanner's parts"""
   hardware: MrHardware!
 }
@@ -19524,7 +19439,6 @@ type MrRecording {
 The MR scanner a dataset was recorded with. What it played is in the `recording`: a pulse is a HOLD of the transmit coil, an echo a READ of the receive coil, a repetition a LOOP, and a RECONSTRUCTION is around what the image was calculated from
 """
 input MrRecordingInput {
-  contrastAgent: String = null
   hardware: MrHardwareInput!
 }
 
@@ -26448,6 +26362,11 @@ input ReadInput {
   settings: [SettingsInput!] = null
 
   """
+  (HOLD, READ) What the machine says came of those settings: the flip angle of a pulse, the magnification of a lens. One a block further in states differently is overruled there
+  """
+  stated: [ClaimInput!] = null
+
+  """
   Only at these positions, e.g. every fifth frame. `stop` is excluded. Left out: at all
   """
   where: [SliceInput!] = null
@@ -26511,6 +26430,11 @@ type ReadoutAt {
   When it began; the first time, if a loop the data does not show repeated it. Null when nobody said, or the position leaves out an axis it needs
   """
   start: DateTime
+
+  """
+  What the machine said that came to, the closest to the read first and what it said of the whole recording last, less what is stated differently closer to the read
+  """
+  stated: [StatedAt!]!
 
   """The axes nobody said how it went through"""
   unsaid: [String!]!
@@ -27159,6 +27083,11 @@ type RecordedHold implements RecordedBlock {
   """What was held"""
   settings: [HeldSettings!]!
 
+  """
+  What the machine says came of that: a pulse's flip angle, a lens's magnification
+  """
+  stated: [Claim!]!
+
   """Only at these positions; empty: at all"""
   where: [Slice!]!
 }
@@ -27255,6 +27184,9 @@ type RecordedRead implements RecordedBlock {
 
   """How it was set itself"""
   settings: [HeldSettings!]!
+
+  """What the machine says came of that"""
+  stated: [Claim!]!
 
   """Only at these positions; empty: at all"""
   where: [Slice!]!
@@ -27380,7 +27312,7 @@ input RecordedWithInput {
   """(CT) The CT scanner's parts, and how it moved"""
   ct: CtRecordingInput = null
 
-  """(EM) The electron microscope's parts, and the specimen"""
+  """(EM) The electron microscope's parts"""
   em: EmRecordingInput = null
 
   """What sort of instrument"""
@@ -27417,7 +27349,7 @@ type Recording {
   startedAt: DateTime
 
   """
-  What the machine states about its own doing: a dose, the angle its light met the sample at
+  What the machine says of the whole of it: a dose, what it calls its sequence. What it says of one hold or read is there
   """
   stated: [Claim!]!
 }
@@ -27543,6 +27475,11 @@ input RecordingBlockInput {
   (LOOP) When each turn began, counted from the loop's start. This or `every`
   """
   starts: AxisValueInput = null
+
+  """
+  (HOLD, READ) What the machine says came of those settings: the flip angle of a pulse, the magnification of a lens. One a block further in states differently is overruled there
+  """
+  stated: [ClaimInput!] = null
 
   """
   (ROUTINE) How it worked, where that is known. What they held and read is not taken for how the data was made: that is in `do`. A BLOCK of them says their order
@@ -28035,12 +27972,17 @@ The fields RIG_AMPLIFIER reads. Published for codegen; the wire type is the flat
 """
 input RigAmplifierSettingsInput {
   """
+  (RIG_HEADSTAGE, RIG_AMPLIFIER) The capacitance of the cell it was set to make up for, e.g. '25 pF'
+  """
+  capacitanceCompensation: AxisValueInput = null
+
+  """
   (RIG_HEADSTAGE, RIG_AMPLIFIER) What it held, and so what it left to the cell: VOLTAGE_CLAMP, CURRENT_CLAMP, ZERO_CURRENT
   """
   clamp: AxisValueInput = null
 
   """
-  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA'
+  (EM_SOURCE, EM_LENS, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA'
   """
   current: AxisValueInput = null
 
@@ -28072,7 +28014,7 @@ input RigAmplifierSettingsInput {
   seriesCompensation: AxisValueInput = null
 
   """
-  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
+  (DETECTOR, CCD, MR_COIL, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
   """
   voltage: AxisValueInput = null
 }
@@ -28136,7 +28078,7 @@ input RigBathSettingsInput {
   """(RIG_BATH) The solution that ran through it, as the lab names it"""
   solution: AxisValueInput = null
 
-  """(SAMPLE, EM_SPECIMEN, RIG_BATH) Its temperature, or that around it"""
+  """(STAGE, EM_STAGE, RIG_BATH) The temperature it kept"""
   temperature: AxisValueInput = null
 }
 
@@ -28505,12 +28447,17 @@ The fields RIG_HEADSTAGE reads. Published for codegen; the wire type is the flat
 """
 input RigHeadstageSettingsInput {
   """
+  (RIG_HEADSTAGE, RIG_AMPLIFIER) The capacitance of the cell it was set to make up for, e.g. '25 pF'
+  """
+  capacitanceCompensation: AxisValueInput = null
+
+  """
   (RIG_HEADSTAGE, RIG_AMPLIFIER) What it held, and so what it left to the cell: VOLTAGE_CLAMP, CURRENT_CLAMP, ZERO_CURRENT
   """
   clamp: AxisValueInput = null
 
   """
-  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA'
+  (EM_SOURCE, EM_LENS, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA'
   """
   current: AxisValueInput = null
 
@@ -28542,7 +28489,7 @@ input RigHeadstageSettingsInput {
   seriesCompensation: AxisValueInput = null
 
   """
-  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
+  (DETECTOR, CCD, MR_COIL, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
   """
   voltage: AxisValueInput = null
 }
@@ -28665,7 +28612,7 @@ The fields RIG_STIMULATOR reads. Published for codegen; the wire type is the fla
 """
 input RigStimulatorSettingsInput {
   """
-  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA'
+  (EM_SOURCE, EM_LENS, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA'
   """
   current: AxisValueInput = null
 
@@ -28679,7 +28626,7 @@ input RigStimulatorSettingsInput {
   part: ID!
 
   """
-  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
+  (DETECTOR, CCD, MR_COIL, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
   """
   voltage: AxisValueInput = null
 }
@@ -29057,29 +29004,6 @@ input SampleElementInput {
   ports: [LightPortInput!] = []
   pose: Pose3DInput = null
   serialNumber: String = null
-}
-
-"""
-The fields SAMPLE reads. Published for codegen; the wire type is the flat SettingsInput
-"""
-input SampleSettingsInput {
-  """(SAMPLE) The fraction of CO2 around it"""
-  co2: AxisValueInput = null
-
-  """(SAMPLE) The relative humidity around it, 0-1"""
-  humidity: AxisValueInput = null
-
-  """What kind of part it is"""
-  kind: SettingsKind!
-
-  """Settings under the maker's own names"""
-  named: [NamedSettingInput!] = null
-
-  """The part's id in `recordedWith`"""
-  part: ID!
-
-  """(SAMPLE, EM_SPECIMEN, RIG_BATH) Its temperature, or that around it"""
-  temperature: AxisValueInput = null
 }
 
 """
@@ -30380,18 +30304,13 @@ input SettingInput {
 }
 
 """
-How one part was set. Without any setting: that it was used, a laser that was on. A part says only its own settings, not what they did at the sample. The member inputs annotated `@unionElementOf(union: "SettingsInput")` say which settings each kind has
+How one part was set. Without any setting: that it was used, a laser that was on. A part says only what it did itself. What came of it is `stated`. The member inputs annotated `@unionElementOf(union: "SettingsInput")` say which settings each kind has
 """
 input SettingsInput {
   """
   (POLARIZER, WAVEPLATE, MODULATOR, MR_GRADIENT, CT_GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan
   """
   angle: AxisValueInput = null
-
-  """
-  (MR_GRADIENT) How strongly it weighted diffusion, e.g. '1000 s/mm**2'. '0 s/mm**2': not at all
-  """
-  bValue: AxisValueInput = null
 
   """(FILTER) Where the band it let through ends"""
   bandMax: AxisValueInput = null
@@ -30410,30 +30329,24 @@ input SettingsInput {
   """(DETECTOR, CCD) Its binning"""
   binning: AxisValueInput = null
 
-  """(EM_LENS) The camera length of a diffraction pattern"""
-  cameraLength: AxisValueInput = null
+  """
+  (RIG_HEADSTAGE, RIG_AMPLIFIER) The capacitance of the cell it was set to make up for, e.g. '25 pF'
+  """
+  capacitanceCompensation: AxisValueInput = null
 
   """
   (RIG_HEADSTAGE, RIG_AMPLIFIER) What it held, and so what it left to the cell: VOLTAGE_CLAMP, CURRENT_CLAMP, ZERO_CURRENT
   """
   clamp: AxisValueInput = null
 
-  """(SAMPLE) The fraction of CO2 around it"""
+  """(STAGE) The fraction of CO2 it kept"""
   co2: AxisValueInput = null
-
-  """
-  (CT_DETECTOR) How wide all the rows it used were together, at the axis it turned around
-  """
-  collimation: AxisValueInput = null
-
-  """(EM_LENS) The half-angle of the beam's cone at the specimen"""
-  convergenceAngle: AxisValueInput = null
 
   """(OBJECTIVE) The correction collar, as the coverslip's thickness"""
   correctionCollar: AxisValueInput = null
 
   """
-  (EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', or of its tube, e.g. '250 mA', or what a cell was held at, e.g. '-50 pA'
+  (EM_SOURCE, EM_LENS, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA'
   """
   current: AxisValueInput = null
 
@@ -30444,9 +30357,6 @@ input SettingsInput {
 
   """(DETECTOR, CCD) How long it is blind after a photon"""
   deadTime: AxisValueInput = null
-
-  """(EM_LENS) How far out of focus it was; negative is underfocus"""
-  defocus: AxisValueInput = null
 
   """(PINHOLE, APERTURE) Its diameter"""
   diameter: AxisValueInput = null
@@ -30479,16 +30389,6 @@ input SettingsInput {
   """(EM_ENERGY_FILTER) How wide its window was"""
   energyWidth: AxisValueInput = null
 
-  """
-  (MR_COIL) How far its pulse tipped the magnetization, as it was asked for
-  """
-  flipAngle: AxisValueInput = null
-
-  """
-  (MR_GRADIENT) Whether it was played so that steady flow leaves no trace
-  """
-  flowCompensated: AxisValueInput = null
-
   """(CT_TUBE) The size of its focal spot"""
   focalSpot: AxisValueInput = null
 
@@ -30511,7 +30411,7 @@ input SettingsInput {
   """
   highPass: AxisValueInput = null
 
-  """(SAMPLE) The relative humidity around it, 0-1"""
+  """(STAGE) The relative humidity it kept, 0-1"""
   humidity: AxisValueInput = null
 
   """(MR_SCANNER) The resonance frequency it was tuned to"""
@@ -30521,9 +30421,6 @@ input SettingsInput {
   Whether the light, or the beam, went through it; out, it goes on as if the part were not there
   """
   inBeam: AxisValueInput = null
-
-  """(EM_DETECTOR) The smallest scattering angle it collected"""
-  innerAngle: AxisValueInput = null
 
   """(PINHOLE, APERTURE) Up to where a ring blocks the light"""
   innerDiameter: AxisValueInput = null
@@ -30542,16 +30439,10 @@ input SettingsInput {
   """
   lowPass: AxisValueInput = null
 
-  """(EM_LENS) The nominal magnification"""
-  magnification: AxisValueInput = null
-
   """
   (DETECTOR, CCD, EM_DETECTOR) What made it report: INTEGRATING, COUNTING, CHANGES. One of the `modes` its part has, where those are known; a part that has only one need not say it
   """
   mode: AxisValueInput = null
-
-  """(MR_COIL) How many slices its pulse excited at once"""
-  multibandFactor: AxisValueInput = null
 
   """Settings under the maker's own names"""
   named: [NamedSettingInput!] = null
@@ -30569,9 +30460,6 @@ input SettingsInput {
   """
   open: AxisValueInput = null
 
-  """(EM_DETECTOR) The largest scattering angle it collected"""
-  outerAngle: AxisValueInput = null
-
   """The part's id in `recordedWith`"""
   part: ID!
 
@@ -30584,14 +30472,6 @@ input SettingsInput {
   (MODULATOR) How far its stripes were shifted; 360 deg is from one to the next
   """
   phase: AxisValueInput = null
-
-  """
-  (CT_TABLE) The spiral pitch factor: table feed per rotation over the total collimation
-  """
-  pitch: AxisValueInput = null
-
-  """(MR_COIL) The readout bandwidth per pixel, e.g. '240 Hz'"""
-  pixelBandwidth: AxisValueInput = null
 
   """(LASER, LAMP) Its power. At zero it gave no light"""
   power: AxisValueInput = null
@@ -30607,19 +30487,8 @@ input SettingsInput {
   """(EM_STAGE) How it was turned in its plane"""
   rotation: AxisValueInput = null
 
-  """
-  (CT_DETECTOR) How wide one of its rows was, at the axis it turned around
-  """
-  rowWidth: AxisValueInput = null
-
   """(EM_STAGE) Its second tilt (beta)"""
   secondTilt: AxisValueInput = null
-
-  """(EM_SPECIMEN) What was taken off between one section and the next"""
-  sectionThickness: AxisValueInput = null
-
-  """(MR_COIL) What its pulse excited alone: WATER, FAT"""
-  selects: AxisValueInput = null
 
   """
   (RIG_HEADSTAGE, RIG_AMPLIFIER) The share of the series resistance it made up for, 0-1
@@ -30643,43 +30512,30 @@ input SettingsInput {
   """(CT_GANTRY) From the X-ray source to the rotation axis"""
   sourceToIsocenter: AxisValueInput = null
 
-  """(SAMPLE, EM_SPECIMEN, RIG_BATH) Its temperature, or that around it"""
+  """(MR_GRADIENT) How strong a gradient it made, e.g. '40 mT/m'"""
+  strength: AxisValueInput = null
+
+  """(STAGE, EM_STAGE, RIG_BATH) The temperature it kept"""
   temperature: AxisValueInput = null
 
-  """(MR_COIL) The thickness excited: a slice, or a slab"""
-  thickness: AxisValueInput = null
-
   """
-  (MIRROR, EM_STAGE, CT_GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at: a machine that says so makes a claim, in `stated`
+  (MIRROR, EM_STAGE, CT_GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at, which is `stated`
   """
   tilt: AxisValueInput = null
 
   """(DETECTOR, CCD) How finely a photon's arrival was timed"""
   timeResolution: AxisValueInput = null
 
-  """
-  (MR_GRADIENT) The path it took through the frequencies: RECTILINEAR, RADIAL, SPIRAL
-  """
-  trajectory: AxisValueInput = null
-
   """(FILTER) The fraction let through, 0-1"""
   transmission: AxisValueInput = null
 
   """
-  (MR_GRADIENT) The speed that turns the phase by half a turn, e.g. '150 cm/s'
-  """
-  velocityEncoding: AxisValueInput = null
-
-  """
-  (DETECTOR, CCD, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
+  (DETECTOR, CCD, MR_COIL, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
   """
   voltage: AxisValueInput = null
 
   """(LASER, LAMP) The wavelength it was tuned to"""
   wavelength: AxisValueInput = null
-
-  """(EM_LENS) From the lens to the specimen"""
-  workingDistance: AxisValueInput = null
 
   """
   (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along x, as the stage reads
@@ -30727,7 +30583,6 @@ enum SettingsKind {
   EM_MONOCHROMATOR
   EM_PHASE_PLATE
   EM_SOURCE
-  EM_SPECIMEN
   EM_STAGE
   FILTER
   LAMP
@@ -30751,7 +30606,6 @@ enum SettingsKind {
   RIG_ELECTRODE
   RIG_HEADSTAGE
   RIG_STIMULATOR
-  SAMPLE
   SCANNER
   STAGE
   WAVEPLATE
@@ -31865,6 +31719,12 @@ input StageConfigInput {
 The fields STAGE reads. Published for codegen; the wire type is the flat SettingsInput
 """
 input StageSettingsInput {
+  """(STAGE) The fraction of CO2 it kept"""
+  co2: AxisValueInput = null
+
+  """(STAGE) The relative humidity it kept, 0-1"""
+  humidity: AxisValueInput = null
+
   """What kind of part it is"""
   kind: SettingsKind!
 
@@ -31873,6 +31733,9 @@ input StageSettingsInput {
 
   """The part's id in `recordedWith`"""
   part: ID!
+
+  """(STAGE, EM_STAGE, RIG_BATH) The temperature it kept"""
+  temperature: AxisValueInput = null
 
   """
   (STAGE, MR_TABLE, EM_STAGE, CT_TABLE, RIG_ELECTRODE) Where it was along x, as the stage reads
@@ -31925,6 +31788,32 @@ input StateRecordingInput {
   recording: RecordingBlockInput = null
   startedAt: DateTime = null
   stated: [ClaimInput!] = null
+}
+
+"""What the machine said its settings came to, for a read"""
+type StatedAt {
+  """
+  The place in the recording's `blocks` of the hold or read it is of. Null: of the whole recording
+  """
+  block: Int
+
+  """What it claims"""
+  kind: ClaimKind!
+
+  """What the maker calls it, when it is an OTHER"""
+  name: String
+
+  """What it is of, where the machine states several"""
+  of: String
+
+  """The id in `recordedWith` of the part it is about, if it is about one"""
+  part: ID
+
+  """How what it is of stands to the read"""
+  relation: HeldRelation!
+
+  """What it says it was, here"""
+  value: SettingAt!
 }
 
 """How the machine came by a stated value"""

@@ -1,4 +1,4 @@
-import type { HoldRole, SettingsKind } from "@/mikro/api/graphql";
+import type { ClaimKind, HoldRole, SettingsKind } from "@/mikro/api/graphql";
 import type { AxisCoords } from "../coords/axisPath";
 import { indexIn, valueAt, type Extent, type ValueAnswer } from "./axisValue";
 import {
@@ -11,6 +11,7 @@ import {
   lasted,
   up,
   walk,
+  type ClaimLike,
   type Placed,
   type SettingsLike,
 } from "./blocks";
@@ -48,11 +49,25 @@ export type HeldPart = {
   untilRead: number | null;
 };
 
+/** One thing the machine stated, as it was for a read. */
+export type StatedPart = {
+  /** The hold or the read it stands on. Null: the whole recording. */
+  block: number | null;
+  part: string | null;
+  kind: ClaimKind;
+  name: string | null;
+  of: string | null;
+  relation: Relation;
+  answer: ValueAnswer;
+};
+
 /** One read that made a position. */
 export type Readout = {
   read: Placed;
   part: string | null;
   held: HeldPart[];
+  /** What the machine said came of it, the closest to the read first. */
+  stated: StatedPart[];
   /** In seconds from the recording's start: its first turn's beginning, its last one's end. */
   start: number | null;
   end: number | null;
@@ -94,6 +109,38 @@ const partsOf = (
     duration: isHold(here) ? durationOf(here, position) : null,
     untilRead,
   }));
+
+export const statedAt = (
+  block: number | null,
+  claims: readonly ClaimLike[],
+  position: AxisCoords,
+  extent: Extent,
+  relation: Relation,
+): StatedPart[] =>
+  claims.map(({ part = null, kind, name = null, of = null, value }) => ({
+    block,
+    part,
+    kind,
+    name,
+    of,
+    relation,
+    answer: valueAt(value, position, extent),
+  }));
+
+type Found = Pick<Readout, "held" | "stated">;
+
+/** All that one block says. */
+const take = (
+  found: Found,
+  here: Placed,
+  position: AxisCoords,
+  relation: Relation,
+  untilRead: number | null = null,
+): void => {
+  const { index, stated = [] } = here.block;
+  found.held.push(...partsOf(here, position, relation, untilRead));
+  found.stated.push(...statedAt(index, stated, position, here.extent, relation));
+};
 
 /** When something began, after the start of `since`: of a pulse or an echo, its middle. */
 const momentOf = (
@@ -174,7 +221,8 @@ const byTime = (
 };
 
 /** What was held in a block next to the one the read is in. */
-const beside = (
+const takeBeside = (
+  found: Found,
   sibling: Placed,
   inner: Placed,
   outer: Placed,
@@ -182,14 +230,14 @@ const beside = (
   read: Placed,
   looped: boolean,
   centred: boolean,
-): HeldPart[] => {
+): void => {
   const how = outer.block.how ?? "UNKNOWN";
   const everything = walk(sibling);
   // It made other data, and what it held was for that.
-  if (how !== "TOGETHER" && everything.some(isRead)) return [];
+  if (how !== "TOGETHER" && everything.some(isRead)) return;
   // The innermost first, as around a read.
-  return everything.reverse().flatMap((here) => {
-    if (!isHold(here)) return [];
+  for (const here of everything.reverse()) {
+    if (!isHold(here)) continue;
     // Another loop over the same axis is at a turn of its own.
     const there = Object.fromEntries(
       Object.entries(position).filter(
@@ -199,7 +247,7 @@ const beside = (
           (here.extent[axis] !== undefined && indexIn(here.extent[axis], index) >= 0),
       ),
     );
-    if (!isThere(here, there)) return [];
+    if (!isThere(here, there)) continue;
     let relation: Relation;
     if (how === "IN_TURN") {
       relation = outer.inside.indexOf(sibling) < outer.inside.indexOf(inner) ? "BEFORE" : "AFTER";
@@ -210,29 +258,30 @@ const beside = (
     const until = hiddenBetween(here, outer)
       ? null
       : untilRead(here, read, outer, there, position, centred);
-    return partsOf(here, there, relation, until);
-  });
+    take(found, here, there, relation, until);
+  }
 };
 
 /** What was held for a read, the closest to it first. */
-const heldFor = (read: Placed, position: AxisCoords, centred: boolean): HeldPart[] => {
-  const held = partsOf(read, position, "AROUND");
+const heldFor = (read: Placed, position: AxisCoords, centred: boolean): Found => {
+  const found: Found = { held: [], stated: [] };
+  take(found, read, position, "AROUND");
   let inner = read;
   let looped = false;
   for (const outer of up(read)) {
     for (const sibling of outer.inside) {
       if (sibling !== inner) {
-        held.push(...beside(sibling, inner, outer, position, read, looped, centred));
+        takeBeside(found, sibling, inner, outer, position, read, looped, centred);
       }
     }
     if (isHold(outer)) {
       const until = untilRead(null, read, outer, position, position, centred);
-      held.push(...partsOf(outer, position, "AROUND", until));
+      take(found, outer, position, "AROUND", until);
     }
     inner = outer;
     looped ||= isLoop(outer);
   }
-  return held;
+  return found;
 };
 
 /**
@@ -256,16 +305,31 @@ const closest = (held: readonly HeldPart[], around: Around): HeldPart[] => {
   });
 };
 
+/** The same for what was stated, where the whole recording is around everything. */
+const closestStated = (stated: readonly StatedPart[], around: Around): StatedPart[] => {
+  const over = new Map<string, Set<number | null>>();
+  return stated.filter(({ block, part, kind, name, of, relation }) => {
+    const key = JSON.stringify([part, kind, name, of]);
+    if (isInEffect({ relation }) && over.get(key)?.has(block)) return false;
+    if (relation === "AROUND" && block !== null) {
+      over.set(key, new Set([null, ...(over.get(key) ?? []), ...(around.get(block) ?? [])]));
+    }
+    return true;
+  });
+};
+
 /** The blocks around each block. */
 type Around = ReadonlyMap<number, readonly number[]>;
 
-/** Every read that made a position, and what was held for it. */
+/** Every read that made a position, and what was held for it. `stated` is of the whole recording. */
 export const readoutsAt = (
   placed: readonly Placed[],
   position: AxisCoords,
   dataset: Extent,
   centred = false,
+  stated: readonly ClaimLike[] = [],
 ): Readout[] => {
+  const overall = statedAt(null, stated, position, dataset, "AROUND");
   const around: Around = new Map(
     placed.map((one) => [one.block.index, up(one).map((outer) => outer.block.index)]),
   );
@@ -276,6 +340,7 @@ export const readoutsAt = (
       const covered = covers(read);
       const last = began(read, position, { last: true, centred });
       const lasting = lasted(read, position);
+      const found = heldFor(read, position, centred);
       const told = new Set([
         ...read.looped,
         ...(block.gives ?? []),
@@ -285,7 +350,8 @@ export const readoutsAt = (
       return {
         read,
         part: block.part ?? null,
-        held: closest(heldFor(read, position, centred), around),
+        held: closest(found.held, around),
+        stated: closestStated([...found.stated, ...overall], around),
         start: began(read, position, { centred }),
         end: last === null || lasting === null ? null : last + lasting,
         duration: durationOf(read, position),

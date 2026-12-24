@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SettingsKind } from "@/mikro/api/graphql";
 import type { PositionReading } from "@/mikro/lib/recording/recordingAt";
-import { recordingAt } from "@/mikro/lib/recording/recordingAt";
+import { recordingAt, type RecordedLike } from "@/mikro/lib/recording/recordingAt";
 import { hold, loop, of, read, recording } from "@/mikro/lib/recording/testing";
 import {
   channelNames,
@@ -43,6 +43,7 @@ const reading = (parts: Record<string, number>): PositionReading => ({
         answer: { scalar: { number, unit: "milliwatt" }, needs: [], lookup: null, knownBy: null },
       },
     ],
+    stated: [],
   })),
   routines: [],
   stated: [],

@@ -96,6 +96,17 @@ fragment StatedSettings on HeldSettings {
   }
 }
 
+# What the machine says came of the settings: of the block it stands on, or of the whole recording.
+fragment RecordedClaim on Claim {
+  kind
+  name
+  of
+  part
+  value {
+    ...AxisValue
+  }
+}
+
 fragment KeptPositions on Slice {
   axis
   start
@@ -153,6 +164,9 @@ fragment RecordedBlock on RecordedBlock {
     settings {
       ...StatedSettings
     }
+    stated {
+      ...RecordedClaim
+    }
     duration {
       ...AxisValue
     }
@@ -165,6 +179,9 @@ fragment RecordedBlock on RecordedBlock {
     }
     settings {
       ...StatedSettings
+    }
+    stated {
+      ...RecordedClaim
     }
     duration {
       ...AxisValue
@@ -207,13 +224,7 @@ fragment Recording on Recording {
   startedAt
   endedAt
   stated {
-    kind
-    name
-    of
-    part
-    value {
-      ...AxisValue
-    }
+    ...RecordedClaim
   }
   blocks {
     ...RecordedBlock
@@ -285,7 +296,6 @@ fragment RecordedLightPath on LightPath {
 
 # An MR scanner's parts. What it played is in the recording.
 fragment RecordedMr on MrRecording {
-  contrastAgent
   hardware {
     components {
       id
@@ -317,11 +327,6 @@ fragment RecordedMr on MrRecording {
 # An electron microscope, its parts in the order the beam meets them.
 fragment RecordedEm on EmRecording {
   mode
-  specimen {
-    id
-    label
-    sectioning
-  }
   hardware {
     components {
       id
@@ -375,7 +380,6 @@ fragment RecordedEm on EmRecording {
 
 fragment RecordedCt on CtRecording {
   acquisition
-  contrastAgent
   hardware {
     components {
       id

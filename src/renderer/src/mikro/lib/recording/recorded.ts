@@ -78,10 +78,13 @@ export type RecordedPart = {
 
 const DETECTORS: ReadonlySet<string> = new Set(["DETECTOR", "CCD"]);
 
-type HasLabel = { id: string; label?: string | null };
-const part = ({ id, label }: HasLabel, listens = false): RecordedPart => ({
-  id,
-  name: label || id,
+type HasLabel = { id: string; label?: string | null; __typename?: string };
+/** What a part is called. An MR scanner's gradients are coils, which their name alone does not say. */
+export const partName = ({ id, label, __typename }: HasLabel): string =>
+  label || (__typename === "MrGradient" ? "Gradient coils" : id);
+const part = (one: HasLabel, listens = false): RecordedPart => ({
+  id: one.id,
+  name: partName(one),
   listens,
 });
 
@@ -101,15 +104,8 @@ export const recordedParts = (recordedWith: RecordedWithLike | null | undefined)
       part(one, one.__typename === "MrCoil" && one.receives !== false && one.transmits !== true),
     );
   }
-  if (em) {
-    return [
-      ...em.hardware.components.map((one) => part(one, DETECTORS.has(one.kind))),
-      ...(em.specimen ? [part(em.specimen)] : []),
-    ];
-  }
-  if (ct) {
-    return ct.hardware.components.map((one) => part(one, DETECTORS.has(one.kind)));
-  }
+  const beam = em ?? ct;
+  if (beam) return beam.hardware.components.map((one) => part(one, DETECTORS.has(one.kind)));
   // A headstage that records leaves its pipette in use: none of them only listens.
   if (rig) return rig.hardware.components.map((one) => part(one));
   return [];

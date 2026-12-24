@@ -83,6 +83,7 @@ export type RecordedGroup<R> = {
   reads: Read[];
   parts: PartReading[];
   routines: RoutineReading[];
+  /** What is not of a part that is listed. */
   stated: Statement[];
   unused: string[];
 };
@@ -144,7 +145,7 @@ const sectionsOf = ({ answer, drawing, timing }: Shown): [string, Section][] => 
     }
   }
   for (const part of answer.parts) {
-    const said = part.settings.map((one) => [one.name, ...(textOf(one.answer) ?? [])]);
+    const said = [...part.settings, ...part.stated].map((one) => [one.name, ...(textOf(one.answer) ?? [])]);
     const key = JSON.stringify([part.id, part.relation, part.role, part.untilRead, textOf(part.duration), said]);
     sections.push([`part|${key}`, { kind: "part", part }]);
   }
@@ -156,8 +157,11 @@ const sectionsOf = ({ answer, drawing, timing }: Shown): [string, Section][] => 
     const key = JSON.stringify([routine.block, routine.earlier, textOf(routine.duration), found]);
     sections.push([`routine|${key}`, { kind: "routine", routine }]);
   }
+  const withParts = new Set(answer.parts.flatMap(({ stated }) => stated));
   for (const stated of answer.stated) {
-    const key = JSON.stringify([stated.kind, stated.name, stated.about, textOf(stated.answer)]);
+    if (withParts.has(stated)) continue;
+    const { kind, name, about, relation } = stated;
+    const key = JSON.stringify([kind, name, about, relation, textOf(stated.answer)]);
     sections.push([`stated|${key}`, { kind: "stated", stated }]);
   }
   if (answer.unused.length > 0) {

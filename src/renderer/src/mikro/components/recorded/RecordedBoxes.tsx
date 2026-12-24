@@ -22,6 +22,7 @@ import {
   type RecordedLike,
   type RoutineReading,
   type SettingReading,
+  type Statement,
 } from "@/mikro/lib/recording/recordingAt";
 import { recordedParts } from "@/mikro/lib/recording/recorded";
 import { useRecordingAt } from "@/mikro/lib/recording/useRecording";
@@ -72,8 +73,22 @@ const Setting = ({ setting }: { setting: SettingReading }) => (
   />
 );
 
+/** What the machine says came of a part's settings, which nobody set. */
+const CameTo = ({ one }: { one: Statement }) => (
+  <MetadataRow
+    label={one.of ? `${one.name}, ${one.of}` : one.name}
+    value={
+      <>
+        {answerText(one)}
+        <Known answer={one.answer} />
+        <span className="text-foreground/40"> · stated</span>
+      </>
+    }
+  />
+);
+
 const Part = ({ part }: { part: PartReading }) => {
-  const { name, relation, role, duration, untilRead, settings } = part;
+  const { name, relation, role, duration, untilRead, settings, stated } = part;
   const when = [
     untilRead ? untilReadText(untilRead) : RELATION[relation],
     duration && `for ${answerText({ name: "duration", answer: duration })}`,
@@ -87,9 +102,12 @@ const Part = ({ part }: { part: PartReading }) => {
           <span className="font-normal normal-case text-foreground/40"> · {when.join(" · ")}</span>
         )}
       </MetadataHeader>
-      {settings.length === 0 && <MetadataRow label="used" value="nobody said how it was set" />}
+      {settings.length === 0 && stated.length === 0 && <MetadataRow label="used" value="nobody said how it was set" />}
       {settings.map((setting) => (
         <Setting key={setting.name} setting={setting} />
+      ))}
+      {stated.map((one) => (
+        <CameTo key={`${one.kind}|${one.name}|${one.of}`} one={one} />
       ))}
     </div>
   );
@@ -219,7 +237,10 @@ export const RecordedBoxes = <R,>({
               {group.stated.map((one, place) => (
                 <Setting
                   key={place}
-                  setting={{ ...one, name: one.about ? `${one.name}, ${one.about}` : one.name }}
+                  setting={{
+                    ...one,
+                    name: [one.name, one.about, RELATION[one.relation]].filter(Boolean).join(", "),
+                  }}
                 />
               ))}
             </div>

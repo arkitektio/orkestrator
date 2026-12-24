@@ -49,7 +49,7 @@ const dataset: RecordedLike = {
             of("LASER", "laser", {
               power: { ...ramp("z", "5 milliwatt", { stop: "15 milliwatt" }), knownBy: KnownBy.Set },
             }),
-            of("SAMPLE", "sample", {
+            of("STAGE", "stage", {
               temperature: {
                 __typename: "LookupValue",
                 dataset: "7",

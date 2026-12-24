@@ -68,7 +68,7 @@ export const CONFOCAL: RecordedLike = {
   },
   // One channel after the other in every slice.
   recording: recording(
-    hold([of("PINHOLE", "pinhole", { diameter: "50 micrometer" }), of("SAMPLE", "dish", { temperature: "37 degree_Celsius" })], {}, [
+    hold([of("PINHOLE", "pinhole", { diameter: "50 micrometer" }), of("STAGE", "stage", { temperature: "37 degree_Celsius" })], { stated: [["PINHOLE_AIRY", "pinhole", 1.2]] }, [
       loop(["z"], [
         hold([of("CHANGER", "wheel", { slot: "1" }), of("LASER", "l405", { power: ramp("z", "5 milliwatt", { stop: "14 milliwatt" }) })], {}, [
           read("pmt", { into: { c: 0 }, settings: [of("DETECTOR", "pmt", { voltage: "700 volt" })] }),
@@ -84,7 +84,7 @@ export const CONFOCAL: RecordedLike = {
 const MR_HARDWARE = {
   components: [
     { __typename: "MrScanner", id: "scanner", kind: "SCANNER", label: "Prisma" },
-    { __typename: "MrGradient", id: "gradients", kind: "GRADIENT", label: "Gradients" },
+    { __typename: "MrGradient", id: "gradients", kind: "GRADIENT", label: null },
     { __typename: "MrMagnet", id: "magnet", kind: "MAGNET", label: "Magnet", manufacturer: "Siemens", fieldStrength: "3 T", bore: "60 cm" },
     { __typename: "MrCoil", id: "body", kind: "COIL", label: "Body", transmits: true, receives: false },
     { __typename: "MrCoil", id: "head", kind: "COIL", label: "Head 64", transmits: false, receives: true, channels: 64 },
@@ -95,7 +95,7 @@ const MR_HARDWARE = {
 export const MPRAGE: RecordedLike = {
   axisNames: ["z", "y", "x"],
   shape: [176, 256, 256],
-  recordedWith: { mr: { hardware: MR_HARDWARE, contrastAgent: null } as unknown as RecordedMrFragment },
+  recordedWith: { mr: { hardware: MR_HARDWARE } as unknown as RecordedMrFragment },
   recording: recording(
     hold([of("MR_SCANNER", "scanner", { imaging_frequency: "123.25 megahertz" })], {}, [
       reconstruction(
@@ -106,10 +106,10 @@ export const MPRAGE: RecordedLike = {
         ],
         [
           loop(["ky"], [
-            hold([of("MR_COIL", "body", { flip_angle: "180 degree" })], { role: "INVERSION", at: "0 millisecond" }),
+            hold([of("MR_COIL", "body")], { role: "INVERSION", at: "0 millisecond", stated: [["FLIP_ANGLE", "body", "180 degree"]] }),
             loop(["kz"], [
               hold([of("MR_COIL", "body")], { role: "FAT_SUPPRESSION" }),
-              hold([of("MR_COIL", "body", { flip_angle: "9 degree" })], { role: "EXCITATION", at: "0 millisecond", duration: "1 millisecond" }),
+              hold([of("MR_COIL", "body")], { role: "EXCITATION", at: "0 millisecond", duration: "1 millisecond", stated: [["FLIP_ANGLE", "body", "9 degree"]] }),
               read("head", { at: "2.98 millisecond", gives: ["kx"] }),
               hold([of("MR_COIL", "body"), of("MR_GRADIENT", "gradients")], { role: "SPOILING" }),
             ], { at: "284 millisecond", every: "7 millisecond", how: "IN_TURN" }),
@@ -126,27 +126,34 @@ export const MPRAGE: RecordedLike = {
 export const DWI: RecordedLike = {
   axisNames: ["t", "z", "y", "x"],
   shape: [3, 60, 128, 128],
-  recordedWith: { mr: { hardware: MR_HARDWARE, contrastAgent: null } as unknown as RecordedMrFragment },
+  recordedWith: { mr: { hardware: MR_HARDWARE } as unknown as RecordedMrFragment },
   recording: recording(
     loop(["t"], [
       reconstruction(
         [raw("ky", 96, ["y"], { fraction: 0.75, centerIndex: 32, reversed: true }), raw("kx", 128, ["x"])],
         [
           loop(["z"], [
-            hold([of("MR_COIL", "body", { flip_angle: "90 degree", multiband_factor: 3 })], { role: "EXCITATION", at: "0 millisecond", duration: "2 millisecond" }),
+            hold([of("MR_COIL", "body")], {
+              role: "EXCITATION",
+              at: "0 millisecond",
+              duration: "2 millisecond",
+              stated: [["FLIP_ANGLE", "body", "90 degree"], ["MULTIBAND_FACTOR", "body", 3]],
+            }),
             hold(
               [
                 of("MR_GRADIENT", "gradients", {
-                  b_value: along("t", { numbers: [0, 1000, 2000], unit: "second / millimeter ** 2" }),
                   direction_x: along("t", { numbers: [0, 0.7, 0] }),
                   direction_y: along("t", { numbers: [0, 0.1, 1] }),
                   direction_z: along("t", { numbers: [0, 0.7, 0] }),
                 }),
               ],
-              { role: "DIFFUSION" },
+              {
+                role: "DIFFUSION",
+                stated: [["B_VALUE", "gradients", along("t", { numbers: [0, 1000, 2000], unit: "second / millimeter ** 2" })]],
+              },
             ),
             loop(["ky"], [
-              read("head", { gives: ["kx"], settings: [of("MR_COIL", "head", { pixel_bandwidth: "2003 hertz" })] }),
+              read("head", { gives: ["kx"], stated: [["PIXEL_BANDWIDTH", "head", "2003 hertz"]] }),
             ], { at: "73 millisecond", every: "0.5 millisecond" }),
           ], { starts: along("z", { numbers: Array.from({ length: 60 }, (_, z) => (z % 20) * 160), unit: "millisecond" }), how: "IN_TURN" }),
         ],
@@ -211,7 +218,6 @@ export const TILT_SERIES: RecordedLike = {
   recordedWith: {
     em: {
       mode: "TEM",
-      specimen: { __typename: "EmSpecimen", id: "lamella", label: "Lamella 3", sectioning: null },
       hardware: {
         components: [
           em("MICROSCOPE", "krios", "Titan Krios"),
@@ -232,13 +238,13 @@ export const TILT_SERIES: RecordedLike = {
     hold(
       [
         of("EM_SOURCE", "gun", { voltage: "300 kilovolt" }),
-        of("EM_LENS", "objective", { defocus: "-3.5 micrometer" }),
-        of("EM_LENS", "projector", { magnification: 53000 }),
+        of("EM_LENS", "objective"),
+        of("EM_LENS", "projector"),
         of("EM_PHASE_PLATE", "vpp", { in_beam: false }),
         of("EM_ENERGY_FILTER", "filter", { energy_width: "20 electron_volt" }),
-        of("EM_SPECIMEN", "lamella", { temperature: "80 kelvin" }),
+        of("EM_STAGE", "stage", { temperature: "80 kelvin" }),
       ],
-      {},
+      { stated: [["DEFOCUS", "objective", "-3.5 micrometer"], ["MAGNIFICATION", "projector", 53000]] },
       [
         loop(["t"], [
           hold([of("EM_STAGE", "stage", { tilt: ramp("t", "-60 degree", { stop: "60 degree" }) })], {}, [
@@ -247,7 +253,7 @@ export const TILT_SERIES: RecordedLike = {
         ]),
       ],
     ),
-    { stated: [["DOSE", "lamella", "3 elementary_charge / angstrom ** 2"]] },
+    { stated: [["DOSE", null, "3 elementary_charge / angstrom ** 2"]] },
   ),
 };
 
@@ -258,7 +264,6 @@ export const STEM: RecordedLike = {
   recordedWith: {
     em: {
       mode: "STEM",
-      specimen: null,
       hardware: {
         components: [
           em("SOURCE", "gun", "Cold FEG"),
@@ -274,7 +279,7 @@ export const STEM: RecordedLike = {
     } as unknown as RecordedEmFragment,
   },
   recording: recording(
-    hold([of("EM_SOURCE", "gun", { voltage: "200 kilovolt", current: "50 picoampere" }), of("EM_LENS", "objective", { convergence_angle: "25 milliradian" })], {}, [
+    hold([of("EM_SOURCE", "gun", { voltage: "200 kilovolt", current: "50 picoampere" }), of("EM_LENS", "objective")], { stated: [["CONVERGENCE_ANGLE", "objective", "25 milliradian"]] }, [
       loop(["y", "x"], [
         read("haadf", { into: { c: 0 }, gives: [], duration: "10 microsecond", settings: [of("EM_DETECTOR", "haadf", { signal: "HIGH_ANGLE_DARK_FIELD" })] }),
         read("bf", { into: { c: 1 }, gives: [], duration: "10 microsecond", settings: [of("EM_DETECTOR", "bf", { signal: "BRIGHT_FIELD" })] }),
@@ -290,7 +295,6 @@ export const FIB_SEM: RecordedLike = {
   recordedWith: {
     em: {
       mode: "SEM",
-      specimen: { __typename: "EmSpecimen", id: "block", label: "Resin block", sectioning: "ION_BEAM" },
       hardware: {
         components: [
           em("SOURCE", "gun", "Gemini"),
@@ -310,11 +314,10 @@ export const FIB_SEM: RecordedLike = {
     hold(
       [
         of("EM_SOURCE", "gun", { voltage: "1.5 kilovolt", current: "1 nanoampere" }),
-        of("EM_LENS", "objective", { working_distance: "5 millimeter" }),
+        of("EM_LENS", "objective"),
         of("EM_STAGE", "stage", { tilt: "54 degree" }),
-        of("EM_SPECIMEN", "block", { section_thickness: "8 nanometer" }),
       ],
-      {},
+      { stated: [["WORKING_DISTANCE", "objective", "5 millimeter"]] },
       [
         loop(["z"], [
           block("TOGETHER", [
@@ -325,6 +328,7 @@ export const FIB_SEM: RecordedLike = {
         ], { how: "IN_TURN" }),
       ],
     ),
+    { stated: [["SLICE_THICKNESS", null, "8 nanometer"]] },
   ),
 };
 
@@ -349,7 +353,6 @@ export const PROJECTIONS: RecordedLike = {
   recordedWith: {
     ct: {
       acquisition: "SEQUENCED",
-      contrastAgent: "Iohexol",
       hardware: CT_HARDWARE,
     } as unknown as RecordedCtFragment,
   },
@@ -380,13 +383,12 @@ export const CT_SLICES: RecordedLike = {
   axisNames: ["z", "y", "x"],
   shape: [40, 512, 512],
   recordedWith: {
-    ct: { acquisition: "SPIRAL", contrastAgent: null, hardware: CT_HARDWARE } as unknown as RecordedCtFragment,
+    ct: { acquisition: "SPIRAL", hardware: CT_HARDWARE } as unknown as RecordedCtFragment,
   },
   recording: recording(
     hold(
       [
         of("CT_TUBE", "tube", { voltage: "120 kilovolt", current: ramp("z", "180 milliampere", { step: "2 milliampere" }) }),
-        of("CT_TABLE", "table", { pitch: 0.9 }),
       ],
       {},
       [
@@ -399,7 +401,7 @@ export const CT_SLICES: RecordedLike = {
         ]),
       ],
     ),
-    { stated: [["SLICE_THICKNESS", null, "1.25 millimeter"]] },
+    { stated: [["SLICE_THICKNESS", null, "1.25 millimeter"], ["PITCH", "table", 0.9]] },
   ),
 };
 
@@ -480,7 +482,6 @@ export const PATCHED: RecordedLike = {
     {
       stated: [
         ["SERIES_RESISTANCE", "headstage", along("sweep", { numbers: [12, 12, 13, 15], unit: "megaohm" })],
-        ["MEMBRANE_CAPACITANCE", null, "25 picofarad"],
       ],
     },
   ),

@@ -147,6 +147,9 @@ describe("an MR sequence from its recording", () => {
       ["inversion", "Body"],
       ["excitation", "Body"],
     ]);
+    // It was set to none of them, so the coil itself is not said to have one.
+    expect(angles[1].rows).toContainEqual({ label: "flip angle", value: "9° · stated" });
+    expect(parts.find((part) => part.id === "part-gradients")).toMatchObject({ title: "Gradient coils", kind: "gradient coils" });
   });
 
   it("follows what changed from one volume to the next", () => {
@@ -161,10 +164,10 @@ describe("an MR sequence from its recording", () => {
   });
 
   it("reads a header that only had its times", () => {
-    const pulse = of("MR_COIL", "body", { flip_angle: "77 degree" });
+    const pulse = of("MR_COIL", "body");
     const lines = reconstruction([raw("ky", 64, ["y"]), raw("kx", 64, ["x"])], [
       loop([], [
-        hold([pulse], { role: "EXCITATION", at: "0 millisecond" }),
+        hold([pulse], { role: "EXCITATION", at: "0 millisecond", stated: [["FLIP_ANGLE", "body", "77 degree"]] }),
         read("head", { gives: ["ky", "kx"], at: "30 millisecond" }),
       ], { name: "repetition", every: "2 second" }),
     ]);
@@ -194,13 +197,13 @@ describe("an electron microscope from its recording", () => {
   it("tilts the stage as it was tilted, and leaves out nothing", () => {
     const { state } = draw("em", TILT_SERIES, { t: 0 });
     const scene = buildEmScene(state);
-    expect(texts(scene)).toEqual(expect.arrayContaining(["300 kV", "Δf -3.5 µm", "tilt -60°", "20 eV", "3 e⁻/Å²"]));
+    expect(texts(scene)).toEqual(expect.arrayContaining(["300 kV", "Δf -3.5 µm", "tilt -60° · 80 K", "20 eV", "3 e⁻/Å²"]));
     expect(styleOf(scene, "vpp")).toBe("ghost");
     const upright = buildEmScene(draw("em", TILT_SERIES, { t: 20 }).state);
     const section = (one: IsoScene) => one.shapes.find((shape) => shape.id === "specimen");
     expect(section(scene)).not.toEqual(section(upright));
     const parts = TILT_SERIES.recordedWith!.em!.hardware.components.map((part) => part.id);
-    expect(inspectEm(state).map((one) => one.id)).toEqual(["mode", ...parts, "lamella"]);
+    expect(inspectEm(state).map((one) => one.id)).toEqual(["mode", ...parts, "specimen"]);
   });
 
   it("shows the detector that recorded the channel", () => {
@@ -285,7 +288,7 @@ describe("a patch-clamp rig from its recording", () => {
     const { state } = draw("rig", PATCHED, { sweep: 3 });
     expect(state).toMatchObject({ mode: "VOLTAGE_CLAMP", holdingPotential: "-70 mV", seriesResistance: "15 MΩ" });
     expect(texts(buildRigScene(state))).toEqual(
-      expect.arrayContaining(["VC · -70 mV", "Rs 15 MΩ", "Cm 25 pF", "32 °C"]),
+      expect.arrayContaining(["VC · -70 mV", "Rs 15 MΩ", "32 °C"]),
     );
   });
 

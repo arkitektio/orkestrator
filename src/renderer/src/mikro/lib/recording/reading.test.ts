@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AxisCoords } from "../coords/axisPath";
 import { allOf, type Extent, type ValueAnswer } from "./axisValue";
-import { hasUnknown, place, type BlockLike } from "./blocks";
+import { hasUnknown, place, type BlockLike, type ClaimLike } from "./blocks";
 import cases from "./reading.fixtures.json";
 import { readoutsAt } from "./reading";
 import type { PathLike } from "./recorded";
@@ -43,15 +43,16 @@ const asTold = (one: Told) => ({
       Object.entries(held.settings).map(([name, answer]) => [name, plain(answer as unknown as ValueAnswer)]),
     ),
   })),
+  stated: one.stated.map((claim) => ({ ...claim, answer: plain(claim.answer as unknown as ValueAnswer) })),
 });
 
 describe("a recording is read as the server reads it", () => {
-  cases.forEach(({ path, centred, blocks, answers }, index) => {
+  cases.forEach(({ path, centred, blocks, stated, answers }, index) => {
     it(`recording ${index}, by ${path}`, () => {
       const placed = place(blocks as unknown as BlockLike[], DATASET);
       const recorded = paths.find((one) => one.name === path)!.path as PathLike;
       for (const { at, readouts } of answers) {
-        const found = readoutsAt(placed, at as unknown as AxisCoords, DATASET, centred).map((readout) => {
+        const found = readoutsAt(placed, at as unknown as AxisCoords, DATASET, centred, stated as unknown as ClaimLike[]).map((readout) => {
           const { standings, roles } = standingsFor(placed, readout);
           const route = routeAt(recorded, standings, readout.part, roles);
           return {
@@ -72,6 +73,7 @@ describe("a recording is read as the server reads it", () => {
               untilRead: near(untilRead),
               settings: Object.fromEntries([...settings].map(([name, answer]) => [name, plain(answer)])),
             })),
+            stated: readout.stated.map(({ answer, ...claim }) => ({ ...claim, answer: plain(answer) })),
             elements: route.elements.map((one) => [one.id, one.slot?.piece?.id ?? null]),
             edges: route.edges.map(({ source, target, roles, via }) => ({
               source,

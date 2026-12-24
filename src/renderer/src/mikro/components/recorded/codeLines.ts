@@ -10,6 +10,7 @@ import {
   isReconstruction,
   isRoutine,
   walk,
+  type ClaimLike,
   type Placed,
   type SettingsLike,
 } from "@/mikro/lib/recording/blocks";
@@ -19,6 +20,7 @@ import { recordedParts } from "@/mikro/lib/recording/recorded";
 import {
   answerText,
   calculatedRows,
+  claimName,
   combinedText,
   isCentred,
   knownByText,
@@ -186,6 +188,8 @@ export const askedAt = (view: InView): AxisCoords[] =>
 const RELATION: Partial<Record<Relation, string>> = { BEFORE: "before", AFTER: "after", PARALLEL: "alongside" };
 const OVERRULED = "set again further in";
 const settingKey = (block: number, part: string, name: string) => `${block}|${part}|${name}`;
+const claimKey = (block: number | null, { part, kind, name, of }: Pick<ClaimLike, "part" | "kind" | "name" | "of">) =>
+  `${block ?? "stated"}|${JSON.stringify([part ?? null, kind, name ?? null, of ?? null])}`;
 
 /**
  * `readings` are the recording's answers at `askedAt(view)`: they say which of
@@ -209,10 +213,14 @@ export const recordingCode = (
     const inside = walk(one).filter(isRead);
     return inside.length > 0 ? inside.some((read) => reads.has(read)) : isSeen(covers(one), view);
   };
-  const held = readings.flatMap(({ readout }) => (readout && reads.has(readout.read) ? readout.held : []));
-  const answers = new Map(
-    held.flatMap(({ block, part, settings }) => [...settings].map(([name, answer]) => [settingKey(block, part, name), answer])),
-  );
+  const asked = readings.flatMap(({ readout }) => (readout && reads.has(readout.read) ? [readout] : []));
+  const held = asked.flatMap((readout) => readout.held);
+  const answers = new Map([
+    ...held.flatMap(({ block, part, settings }) =>
+      [...settings].map(([name, answer]) => [settingKey(block, part, name), answer] as const),
+    ),
+    ...asked.flatMap(({ stated }) => stated.map((one) => [claimKey(one.block, one), one.answer] as const)),
+  ]);
 
   const nowOf = (value: AxisValueLike | null | undefined, extent: Extent, name?: string): string | null => {
     if (!value || (value.__typename !== "LookupValue" && follows(value).length === 0)) return null;
@@ -261,6 +269,27 @@ export const recordingCode = (
           });
         }
       }
+    }
+  };
+
+  /** What the machine says that came to: of a block, or of the whole recording. */
+  const claimLines = (
+    block: number | null,
+    indent: number,
+    claims: readonly ClaimLike[],
+    extent: Extent,
+    live: boolean,
+    before: Token[] = [],
+  ) => {
+    for (const claim of claims) {
+      const { part, of, value } = claim;
+      const key = claimKey(block, claim);
+      const name = claimName(claim);
+      const isOverruled = live && asked.length > 0 && !answers.has(key);
+      const about = [part && partToken(part), of && plain(of)].filter((one) => one != null && one !== "");
+      const left = [...about.flatMap((one) => [one, plain(".")]), { kind: "name" as const, text: name }];
+      add(key, indent, spaced(before, left, [plain("=")], valueTokens(value, extent), known(value)), live && !isOverruled, nowOf(value, extent));
+      if (isOverruled) lines[lines.length - 1].now = OVERRULED;
     }
   };
 
@@ -319,6 +348,7 @@ export const recordingCode = (
       const relations = here.inside.length > 0 ? [] : held.filter((one) => one.block === block.index).map((one) => RELATION[one.relation]);
       add(key, indent, spaced([word("hold")], ...common, order, combined), live, [relations[0], ...times].filter(Boolean).join(" · ") || null);
       settingLines(key, indent + 1, block.settings ?? [], here, live, { isHeld: true });
+      claimLines(block.index, indent + 1, block.stated ?? [], extent, live, [word("stated")]);
       inside(here, indent, true);
     } else if (isRead(here)) {
       const made = reads.has(here);
@@ -340,6 +370,7 @@ export const recordingCode = (
         made,
       );
       settingLines(key, indent + 1, block.settings ?? [], here, live, { isHeld: true });
+      claimLines(block.index, indent + 1, block.stated ?? [], extent, live, [word("stated")]);
     } else if (isReconstruction(here)) {
       add(key, indent, spaced([word("reconstruction")], ...common, order), live);
       const { axes = [], method = null, kernel = null, corrections = [] } = block;
@@ -389,22 +420,7 @@ export const recordingCode = (
 
   const stated = dataset.recording?.stated ?? [];
   if (stated.length > 0) add("stated", 0, [word("stated")], true);
-  stated.forEach((claim, index) => {
-    const name = claim.name || settingName(claim.kind.toLowerCase());
-    const of = [claim.part && partToken(claim.part), claim.of && plain(claim.of)].filter((one) => one != null && one !== "");
-    add(
-      `stated|${index}`,
-      1,
-      spaced(
-        [...of.flatMap((one) => [one, plain(".")]), { kind: "name", text: name }],
-        [plain("=")],
-        valueTokens(claim.value, whole),
-        known(claim.value),
-      ),
-      true,
-      nowOf(claim.value, whole),
-    );
-  });
+  claimLines(null, 1, stated, whole, true);
   return lines;
 };
 

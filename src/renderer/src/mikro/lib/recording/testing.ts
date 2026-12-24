@@ -7,7 +7,7 @@ import type {
   SettingsKind,
 } from "@/mikro/api/graphql";
 import type { AxisValueLike, SliceLike } from "./axisValue";
-import type { BlockLike, RawAxisLike, RecordingLike, SettingsLike } from "./blocks";
+import type { BlockLike, ClaimLike, RawAxisLike, RecordingLike, SettingsLike } from "./blocks";
 
 /** Recordings for tests, said as a tree and handed over as the list the server sends. */
 
@@ -49,6 +49,11 @@ export const of = (
   settings: Object.entries(settings).map(([name, said]) => ({ name, value: value(said) })),
 });
 
+/** What the machine says it came to: which, of which part, how much, and of what of several. */
+type Claimed = [`${ClaimKind}`, string | null, Said, string?];
+const claims = (stated: readonly Claimed[]): ClaimLike[] =>
+  stated.map(([kind, part, said, of]) => ({ kind: kind as ClaimKind, part, of, value: value(said) }));
+
 type Common = {
   at?: string | AxisValueLike;
   how?: `${BlockOrder}`;
@@ -86,13 +91,19 @@ export const loop = (
 
 export const hold = (
   settings: SettingsLike[],
-  { duration, role, ...more }: Common & { duration?: string; role?: `${HoldRole}` },
+  {
+    duration,
+    role,
+    stated = [],
+    ...more
+  }: Common & { duration?: string; role?: `${HoldRole}`; stated?: Claimed[] },
   inside: Tree[] = [],
 ): Tree => ({
   block: {
     __typename: "RecordedHold",
     ...common(more),
     settings,
+    stated: claims(stated),
     duration: duration === undefined ? null : value(duration),
     role: role as HoldRole | undefined,
   },
@@ -106,12 +117,14 @@ export const read = (
     gives = ["y", "x"],
     duration,
     settings = [],
+    stated = [],
     at,
   }: {
     into?: Record<string, number>;
     gives?: string[];
     duration?: string;
     settings?: SettingsLike[];
+    stated?: Claimed[];
     at?: string | AxisValueLike;
   } = {},
 ): Tree => ({
@@ -121,6 +134,7 @@ export const read = (
     part,
     gives,
     settings,
+    stated: claims(stated),
     into: Object.entries(into).map(([axis, start]) => ({ axis, start, stop: start + 1 })),
     duration: duration === undefined ? null : value(duration),
   },
@@ -207,14 +221,9 @@ const listed = (tree: Tree, parent: number | null, blocks: BlockLike[]): BlockLi
 
 export const recording = (
   root: Tree,
-  { startedAt, stated = [] }: { startedAt?: string; stated?: [`${ClaimKind}`, string | null, Said, string?][] } = {},
+  { startedAt, stated = [] }: { startedAt?: string; stated?: Claimed[] } = {},
 ): RecordingLike => ({
   startedAt,
   blocks: listed(root, null, []),
-  stated: stated.map(([kind, part, said, of]) => ({
-    kind: kind as ClaimKind,
-    part,
-    of,
-    value: value(said),
-  })),
+  stated: claims(stated),
 });

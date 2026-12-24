@@ -17,7 +17,7 @@ const lineOf = (lines: ReturnType<typeof code>, text: string) => {
 describe("a recording as code", () => {
   it("is in the words of its blocks, indented by what they are in", () => {
     const text = codeText(code(CONFOCAL));
-    expect(text).toContain("hold\n  Pinhole.diameter = 50 µm\n  Dish.temperature = 37 °C\ndo\n  loop z");
+    expect(text).toContain("hold\n  Pinhole.diameter = 50 µm\n  Stage.temperature = 37 °C\n  stated Pinhole.pinhole airy = 1.2\ndo\n  loop z");
     expect(text).toContain("405 nm.power = 5 … 14 mW along z");
     expect(text).toContain('Emission wheel.slot = "1"');
     expect(text).toContain("read c 0 with PMT");
@@ -56,6 +56,23 @@ describe("a recording as code", () => {
     expect(lineOf(lines, "= 7 mW")).toMatchObject({ live: true, now: null });
   });
 
+  it("tells what was stated again closer to the read from what counted", () => {
+    const dataset: RecordedLike = {
+      axisNames: ["t"],
+      shape: [4],
+      recording: recording(
+        hold([of("EM_LENS", "lens")], { stated: [["DEFOCUS", "lens", "2 micrometer"]] }, [
+          loop(["t"], [read("camera", { gives: [] })]),
+        ]),
+        { stated: [["DEFOCUS", "lens", "1 micrometer"], ["DOSE", null, "3 elementary_charge / angstrom ** 2"]] },
+      ),
+    };
+    const lines = code(dataset, { t: { only: [2] } });
+    expect(lineOf(lines, "= 2 µm")).toMatchObject({ live: true, now: null });
+    expect(lineOf(lines, "= 1 µm")).toMatchObject({ live: false, now: "set again further in" });
+    expect(lineOf(lines, "dose")).toMatchObject({ live: true, now: null });
+  });
+
   it("says what was before the read, and has the colour of a laser", () => {
     const lines = code(STED, { y: { only: [1] }, x: { only: [1] } });
     expect(lineOf(lines, "as manipulation").now).toBe("before");
@@ -71,6 +88,6 @@ describe("a recording as code", () => {
       for (const { index } of dataset.recording!.blocks) expect(keys).toContain(String(index));
       expect(codeText(lines)).toMatch(/reconstruction[\s\S]* from \d+ k[xy]/);
     }
-    expect(lineOf(code(DWI, { t: { only: [1] } }), "b value").now).toBe("1000 s/mm²");
+    expect(lineOf(code(DWI, { t: { only: [1] } }), "stated Gradient coils.b-value").now).toBe("1000 s/mm²");
   });
 });
