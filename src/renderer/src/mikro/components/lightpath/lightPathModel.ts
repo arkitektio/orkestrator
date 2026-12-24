@@ -57,6 +57,8 @@ export type DrawnElement = {
   details: ElementDetail[];
   /** Everything there is, for the inspector. */
   rows: InspectRow[];
+  /** Of what only light of another moment met: when that was, "before". */
+  when?: string | null;
 };
 
 export type DrawnEdge = {
@@ -69,6 +71,8 @@ export type DrawnEdge = {
   phase: Phase | null;
   /** What else is on record about it. */
   note: string | null;
+  /** Of light that was not on for this picture: when it was, "before". */
+  when?: string | null;
 };
 
 export type DrawnPath = {
@@ -106,6 +110,8 @@ export type PathBeam = {
   phase: Phase;
   /** Wavelength in nanometres, or null when the graph states none. */
   nm: number | null;
+  /** It was not on for this picture. */
+  faint: boolean;
 };
 
 export type LightPath = {
@@ -114,7 +120,7 @@ export type LightPath = {
   /** Excitation and emission share the objective. */
   epi: boolean;
   /**
-   * It is lit from the side: by light that only excites, on a way of its own.
+   * It is lit from the side: by light that only excites, not through what it is seen through.
    * What is seen then is other light, so nothing says it went straight through.
    */
   aside: boolean;
@@ -224,20 +230,25 @@ export const buildLightPath = (graph: DrawnPath): LightPath => {
   /**
    * Follow the light forward from `starts`. An element is visited once per
    * phase, so the objective of an epi microscope — which the graph passes
-   * twice — is walked twice and the walk still ends.
+   * twice — is walked twice and the walk still ends. `met` is what was visited.
    */
   const walk = (
     phase: Phase,
     starts: { id: string; nm: number | null }[],
     follows: (edge: DrawnEdge) => boolean,
+    met: Map<string, number> = depth[phase],
   ) => {
+    const visit = (id: string, steps: number) => {
+      for (const one of [met, depth[phase]]) if (!one.has(id)) one.set(id, steps);
+    };
     let queue = starts;
-    for (const { id } of queue) if (!depth[phase].has(id)) depth[phase].set(id, 0);
+    for (const { id } of queue) visit(id, 0);
     while (queue.length > 0) {
       const next: typeof queue = [];
       for (const { id, nm } of queue) {
         for (const edge of outgoing.get(id) ?? []) {
-          if (beams.has(edge.id) || (edge.phase ?? phase) !== phase || !follows(edge)) continue;
+          const drawn = beams.get(edge.id);
+          if ((drawn && drawn.phase !== phase) || (edge.phase ?? phase) !== phase || !follows(edge)) continue;
           const source = byId.get(id);
           const carried =
             edge.nm ??
@@ -245,11 +256,14 @@ export const buildLightPath = (graph: DrawnPath): LightPath => {
             // What a dichroic or a splitter passes on is its band. On the way
             // in only a filter's says what the light is: a lamp's has none.
             (phase === "detection" || source?.kind === "FILTER" ? (source?.band ?? null) : null);
-          beams.set(edge.id, { id: edge.id, from: edge.from, to: edge.to, phase, nm: carried });
+          if (!drawn) {
+            const faint = Boolean(edge.when);
+            beams.set(edge.id, { id: edge.id, from: edge.from, to: edge.to, phase, nm: carried, faint });
+          }
           const target = edge.to;
           if (phase === "illumination" && !arrived.has(target)) arrived.set(target, carried);
-          if (depth[phase].has(target)) continue;
-          depth[phase].set(target, depth[phase].get(id)! + 1);
+          if (met.has(target)) continue;
+          visit(target, met.get(id)! + 1);
           // Excitation ends at the sample; what leaves it is another colour.
           if (phase === "illumination" && pivots.has(target)) continue;
           next.push({ id: target, nm: carried });
@@ -271,15 +285,19 @@ export const buildLightPath = (graph: DrawnPath): LightPath => {
             (incoming.get(element.id) ?? []).length === 0 &&
             (outgoing.get(element.id) ?? []).length > 0,
         )
-  ).map((element) => ({ id: element.id, nm: element.nm }));
+  ).map((element) => ({ id: element.id, nm: element.nm, faint: Boolean(element.when) }));
 
   // In: only along edges that get closer to the sample. The objective's other
   // way out (back to the cube, on to the camera) belongs to the way back.
-  walk("illumination", starts, (edge) => {
+  const nears = (edge: DrawnEdge) => {
     const here = toPivot.get(edge.from);
     const there = toPivot.get(edge.to);
     return here !== undefined && there !== undefined && there < here;
-  });
+  };
+  walk("illumination", starts.filter(({ faint }) => !faint), (edge) => !edge.when && nears(edge));
+  // Light of another moment comes second: a way both took has the colour of
+  // what was on, and it is followed along it to where the two part.
+  walk("illumination", starts.filter(({ faint }) => faint), nears, new Map());
   const reaches = new Set(depth.illumination.keys());
   // Out: everything downstream of the sample, never back into it.
   walk(
@@ -305,6 +323,7 @@ export const buildLightPath = (graph: DrawnPath): LightPath => {
       to: edge.to,
       phase: edge.phase ?? "illumination",
       nm: edge.nm,
+      faint: Boolean(edge.when),
     });
   }
 
@@ -359,8 +378,12 @@ export const buildLightPath = (graph: DrawnPath): LightPath => {
     (entry) => entry.arm === "shared" && reaches.has(entry.id) && !pivots.has(entry.id),
   );
 
-  const excites = edges.some((edge) => edge.phase === "illumination" && pivots.has(edge.to));
-  return { elements, beams: [...beams.values()], epi, aside: !epi && excites };
+  // What came to the sample by itself, and of that what was on, if any was.
+  const through = new Set(elements.filter(({ arm }) => arm === "shared").map(({ id }) => id));
+  const direct = edges.filter((edge) => pivots.has(edge.to) && reaches.has(edge.from) && !through.has(edge.from));
+  const shone = direct.some((edge) => !edge.when) ? direct.filter((edge) => !edge.when) : direct;
+  const aside = shone.some((edge) => edge.phase === "illumination");
+  return { elements, beams: [...beams.values()], epi, aside };
 };
 
 /** How an element kind reads to a person. */

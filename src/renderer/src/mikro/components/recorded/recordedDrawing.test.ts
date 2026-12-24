@@ -55,10 +55,61 @@ describe("a light path from its recording", () => {
     expect(details(1, "hyd")).toContainEqual({ label: "mode", value: "COUNTING" });
   });
 
-  it("says what each beam was for, and leaves out the one that bleached before", () => {
-    const { elements, edges } = draw("light", STED, { y: 1, x: 1 }).path;
-    expect(elements.map((one) => one.id)).toEqual(["l640", "l775", "sample", "apd"]);
-    expect(edges.map((edge) => edge.note)).toEqual(["excitation", "depletion", "emission"]);
+  it("says what each beam was for, and marks the one that bleached before", () => {
+    const { path } = draw("light", STED, { y: 1, x: 1 });
+    expect(path.elements.map((one) => [one.id, one.when])).toEqual([
+      ["l640", null],
+      ["l775", null],
+      ["bleach", "before"],
+      ["sample", null],
+      ["apd", null],
+    ]);
+    expect(path.edges.map((edge) => edge.note)).toEqual([
+      "excitation",
+      "depletion",
+      "emission",
+      "manipulation · before",
+    ]);
+    const { beams } = buildLightPath(path);
+    expect(beams.filter((beam) => beam.faint).map((beam) => beam.from)).toEqual(["bleach"]);
+  });
+
+  it("keeps a way two lasers took in the colour of the one that was on", () => {
+    const nominal = (nm: number) => ({ nominal: { wavelength: `${nm} nm` } });
+    const elements = [
+      { id: "violet", kind: "LASER", ...nominal(405) },
+      { id: "yellow", kind: "LASER", ...nominal(561) },
+      { id: "mirror", kind: "MIRROR" },
+      { id: "obj", kind: "OBJECTIVE" },
+      { id: "cells", kind: "SAMPLE" },
+      { id: "cam", kind: "CCD" },
+    ];
+    const edges = ["violet>mirror", "yellow>mirror", "mirror>obj", "obj>cells", "cells>obj", "obj>cam"].map(
+      (way) => ({ source: way.split(">")[0], target: way.split(">")[1], roles: way.startsWith("cells") || way.endsWith("cam") ? ["EMISSION"] : ["EXCITATION", "ACTIVATION"] }),
+    );
+    const frames = (violet: string): RecordedLike => ({
+      axisNames: ["t", "y", "x"],
+      shape: [9, 8, 8],
+      recordedWith: { lightPath: { elements, edges } } as RecordedLike["recordedWith"],
+      recording: recording(
+        loop(["t"], [
+          block("IN_TURN", [
+            hold([of("LASER", "violet", { power: violet })], { duration: "5 millisecond", role: "ACTIVATION" }),
+            hold([of("LASER", "yellow", { power: "40 milliwatt" })], {}, [read("cam")]),
+          ]),
+        ]),
+      ),
+    });
+    const { path } = draw("light", frames("1 milliwatt"), { t: 1 });
+    expect(path.elements.map((one) => one.id)).toEqual(["violet", "yellow", "mirror", "obj", "cells", "cam"]);
+    const { beams } = buildLightPath(path);
+    const into = (from: string) => beams.find((beam) => beam.from === from && beam.phase === "illumination");
+    expect(into("violet")).toMatchObject({ faint: true });
+    expect(into("violet")!.nm).toBeCloseTo(405);
+    expect(into("mirror")).toMatchObject({ faint: false });
+    expect(into("mirror")!.nm).toBeCloseTo(561);
+    // One that was at nothing did not shine either.
+    expect(draw("light", frames("0 milliwatt"), { t: 1 }).path.elements.map((one) => one.id)).not.toContain("violet");
   });
 
   it("is drawn for an image calculated from several pictures as for one", () => {

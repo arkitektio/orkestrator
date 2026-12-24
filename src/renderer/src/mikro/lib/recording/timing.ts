@@ -11,7 +11,10 @@ import {
   walk,
   type Placed,
 } from "./blocks";
-import type { Readout } from "./reading";
+import { valueAt } from "./axisValue";
+import { givesLight, type Readout } from "./reading";
+import { isZero } from "./route";
+import { convert } from "./units";
 
 /** What ran in one turn of the loop a read is in, against time: what a timing diagram draws. */
 export type Span = {
@@ -24,6 +27,8 @@ export type Span = {
   role: string | null;
   /** Of a routine, what it is called: it is only told of. */
   routine: string | null;
+  /** The source that shone meanwhile, and its light in nanometres where it was set to a wavelength. */
+  light: { part: string; nm: number | null } | null;
   /** In seconds from the start of the turn. */
   start: number;
   end: number;
@@ -38,41 +43,107 @@ const repeatsBetween = (here: Placed, outer: Placed): boolean => {
 const isDrawn = (here: Placed, position: AxisCoords): boolean =>
   isRoutine(here) ? isThere(here, position) : isHold(here) || isRead(here);
 
+type Held = Pick<Span, "parts" | "light">;
+
+/** What gives no light, and shines on what is recorded all the same: with electrons, ions or X-rays. */
+const BEAMS: ReadonlySet<string> = new Set(["EM_SOURCE", "EM_ION_COLUMN", "CT_TUBE"]);
+/** Off where one of these was nothing. */
+const DRIVEN_BY = ["power", "intensity", "voltage", "current"];
+
+/** The parts of a hold, by bar: together, unless it had several sources on. */
+const heldIn = ({ block, extent }: Placed, position: AxisCoords): Held[] => {
+  const settings = block.settings ?? [];
+  const said = (of: (typeof settings)[number], name: string) => {
+    const one = of.settings.find((setting) => setting.name === name);
+    return one && valueAt(one.value, position, extent);
+  };
+  const shining = settings.filter(
+    (one) =>
+      (givesLight(one) || (BEAMS.has(one.kind) && (said(one, "voltage") || said(one, "current")))) &&
+      !DRIVEN_BY.some((name) => isZero(said(one, name))),
+  );
+  const lightOf = (one: (typeof settings)[number]) => {
+    const set = said(one, "wavelength")?.scalar;
+    return {
+      part: one.part,
+      nm: set && "number" in set ? convert(set.number, set.unit, "nanometer") : null,
+    };
+  };
+  const partsOf = (some: typeof settings) => some.map(({ part }) => part);
+  if (shining.length < 2) {
+    return [{ parts: partsOf(settings), light: shining.length > 0 ? lightOf(shining[0]) : null }];
+  }
+  const others = settings.filter((one) => !shining.includes(one));
+  return [
+    ...shining.map((one) => ({ parts: [one.part], light: lightOf(one) })),
+    ...(others.length > 0 ? [{ parts: partsOf(others), light: null }] : []),
+  ];
+};
+
 /**
  * One turn of the nearest loop around a read, as its holds and reads stood in
- * it: only what is said to have begun, and lasted, at some time. Null where
- * that is less than two things, or they were all at the very same time.
+ * it: only what is said to have begun, and lasted, at some time. A source that
+ * was on around all of it, or around some of it, shone for as long as that.
+ * Null where that is less than two things, or nobody said how long any took.
  */
 export const cycleOf = ({ read }: Readout, position: AxisCoords, centred: boolean): Span[] | null => {
   const around = up(read);
   const turn = around.find(isLoop) ?? around[around.length - 1];
   if (!turn) return null;
-  const spans = walk(turn).flatMap((one): Span[] => {
-    if (one === turn || !isDrawn(one, position) || repeatsBetween(one, turn)) return [];
+  const inTurn = walk(turn).filter(
+    (one) => one !== turn && isDrawn(one, position) && !repeatsBetween(one, turn),
+  );
+  const times = new Map<Placed, { start: number; end: number }>();
+  for (const one of inTurn) {
     // What another channel's read is from is part of the turn as well.
     const start = began(one, position, { since: turn, centred });
     const lasting = lasted(one, position);
-    if (start === null || lasting === null) return [];
+    if (start !== null && lasting !== null) times.set(one, { start, end: start + lasting });
+  }
+  /** From the first to the last of these. */
+  const across = (some: readonly Placed[]) => {
+    const known = some.flatMap((one) => times.get(one) ?? []);
+    return known.length === 0
+      ? null
+      : {
+          start: Math.min(...known.map((one) => one.start)),
+          end: Math.max(...known.map((one) => one.end)),
+        };
+  };
+
+  const spansOf = (one: Placed, time: { start: number; end: number }): Span[] => {
     const { block } = one;
-    return [
-      {
-        block: block.index,
-        parts: isRead(one)
-          ? block.part != null
-            ? [block.part]
-            : []
-          : isRoutine(one)
-            ? [...(block.parts ?? [])]
-            : (block.settings ?? []).map((settings) => settings.part),
-        reads: isRead(one),
-        asked: one === read,
-        role: block.role ?? null,
-        routine: isRoutine(one) ? (block.name ?? "routine") : null,
-        start,
-        end: start + lasting,
-      },
-    ];
-  });
-  const [first] = spans;
-  return spans.some((one) => one.start !== first.start || one.end !== first.end) ? spans : null;
+    const held: Held[] = isRead(one)
+      ? [{ parts: block.part != null ? [block.part] : [], light: null }]
+      : isRoutine(one)
+        ? [{ parts: [...(block.parts ?? [])], light: null }]
+        : heldIn(one, position);
+    return held.map((some) => ({
+      ...some,
+      ...time,
+      block: block.index,
+      reads: isRead(one),
+      asked: one === read,
+      role: block.role ?? null,
+      routine: isRoutine(one) ? (block.name ?? "routine") : null,
+    }));
+  };
+  const shone = (one: Placed, over: readonly Placed[]): Span[] => {
+    const time = across(over);
+    // Only of the source: nobody asked how long the rest was held.
+    return (time ? spansOf(one, time) : []).flatMap((span) =>
+      span.light ? [{ ...span, parts: [span.light.part] }] : [],
+    );
+  };
+
+  const spans = [
+    // The turn itself, where nothing repeats, is a hold like those around it.
+    ...[turn, ...up(turn)].reverse().flatMap((one) => (isHold(one) ? shone(one, inTurn) : [])),
+    ...inTurn.flatMap((one) => {
+      const time = times.get(one);
+      if (time) return spansOf(one, time);
+      return isHold(one) ? shone(one, walk(one)) : [];
+    }),
+  ];
+  return spans.length > 1 && spans.some(({ start, end }) => end > start) ? spans : null;
 };

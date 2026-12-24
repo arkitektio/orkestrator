@@ -2,8 +2,15 @@ import { MetadataHeader } from "@/core/data/scene/metadata/MetadataChrome";
 import { cn } from "@/core/util/utils";
 import { roleText, secondsText } from "@/mikro/lib/recording/recordingAt";
 import type { Span } from "@/mikro/lib/recording/timing";
+import { wavelengthToColor } from "../lightpath/lightPathModel";
 
-/** One turn of the loop a read is in: a line per part, a bar while it was held or recorded. */
+/** What was recorded is hatched, so that no colour is taken for that of a light. */
+const HATCHED = `repeating-linear-gradient(-45deg, ${[
+  "color-mix(in srgb, currentColor 80%, transparent) 0 1.5px",
+  "color-mix(in srgb, currentColor 30%, transparent) 1.5px 4px",
+].join(", ")})`;
+
+/** One turn of the loop a read is in: a line per part, a bar while it was held or recorded, a source's in its colour. */
 export const TimingDiagram = ({
   spans,
   names,
@@ -40,6 +47,7 @@ export const TimingDiagram = ({
             {bars.map((bar) => (
               <div
                 key={bar.block}
+                data-nm={bar.light?.nm ?? undefined}
                 title={[
                   name,
                   `${secondsText(bar.start)} to ${secondsText(bar.end)}`,
@@ -49,12 +57,17 @@ export const TimingDiagram = ({
                   .join(" · ")}
                 className={cn(
                   "absolute inset-y-0 min-w-px rounded-sm",
-                  bar.reads ? "bg-primary" : bar.routine ? "bg-foreground/20" : "bg-foreground/50",
+                  bar.reads ? "text-foreground" : bar.routine ? "bg-foreground/20" : "bg-foreground/50",
                   bar.reads && !bar.asked && "opacity-40",
-                  // One step right after another.
-                  bars.some((one) => one.end === bar.start) && "border-l border-background",
+                  // One step right after another, or while another went on.
+                  bars.some((one) => one.start < bar.start && bar.start <= one.end) && "border-l border-background",
                 )}
-                style={{ left: `${share(bar.start)}%`, width: `${share(bar.end) - share(bar.start)}%` }}
+                style={{
+                  left: `${share(bar.start)}%`,
+                  width: `${share(bar.end) - share(bar.start)}%`,
+                  ...(bar.reads && { background: HATCHED }),
+                  ...(bar.light?.nm != null && { background: wavelengthToColor(bar.light.nm) }),
+                }}
               />
             ))}
           </div>

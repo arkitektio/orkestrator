@@ -27,6 +27,21 @@ describe("LightPathSchematic", () => {
     }
   });
 
+  it("draws light of another moment faintly", () => {
+    const path = fromGraph(widefield);
+    const [first] = path.elements;
+    const { container } = render(
+      <LightPathSchematic
+        path={{
+          elements: path.elements.map((one) => (one === first ? { ...one, when: "before" } : one)),
+          edges: path.edges.map((one) => (one.from === first.id ? { ...one, when: "before" } : one)),
+        }}
+      />,
+    );
+    expect(container.querySelectorAll("[data-element][data-faint]")).toHaveLength(1);
+    expect(container.querySelectorAll("[data-beam][data-faint]")).toHaveLength(1);
+  });
+
   it("opens the 3D view from the picture and from its button", () => {
     const onExpand = vi.fn();
     const { container, getByRole } = render(<LightPathSchematic path={fromGraph(widefield)} onExpand={onExpand} />);

@@ -27,7 +27,7 @@ export const textOf = (answer: ValueAnswer | undefined): string | null =>
   answer?.scalar && "text" in answer.scalar ? answer.scalar.text : null;
 export const flagOf = (answer: ValueAnswer | undefined): boolean | null =>
   answer?.scalar && "flag" in answer.scalar ? answer.scalar.flag : null;
-const isZero = (answer: ValueAnswer | undefined): boolean =>
+export const isZero = (answer: ValueAnswer | undefined): boolean =>
   answer?.scalar != null && "number" in answer.scalar && answer.scalar.number === 0;
 
 /** The settings of each part, the first that is said of one. */
@@ -40,6 +40,13 @@ export const merged = (held: readonly HeldPart[]): Map<string, Map<string, Value
   }
   return said;
 };
+
+/** How a part's settings leave it standing, but for whether it gave light. */
+export const standingOf = (settings: ReadonlyMap<string, ValueAnswer> | undefined): Omit<Standing, "gave"> => ({
+  inBeam: flagOf(settings?.get("in_beam")),
+  slot: textOf(settings?.get("slot")),
+  open: flagOf(settings?.get("open")),
+});
 
 /** What was so during a read, and how that leaves each part standing. */
 export const standingsFor = (placed: readonly Placed[], { held }: Readout) => {
@@ -69,12 +76,7 @@ export const standingsFor = (placed: readonly Placed[], { held }: Readout) => {
     const settings = said.get(id);
     const dark = isZero(settings?.get("power")) || isZero(settings?.get("intensity"));
     const on = sources.has(id) ? lit.has(id) || (perhaps.has(id) ? null : false) : null;
-    standings.set(id, {
-      inBeam: flagOf(settings?.get("in_beam")),
-      gave: dark ? false : on,
-      slot: textOf(settings?.get("slot")),
-      open: flagOf(settings?.get("open")),
-    });
+    standings.set(id, { ...standingOf(settings), gave: dark ? false : on });
   }
   return { said, standings, roles };
 };

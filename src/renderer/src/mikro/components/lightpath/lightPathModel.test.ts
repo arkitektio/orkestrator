@@ -121,6 +121,34 @@ describe("layoutLightPath", () => {
     expect(at(brightfield, "lamp")[1]).toBeGreaterThan(at(brightfield, "sample")[1]);
   });
 
+  it("leaves a lamp above the stage while a laser comes in through the objective", () => {
+    const both = graph(
+      [
+        element("lamp", ElementKind.Lamp),
+        element("laser", ElementKind.Laser, { nominalWavelength: "405 nm" }),
+        element("cube", ElementKind.BeamSplitter),
+        element("objective", ElementKind.Objective),
+        element("sample", ElementKind.Sample),
+        element("camera", ElementKind.Ccd),
+      ],
+      [
+        edge("lamp", "sample"),
+        edge("laser", "cube"),
+        edge("cube", "objective"),
+        edge("objective", "sample"),
+        edge("sample", "objective"),
+        edge("objective", "cube:back"),
+        edge("cube", "camera"),
+      ],
+    );
+    const { nodes } = layoutLightPath(buildLightPath(fromGraph(both)));
+    const at = (id: string) => nodes.find((node) => node.id === id)!.position;
+    expect(at("lamp")[0]).toBe(0);
+    expect(at("lamp")[1]).toBeGreaterThan(at("sample")[1]);
+    expect(at("laser")[0]).toBeLessThan(0);
+    expect(at("laser")[1]).toBeLessThan(at("sample")[1]);
+  });
+
   it("turns a corner where no folding element was recorded, and draws a ghost there", () => {
     const layout = layoutLightPath(buildLightPath(fromGraph(widefield)));
     const into = layout.beams.find((beam) => beam.id === "illuminator:out->objective:illum-in")!;

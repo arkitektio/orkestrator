@@ -154,6 +154,32 @@ describe("groupRecorded", () => {
       ["apd", 750, 8750],
     ]);
   });
+
+  it("draws the timing of a plain picture too, its laser on for all of it", () => {
+    const taken = [read("camera", { duration: "10 millisecond" })];
+    const picture = (settings: Record<string, string>, reads = taken): RecordedLike => ({
+      axisNames: ["t", "y", "x"],
+      shape: [3, 8, 8],
+      recordedWith: {
+        lightPath: { elements: [{ id: "l", kind: "LASER", nominal: { wavelength: "488 nm" } }, { id: "camera", kind: "CCD" }] },
+      },
+      recording: recording(
+        hold([of("STAGE", "stage", { z: "4 micrometer" }), of("LASER", "l", settings)], {}, [loop(["t"], reads)]),
+      ),
+    });
+    const timed = (dataset: RecordedLike) =>
+      shownAt(dataset, { t: 1 }, recordingAt(dataset, { t: 1 }))[0].timing?.map(({ parts, light, start, end }) => [
+        parts, light?.nm && Math.round(light.nm), start, end,
+      ]);
+    expect(timed(picture({ power: "1 milliwatt" }))).toEqual([
+      [["l"], 488, 0, 0.01],
+      [["camera"], undefined, 0, 0.01],
+    ]);
+    // As it was set, before what it is sold as.
+    expect(timed(picture({ power: "1 milliwatt", wavelength: "920 nanometer" }))?.[0][1]).toBe(920);
+    expect(timed(picture({ power: "0 milliwatt" }))).toBeUndefined();
+    expect(timed(picture({ power: "1 milliwatt" }, [read("camera")]))).toBeUndefined();
+  });
 });
 
 describe("wholePositions", () => {

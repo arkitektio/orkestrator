@@ -12,6 +12,7 @@ import {
 } from "@/mikro/lib/recording/recordingAt";
 import { cycleOf, type Span } from "@/mikro/lib/recording/timing";
 import { drawingAt, drawingKey, type Drawing } from "./recordedDrawing";
+import { nanometres, soldAs } from "./recordedPath";
 
 /**
  * Which positions of a dataset its recording is asked about, and how the
@@ -98,6 +99,20 @@ type Section =
 /** What one read of one position comes to, on screen. */
 type Shown = { answer: PositionReading; drawing: Drawing | null; timing: Span[] | null };
 
+/** One turn as it ran, each source with its wavelength: as it was set, else as it is sold. */
+const timingAt = (dataset: RecordedLike, { readout, ever }: PositionReading, position: AxisCoords) => {
+  // The schematic of an MR scanner has the sequence in it.
+  if (!readout || dataset.recordedWith?.mr) return null;
+  const sold = soldAs(dataset.recordedWith?.lightPath);
+  const nmOf = (part: string) => nanometres(ever.get(part)?.get("wavelength")) ?? sold.get(part) ?? null;
+  return (
+    cycleOf(readout, position, isCentred(dataset))?.map((span): Span => {
+      const { light } = span;
+      return light ? { ...span, light: { ...light, nm: light.nm ?? nmOf(light.part) } } : span;
+    }) ?? null
+  );
+};
+
 /** Every reading of a position, with what is drawn of it. */
 export const shownAt = (
   dataset: RecordedLike,
@@ -107,11 +122,7 @@ export const shownAt = (
   answers.map((answer) => ({
     answer,
     drawing: drawingAt(dataset, answer, position),
-    // The schematic of an MR scanner has the sequence in it.
-    timing:
-      answer.readout && !dataset.recordedWith?.mr
-        ? cycleOf(answer.readout, position, isCentred(dataset))
-        : null,
+    timing: timingAt(dataset, answer, position),
   }));
 
 const textOf = (answer: Answer | null) => answer && [answerText({ name: "", answer }), answer.knownBy];

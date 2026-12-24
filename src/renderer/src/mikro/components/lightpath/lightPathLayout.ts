@@ -131,12 +131,15 @@ const laneOffsets = (entries: PathElement[], beams: readonly PathBeam[], phase: 
   return offsets;
 };
 
+const wasOff = ({ element }: PathElement): number => (element.when ? 1 : 0);
+
 type Turned = { entry: PathElement; meets: string; step: number; side: 1 | -1; place: number };
 
 /**
  * What meets its arm at a right angle: of two or three that share a mirror or
  * a splitter, the longest way goes straight on and the others come in from the
- * side, as they do on a table. `step` is how far along that way, `side` which.
+ * side, as they do on a table: first of all what was not on for the picture.
+ * `step` is how far along that way, `side` which.
  */
 const turnedOff = (
   entries: PathElement[],
@@ -163,7 +166,7 @@ const turnedOff = (
       (other) => other !== meets && other.order === meets.order && !turned.has(other.id),
     );
     if (!FOLDING.has(meets.kind) || !alone || turned.has(meets.id) || met.length < 2 || met.length > 3) continue;
-    const [, ...others] = [...met].sort((a, b) => reach(b.id) - reach(a.id));
+    const [, ...others] = [...met].sort((a, b) => wasOff(a) - wasOff(b) || reach(b.id) - reach(a.id));
     others.forEach((first, index) => {
       let here = [first];
       for (let step = 1; here.length > 0; step += 1) {
@@ -327,7 +330,10 @@ const route = (from: Vec3, to: Vec3): Vec3[] => {
 const comesAside = (path: LightPath, at: ReadonlyMap<string, Vec3> | undefined): boolean => {
   if (!path.aside || !at) return path.aside;
   const samples = new Set(path.elements.filter(({ arm }) => arm === "sample").map(({ id }) => id));
-  const lit = path.beams.find((beam) => beam.phase === "illumination" && samples.has(beam.to));
+  const shared = new Set(path.elements.filter(({ arm }) => arm === "shared").map(({ id }) => id));
+  const lit = path.beams.find(
+    (beam) => beam.phase === "illumination" && samples.has(beam.to) && !shared.has(beam.from),
+  );
   const seen = path.beams.find((beam) => beam.phase === "detection" && samples.has(beam.from));
   if (!lit || !seen) return path.aside;
   const [into, out] = [lit, seen].map((beam) => minus(at.get(beam.to)!, at.get(beam.from)!));
@@ -335,9 +341,29 @@ const comesAside = (path: LightPath, at: ReadonlyMap<string, Vec3> | undefined):
   return lengths === 0 || Math.abs(dot(into, out)) / lengths < Math.SQRT1_2;
 };
 
+/** What lights the sample by itself where other light comes through the objective: a lamp above the stage. */
+const lightsDirectly = (path: LightPath): Set<string> => {
+  const armOf = new Map(path.elements.map(({ id, arm }) => [id, arm]));
+  const onward = (id: string) =>
+    path.beams.filter((beam) => beam.phase === "illumination" && beam.from === id).map((beam) => beam.to);
+  const meets = (start: string): Set<string | undefined> => {
+    const met = new Set([start]);
+    for (const id of met) if (armOf.get(id) === "illumination") onward(id).forEach((to) => met.add(to));
+    return new Set([...met].map((id) => armOf.get(id)));
+  };
+  return new Set(
+    path.elements.flatMap(({ id, arm }) => {
+      if (arm !== "illumination") return [];
+      const arms = meets(id);
+      return arms.has("sample") && !arms.has("shared") ? [id] : [];
+    }),
+  );
+};
+
 export const layoutLightPath = (path: LightPath, { byPose = false } = {}): LightPathLayout => {
   const leaving = new Map<string, number | null>();
   for (const beam of path.beams) {
+    if (beam.faint && leaving.has(beam.from)) continue;
     if (beam.nm !== null || !leaving.has(beam.from)) leaving.set(beam.from, beam.nm);
   }
 
@@ -407,11 +433,8 @@ export const layoutLightPath = (path: LightPath, { byPose = false } = {}): Light
     place(entry, [x, STAGE_Y - AXIS_STEP * sharedRank.get(entry.order)!, 0], "y", 1);
   }
 
-  // Light from above has the room beside it on the other side than an arm on the table.
-  const above = !path.epi && !aside;
   /** What comes in, or goes out, at a right angle to its arm. */
-  const placeTurned = (turned: Map<string, Turned>, phase: Phase) => {
-    const upright = phase === "illumination" && above;
+  const placeTurned = (turned: Map<string, Turned>, phase: Phase, upright = false) => {
     for (const { entry, meets, step, side, place: beside } of turned.values()) {
       const [x, y, z] = positions.get(meets)!;
       const [off, along] = [side * (step + TURNED_GAP) * ARM_STEP, beside * LANE_STEP];
@@ -422,18 +445,30 @@ export const layoutLightPath = (path: LightPath, { byPose = false } = {}): Light
     }
   };
 
-  const inTurned = turnedOff(illumination, path.beams, "illumination", above ? -1 : 1);
-  const inLine = illumination.filter((entry) => !inTurned.has(entry.id));
-  const inRank = ranks(inLine);
-  const inLane = laneOffsets(inLine, path.beams, "illumination");
-  for (const entry of inLine) {
-    const rank = inRank.get(entry.order)!;
-    const lane = inLane.get(entry.id)!;
-    if (path.epi) place(entry, [-ARM_STEP * rank, foldY, lane], "x", 1);
-    else if (aside) place(entry, [-ARM_STEP * (rank + 0.1), STAGE_Y, lane], "x", 1);
-    else place(entry, [lane, STAGE_Y + ABOVE_STEP * rank, 0], "y", -1);
-  }
-  placeTurned(inTurned, "illumination");
+  const direct = path.epi ? lightsDirectly(path) : new Set(illumination.map((entry) => entry.id));
+  const above = !path.epi && !aside;
+  /** One arm of what comes in: how many steps long, and how far its parts are off its middle. */
+  const placeArm = (entries: PathElement[], from: "cube" | "side" | "above") => {
+    // Light from above has the room beside it on the other side than an arm on the table.
+    const turned = turnedOff(entries, path.beams, "illumination", from === "above" ? -1 : 1);
+    const inLine = entries.filter((entry) => !turned.has(entry.id));
+    const rankOf = ranks(inLine);
+    const laneOf = laneOffsets(inLine, path.beams, "illumination");
+    for (const entry of inLine) {
+      const rank = rankOf.get(entry.order)!;
+      const lane = laneOf.get(entry.id)!;
+      if (from === "cube") place(entry, [-ARM_STEP * rank, foldY, lane], "x", 1);
+      else if (from === "side") place(entry, [-ARM_STEP * (rank + 0.1), STAGE_Y, lane], "x", 1);
+      else place(entry, [lane, STAGE_Y + ABOVE_STEP * rank, 0], "y", -1);
+    }
+    placeTurned(turned, "illumination", from === "above");
+    const reached = [...turned.values()].map(({ step }) => (step + TURNED_GAP) * ARM_STEP);
+    return { steps: rankOf.size, widest: Math.max(0, ...[...laneOf.values()].map(Math.abs), ...reached) };
+  };
+  const arms = [
+    placeArm(illumination.filter((entry) => direct.has(entry.id)), aside ? "side" : "above"),
+    placeArm(illumination.filter((entry) => !direct.has(entry.id)), "cube"),
+  ];
 
   // A mirror or splitter recorded first on the way out is what turns the light
   // to the side: it stands at the corner, and nothing is made up there.
@@ -454,11 +489,7 @@ export const layoutLightPath = (path: LightPath, { byPose = false } = {}): Light
 
   // A branch around the sample stands off to the side of the arm it left: over
   // to where it comes back, or on until it ends.
-  const widest = Math.max(
-    0,
-    ...[...inLane.values()].map(Math.abs),
-    ...[...inTurned.values()].map(({ step }) => (step + TURNED_GAP) * ARM_STEP),
-  );
+  const widest = Math.max(...arms.map((arm) => arm.widest));
   const branches = [...new Set(side.map((entry) => entry.leaves!))];
   branches.forEach((leaves, index) => {
     const left = positions.get(leaves)!;
@@ -507,9 +538,9 @@ export const layoutLightPath = (path: LightPath, { byPose = false } = {}): Light
   if (onward.length > 0) {
     ghost.push({ id: "port", center: [(0.55 + ARM_STEP) / 2, exitY, 0], size: [ARM_STEP - 0.55, 0.34, 0.34] });
   }
-  if (above && illumination.length > 0) {
+  if (!aside && direct.size > 0) {
     // The arm a transmitted-light source hangs from.
-    const top = STAGE_Y + ABOVE_STEP * inRank.size + 0.6;
+    const top = STAGE_Y + ABOVE_STEP * arms[0].steps + 0.6;
     ghost.push({ id: "pillar", center: [0, (STAGE_Y + top) / 2, -0.9], size: [0.3, top - STAGE_Y, 0.3] });
   }
 

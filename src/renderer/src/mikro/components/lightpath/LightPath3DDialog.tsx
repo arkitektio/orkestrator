@@ -78,12 +78,13 @@ const standing = ({ along, across }: MirrorPlane): THREE.Quaternion => {
 
 const PartMesh = ({ node, part, lit }: { node: LayoutNode; part: ElementPart; lit: boolean }) => {
   const tone = MATERIAL[part.tone];
+  const opacity = tone.opacity * (node.entry.element.when ? 0.45 : 1);
   const color = part.tone === "tint" && node.nm !== null ? wavelengthToColor(node.nm) : tone.color;
   const material = (
     <meshStandardMaterial
       color={color}
-      transparent={tone.opacity < 1}
-      opacity={tone.opacity}
+      transparent={opacity < 1}
+      opacity={opacity}
       metalness={tone.metalness}
       roughness={tone.roughness}
       emissive={lit ? "#ffffff" : "#000000"}
@@ -206,6 +207,9 @@ const Stand = ({
         points={beam.points}
         color={beam.nm === null ? "#9aa0aa" : wavelengthToColor(beam.nm)}
         lineWidth={beam.nm === null ? 1.5 : 3}
+        // It was on at another moment than the picture's.
+        transparent={beam.beam.faint}
+        opacity={beam.beam.faint ? 0.35 : 1}
         // No wavelength on record: a beam, of no stated colour.
         dashed={beam.nm === null}
         dashSize={0.12}

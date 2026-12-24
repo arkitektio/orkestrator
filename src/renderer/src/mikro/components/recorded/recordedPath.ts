@@ -8,7 +8,7 @@ import {
   type PositionReading,
 } from "@/mikro/lib/recording/recordingAt";
 import type { PathEdgeLike, PathLike, PieceLike } from "@/mikro/lib/recording/recorded";
-import { routeAt, type RoutedElement } from "@/mikro/lib/recording/route";
+import { isZero, merged, routeAt, standingOf, type RoutedElement, type Standing } from "@/mikro/lib/recording/route";
 import {
   toNanometers,
   type DrawnEdge,
@@ -69,7 +69,7 @@ const nominalDetails = ({ nominal }: PieceLike): ElementDetail[] => {
   );
 };
 
-const nanometres = (answer: Answer | undefined): number | null => {
+export const nanometres = (answer: Answer | undefined): number | null => {
   const scalar = answer?.scalar;
   return scalar && "number" in scalar && scalar.unit !== null
     ? toNanometers(answerText({ name: "", answer: { ...answer, scalar } }))
@@ -89,10 +89,13 @@ const bandOf = (piece: PieceLike, said: ReadonlyMap<string, Answer> | undefined)
 
 const drawnElement = (
   { id, place, acting, slot }: RoutedElement,
-  reading: PositionReading,
+  { said: during, ever }: PositionReading,
+  when: string | null,
 ): DrawnElement => {
-  const said = reading.said.get(acting.id);
+  const settings = when ? ever : during;
+  const said = settings.get(acting.id);
   const around: ElementDetail[] = [];
+  if (when) around.push({ label: "light", value: `${when} this was recorded` });
   if (acting.customKind) around.push({ label: "kind", value: acting.customKind });
   if (slot) {
     const where = slot.piece ? slot.name : `${slot.name}, empty`;
@@ -104,7 +107,7 @@ const drawnElement = (
     });
   }
   if (place.holds) around.push({ label: "carries", value: place.holds.label || place.holds.id });
-  const held = place.holds ? reading.said.get(place.holds.id) : undefined;
+  const held = place.holds ? settings.get(place.holds.id) : undefined;
   return {
     id,
     label: acting.label || acting.id,
@@ -122,11 +125,12 @@ const drawnElement = (
       ...around,
       ...nominalDetails(acting),
       ...settingRows(said),
-      ...(acting === place ? [] : settingRows(reading.said.get(place.id))),
+      ...(acting === place ? [] : settingRows(settings.get(place.id))),
       ...settingRows(held),
       ...(acting.identifiers ?? []).map(({ value }) => ({ label: "identifier", value })),
       ...(acting.pose ? fieldRows({ pose: acting.pose }) : []),
     ],
+    when,
   };
 };
 
@@ -149,6 +153,7 @@ const drawnEdge = (
   edge: PathEdgeLike,
   index: number,
   bands: ReadonlyMap<string, number | null>,
+  when: string | null,
 ): DrawnEdge => {
   const roles = edge.roles ?? [];
   const phase = phaseOf(roles);
@@ -164,29 +169,91 @@ const drawnEdge = (
         roles.join(", ").toLowerCase(),
         edge.via?.toLowerCase(),
         edge.photons && edge.photons > 1 ? `${edge.photons} photons` : null,
+        when,
       ]
         .filter(Boolean)
         .join(" · ") || null,
+    when,
   };
 };
 
-/** Null where nothing of the path was used. */
-export const recordedPathAt = (recorded: PathLike, reading: PositionReading): DrawnPath | null => {
-  const route = routeAt(
-    recorded,
-    reading.standings,
-    reading.readout?.part ?? null,
-    reading.lightWasFor,
+/**
+ * The sources that were on in the same turn, only not while this was recorded:
+ * what bleached or activated before. How they stood then, and when that was.
+ */
+const shoneElsewhen = ({ readout, standings, lightWasFor }: PositionReading) => {
+  const held = readout?.held ?? [];
+  const shone = held.filter(
+    (one) =>
+      one.givesLight &&
+      (one.relation === "BEFORE" || one.relation === "AFTER") &&
+      standings.get(one.part)?.gave === false &&
+      !isZero(one.settings.get("power")) &&
+      !isZero(one.settings.get("intensity")),
   );
+  if (shone.length === 0) return null;
+  const blocks = new Set(shone.map(({ block }) => block));
+  const then = new Map<string, Standing>(standings);
+  // A mirror or a filter may have stood otherwise for them.
+  for (const [id, said] of merged(held.filter(({ block }) => blocks.has(block)))) {
+    const dark = isZero(said.get("power")) || isZero(said.get("intensity"));
+    then.set(id, { ...standingOf(said), gave: dark ? false : null });
+  }
+  const when = new Set(shone.map(({ relation }) => relation.toLowerCase()));
+  return {
+    standings: then,
+    roles: new Map([
+      ...shone.flatMap(({ part, role }) => (role ? [[part, role] as const] : [])),
+      ...lightWasFor,
+    ]),
+    when: [...when].sort().reverse().join(" and "),
+  };
+};
+
+const wayOf = ({ source, target, via }: PathEdgeLike) => `${source}->${target}|${via ?? ""}`;
+
+/**
+ * Null where nothing of the path was used. Light that was on before or after,
+ * in the same turn, is there with what only it met, marked as that.
+ */
+export const recordedPathAt = (recorded: PathLike, reading: PositionReading): DrawnPath | null => {
+  const recordedBy = reading.readout?.part ?? null;
+  const route = routeAt(recorded, reading.standings, recordedBy, reading.lightWasFor);
   if (route.elements.length === 0) return null;
-  const elements = route.elements.map((element) => drawnElement(element, reading));
+  const other = shoneElsewhen(reading);
+  const whole = other ? routeAt(recorded, other.standings, recordedBy, other.roles) : route;
+  const used = new Map(route.elements.map((element) => [element.id, element]));
+  const ways = new Set(route.edges.map(wayOf));
+  const added = whole.elements.filter(({ id }) => !used.has(id));
+  // As the path lists them, so that nothing moves for what was not on.
+  const place = new Map(recorded.elements.map(({ id }, index) => [id, index]));
+  const elements = [
+    ...route.elements.map((element) => drawnElement(element, reading, null)),
+    ...added.map((element) => drawnElement(element, reading, other?.when ?? null)),
+  ].sort((a, b) => place.get(a.id)! - place.get(b.id)!);
   const bands = new Map(
     elements.flatMap(({ id, kind, band }) => (kind === "FILTER" ? [[id, band] as const] : [])),
   );
+  const edges = [
+    ...route.edges.map((edge) => ({ edge, when: null })),
+    ...whole.edges
+      .filter((edge) => !ways.has(wayOf(edge)))
+      .map((edge) => ({ edge, when: other?.when ?? null })),
+  ];
   return {
     elements,
-    edges: route.edges.map((edge, index) => drawnEdge(edge, index, bands)),
+    edges: edges.map(({ edge, when }, index) => drawnEdge(edge, index, bands, when)),
     raw: route,
   };
 };
 
+/** The wavelength each source is sold as, in nanometres. */
+export const soldAs = (recorded: PathLike | null | undefined): Map<string, number> =>
+  new Map(
+    (recorded?.elements ?? []).flatMap((one) =>
+      [one, one.active, one.holds, ...(one.slots ?? []).map(({ holds }) => holds)].flatMap((piece) => {
+        const nm = toNanometers(piece?.nominal?.wavelength);
+        return piece && nm !== null ? [[piece.id, nm] as const] : [];
+      }),
+    ),
+  );

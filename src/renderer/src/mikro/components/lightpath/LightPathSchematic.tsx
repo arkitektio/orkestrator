@@ -23,7 +23,8 @@ import { SchematicInspector } from "@/core/data/scene/metadata/schematics/Schema
 /**
  * A light path drawn as the microscope it describes: the stand in faint
  * outline, the recorded elements standing on it, and the beam running
- * through them in its own colour.
+ * through them in its own colour. Light that was on at another moment than
+ * the picture's, and what only that met, is there as well: faintly.
  *
  * Isometric SVG, not a canvas: a panel lists one of these per anchor in view,
  * and a browser hands out only a few live GL contexts. The real, orbitable
@@ -62,8 +63,16 @@ const frameOf = (layout: LightPathLayout): Frame =>
 
 const nodeColor = (node: LayoutNode) => (node.nm === null ? undefined : wavelengthToColor(node.nm));
 
+/** How much of itself is left of what was not on for the picture. */
+const FAINT = 0.5;
+
 const ElementSolid = ({ node, lit }: { node: LayoutNode; lit: boolean }) => (
-  <g data-element={node.id} data-kind={node.entry.kind}>
+  <g
+    data-element={node.id}
+    data-kind={node.entry.kind}
+    data-faint={node.entry.element.when ? "" : undefined}
+    opacity={node.entry.element.when && !lit ? FAINT : undefined}
+  >
     {ELEMENT_PARTS[node.entry.kind].map((part, partIndex) =>
       partFaces(node, part).map((face, faceIndex) => {
         // A filter, a dichroic and the sample take the colour of their light.
@@ -194,7 +203,12 @@ export const LightPathSchematic = ({
             const d = toPath(beam.points.map(project), false);
             const color = beam.nm === null ? "currentColor" : wavelengthToColor(beam.nm);
             return (
-              <g key={beam.id} data-beam={beam.phase}>
+              <g
+                key={beam.id}
+                data-beam={beam.phase}
+                data-faint={beam.beam.faint ? "" : undefined}
+                opacity={beam.beam.faint ? FAINT : undefined}
+              >
                 {beam.nm !== null && (
                   <path d={d} stroke={color} strokeOpacity={0.28} strokeWidth={5} vectorEffect="non-scaling-stroke" />
                 )}
@@ -234,7 +248,7 @@ export const LightPathSchematic = ({
               className={cn(
                 "pointer-events-none absolute truncate whitespace-nowrap font-mono text-[9px] leading-none",
                 isBeside(node) ? "-translate-y-1/2" : "-translate-x-1/2",
-                hovered === node.id ? "opacity-100" : "opacity-60",
+                hovered === node.id ? "opacity-100" : node.entry.element.when ? "opacity-40" : "opacity-60",
               )}
               style={{ ...at(nameAt(node)), maxWidth: LABEL_WIDTH }}
             >
