@@ -30,6 +30,8 @@ export type PieceLike = {
     bandwidth?: Length;
     pulseWidth?: string | null;
     repetitionRate?: string | null;
+    /** The range it can be tuned over. */
+    tunable?: { min: string; max: string } | null;
     lampType?: string | null;
     focalLength?: Length;
     numericalAperture?: number | null;

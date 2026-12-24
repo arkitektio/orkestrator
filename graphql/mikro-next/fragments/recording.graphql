@@ -260,6 +260,10 @@ fragment RecordedPiece on LightPathElement {
     bandwidth
     pulseWidth
     repetitionRate
+    tunable {
+      min
+      max
+    }
     lampType
     focalLength
     numericalAperture

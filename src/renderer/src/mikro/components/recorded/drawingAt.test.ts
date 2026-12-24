@@ -65,6 +65,22 @@ describe("a light path from its recording", () => {
     ]);
   });
 
+  it("tells what a laser can be tuned over from what it was tuned to", () => {
+    const range = { of: "tunable", knownBy: KnownBy.Assumed, reason: "the maker's flyer" };
+    const { elements } = draw("light", {
+      axisNames: ["y", "x"],
+      shape: [4, 4],
+      recordedWith: {
+        lightPath: { elements: [{ id: "wll", kind: "LASER", nominal: { tunable: { min: "470 nm", max: "670 nm" }, basis: [range] } }] },
+      },
+      recording: recording(hold([of("LASER", "wll", { wavelength: "488 nanometer" })], {}, [read("camera")])),
+    }).path;
+    expect(elements[0].details).toEqual([
+      { label: "can be tuned over", value: "470 nm – 670 nm · assumed: the maker's flyer" },
+      { label: "wavelength", value: "488 nm" },
+    ]);
+  });
+
   it("tells what a detector can do from what it did", () => {
     const details = (c: number, id: string) =>
       draw("light", CONFOCAL, { c, z: 0 }).path.elements.find((one) => one.id === id)!.details;

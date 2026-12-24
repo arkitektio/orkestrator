@@ -31032,7 +31032,7 @@ export type RecordingFragment = { __typename?: 'Recording', id: string, startedA
     & RecordedBlock_RecordedRoutine_Fragment
   )> };
 
-export type RecordedPieceFragment = { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: Length | null, bandwidth?: Length | null, pulseWidth?: Duration | null, repetitionRate?: Frequency | null, lampType?: string | null, focalLength?: Length | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: Length | null, reflects?: number | null, pixelSize?: Length | null, width?: number | null, height?: number | null, modes?: Array<DetectorMode> | null, bands?: Array<{ __typename?: 'Spectrum', min: Length, max: Length }> | null, basis?: Array<(
+export type RecordedPieceFragment = { __typename?: 'LightPathElement', id: string, label?: string | null, kind: PathElementKind, customKind?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', value: string }>, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null } | null, nominal?: { __typename?: 'Nominal', wavelength?: Length | null, bandwidth?: Length | null, pulseWidth?: Duration | null, repetitionRate?: Frequency | null, lampType?: string | null, focalLength?: Length | null, numericalAperture?: number | null, magnification?: number | null, immersion?: string | null, workingDistance?: Length | null, reflects?: number | null, pixelSize?: Length | null, width?: number | null, height?: number | null, modes?: Array<DetectorMode> | null, tunable?: { __typename?: 'Spectrum', min: Length, max: Length } | null, bands?: Array<{ __typename?: 'Spectrum', min: Length, max: Length }> | null, basis?: Array<(
       { __typename?: 'NominalBasis' }
       & NominalBasisFragment
     )> | null } | null };
@@ -42508,6 +42508,10 @@ export const RecordedPieceFragmentDoc = gql`
     bandwidth
     pulseWidth
     repetitionRate
+    tunable {
+      min
+      max
+    }
     lampType
     focalLength
     numericalAperture

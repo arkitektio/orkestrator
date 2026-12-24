@@ -66,11 +66,12 @@ const frequency = (value: string | null | undefined) => (value == null ? null : 
 /** What a piece is sold as. */
 const nominalDetails = ({ nominal }: PieceLike): ElementDetail[] => {
   if (!nominal) return [];
-  const { magnification, bands, width, height, reflects, modes } = nominal;
+  const { magnification, bands, width, height, reflects, modes, tunable } = nominal;
   // By the names the server has for them.
   const known = new Map(nominal.basis?.map((one) => [one.of, knownText(one)]));
   const said: [string, string | number | null | undefined, string][] = [
     ["sold as", length(nominal.wavelength), "wavelength"],
+    ["can be tuned over", tunable && `${length(tunable.min)} – ${length(tunable.max)}`, "tunable"],
     ["bandwidth", length(nominal.bandwidth), "bandwidth"],
     ["pulse length", duration(nominal.pulseWidth), "pulse_width"],
     ["pulses at", frequency(nominal.repetitionRate), "repetition_rate"],
