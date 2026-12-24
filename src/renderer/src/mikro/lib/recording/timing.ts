@@ -14,6 +14,7 @@ import {
 import { valueAt } from "./axisValue";
 import { givesLight, type Readout } from "./reading";
 import { isZero } from "./route";
+import { turnAround } from "./turn";
 import { convert } from "./units";
 
 /** What ran in one turn of the loop a read is in, against time: what a timing diagram draws. */
@@ -103,8 +104,7 @@ const assumedIn = (here: Placed, turn: Placed, position: AxisCoords): string | n
  * Null where that is less than two things, or nobody said how long any took.
  */
 export const cycleOf = ({ read }: Readout, position: AxisCoords, centred: boolean): Span[] | null => {
-  const around = up(read);
-  const turn = around.find(isLoop) ?? around[around.length - 1];
+  const turn = turnAround(read);
   if (!turn) return null;
   const inTurn = walk(turn).filter(
     (one) => one !== turn && isDrawn(one, position) && !repeatsBetween(one, turn),

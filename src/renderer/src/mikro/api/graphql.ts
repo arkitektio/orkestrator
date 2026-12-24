@@ -6738,7 +6738,7 @@ export type ElementConfig = {
   zoom?: Maybe<Scalars['Float']['output']>;
 };
 
-/** How an element was set. Only the fields its kind has: LASER and LAMP wavelength/power/intensity/repetitionRate/pulseWidth/pulseDelay; FILTER band/transmission; DETECTOR and CCD mode/exposure/gain/offset/voltage/binning/gate/deadTime/timeResolution; SCANNER zoom/dwellTime/averaging/bidirectional; OBJECTIVE focus/correctionCollar/iris; PINHOLE and APERTURE diameter/innerDiameter; POLARIZER and WAVEPLATE angle; MODULATOR period/angle/phase/frequency; STAGE position; SAMPLE temperature/humidity/co2; CUSTOM settings */
+/** How an element was set. Only the fields its kind has: LASER and LAMP wavelength/power/intensity/repetitionRate/pulseWidth/pulseDelay; FILTER band/transmission; DETECTOR and CCD mode/exposure/gain/offset/voltage/binning/gate/deadTime/timeResolution; SCANNER zoom/dwellTime/averaging/bidirectional; OBJECTIVE focus/correctionCollar/iris; PINHOLE and APERTURE diameter/innerDiameter; POLARIZER and WAVEPLATE angle; MODULATOR transmission/period/angle/phase/frequency; STAGE position; SAMPLE temperature/humidity/co2; CUSTOM settings */
 export type ElementConfigInput = {
   /** Rotation of a polarizer or waveplate, or of a modulator's stripes */
   angle?: InputMaybe<Scalars['Angle']['input']>;
@@ -9239,7 +9239,7 @@ export type FilterSettingsInput = {
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
   part: Scalars['ID']['input'];
-  /** (FILTER) The fraction let through, 0-1 */
+  /** (FILTER, MODULATOR) The fraction let through, 0-1 */
   transmission?: InputMaybe<AxisValueInput>;
 };
 
@@ -13813,6 +13813,8 @@ export type ModulatorConfigInput = {
   period?: InputMaybe<Scalars['Length']['input']>;
   /** How far a modulator's stripes are shifted; 360 deg is one period */
   phase?: InputMaybe<Scalars['Angle']['input']>;
+  /** Fraction let through, 0-1 */
+  transmission?: InputMaybe<Scalars['Float']['input']>;
 };
 
 /** The fields MODULATOR reads. Published for codegen; the wire type is the flat SettingsInput */
@@ -13831,6 +13833,8 @@ export type ModulatorSettingsInput = {
   part: Scalars['ID']['input'];
   /** (MODULATOR) How far its stripes were shifted; 360 deg is from one to the next */
   phase?: InputMaybe<AxisValueInput>;
+  /** (FILTER, MODULATOR) The fraction let through, 0-1 */
+  transmission?: InputMaybe<AxisValueInput>;
 };
 
 /** Re-point a class mention: its id and who made it stay */
@@ -24331,7 +24335,7 @@ export type SettingsInput = {
   tilt?: InputMaybe<AxisValueInput>;
   /** (DETECTOR, CCD) How finely a photon's arrival was timed */
   timeResolution?: InputMaybe<AxisValueInput>;
-  /** (FILTER) The fraction let through, 0-1 */
+  /** (FILTER, MODULATOR) The fraction let through, 0-1 */
   transmission?: InputMaybe<AxisValueInput>;
   /** (DETECTOR, CCD, MR_COIL, EM_SOURCE, EM_ION_COLUMN, CT_TUBE, RIG_HEADSTAGE, RIG_AMPLIFIER, RIG_STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
   voltage?: InputMaybe<AxisValueInput>;
@@ -37549,7 +37553,7 @@ export type GetDatasetRecordingQueryVariables = Exact<{
 }>;
 
 
-export type GetDatasetRecordingQuery = { __typename?: 'Query', arrayDataset: { __typename?: 'ArrayDataset', id: string, axisNames: Array<string>, shape: Array<number>, recordedWith?: (
+export type GetDatasetRecordingQuery = { __typename?: 'Query', arrayDataset: { __typename?: 'ArrayDataset', id: string, axisNames: Array<string>, shape: Array<number>, intrinsicSystem?: { __typename?: 'CoordinateSystem', id: string, axes: Array<{ __typename?: 'Axis', id: string, name: string, type: AxisType }> } | null, recordedWith?: (
       { __typename?: 'RecordedWith' }
       & RecordedPartsFragment
     ) | null, recording?: (
@@ -59881,6 +59885,14 @@ export const GetDatasetRecordingDocument = gql`
     id
     axisNames
     shape
+    intrinsicSystem {
+      id
+      axes {
+        id
+        name
+        type
+      }
+    }
     recordedWith {
       ...RecordedParts
     }

@@ -148,8 +148,10 @@ describe("groupRecorded", () => {
 
   it("draws the timing of a pulsed pixel", () => {
     const at = { y: 1, x: 1 };
-    const [{ timing }] = shownAt(STED, at, recordingAt(STED, at));
-    expect(timing?.map(({ parts, start, end }) => [parts[0], Math.round(start * 1e12), Math.round(end * 1e12)])).toEqual([
+    const intrinsicSystem = { axes: STED.axisNames.map((name) => ({ name, type: "SPACE" as const })) };
+    const [{ timing }] = shownAt({ ...STED, intrinsicSystem }, at, recordingAt(STED, at));
+    expect(timing?.turn).toBe("pixel");
+    expect(timing?.spans.map(({ parts, start, end }) => [parts[0], Math.round(start * 1e12), Math.round(end * 1e12)])).toEqual([
       ["l640", 0, 100],
       ["l775", 100, 700],
       ["apd", 750, 8750],
@@ -169,7 +171,7 @@ describe("groupRecorded", () => {
       ),
     });
     const timed = (dataset: RecordedLike) =>
-      shownAt(dataset, { t: 1 }, recordingAt(dataset, { t: 1 }))[0].timing?.map(({ parts, light, start, end }) => [
+      shownAt(dataset, { t: 1 }, recordingAt(dataset, { t: 1 }))[0].timing?.spans.map(({ parts, light, start, end }) => [
         parts, light?.nm && Math.round(light.nm), start, end,
       ]);
     expect(timed(picture({ power: "1 milliwatt" }))).toEqual([

@@ -1,4 +1,4 @@
-import type { ClaimKind, Combination, KnownBy, ReconstructedBy, SettingsKind } from "@/mikro/api/graphql";
+import type { AxisType, ClaimKind, Combination, KnownBy, ReconstructedBy, SettingsKind } from "@/mikro/api/graphql";
 import type { AxisCoords } from "../coords/axisPath";
 import { extentOf, indexIn, valueAt, type Extent, type Scalar, type ValueAnswer } from "./axisValue";
 import {
@@ -38,6 +38,8 @@ import { shortNumber, unitSymbol } from "./units";
 export type RecordedLike = {
   axisNames: readonly string[];
   shape: readonly number[];
+  /** Of which kind its axes are. */
+  intrinsicSystem?: { axes: readonly { name: string; type: `${AxisType}` }[] } | null;
   recordedWith?: RecordedWithLike | null;
   recording?: RecordingLike | null;
 };

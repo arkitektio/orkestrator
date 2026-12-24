@@ -245,7 +245,7 @@ export const RecordedBoxes = <R,>({
           {group.drawing && (
             <RecordedDrawing drawing={group.drawing} title={group.channels[0]?.label ?? undefined} />
           )}
-          {group.timing && <TimingDiagram spans={group.timing} names={names} />}
+          {group.timing && <TimingDiagram {...group.timing} names={names} />}
           {group.reads.map((read, place) => (
             <Reads key={place} read={read} />
           ))}

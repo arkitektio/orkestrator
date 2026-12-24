@@ -22,9 +22,12 @@ const barColour = ({ light, reads, assumed }: Span) => {
 
 /** One turn of the loop a read is in: a line per part, a bar while it was held or recorded, a source's in its colour. */
 export const TimingDiagram = ({
+  turn,
   spans,
   names,
 }: {
+  /** What one turn made; null where nothing repeats. */
+  turn: string | null;
   spans: readonly Span[];
   names: ReadonlyMap<string, string>;
 }) => {
@@ -49,7 +52,7 @@ export const TimingDiagram = ({
   }
   return (
     <div className="flex w-full flex-col gap-1">
-      <MetadataHeader>Timing of one turn</MetadataHeader>
+      <MetadataHeader>{turn ? `Timing of one ${turn}` : "Timing of the recording"}</MetadataHeader>
       {[...lines].map(([key, { name, bars }]) => (
         <div key={key} className="flex items-center gap-2">
           <span className="w-1/4 shrink-0 truncate text-right text-foreground/60" title={name}>

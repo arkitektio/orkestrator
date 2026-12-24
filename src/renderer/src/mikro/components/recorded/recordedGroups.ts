@@ -11,6 +11,7 @@ import {
   type Statement,
 } from "@/mikro/lib/recording/recordingAt";
 import { cycleOf, type Span } from "@/mikro/lib/recording/timing";
+import { knownAxes, turnName } from "@/mikro/lib/recording/turn";
 import { drawingAt, drawingKey, type Drawing } from "./drawingAt";
 import { nanometres, soldAs } from "./recordedPath";
 
@@ -73,13 +74,16 @@ export type Read = Pick<
   needs: readonly string[];
 };
 
+/** One turn of the loop a read is in, and what it made: null where nothing repeats. */
+export type Timing = { turn: string | null; spans: Span[] };
+
 export type RecordedGroup<R> = {
   readings: R[];
   /** Whose channels these are; empty when it is the same in every channel shown. */
   channels: { index: number; label: string | null }[];
   /** What it was recorded with, as it was set here. */
   drawing: Drawing | null;
-  timing: Span[] | null;
+  timing: Timing | null;
   reads: Read[];
   parts: PartReading[];
   routines: RoutineReading[];
@@ -90,7 +94,7 @@ export type RecordedGroup<R> = {
 
 type Section =
   | { kind: "drawing"; drawing: Drawing }
-  | { kind: "timing"; timing: Span[] }
+  | { kind: "timing"; timing: Timing }
   | { kind: "read"; read: Read }
   | { kind: "part"; part: PartReading }
   | { kind: "routine"; routine: RoutineReading }
@@ -98,20 +102,19 @@ type Section =
   | { kind: "unused"; unused: string[] };
 
 /** What one read of one position comes to, on screen. */
-type Shown = { answer: PositionReading; drawing: Drawing | null; timing: Span[] | null };
+type Shown = { answer: PositionReading; drawing: Drawing | null; timing: Timing | null };
 
 /** One turn as it ran, each source with its wavelength: as it was set, else as it is sold. */
-const timingAt = (dataset: RecordedLike, { readout, ever }: PositionReading, position: AxisCoords) => {
+const timingAt = (dataset: RecordedLike, { readout, ever }: PositionReading, position: AxisCoords): Timing | null => {
   // The schematic of an MR scanner has the sequence in it.
   if (!readout || dataset.recordedWith?.mr) return null;
   const sold = soldAs(dataset.recordedWith?.lightPath);
   const nmOf = (part: string) => nanometres(ever.get(part)?.get("wavelength")) ?? sold.get(part) ?? null;
-  return (
-    cycleOf(readout, position, isCentred(dataset))?.map((span): Span => {
-      const { light } = span;
-      return light ? { ...span, light: { ...light, nm: light.nm ?? nmOf(light.part) } } : span;
-    }) ?? null
-  );
+  const spans = cycleOf(readout, position, isCentred(dataset))?.map((span): Span => {
+    const { light } = span;
+    return light ? { ...span, light: { ...light, nm: light.nm ?? nmOf(light.part) } } : span;
+  });
+  return spans ? { turn: turnName(readout.read, knownAxes(dataset)), spans } : null;
 };
 
 /** Every reading of a position, with what is drawn of it. */
