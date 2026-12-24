@@ -1,7 +1,7 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip";
 import { cn } from "@/core/util/utils";
 import { useId, useMemo, useState, type ReactNode } from "react";
-import { SHADE, facePath, toPath, type Face, type Point } from "./iso";
+import { LABEL_WIDTH, SHADE, facePath, fitFrame, toPath, type Face, type Frame, type Point } from "./iso";
 import { SchematicInspector, type SchematicInspection } from "./SchematicInspector";
 
 /**
@@ -91,33 +91,30 @@ export type IsoScene = {
   aria: string;
 };
 
-type Frame = { x: number; y: number; width: number; height: number };
-
 const PADDING = 0.35;
 
-/** The scene's extent, padded to an allowed shape rather than letterboxed. */
-export const frameOf = (scene: IsoScene, minAspect = 1.35, maxAspect = 2.6): Frame => {
-  const points: Point[] = [
-    ...scene.shapes.flatMap((shape) => (shape.type === "solid" ? shape.faces.flatMap((face) => face.points) : shape.points)),
-    ...scene.labels.map((label) => label.at),
-  ];
-  if (points.length === 0) return { x: 0, y: 0, width: 1, height: 1 };
-  let x = Math.min(...points.map((point) => point[0])) - PADDING;
-  let y = Math.min(...points.map((point) => point[1])) - PADDING;
-  let width = Math.max(...points.map((point) => point[0])) + PADDING - x;
-  // Labels hang under their part.
-  let height = Math.max(...points.map((point) => point[1])) + PADDING * 2 - y;
-  if (width / height < minAspect) {
-    const wider = height * minAspect;
-    x -= (wider - width) / 2;
-    width = wider;
-  } else if (width / height > maxAspect) {
-    const taller = width / maxAspect;
-    y -= (taller - height) / 2;
-    height = taller;
-  }
-  return { x, y, width, height };
+/** How far a label stands off what it names. */
+const OFFSET: Record<SchematicLabel["place"], Point> = {
+  below: [0, 0.28],
+  above: [0, -0.22],
+  right: [0.25, 0],
+  left: [-0.25, 0],
 };
+
+/** The scene's extent and that of its labels, padded to an allowed shape rather than letterboxed. */
+export const frameOf = (scene: IsoScene, minAspect = 1.35, maxAspect = 2.6): Frame =>
+  fitFrame(
+    [
+      ...scene.shapes.flatMap((shape) => (shape.type === "solid" ? shape.faces.flatMap((face) => face.points) : shape.points)),
+      ...scene.labels.map((label) => label.at),
+    ],
+    scene.labels.map(({ at, place, text }) => ({
+      at: [at[0] + OFFSET[place][0], at[1] + OFFSET[place][1]],
+      text,
+      side: place === "left" || place === "right" ? place : "middle",
+    })),
+    { minAspect, maxAspect, padding: PADDING },
+  );
 
 const Solid = ({ shape, lit, clipId }: { shape: SchematicSolid; lit: boolean; clipId?: string }) => (
   <g data-part={shape.part ?? shape.id} data-style={shape.style} clipPath={clipId ? `url(#${clipId})` : undefined}>
@@ -235,13 +232,6 @@ const PLACE: Record<SchematicLabel["place"], string> = {
   left: "-translate-x-full -translate-y-1/2",
 };
 
-const OFFSET: Record<SchematicLabel["place"], Point> = {
-  below: [0, 0.28],
-  above: [0, -0.22],
-  right: [0.25, 0],
-  left: [-0.25, 0],
-};
-
 export const IsoSchematic = ({
   scene,
   className,
@@ -309,12 +299,16 @@ export const IsoSchematic = ({
           <span
             key={label.id}
             className={cn(
-              "pointer-events-none absolute max-w-[6.5rem] truncate whitespace-nowrap font-mono text-[9px] leading-none",
+              "pointer-events-none absolute truncate whitespace-nowrap font-mono text-[9px] leading-none",
               PLACE[label.place],
               lit || hovered === null ? "opacity-80" : "opacity-45",
               lit && "opacity-100",
             )}
-            style={{ ...at([label.at[0] + du, label.at[1] + dv]), color: label.energy ? ENERGY : undefined }}
+            style={{
+              ...at([label.at[0] + du, label.at[1] + dv]),
+              maxWidth: LABEL_WIDTH,
+              color: label.energy ? ENERGY : undefined,
+            }}
           >
             {label.text}
           </span>

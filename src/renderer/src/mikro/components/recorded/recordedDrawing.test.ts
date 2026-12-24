@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import { buildCtScene } from "@/core/data/scene/metadata/schematics/ctScene";
 import { buildEmScene, inspectEm } from "@/core/data/scene/metadata/schematics/emScene";
 import type { IsoScene } from "@/core/data/scene/metadata/schematics/IsoSchematic";
+import { buildProbeScene } from "@/core/data/scene/metadata/schematics/probeScene";
 import { buildRigScene } from "@/core/data/scene/metadata/schematics/rigScene";
 import { buildSequenceLayout } from "@/core/data/scene/metadata/schematics/mrSequence";
 import { answerText, recordingAt, type RecordedLike } from "@/mikro/lib/recording/recordingAt";
 import { buildLightPath } from "../lightpath/lightPathModel";
 import { CONFOCAL, CT_SLICES, DWI, FIB_SEM, MPRAGE, PATCHED, PROJECTIONS, SIM, STED, STEM, TILT_SERIES } from "./recorded.fixtures";
-import { hold, loop, of, raw, read, reconstruction, recording } from "@/mikro/lib/recording/testing";
+import { block, hold, loop, of, raw, read, reconstruction, recording } from "@/mikro/lib/recording/testing";
 import { drawingAt, drawingKey, type Drawing } from "./recordedDrawing";
 
 const draw = <K extends Drawing["kind"]>(kind: K, dataset: RecordedLike, at: Record<string, number> = {}) => {
@@ -194,6 +195,34 @@ describe("a CT scanner from its recording", () => {
   });
 });
 
+describe("a CT scanner with two tubes", () => {
+  const both: RecordedLike = {
+    axisNames: ["c", "x"],
+    shape: [2, 8],
+    recordedWith: structuredClone(CT_SLICES.recordedWith),
+    recording: recording(
+      block("TOGETHER", [
+        hold([of("CT_TUBE", "tube", { voltage: "80 kilovolt" })], {}, [read("detector", { into: { c: 0 } })]),
+        hold([of("CT_TUBE", "tube b", { voltage: "150 kilovolt" })], {}, [read("detector", { into: { c: 1 } })]),
+      ]),
+    ),
+  };
+  const { components } = both.recordedWith!.ct!.hardware;
+  components.push({ ...structuredClone(components.find((one) => one.kind === "TUBE")!), id: "tube b", label: "Tube B" });
+
+  it("draws the one that made the picture, and the other beside it", () => {
+    expect(draw("ct", both, { c: 0 }).state).toMatchObject({
+      tubeVoltage: "80 kV",
+      otherTubes: [{ name: "Tube B", voltage: "150 kV", used: true }],
+    });
+    const { state } = draw("ct", both, { c: 1 });
+    expect(state).toMatchObject({ tubeName: "Tube B", tubeVoltage: "150 kV", otherTubes: [{ voltage: "80 kV" }] });
+    const scene = buildCtScene(state);
+    expect(texts(scene)).toEqual(expect.arrayContaining(["150 kV", "80 kV"]));
+    expect(scene.shapes.map(({ id }) => id)).toEqual(expect.arrayContaining(["fan", "tube-2-fan", "tube-2"]));
+  });
+});
+
 describe("nothing recorded", () => {
   it("is no drawing", () => {
     expect(drawingAt({ ...CONFOCAL, recordedWith: null }, recordingAt(CONFOCAL, {})[0], {})).toBeNull();
@@ -218,7 +247,34 @@ describe("a patch-clamp rig from its recording", () => {
 
   it("draws no pipette for what is outside of the cells", () => {
     const probe = structuredClone(PATCHED);
-    Object.assign(probe.recordedWith!.rig!.hardware.components[0], { electrodeType: "PROBE" });
+    const [electrode] = probe.recordedWith!.rig!.hardware.components;
+    Object.assign(electrode, { electrodeType: "FIELD" });
     expect(drawingAt(probe, recordingAt(probe, { sweep: 0 })[0], { sweep: 0 })).toBeNull();
+    Object.assign(electrode, { electrodeType: "PROBE", contacts: 384 });
+    const { state } = draw("probe", probe, { sweep: 0 });
+    expect(state.probes).toMatchObject([{ contacts: 384, read: true }]);
+    expect(texts(buildProbeScene(state))).toContain("384 contacts");
+  });
+
+  it("draws the other cell that was patched, and keeps what was said of each apart", () => {
+    const paired = structuredClone(PATCHED);
+    const { components, connections } = paired.recordedWith!.rig!.hardware;
+    const [pipette] = components;
+    components.push({ ...structuredClone(pipette), id: "second", label: "Second pipette" });
+    components.push({ ...structuredClone(components.find((one) => one.id === "headstage")!), id: "its headstage" });
+    connections.push({ ...structuredClone(connections[0]), source: "second", target: "its headstage" });
+    // Of the cell that this is not a recording of.
+    const claim = paired.recording!.stated!.find(({ kind }) => kind === "SERIES_RESISTANCE")!;
+    claim.part = "second";
+    const { state } = draw("rig", paired, { sweep: 3 });
+    expect(state).toMatchObject({
+      holdingPotential: "-70 mV",
+      seriesResistance: null,
+      others: [{ name: "Second pipette", mode: null, seriesResistance: "15 MΩ" }],
+    });
+    const scene = buildRigScene(state);
+    expect(styleOf(scene, "headstage")).toBe("solid");
+    expect(styleOf(scene, "headstage-2")).toBe("ghost");
+    expect(texts(scene)).toContain("Second pipette");
   });
 });

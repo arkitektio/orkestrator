@@ -2,6 +2,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip";
 import { cn } from "@/core/util/utils";
 import { Maximize2, Ruler } from "lucide-react";
 import { useMemo, useState } from "react";
+import { LABEL_WIDTH, fitFrame, type Frame } from "@/core/data/scene/metadata/schematics/iso";
 import { boxFaces, depth, partFaces, project, toPath, type Face, type Point } from "./isometric";
 import {
   ELEMENT_PARTS,
@@ -38,35 +39,26 @@ const MIN_ASPECT = 1.35;
 const MAX_ASPECT = 2.6;
 const PADDING = 0.3;
 
-type Frame = { x: number; y: number; width: number; height: number };
-
-const frameOf = (layout: LightPathLayout): Frame => {
-  const points: Point[] = [
-    ...layout.ghost.flatMap((part) => boxFaces(part.center, part.size).flatMap((face) => face.points)),
-    ...layout.nodes.flatMap((node) =>
-      ELEMENT_PARTS[node.entry.kind].flatMap((part) => partFaces(node, part).flatMap((face) => face.points)),
-    ),
-    ...layout.beams.flatMap((beam) => beam.points.map(project)),
-  ];
-  if (points.length === 0) return { x: 0, y: 0, width: 1, height: 1 };
-  let x = Math.min(...points.map((point) => point[0])) - PADDING;
-  let y = Math.min(...points.map((point) => point[1])) - PADDING;
-  let width = Math.max(...points.map((point) => point[0])) + PADDING - x;
-  // Arm labels hang under their element.
-  let height = Math.max(...points.map((point) => point[1])) + PADDING * 2 - y;
-  // Pad to the allowed shape rather than letterbox, so a position in the
-  // frame is the same fraction of the element on screen.
-  if (width / height < MIN_ASPECT) {
-    const wider = height * MIN_ASPECT;
-    x -= (wider - width) / 2;
-    width = wider;
-  } else if (width / height > MAX_ASPECT) {
-    const taller = width / MAX_ASPECT;
-    y -= (taller - height) / 2;
-    height = taller;
-  }
-  return { x, y, width, height };
+/** On the stand's axis the next element is right below: a name goes beside. */
+const isBeside = (node: LayoutNode) => node.axis === "y" && node.entry.arm !== "side";
+const nameOf = ({ entry }: LayoutNode) => entry.element.label || KIND_LABEL[entry.kind];
+const nameAt = (node: LayoutNode): Point => {
+  const [u, v] = project(node.position);
+  return isBeside(node) ? [u + 0.62, v] : [u, v + 0.5];
 };
+
+const frameOf = (layout: LightPathLayout): Frame =>
+  fitFrame(
+    [
+      ...layout.ghost.flatMap((part) => boxFaces(part.center, part.size).flatMap((face) => face.points)),
+      ...layout.nodes.flatMap((node) =>
+        ELEMENT_PARTS[node.entry.kind].flatMap((part) => partFaces(node, part).flatMap((face) => face.points)),
+      ),
+      ...layout.beams.flatMap((beam) => beam.points.map(project)),
+    ],
+    layout.nodes.map((node) => ({ at: nameAt(node), text: nameOf(node), side: isBeside(node) ? "right" : "middle" })),
+    { minAspect: MIN_ASPECT, maxAspect: MAX_ASPECT, padding: PADDING },
+  );
 
 const nodeColor = (node: LayoutNode) => (node.nm === null ? undefined : wavelengthToColor(node.nm));
 
@@ -227,8 +219,6 @@ export const LightPathSchematic = ({
 
       {nodes.map((node) => {
         const [u, v] = project(node.position);
-        // On the stand's axis the next element is right below: a name goes beside.
-        const beside = node.axis === "y" && node.entry.arm !== "side";
         return (
           <Tooltip key={node.id}>
             <TooltipTrigger asChild>
@@ -242,13 +232,13 @@ export const LightPathSchematic = ({
             <ElementHover node={node} />
             <span
               className={cn(
-                "pointer-events-none absolute max-w-[4.5rem] truncate font-mono text-[9px] leading-none",
-                beside ? "-translate-y-1/2" : "-translate-x-1/2",
+                "pointer-events-none absolute truncate whitespace-nowrap font-mono text-[9px] leading-none",
+                isBeside(node) ? "-translate-y-1/2" : "-translate-x-1/2",
                 hovered === node.id ? "opacity-100" : "opacity-60",
               )}
-              style={at(beside ? [u + 0.62, v] : [u, v + 0.5])}
+              style={{ ...at(nameAt(node)), maxWidth: LABEL_WIDTH }}
             >
-              {node.entry.element.label || KIND_LABEL[node.entry.kind]}
+              {nameOf(node)}
             </span>
           </Tooltip>
         );
