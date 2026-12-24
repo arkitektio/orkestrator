@@ -4,7 +4,7 @@ import { MrSchematic } from "@/core/data/scene/metadata/schematics/MrSchematic";
 import { ProbeSchematic } from "@/core/data/scene/metadata/schematics/ProbeSchematic";
 import { RigSchematic } from "@/core/data/scene/metadata/schematics/RigSchematic";
 import { LightPathSpoke } from "../lightpath/LightPathSpoke";
-import type { Drawing } from "./recordedDrawing";
+import type { Drawing } from "./drawingAt";
 
 /** What a dataset was recorded with, drawn as it was set at one position. */
 export const RecordedDrawing = ({ drawing, title }: { drawing: Drawing; title?: string }) => {

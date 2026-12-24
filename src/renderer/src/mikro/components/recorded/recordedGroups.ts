@@ -11,7 +11,7 @@ import {
   type Statement,
 } from "@/mikro/lib/recording/recordingAt";
 import { cycleOf, type Span } from "@/mikro/lib/recording/timing";
-import { drawingAt, drawingKey, type Drawing } from "./recordedDrawing";
+import { drawingAt, drawingKey, type Drawing } from "./drawingAt";
 import { nanometres, soldAs } from "./recordedPath";
 
 /**

@@ -9,7 +9,7 @@ import { answerText, recordingAt, type RecordedLike } from "@/mikro/lib/recordin
 import { buildLightPath } from "../lightpath/lightPathModel";
 import { CONFOCAL, CT_SLICES, DWI, FIB_SEM, MPRAGE, PATCHED, PROJECTIONS, SIM, STED, STEM, TILT_SERIES } from "./recorded.fixtures";
 import { block, hold, loop, of, raw, read, reconstruction, recording } from "@/mikro/lib/recording/testing";
-import { drawingAt, drawingKey, type Drawing } from "./recordedDrawing";
+import { drawingAt, drawingKey, type Drawing } from "./drawingAt";
 
 const draw = <K extends Drawing["kind"]>(kind: K, dataset: RecordedLike, at: Record<string, number> = {}) => {
   const drawing = drawingAt(dataset, recordingAt(dataset, at)[0], at);
