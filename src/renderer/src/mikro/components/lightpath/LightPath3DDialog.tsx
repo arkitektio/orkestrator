@@ -11,7 +11,7 @@ import { acquireGltf, releaseGltf } from "@/mikro/lib/fixtures/gltfCache";
 import { Edges, Html, Line, OrbitControls } from "@react-three/drei";
 import { Canvas, useThree, type ThreeElements } from "@react-three/fiber";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import type * as THREE from "three";
+import * as THREE from "three";
 import {
   ELEMENT_PARTS,
   boxSize,
@@ -21,6 +21,7 @@ import {
   type ElementPart,
   type LayoutNode,
   type LightPathLayout,
+  type MirrorPlane,
   type PartTone,
   type Vec3,
 } from "./lightPathLayout";
@@ -42,10 +43,10 @@ declare module "react" {
 }
 
 /**
- * The light path as a model to turn around: the same stand and the same
- * places as the drawing in the metadata panel (`LightPathSchematic`, both
- * read `layoutLightPath`), in three.js, with what is recorded about each
- * element listed beside it.
+ * The light path as a model to turn around: the same stand as the drawing in
+ * the metadata panel (`LightPathSchematic`, both read `layoutLightPath`), in
+ * three.js, with what is recorded about each element listed beside it. This is
+ * where to look at the real thing, so poses on record are used from the start.
  *
  * One canvas, opened on request — never one per anchor.
  */
@@ -67,6 +68,14 @@ const ALONG: Record<Axis, [number, number, number]> = {
   z: [Math.PI / 2, 0, 0],
 };
 
+/** A plate is built lying flat; this stands it up as its mirror. */
+const standing = ({ along, across }: MirrorPlane): THREE.Quaternion => {
+  const [x, z] = [new THREE.Vector3(...along), new THREE.Vector3(...across)];
+  return new THREE.Quaternion().setFromRotationMatrix(
+    new THREE.Matrix4().makeBasis(x, new THREE.Vector3().crossVectors(z, x), z),
+  );
+};
+
 const PartMesh = ({ node, part, lit }: { node: LayoutNode; part: ElementPart; lit: boolean }) => {
   const tone = MATERIAL[part.tone];
   const color = part.tone === "tint" && node.nm !== null ? wavelengthToColor(node.nm) : tone.color;
@@ -83,7 +92,7 @@ const PartMesh = ({ node, part, lit }: { node: LayoutNode; part: ElementPart; li
   );
   if (part.shape === "plate") {
     return (
-      <mesh position={node.position} rotation={[0, 0, Math.PI / 4]}>
+      <mesh position={node.position} quaternion={standing(node.mirror)}>
         <boxGeometry args={[part.size, 0.02, part.size]} />
         {material}
       </mesh>
@@ -242,11 +251,11 @@ const Stand = ({
 );
 
 /** The order light meets the elements in: sources first, detectors last. */
-const ARM_ORDER: Record<Arm, number> = { illumination: 0, shared: 1, sample: 2, detection: 3, loose: 4 };
+const ARM_ORDER: Record<Arm, number> = { illumination: 0, shared: 1, sample: 2, detection: 3, side: 4, loose: 5 };
 const inPathOrder = (a: PathElement, b: PathElement) =>
   ARM_ORDER[a.arm] - ARM_ORDER[b.arm] ||
   // Towards the sample on the way in, away from it on the way out.
-  (a.arm === "detection" ? a.order - b.order : b.order - a.order) ||
+  (a.arm === "detection" || a.arm === "side" ? a.order - b.order : b.order - a.order) ||
   a.lane - b.lane;
 
 const ARM_LABEL: Record<Arm, string> = {
@@ -254,6 +263,7 @@ const ARM_LABEL: Record<Arm, string> = {
   shared: "Optical axis",
   sample: "Sample",
   detection: "Detection",
+  side: "Around the sample",
   loose: "Not connected",
 };
 
@@ -271,7 +281,7 @@ export const LightPath3DDialog = ({
   /** What the light path belongs to, e.g. the channel's name. */
   title?: string;
 }) => {
-  const layout = useMemo(() => layoutLightPath(buildLightPath(path)), [path]);
+  const layout = useMemo(() => layoutLightPath(buildLightPath(path), { byPose: true }), [path]);
   const byRef = useMemo(
     () => new Map((assets ?? []).flatMap((store) => (store.ref ? [[store.ref, store] as const] : []))),
     [assets],

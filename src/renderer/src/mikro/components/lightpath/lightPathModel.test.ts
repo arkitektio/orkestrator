@@ -2,7 +2,16 @@ import { describe, expect, it } from "vitest";
 import { ElementKind } from "@/mikro/api/graphql";
 import { brightfield, confocal, edge, element, graph, widefield } from "./lightPath.fixtures";
 import { layoutLightPath } from "./lightPathLayout";
-import { buildLightPath, elementDetails, fromGraph, inspectLightPath, toNanometers, wavelengthToColor } from "./lightPathModel";
+import {
+  buildLightPath,
+  elementDetails,
+  fromGraph,
+  inspectLightPath,
+  toNanometers,
+  wavelengthToColor,
+  type DrawnPath,
+  type PartKind,
+} from "./lightPathModel";
 
 const arms = (path: ReturnType<typeof buildLightPath>) =>
   Object.fromEntries(path.elements.map((entry) => [entry.id, entry.arm]));
@@ -121,7 +130,7 @@ describe("layoutLightPath", () => {
     expect(layoutLightPath(buildLightPath(fromGraph(confocal))).ghost.map((part) => part.id)).not.toContain("cube");
   });
 
-  it("uses recorded poses when every element has one", () => {
+  it("uses recorded poses when asked to, and every element has one", () => {
     const posed = graph(
       [
         element("a", ElementKind.Laser, { pose: { position: { x: 0, y: 0, z: 0 } } }),
@@ -129,12 +138,130 @@ describe("layoutLightPath", () => {
       ],
       [edge("a", "b")],
     );
-    const layout = layoutLightPath(buildLightPath(fromGraph(posed)));
+    const path = buildLightPath(fromGraph(posed));
+    expect(layoutLightPath(path)).toMatchObject({ posed: false, canBePosed: true });
+    expect(layoutLightPath(buildLightPath(fromGraph(widefield)), { byPose: true })).toMatchObject({
+      posed: false,
+      canBePosed: false,
+    });
+    const layout = layoutLightPath(path, { byPose: true });
     expect(layout.posed).toBe(true);
     expect(layout.ghost).toEqual([]);
     // 10 mm apart, drawn two arm steps apart: what an asset's mm are scaled by.
     expect(layout.mmScale).toBeCloseTo(0.25);
     expect(layout.nodes[0].position[0]).toBeLessThan(layout.nodes[1].position[0]);
+  });
+});
+
+type Roles = "illumination" | "detection" | null;
+/** A path as a recording gives it: its light says which way it goes. */
+const drawn = (kinds: Record<string, PartKind>, edges: [string, string, Roles][]): DrawnPath => ({
+  elements: Object.entries(kinds).map(([id, kind]) => ({
+    id, kind, label: id, nm: kind === "LASER" ? 633 : null, band: null, details: [], rows: [],
+  })),
+  edges: edges.map(([from, to, phase]) => ({ id: `${from}->${to}`, from, to, phase, nm: null, note: null })),
+});
+const laid = (path: DrawnPath) => {
+  const layout = layoutLightPath(buildLightPath(path));
+  return {
+    ...layout,
+    at: Object.fromEntries(layout.nodes.map((node) => [node.id, node])),
+    beam: Object.fromEntries(layout.beams.map((beam) => [beam.id, beam])),
+  };
+};
+
+const interferometer = drawn(
+  { laser: "LASER", split: "BEAM_SPLITTER", up: "MIRROR", over: "MIRROR", cell: "SAMPLE", objective: "OBJECTIVE", join: "BEAM_SPLITTER", camera: "CCD" },
+  [
+    ["laser", "split", null],
+    ["split", "cell", null],
+    ["cell", "objective", "detection"],
+    ["objective", "join", "detection"],
+    ["split", "up", null],
+    ["up", "over", null],
+    ["over", "join", null],
+    ["join", "camera", null],
+  ],
+);
+
+describe("a logical order, with no poses", () => {
+  it("leads a reference around the sample, in the colour of its laser", () => {
+    const path = buildLightPath(interferometer);
+    expect(path.epi).toBe(false);
+    expect(arms(path)).toMatchObject({ up: "side", over: "side", join: "detection", split: "illumination" });
+    const { at, beam } = laid(interferometer);
+    // A rectangle: over from the splitter, down, and back to where the two meet.
+    expect(at.up.position[1]).toBeCloseTo(at.split.position[1]);
+    expect(at.over.position[1]).toBeCloseTo(at.join.position[1]);
+    expect(at.up.position[0]).toBe(at.over.position[0]);
+    expect(at.up.position[0]).not.toBe(at.laser.position[0]);
+    expect(beam["over->join"].nm).toBe(633);
+    // The two corners turn the light opposite ways.
+    expect(at.up.mirror).not.toEqual(at.over.mirror);
+  });
+
+  it("comes from the side when it only excites, from above when it is what is seen", () => {
+    const parts = { laser: "LASER", lighting: "OBJECTIVE", fish: "SAMPLE", looking: "OBJECTIVE", camera: "CCD" } as const;
+    const seen = (phase: Roles) =>
+      laid(drawn(parts, [
+        ["laser", "lighting", phase],
+        ["lighting", "fish", phase],
+        ["fish", "looking", "detection"],
+        ["looking", "camera", "detection"],
+      ])).at;
+    const sheet = seen("illumination");
+    expect(sheet.lighting.position[1]).toBe(sheet.fish.position[1]);
+    expect(sheet.lighting).toMatchObject({ axis: "x", direction: 1 });
+    expect(sheet.looking).toMatchObject({ axis: "y", direction: 1 });
+    expect(seen(null).lighting.position[1]).toBeGreaterThan(sheet.fish.position[1]);
+  });
+
+  it("believes the poses on record over that guess", () => {
+    const lit = (y: number, x: number) => {
+      const path = drawn({ laser: "LASER", fish: "SAMPLE", looking: "OBJECTIVE" }, [
+        ["laser", "fish", "illumination"],
+        ["fish", "looking", "detection"],
+      ]);
+      const poses = [{ x, y, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: -50, z: 0 }];
+      const { at, posed } = laid({
+        ...path,
+        elements: path.elements.map((element, index) => ({ ...element, pose: { position: poses[index] } })),
+      });
+      expect(posed).toBe(false);
+      return at.laser.position[1] - at.fish.position[1];
+    };
+    expect(lit(0, -100)).toBe(0);
+    expect(lit(100, 0)).toBeGreaterThan(0);
+  });
+
+  it("sends one of two lasers straight in and the other from the side", () => {
+    const { at } = laid(drawn(
+      { a: "LASER", b: "LASER", vortex: "PHASE_PLATE", combine: "BEAM_SPLITTER", dichroic: "BEAM_SPLITTER", objective: "OBJECTIVE", cell: "SAMPLE", apd: "DETECTOR" },
+      [
+        ["a", "combine", "illumination"],
+        ["b", "vortex", "illumination"],
+        ["vortex", "combine", "illumination"],
+        ["combine", "dichroic", "illumination"],
+        ["dichroic", "objective", "illumination"],
+        ["objective", "cell", "illumination"],
+        ["cell", "objective", "detection"],
+        ["objective", "dichroic", "detection"],
+        ["dichroic", "apd", "detection"],
+      ],
+    ));
+    // The longer way is one straight line, and the short one meets it square.
+    for (const id of ["b", "vortex", "combine"]) expect(at[id].position.slice(1)).toEqual([at.dichroic.position[1], 0]);
+    expect(at.a).toMatchObject({ axis: "z", direction: -1 });
+    expect(at.a.position[0]).toBe(at.combine.position[0]);
+  });
+
+  it("starts a beam where it leaves the laser and ends it at the front of the camera", () => {
+    const { at, beam } = laid(interferometer);
+    const start = beam["laser->split"].points[0];
+    const end = beam["join->camera"].points.at(-1)!;
+    // Down from above, by the length of the housing.
+    expect(at.laser.position[1] - start[1]).toBeCloseTo(0.61);
+    expect(at.camera.position[0] - end[0]).toBeCloseTo(0.51);
   });
 });
 

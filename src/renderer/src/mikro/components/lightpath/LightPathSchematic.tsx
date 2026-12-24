@@ -1,6 +1,6 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip";
 import { cn } from "@/core/util/utils";
-import { Maximize2 } from "lucide-react";
+import { Maximize2, Ruler } from "lucide-react";
 import { useMemo, useState } from "react";
 import { boxFaces, depth, partFaces, project, toPath, type Face, type Point } from "./isometric";
 import {
@@ -133,7 +133,8 @@ export const LightPathSchematic = ({
   onExpand?: () => void;
   className?: string;
 }) => {
-  const layout = useMemo(() => layoutLightPath(buildLightPath(path)), [path]);
+  const [byPose, setByPose] = useState(false);
+  const layout = useMemo(() => layoutLightPath(buildLightPath(path), { byPose }), [path, byPose]);
   const frame = useMemo(() => frameOf(layout), [layout]);
   const [hovered, setHovered] = useState<string | null>(null);
   const inspection = useMemo(
@@ -226,7 +227,8 @@ export const LightPathSchematic = ({
 
       {nodes.map((node) => {
         const [u, v] = project(node.position);
-        const beside = node.axis === "y";
+        // On the stand's axis the next element is right below: a name goes beside.
+        const beside = node.axis === "y" && node.entry.arm !== "side";
         return (
           <Tooltip key={node.id}>
             <TooltipTrigger asChild>
@@ -253,6 +255,24 @@ export const LightPathSchematic = ({
       })}
 
       <div className="absolute right-0 top-0 flex items-center gap-0.5">
+        {layout.canBePosed && (
+          <button
+            type="button"
+            aria-label="Show the parts where they really stood"
+            title="Show the parts where they really stood"
+            aria-pressed={layout.posed}
+            className={cn(
+              "rounded p-0.5 transition-opacity hover:opacity-100 focus-visible:opacity-100",
+              layout.posed ? "opacity-100" : "opacity-40 group-hover/lightpath:opacity-80",
+            )}
+            onClick={(event) => {
+              event.stopPropagation();
+              setByPose((current) => !current);
+            }}
+          >
+            <Ruler className="size-3" />
+          </button>
+        )}
         <SchematicInspector inspection={inspection} onHoverPart={setHovered} />
       {onExpand && (
         <button

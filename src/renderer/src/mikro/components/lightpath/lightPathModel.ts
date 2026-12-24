@@ -81,19 +81,22 @@ export type DrawnPath = {
 /**
  * Where an element sits on the stand: on the way in, at the sample, on the
  * way out, on the axis both beams share (the objective and the cube of an epi
- * microscope), or connected to nothing.
+ * microscope), on a branch that goes around the sample (a reference mirror, a
+ * power monitor), or connected to nothing.
  */
-export type Arm = "illumination" | "shared" | "sample" | "detection" | "loose";
+export type Arm = "illumination" | "shared" | "sample" | "detection" | "side" | "loose";
 
 export type PathElement = {
   id: string;
   element: DrawnElement;
   kind: PartKind;
   arm: Arm;
-  /** Steps from the sample along the arm; 0 is nearest. */
+  /** Steps from the sample along the arm; 0 is nearest. On a side branch: from where it left. */
   order: number;
   /** Which of several elements at the same `order` this one is. */
   lane: number;
+  /** On a side branch: the element it left the path at. */
+  leaves?: string;
 };
 
 export type PathBeam = {
@@ -110,6 +113,11 @@ export type LightPath = {
   beams: PathBeam[];
   /** Excitation and emission share the objective. */
   epi: boolean;
+  /**
+   * It is lit from the side: by light that only excites, on a way of its own.
+   * What is seen then is other light, so nothing says it went straight through.
+   */
+  aside: boolean;
 };
 
 const SOURCE_KINDS: ReadonlySet<PartKind> = new Set<PartKind>(["LASER", "LAMP", "OTHER_SOURCE"]);
@@ -210,6 +218,8 @@ export const buildLightPath = (graph: DrawnPath): LightPath => {
     illumination: new Map(),
     detection: new Map(),
   };
+  /** The wavelength the light had on the way in, where it met an element. */
+  const arrived = new Map<string, number | null>();
 
   /**
    * Follow the light forward from `starts`. An element is visited once per
@@ -237,6 +247,7 @@ export const buildLightPath = (graph: DrawnPath): LightPath => {
             (phase === "detection" || source?.kind === "FILTER" ? (source?.band ?? null) : null);
           beams.set(edge.id, { id: edge.id, from: edge.from, to: edge.to, phase, nm: carried });
           const target = edge.to;
+          if (phase === "illumination" && !arrived.has(target)) arrived.set(target, carried);
           if (depth[phase].has(target)) continue;
           depth[phase].set(target, depth[phase].get(id)! + 1);
           // Excitation ends at the sample; what leaves it is another colour.
@@ -269,6 +280,7 @@ export const buildLightPath = (graph: DrawnPath): LightPath => {
     const there = toPivot.get(edge.to);
     return here !== undefined && there !== undefined && there < here;
   });
+  const reaches = new Set(depth.illumination.keys());
   // Out: everything downstream of the sample, never back into it.
   walk(
     "detection",
@@ -276,12 +288,13 @@ export const buildLightPath = (graph: DrawnPath): LightPath => {
     (edge) => !pivots.has(edge.to),
   );
   // What is left hangs off the way in without reaching the sample (a power
-  // monitor behind a pick-off): still part of the illumination.
+  // monitor behind a pick-off, the reference of an interferometer): still the
+  // light of the illumination, in its colour.
   walk(
     "illumination",
     [...depth.illumination.keys()]
       .filter((id) => !depth.detection.has(id))
-      .map((id) => ({ id, nm: null })),
+      .map((id) => ({ id, nm: arrived.get(id) ?? byId.get(id)?.nm ?? null })),
     () => true,
   );
   for (const edge of edges) {
@@ -295,39 +308,59 @@ export const buildLightPath = (graph: DrawnPath): LightPath => {
     });
   }
 
+  // Where each branch around the sample left the path, and how far along it an element is.
+  const branch = new Map<string, { leaves: string; order: number }>();
+  const goesAround = (id: string) =>
+    reaches.size > 0 && !reaches.has(id) && !toPivot.has(id) && !depth.detection.has(id);
+  let leaving = [...reaches, ...depth.detection.keys()].map((id) => ({ id, leaves: id, order: 0 }));
+  while (leaving.length > 0) {
+    const next: typeof leaving = [];
+    for (const { id, leaves, order } of leaving) {
+      for (const { to } of outgoing.get(id) ?? []) {
+        if (branch.has(to) || !goesAround(to)) continue;
+        branch.set(to, { leaves, order: order + 1 });
+        next.push({ id: to, leaves, order: order + 1 });
+      }
+    }
+    leaving = next;
+  }
+
   const connected = new Set(edges.flatMap((edge) => [edge.from, edge.to]));
   const placed = graph.elements.map((element): Omit<PathElement, "lane"> => {
     const base = { id: element.id, element, kind: element.kind };
     if (SAMPLE_KINDS.has(element.kind)) return { ...base, arm: "sample", order: 0 };
     if (!connected.has(element.id)) return { ...base, arm: "loose", order: 0 };
     const out = depth.detection.get(element.id);
-    const lit = depth.illumination.has(element.id) && !pivots.has(element.id);
+    const lit = reaches.has(element.id) && !pivots.has(element.id);
     // Both beams pass it, or it is the objective the sample is seen through.
     if (out !== undefined && (lit || element.kind === "OBJECTIVE" || pivots.has(element.id))) {
       return { ...base, arm: "shared", order: out };
     }
     if (out !== undefined) return { ...base, arm: "detection", order: out };
+    const side = branch.get(element.id);
+    if (side) return { ...base, arm: "side", ...side };
     return {
       ...base,
       arm: "illumination",
-      // A side branch never reaches the sample; it trails the arm instead.
+      // Light of its own that never reaches the sample trails the arm.
       order: toPivot.get(element.id) ?? (depth.illumination.get(element.id) ?? 0) + 1,
     };
   });
 
   const lanes = new Map<string, number>();
   const elements = placed.map((entry) => {
-    const key = `${entry.arm}:${entry.order}`;
+    const key = `${entry.arm}:${entry.leaves ?? ""}:${entry.order}`;
     const lane = lanes.get(key) ?? 0;
     lanes.set(key, lane + 1);
     return { ...entry, lane };
   });
 
   const epi = elements.some(
-    (entry) => entry.arm === "shared" && depth.illumination.has(entry.id) && !pivots.has(entry.id),
+    (entry) => entry.arm === "shared" && reaches.has(entry.id) && !pivots.has(entry.id),
   );
 
-  return { elements, beams: [...beams.values()], epi };
+  const excites = edges.some((edge) => edge.phase === "illumination" && pivots.has(edge.to));
+  return { elements, beams: [...beams.values()], epi, aside: !epi && excites };
 };
 
 /** How an element kind reads to a person. */

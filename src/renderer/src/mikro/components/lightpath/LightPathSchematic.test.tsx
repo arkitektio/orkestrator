@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { brightfield, confocal, graph, widefield } from "./lightPath.fixtures";
 import { fromGraph } from "./lightPathModel";
@@ -33,6 +33,19 @@ describe("LightPathSchematic", () => {
     getByRole("button", { name: "Open the light path in 3D" }).click();
     (container.querySelector("[data-lightpath]") as HTMLElement).click();
     expect(onExpand).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers real placement only where every part has a pose", () => {
+    const placed = fromGraph(widefield);
+    const posed = {
+      ...placed,
+      elements: placed.elements.map((element, x) => ({ ...element, pose: { position: { x, y: 0, z: 0 } } })),
+    };
+    expect(render(<LightPathSchematic path={placed} />).queryByRole("button", { name: /really stood/ })).toBeNull();
+    const { container, getAllByRole } = render(<LightPathSchematic path={posed} />);
+    expect(container.querySelector("[data-ghost]")!.childElementCount).toBeGreaterThan(0);
+    fireEvent.click(getAllByRole("button", { name: /really stood/ })[0]);
+    expect(container.querySelector("[data-ghost]")!.childElementCount).toBe(0);
   });
 
   it("says so when the graph is empty", () => {
