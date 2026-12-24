@@ -10,6 +10,7 @@ import {
   type RoutineReading,
   type Statement,
 } from "@/mikro/lib/recording/recordingAt";
+import { flameOf, type Flame } from "@/mikro/lib/recording/flame";
 import { cycleOf, type Span } from "@/mikro/lib/recording/timing";
 import { up } from "@/mikro/lib/recording/blocks";
 import { channelsOf, knownAxes, turnName } from "@/mikro/lib/recording/turn";
@@ -83,6 +84,8 @@ export type Timing = {
   /** The channels it made one after another, or that it is only of this one: null where it was one, or all at once. */
   channels: string | null;
   spans: Span[];
+  /** Where the time of all of it went, worked out where somebody asks: null where the file does not say. */
+  flame: () => Flame | null;
 };
 
 export type RecordedGroup<R> = {
@@ -132,6 +135,7 @@ const timingAt = (dataset: RecordedLike, { readout, ever }: PositionReading, pos
       const { light } = span;
       return light ? { ...span, light: { ...light, nm: light.nm ?? nmOf(light.part) } } : span;
     }),
+    flame: () => flameOf(readout.read, position, axes, nmOf),
   };
 };
 

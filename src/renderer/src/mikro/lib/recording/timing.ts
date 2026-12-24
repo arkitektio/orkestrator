@@ -54,7 +54,7 @@ const BEAMS: ReadonlySet<string> = new Set(["EM_SOURCE", "EM_ION_COLUMN", "CT_TU
 const DRIVEN_BY = ["power", "intensity", "voltage", "current"];
 
 /** The parts of a hold, by bar: together, unless it had several sources on. */
-const heldIn = ({ block, extent }: Placed, position: AxisCoords): Held[] => {
+export const heldIn = ({ block, extent }: Placed, position: AxisCoords): Held[] => {
   const settings = block.settings ?? [];
   const said = (of: (typeof settings)[number], name: string) => {
     const one = of.settings.find((setting) => setting.name === name);

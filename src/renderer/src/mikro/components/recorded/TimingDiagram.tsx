@@ -6,7 +6,7 @@ import type { Span } from "@/mikro/lib/recording/timing";
 import { wavelengthToColor } from "../lightpath/lightPathModel";
 
 /** What was recorded is hatched, so that no colour is taken for that of a light. */
-const HATCHED = `repeating-linear-gradient(-45deg, ${[
+export const HATCHED = `repeating-linear-gradient(-45deg, ${[
   "color-mix(in srgb, currentColor 80%, transparent) 0 1.5px",
   "color-mix(in srgb, currentColor 30%, transparent) 1.5px 4px",
 ].join(", ")})`;
@@ -15,7 +15,7 @@ const HATCHED = `repeating-linear-gradient(-45deg, ${[
 const striped = (colour: string) =>
   `repeating-linear-gradient(45deg, ${colour} 0 3px, color-mix(in srgb, ${colour} 25%, transparent) 3px 6px)`;
 
-const barColour = ({ light, reads, assumed }: Span) => {
+export const barColour = ({ light, reads, assumed }: Pick<Span, "light" | "reads" | "assumed">) => {
   const colour = light?.nm != null ? wavelengthToColor(light.nm) : null;
   if (assumed && !reads) return { background: striped(colour ?? "color-mix(in srgb, currentColor 50%, transparent)") };
   return colour && { background: colour };
@@ -59,6 +59,7 @@ export const TimingDiagram = ({
   channels,
   spans,
   names,
+  children,
 }: {
   /** What one turn made; null where nothing repeats. */
   turn: string | null;
@@ -66,6 +67,8 @@ export const TimingDiagram = ({
   channels: string | null;
   spans: readonly Span[];
   names: ReadonlyMap<string, string>;
+  /** Beside its title. */
+  children?: React.ReactNode;
 }) => {
   const from = Math.min(...spans.map((span) => span.start));
   const to = Math.max(...spans.map((span) => span.end));
@@ -92,7 +95,10 @@ export const TimingDiagram = ({
   }
   return (
     <div className="flex w-full flex-col gap-1">
-      <MetadataHeader>{titleOf(turn, channels)}</MetadataHeader>
+      <div className="flex items-center justify-between gap-2">
+        <MetadataHeader>{titleOf(turn, channels)}</MetadataHeader>
+        {children}
+      </div>
       {[...lines].map(([key, { name, bars }]) => (
         <div key={key} className="flex items-center gap-2">
           <span className="flex w-1/4 shrink-0 justify-end gap-1 text-foreground/60" title={name}>

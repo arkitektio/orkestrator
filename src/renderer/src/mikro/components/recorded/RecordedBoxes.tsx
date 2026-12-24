@@ -28,6 +28,7 @@ import {
 } from "@/mikro/lib/recording/recordingAt";
 import { recordedParts } from "@/mikro/lib/recording/recorded";
 import { useRecordingAt } from "@/mikro/lib/recording/useRecording";
+import { FlameButton } from "./FlameGraph";
 import { RecordedDrawing } from "./RecordedDrawing";
 import { groupRecorded, shownAt, type Read, type RecordedPosition } from "./recordedGroups";
 import { TimingDiagram } from "./TimingDiagram";
@@ -246,7 +247,11 @@ export const RecordedBoxes = <R,>({
           {group.drawing && (
             <RecordedDrawing drawing={group.drawing} title={group.channels[0]?.label ?? undefined} />
           )}
-          {group.timing && <TimingDiagram {...group.timing} names={names} />}
+          {group.timing && (
+            <TimingDiagram {...group.timing} names={names}>
+              <FlameButton timing={group.timing} names={names} />
+            </TimingDiagram>
+          )}
           {group.reads.map((read, place) => (
             <Reads key={place} read={read} />
           ))}
