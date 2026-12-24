@@ -16,11 +16,6 @@
       "StateChoiceAssignWidget",
       "StringAssignWidget"
     ],
-    "Effect": [
-      "CustomEffect",
-      "HideEffect",
-      "MessageEffect"
-    ],
     "ReturnWidget": [
       "ChoiceReturnWidget",
       "CustomReturnWidget"

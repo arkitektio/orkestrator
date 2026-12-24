@@ -20,11 +20,6 @@
       "RekuestFilterActionNode",
       "RekuestMapActionNode"
     ],
-    "Effect": [
-      "CustomEffect",
-      "HideEffect",
-      "MessageEffect"
-    ],
     "GraphEdge": [
       "LoggingEdge",
       "VanillaEdge"

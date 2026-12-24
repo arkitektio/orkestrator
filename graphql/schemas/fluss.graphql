@@ -215,7 +215,6 @@ type ArgPort {
   default: AnyDefault
   description: String
   dimension: String
-  effects: [Effect!]
   identifier: Identifier
   key: String!
   kind: PortKind!
@@ -250,9 +249,6 @@ input ArgPortInput {
   For QUANTITY ports: the pint dimensionality string, e.g. "[mass] * [length] ** 2 / [time] ** 3 / [current]". This is the wiring-compatibility key between quantity ports.
   """
   dimension: String = null
-
-  """The effects of the port"""
-  effects: [EffectInput!] = null
 
   """
   The identifier of the port's type, of the form @package/key. Required for STRUCTURE, MEMORY_STRUCTURE and INTERFACE, where it is the only identity a value has; optional for MODEL and ENUM, where it names the class or enum the port was built from so that agents can map a value back to it.
@@ -753,19 +749,6 @@ input CustomAssignWidgetInput {
   props: [ComponentPropInput!] = null
 }
 
-"""An effect whose behaviour is entirely defined by its call."""
-type CustomEffect implements Effect {
-  call: UtilCall!
-
-  """
-  The full call tree as raw JSON, so deep trees are not truncated by fragment depth.
-  """
-  callJson: JSONSerializable!
-  dependencies: [String!]!
-  kind: EffectKind!
-  source: String
-}
-
 """A catalog component rendered for a returned value."""
 type CustomReturnWidget implements ReturnWidget {
   component: String!
@@ -836,56 +819,6 @@ input DynamicValueInput {
   The path the prop reads: a root (`self`, `deps`, `args`, `task`, `queries`, `subscriptions`, `viewer`, `then`, `event`, `error`), a local, a loop variable or a record, and what follows it.
   """
   path: String = null
-}
-
-interface Effect {
-  call: UtilCall!
-
-  """
-  The full call tree as raw JSON, so deep trees are not truncated by fragment depth.
-  """
-  callJson: JSONSerializable!
-  dependencies: [String!]!
-  kind: EffectKind!
-  source: String
-}
-
-"\n    An effect is a way to modify a port based on a condition. For example,\n    you could have an effect that hides the port if another port meets a condition,\n    e.g. when the user selects a certain option in a dropdown, another port is hidden.\n\n    The condition is a pure blok UtilCall (`call`) evaluated client-side against the\n    catalog; it must return a boolean deciding whether the effect applies. `dependencies`\n    is the authoritative list of other ports the call may reference (plus `value` for the\n    port's own value).\n    "
-input EffectInput {
-  """
-  The pure blok UtilCall, evaluated client-side against the catalog, that decides whether the effect applies. It must return a boolean. Argument value_paths may only reference names listed in `dependencies`, plus `value` for the port's own value.
-  """
-  call: UtilCallInput!
-
-  """
-  The form-field subscription list of the effect: the keys of the other ports whose values the call may reference. This list is authoritative: a value_path in the call may only reference these names (plus `value` for the port's own value). Use the .. syntax to traverse the tree of ports, e.g. 'foo..bar' for the child 'bar' of port 'foo'.
-  """
-  dependencies: [String!] = []
-
-  """
-  Whether to fade out the port when the effect is applied (if it is a hide effect)
-  """
-  fade: Boolean = true
-
-  """The kind of the effect. Can be either message, hide or custom"""
-  kind: EffectKind!
-
-  """
-  The message to display when the effect is applied (if it is a message effect)
-  """
-  message: String = null
-
-  """
-  The authoring expression the call was compiled from (informational; never parsed or validated by the server).
-  """
-  source: String = null
-}
-
-"""The kind of effect."""
-enum EffectKind {
-  CUSTOM
-  HIDE
-  MESSAGE
 }
 
 """
@@ -1162,19 +1095,6 @@ enum GraphNodeKind {
   RETURNS
 }
 
-type HideEffect implements Effect {
-  call: UtilCall!
-
-  """
-  The full call tree as raw JSON, so deep trees are not truncated by fragment depth.
-  """
-  callJson: JSONSerializable!
-  dependencies: [String!]!
-  fade: Boolean!
-  kind: EffectKind!
-  source: String
-}
-
 """
 The `Identifier` scalar is a structure identifier of the form `@package/key` (e.g. `@mikro/image`) that types STRUCTURE, MEMORY_STRUCTURE and INTERFACE ports
 """
@@ -1275,19 +1195,6 @@ enum MapStrategy {
   MAP
   MAP_FROM
   MAP_TO
-}
-
-type MessageEffect implements Effect {
-  call: UtilCall!
-
-  """
-  The full call tree as raw JSON, so deep trees are not truncated by fragment depth.
-  """
-  callJson: JSONSerializable!
-  dependencies: [String!]!
-  kind: EffectKind!
-  message: String!
-  source: String
 }
 
 type Mutation {
@@ -1397,8 +1304,23 @@ enum Ordering {
 The kind of a port: its structural type. Decides which of children, identifier and choices the port must, may or must not carry (see docs/design/ports.md).
 """
 enum PortKind {
+  """
+  A catalog prop that names a file an app registered (`self.assets.<name>`). No children. Never an agent's port.
+  """
+  ASSET
+
+  """
+  A catalog prop that reads and writes a local (`bind`); its one child, keyed '...', is what it writes. Never an agent's port.
+  """
+  BINDING
+
   """A boolean. No children."""
   BOOL
+
+  """
+  A catalog prop that holds a call (onClick); its children are the payload it is called with. Never an agent's port.
+  """
+  CALLBACK
 
   """An ISO-8601 date or datetime string. No children."""
   DATE
@@ -2273,7 +2195,6 @@ type ReturnPort {
   choices: [Choice!]
   description: String
   dimension: String
-  effects: [Effect!]
   identifier: Identifier
   key: String!
   kind: PortKind!
@@ -2304,9 +2225,6 @@ input ReturnPortInput {
   For QUANTITY ports: the pint dimensionality string, e.g. "[mass] * [length] ** 2 / [time] ** 3 / [current]". This is the wiring-compatibility key between quantity ports.
   """
   dimension: String = null
-
-  """The effects of the port"""
-  effects: [EffectInput!] = null
 
   """
   The identifier of the port's type, of the form @package/key. Required for STRUCTURE, MEMORY_STRUCTURE and INTERFACE, where it is the only identity a value has; optional for MODEL and ENUM, where it names the class or enum the port was built from so that agents can map a value back to it.

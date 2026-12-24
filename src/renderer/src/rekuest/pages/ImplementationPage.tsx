@@ -32,6 +32,7 @@ import {
   WatchImplementationSubscriptionVariables,
   useImplementationQuery
 } from "@/rekuest/api/graphql";
+import { graphFlowOf } from "@/rekuest/lib/implementationFlow";
 import { SlidersHorizontal } from "lucide-react";
 import { ReactNode, useEffect } from "react";
 import TaskList from "../components/lists/TaskList";
@@ -466,10 +467,6 @@ const ImplementationDetailSheet = ({
 
         <Separator />
 
-        <Group title="Params">
-          <JsonBlock value={i.params} />
-        </Group>
-
         <Group title="Higher-order config">
           <JsonBlock value={i.higherOrderConfig} />
         </Group>
@@ -588,7 +585,7 @@ const TPage = asDetailQueryRoute(
           </>
         }
       >
-        {data.implementation?.params?.flow ? (
+        {graphFlowOf(data.implementation) ? (
           <FlowRender implementation={data.implementation} />
         ) : (
           <DefaultRenderer implementation={data.implementation} />

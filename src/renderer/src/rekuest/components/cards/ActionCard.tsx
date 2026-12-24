@@ -18,7 +18,7 @@ import { availabilityStatus, deriveAvailability } from "@/rekuest/lib/actionBrow
 // The catalog selects BrowseAction; every other list (Home, search) selects
 // ListAction. The extra fields only add footer notes, so they stay optional.
 type Item = ListActionFragment &
-  Partial<Pick<BrowseActionFragment, "definedAt" | "isDev">>;
+  Partial<Pick<BrowseActionFragment, "definedAt">>;
 
 interface Props {
   item: Item;
@@ -47,7 +47,6 @@ const notes = (item: Item) =>
       : null,
     item.kind === ActionKind.Generator ? "generator" : null,
     item.stateful ? "stateful" : null,
-    item.isDev ? "dev" : null,
   ].filter(Boolean);
 
 /** The logo up front: the action's blok, or its monogram when it has none. */

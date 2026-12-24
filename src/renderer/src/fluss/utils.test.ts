@@ -62,7 +62,6 @@ describe("port converters are side-aware", () => {
     identifier: "@mikro/image",
     provides: [{ __typename: "Provides", key: "x", value: "y" }],
     widget: { __typename: "CustomReturnWidget", hook: "h", ward: "w" },
-    effects: [],
     children: [],
   } as unknown as Parameters<typeof flussArgPortToInput>[0];
 

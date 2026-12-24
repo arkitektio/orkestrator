@@ -48,7 +48,6 @@ describe("a graph flow, deployed", () => {
       kind: ActionKind.Generator,
       description: "The flow Scan",
       stateful: false,
-      isDev: false,
     });
     expect(definition.args?.map((port) => port.key)).toEqual(["image", "sigma"]);
     expect(definition.args?.[0]).toMatchObject({ kind: PortKind.Structure, identifier: "@mikro/image" });

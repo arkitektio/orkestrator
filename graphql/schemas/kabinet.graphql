@@ -282,11 +282,6 @@ input AgentDependencyInput {
   optional: Boolean! = false
 
   """
-  The prefered amount of instances for the agent. This is used to identify the demand in the system.
-  """
-  preferedInstances: Int = null
-
-  """
   The named state requirements of the agent — each a slot key plus the demand the agent's state must satisfy.
   """
   stateDependencies: [StateDependencyInput!] = null
@@ -519,7 +514,6 @@ type ArgPort {
   default: AnyDefault
   description: String
   dimension: String
-  effects: [Effect!]
   identifier: Identifier
   key: String!
   kind: PortKind!
@@ -554,9 +548,6 @@ input ArgPortInput {
   For QUANTITY ports: the pint dimensionality string, e.g. "[mass] * [length] ** 2 / [time] ** 3 / [current]". This is the wiring-compatibility key between quantity ports.
   """
   dimension: String = null
-
-  """The effects of the port"""
-  effects: [EffectInput!] = null
 
   """
   The identifier of the port's type, of the form @package/key. Required for STRUCTURE, MEMORY_STRUCTURE and INTERFACE, where it is the only identity a value has; optional for MODEL and ENUM, where it names the class or enum the port was built from so that agents can map a value back to it.
@@ -1633,19 +1624,6 @@ input CustomAssignWidgetInput {
   props: [ComponentPropInput!] = null
 }
 
-"""An effect whose behaviour is entirely defined by its call."""
-type CustomEffect implements Effect {
-  call: UtilCall!
-
-  """
-  The full call tree as raw JSON, so deep trees are not truncated by fragment depth.
-  """
-  callJson: JSONSerializable!
-  dependencies: [String!]!
-  kind: EffectKind!
-  source: String
-}
-
 """A catalog component rendered for a returned value."""
 type CustomReturnWidget implements ReturnWidget {
   component: String!
@@ -1874,11 +1852,6 @@ input DefinitionFilter {
 
 "A definition\n\n    Definitions are the building implementation for Actions and provide the\n    information needed to create a action. They are primarly composed of a name,\n    a description, and a list of ports.\n\n    Definitions provide a protocol of input and output, and do not contain\n    any information about the actual implementation of the action ( this is handled\n    by a implementation that implements a action).\n\n    "
 input DefinitionInput {
-  """
-  Whether the action may be invoked as a probe: zero persistence, redis-held state, no history/replay/recovery. Only actions declaring this are callable via the call mutation.
-  """
-  allowProbe: Boolean! = false
-
   """The args of the definition. This is the input ports of the definition"""
   args: [ArgPortInput!]! = []
 
@@ -1888,7 +1861,7 @@ input DefinitionInput {
   bloks: [ActionBlokInput!]! = []
 
   """
-  Names of the UI catalogs that extend the base catalog (`base@1`, always applied) for this definition's effect and validator calls. Unknown names yield an unknown_catalog warning; conflicting operation definitions across catalogs are a registration error.
+  Names of the UI catalogs that extend the base catalog (`base@1`, always applied) for this definition's validator calls. Unknown names yield an unknown_catalog warning; conflicting operation definitions across catalogs are a registration error.
   """
   catalogs: [String!] = []
 
@@ -1906,11 +1879,6 @@ input DefinitionInput {
   Whether the action is idempotent: safe to run multiple times with the same args without changing the outcome — on ambiguous executor loss it may be freely re-dispatched.
   """
   idempotent: Boolean! = false
-
-  """
-  Whether the definition is a dev definition or not. If the definition is a dev definition, it can be used to create a dev action. If the definition is not a dev definition, it cannot be used to create a dev action
-  """
-  isDev: Boolean! = false
 
   """
   The actions this definition is a test for, each identified by hash or by (app, key, version).
@@ -1931,11 +1899,6 @@ input DefinitionInput {
   The name of the actions. This is used to uniquely identify the definition
   """
   name: String!
-
-  """
-  The port groups of the definition. This is used to group ports together in the UI
-  """
-  portGroups: [PortGroupInput!]! = []
 
   """
   Where the action means to hook in (`on_scene_annotation`): hints a caller filters on, stored beside the protocols the server infers. Not a contract, and not part of the action's hash.
@@ -2142,56 +2105,6 @@ input DynamicValueInput {
   The path the prop reads: a root (`self`, `deps`, `args`, `task`, `queries`, `subscriptions`, `viewer`, `then`, `event`, `error`), a local, a loop variable or a record, and what follows it.
   """
   path: String = null
-}
-
-interface Effect {
-  call: UtilCall!
-
-  """
-  The full call tree as raw JSON, so deep trees are not truncated by fragment depth.
-  """
-  callJson: JSONSerializable!
-  dependencies: [String!]!
-  kind: EffectKind!
-  source: String
-}
-
-"\n    An effect is a way to modify a port based on a condition. For example,\n    you could have an effect that hides the port if another port meets a condition,\n    e.g. when the user selects a certain option in a dropdown, another port is hidden.\n\n    The condition is a pure blok UtilCall (`call`) evaluated client-side against the\n    catalog; it must return a boolean deciding whether the effect applies. `dependencies`\n    is the authoritative list of other ports the call may reference (plus `value` for the\n    port's own value).\n    "
-input EffectInput {
-  """
-  The pure blok UtilCall, evaluated client-side against the catalog, that decides whether the effect applies. It must return a boolean. Argument value_paths may only reference names listed in `dependencies`, plus `value` for the port's own value.
-  """
-  call: UtilCallInput!
-
-  """
-  The form-field subscription list of the effect: the keys of the other ports whose values the call may reference. This list is authoritative: a value_path in the call may only reference these names (plus `value` for the port's own value). Use the .. syntax to traverse the tree of ports, e.g. 'foo..bar' for the child 'bar' of port 'foo'.
-  """
-  dependencies: [String!] = []
-
-  """
-  Whether to fade out the port when the effect is applied (if it is a hide effect)
-  """
-  fade: Boolean = true
-
-  """The kind of the effect. Can be either message, hide or custom"""
-  kind: EffectKind!
-
-  """
-  The message to display when the effect is applied (if it is a message effect)
-  """
-  message: String = null
-
-  """
-  The authoring expression the call was compiled from (informational; never parsed or validated by the server).
-  """
-  source: String = null
-}
-
-"""The kind of effect."""
-enum EffectKind {
-  CUSTOM
-  HIDE
-  MESSAGE
 }
 
 """
@@ -2576,26 +2489,13 @@ enum Granularity {
   YEAR
 }
 
-type HideEffect implements Effect {
-  call: UtilCall!
-
-  """
-  The full call tree as raw JSON, so deep trees are not truncated by fragment depth.
-  """
-  callJson: JSONSerializable!
-  dependencies: [String!]!
-  fade: Boolean!
-  kind: EffectKind!
-  source: String
-}
-
 """
 The `Identifier` scalar is a structure identifier of the form `@package/key` (e.g. `@mikro/image`) that types STRUCTURE, MEMORY_STRUCTURE and INTERFACE ports
 """
 scalar Identifier
 
 """
-A implementation is a blueprint for a action. It is composed of a definition, a list of dependencies, and a list of params.
+A implementation is a blueprint for a action. It is composed of a definition and a list of dependencies.
 """
 input ImplementationInput {
   """
@@ -2656,9 +2556,6 @@ input ImplementationInput {
   """
   informs: [InformBlokInput!] = null
 
-  """The instance id of the agent this implementation is bound to."""
-  instanceId: String = null
-
   """
   The interface of the implementation. This is used to group implementations together in the UI
   """
@@ -2688,11 +2585,6 @@ input ImplementationInput {
   The optimistics of the definition. This is used to optimistically set state values when the action is assigned, to provide a better user experience.
   """
   optimistics: [OptimisticInput!] = null
-
-  """
-  The params of the implementation. This is used to pass parameters to the implementation
-  """
-  params: AnyDefault = null
 
   """
   The downstream service(s) the provenance token should be scoped to (the token's `aud`). If omitted, Rekuest derives the audience from the structures the assignment acts on.
@@ -2914,19 +2806,6 @@ input ManifestInput {
   logo: String = null
   scopes: [String!]! = []
   version: String!
-}
-
-type MessageEffect implements Effect {
-  call: UtilCall!
-
-  """
-  The full call tree as raw JSON, so deep trees are not truncated by fragment depth.
-  """
-  callJson: JSONSerializable!
-  dependencies: [String!]!
-  kind: EffectKind!
-  message: String!
-  source: String
 }
 
 type Mutation {
@@ -3300,30 +3179,6 @@ input PortDemandInput {
 
   """The matches of the demand. """
   matches: [PortMatchInput!] = null
-}
-
-"""
-A Port Group is a group of ports that are related to each other. It is used to group ports together in the UI and provide a better user experience.
-"""
-input PortGroupInput {
-  """The description of the port group, displayed in the UI"""
-  description: String = null
-
-  """The effects applied to the port group as a whole"""
-  effects: [EffectInput!] = []
-
-  """
-  The key of the port group. This is used to uniquely identify the port group
-  """
-  key: String!
-
-  """
-  The keys of the root arg ports in this group; a port belongs to at most one group
-  """
-  ports: [String!]! = []
-
-  """The title of the port group, displayed in the UI"""
-  title: String = null
 }
 
 """
@@ -4126,7 +3981,6 @@ type ReturnPort {
   choices: [Choice!]
   description: String
   dimension: String
-  effects: [Effect!]
   identifier: Identifier
   key: String!
   kind: PortKind!
@@ -4157,9 +4011,6 @@ input ReturnPortInput {
   For QUANTITY ports: the pint dimensionality string, e.g. "[mass] * [length] ** 2 / [time] ** 3 / [current]". This is the wiring-compatibility key between quantity ports.
   """
   dimension: String = null
-
-  """The effects of the port"""
-  effects: [EffectInput!] = null
 
   """
   The identifier of the port's type, of the form @package/key. Required for STRUCTURE, MEMORY_STRUCTURE and INTERFACE, where it is the only identity a value has; optional for MODEL and ENUM, where it names the class or enum the port was built from so that agents can map a value back to it.

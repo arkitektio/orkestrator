@@ -13,7 +13,6 @@ fragment DetailImplementation on Implementation {
   codeHash
   needsToken
   provenanceAudience
-  params
   higherOrderConfig
   estimatedRuntime {
     ...EstimatedRuntime

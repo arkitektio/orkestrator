@@ -28,7 +28,6 @@ generates:
       enumValues:
         AssignWidgetKind: "@arkitektio/bsx/ports/rekuest#AssignWidgetKind"
         DescriptorOperator: "@arkitektio/bsx/ports/rekuest#DescriptorOperator"
-        EffectKind: "@arkitektio/bsx/ports/rekuest#EffectKind"
         OptionKey: "@arkitektio/bsx/ports/rekuest#OptionKey"
         PortKind: "@arkitektio/bsx/ports/rekuest#PortKind"
         ReturnWidgetKind: "@arkitektio/bsx/ports/rekuest#ReturnWidgetKind"

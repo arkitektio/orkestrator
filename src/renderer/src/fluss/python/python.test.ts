@@ -145,7 +145,6 @@ describe("pythonFlowToDefinition", () => {
       kind: "FUNCTION",
       description: "The Python flow Segment",
       stateful: false,
-      isDev: false,
     });
     expect(definition.args?.[0]).toMatchObject({ key: "image", identifier: "@mikro/image", kind: PortKind.Structure });
     expect(definition.returns?.[0]).toMatchObject({ key: "return0", kind: PortKind.Int });

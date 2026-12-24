@@ -4,7 +4,6 @@ import { notEmpty } from "@/core/util/utils";
 import { FlussArgPortFragment } from "@/fluss/api/graphql";
 import { AssignWidgetFragment } from "@/rekuest/api/graphql";
 import { usePortForm } from "@arkitektio/bsx/ports/engine/usePortForm";
-import { EffectWrapper } from "@arkitektio/bsx/ports/engine/EffectWrapper";
 import { ArgPort as RekuestArgPort } from "@arkitektio/bsx/ports/engine/types";
 import { useWidgetRegistry } from "@arkitektio/bsx/ports/engine/WidgetsContext";
 import { portHash, submittedDataToRekuestFormat } from "@arkitektio/bsx/ports/engine/utils";
@@ -55,46 +54,37 @@ export const ArgsContainer = ({
         const Widget = registry.getInputWidgetForPort(asRekuestPort(port));
 
         return (
-          <EffectWrapper
-            key={index}
-            effects={asRekuestPort(port).effects || []}
-            port={asRekuestPort(port)}
-            path={path.concat(port.key)}
-            registry={registry}
-          >
-            <div className="flex flex-row gap-2 justify-between w-full min-w-[200px]">
-              <div className="flex-grow ">
-                <Widget
-                  key={index}
-                  port={asRekuestPort(port)}
-                  widget={port.widget as unknown as AssignWidgetFragment}
-                  options={options}
-                  path={path.concat(port.key)}
-                  bound={bound}
-                />
-              </div>
-              <div className="my-auto flex-col flex">
-                {onToArg && (
-                  <Button
-                    variant="ghost"
-                    className="py-1 px-1"
-                    onClick={() => onToArg(port)}
-                  >
-                    <ChevronUpIcon />
-                  </Button>
-                )}
-                {onToGlobal && (
-                  <Button
-                    variant="ghost"
-                    className="py-1 px-1"
-                    onClick={() => onToGlobal(port, undefined)}
-                  >
-                    <DoubleArrowUpIcon />
-                  </Button>
-                )}
-              </div>
+          <div key={index} className="flex flex-row gap-2 justify-between w-full min-w-[200px]">
+            <div className="flex-grow ">
+              <Widget
+                port={asRekuestPort(port)}
+                widget={port.widget as unknown as AssignWidgetFragment}
+                options={options}
+                path={path.concat(port.key)}
+                bound={bound}
+              />
             </div>
-          </EffectWrapper>
+            <div className="my-auto flex-col flex">
+              {onToArg && (
+                <Button
+                  variant="ghost"
+                  className="py-1 px-1"
+                  onClick={() => onToArg(port)}
+                >
+                  <ChevronUpIcon />
+                </Button>
+              )}
+              {onToGlobal && (
+                <Button
+                  variant="ghost"
+                  className="py-1 px-1"
+                  onClick={() => onToGlobal(port, undefined)}
+                >
+                  <DoubleArrowUpIcon />
+                </Button>
+              )}
+            </div>
+          </div>
         );
       })}
     </div>

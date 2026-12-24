@@ -148,7 +148,6 @@ const seenKey = (topic: string, item: any): string | null => {
     const change = item.create ?? item.update;
     return change?.id ? `${item.create ? "c" : "u"}${change.id}:${change.revision}` : null;
   }
-  if (topic.startsWith("probe:")) return item.seq != null ? `p${item.seq}` : null;
   return null;
 };
 

@@ -32,7 +32,6 @@ fragment ListAction on Action {
 fragment BrowseAction on Action {
   ...ListAction
   definedAt
-  isDev
   collections {
     id
     name
@@ -94,7 +93,6 @@ fragment ActionOverview on Action {
   stateful
   pure
   idempotent
-  isDev
   scope
   definedAt
   app {
@@ -174,7 +172,6 @@ fragment DetailAction on Action {
     identifier
   }
   hash
-  allowProbe
 }
 
 fragment PrimaryAction on Action {

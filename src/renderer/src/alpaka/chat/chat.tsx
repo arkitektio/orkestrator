@@ -524,7 +524,7 @@ const ReplyerControl = (props: {
               <div className="flex flex-col gap-2">
                 <ArgsContainer
                   registry={registry}
-                  groups={action?.portGroups || []}
+                  groups={[]}
                   ports={action?.args || []}
                   hidden={hiddenArgs}
                   path={[]}

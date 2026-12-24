@@ -180,7 +180,6 @@ export type ArgPort = {
   default?: Maybe<Scalars['AnyDefault']['output']>;
   description?: Maybe<Scalars['String']['output']>;
   dimension?: Maybe<Scalars['String']['output']>;
-  effects?: Maybe<Array<Effect>>;
   identifier?: Maybe<Scalars['Identifier']['output']>;
   key: Scalars['String']['output'];
   kind: PortKind;
@@ -213,8 +212,6 @@ export type ArgPortInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   /** For QUANTITY ports: the pint dimensionality string, e.g. "[mass] * [length] ** 2 / [time] ** 3 / [current]". This is the wiring-compatibility key between quantity ports. */
   dimension?: InputMaybe<Scalars['String']['input']>;
-  /** The effects of the port */
-  effects?: InputMaybe<Array<EffectInput>>;
   /** The identifier of the port's type, of the form @package/key. Required for STRUCTURE, MEMORY_STRUCTURE and INTERFACE, where it is the only identity a value has; optional for MODEL and ENUM, where it names the class or enum the port was built from so that agents can map a value back to it. */
   identifier?: InputMaybe<Scalars['String']['input']>;
   /** The key of the port: unique among its siblings, free of '..', not 'value'. LIST/DICT item ports are conventionally keyed '...'. */
@@ -567,17 +564,6 @@ export type CustomAssignWidgetInput = {
   props?: InputMaybe<Array<ComponentPropInput>>;
 };
 
-/** An effect whose behaviour is entirely defined by its call. */
-export type CustomEffect = Effect & {
-  __typename?: 'CustomEffect';
-  call: UtilCall;
-  /** The full call tree as raw JSON, so deep trees are not truncated by fragment depth. */
-  callJson: Scalars['JSONSerializable']['output'];
-  dependencies: Array<Scalars['String']['output']>;
-  kind: EffectKind;
-  source?: Maybe<Scalars['String']['output']>;
-};
-
 /** A catalog component rendered for a returned value. */
 export type CustomReturnWidget = ReturnWidget & {
   __typename?: 'CustomReturnWidget';
@@ -631,49 +617,6 @@ export type DynamicValueInput = {
   /** The path the prop reads: a root (`self`, `deps`, `args`, `task`, `queries`, `subscriptions`, `viewer`, `then`, `event`, `error`), a local, a loop variable or a record, and what follows it. */
   path?: InputMaybe<Scalars['String']['input']>;
 };
-
-export type Effect = {
-  call: UtilCall;
-  /** The full call tree as raw JSON, so deep trees are not truncated by fragment depth. */
-  callJson: Scalars['JSONSerializable']['output'];
-  dependencies: Array<Scalars['String']['output']>;
-  kind: EffectKind;
-  source?: Maybe<Scalars['String']['output']>;
-};
-
-/**
- *
- *     An effect is a way to modify a port based on a condition. For example,
- *     you could have an effect that hides the port if another port meets a condition,
- *     e.g. when the user selects a certain option in a dropdown, another port is hidden.
- *
- *     The condition is a pure blok UtilCall (`call`) evaluated client-side against the
- *     catalog; it must return a boolean deciding whether the effect applies. `dependencies`
- *     is the authoritative list of other ports the call may reference (plus `value` for the
- *     port's own value).
- *
- */
-export type EffectInput = {
-  /** The pure blok UtilCall, evaluated client-side against the catalog, that decides whether the effect applies. It must return a boolean. Argument value_paths may only reference names listed in `dependencies`, plus `value` for the port's own value. */
-  call: UtilCallInput;
-  /** The form-field subscription list of the effect: the keys of the other ports whose values the call may reference. This list is authoritative: a value_path in the call may only reference these names (plus `value` for the port's own value). Use the .. syntax to traverse the tree of ports, e.g. 'foo..bar' for the child 'bar' of port 'foo'. */
-  dependencies?: InputMaybe<Array<Scalars['String']['input']>>;
-  /** Whether to fade out the port when the effect is applied (if it is a hide effect) */
-  fade?: InputMaybe<Scalars['Boolean']['input']>;
-  /** The kind of the effect. Can be either message, hide or custom */
-  kind: EffectKind;
-  /** The message to display when the effect is applied (if it is a message effect) */
-  message?: InputMaybe<Scalars['String']['input']>;
-  /** The authoring expression the call was compiled from (informational; never parsed or validated by the server). */
-  source?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** The kind of effect. */
-export enum EffectKind {
-  Custom = 'CUSTOM',
-  Hide = 'HIDE',
-  Message = 'MESSAGE'
-}
 
 /** What running an implementation again would do to the world. Purely informational: shown to whoever decides about a lost task. */
 export enum Effects {
@@ -879,17 +822,6 @@ export enum GraphNodeKind {
   Returns = 'RETURNS'
 }
 
-export type HideEffect = Effect & {
-  __typename?: 'HideEffect';
-  call: UtilCall;
-  /** The full call tree as raw JSON, so deep trees are not truncated by fragment depth. */
-  callJson: Scalars['JSONSerializable']['output'];
-  dependencies: Array<Scalars['String']['output']>;
-  fade: Scalars['Boolean']['output'];
-  kind: EffectKind;
-  source?: Maybe<Scalars['String']['output']>;
-};
-
 /** An edge that, in addition to streaming items, logs them at the configured level for debugging. */
 export type LoggingEdge = GraphEdge & {
   __typename?: 'LoggingEdge';
@@ -950,17 +882,6 @@ export enum MapStrategy {
   MapFrom = 'MAP_FROM',
   MapTo = 'MAP_TO'
 }
-
-export type MessageEffect = Effect & {
-  __typename?: 'MessageEffect';
-  call: UtilCall;
-  /** The full call tree as raw JSON, so deep trees are not truncated by fragment depth. */
-  callJson: Scalars['JSONSerializable']['output'];
-  dependencies: Array<Scalars['String']['output']>;
-  kind: EffectKind;
-  message: Scalars['String']['output'];
-  source?: Maybe<Scalars['String']['output']>;
-};
 
 export type Mutation = {
   __typename?: 'Mutation';
@@ -1129,8 +1050,14 @@ export enum Ordering {
 
 /** The kind of a port: its structural type. Decides which of children, identifier and choices the port must, may or must not carry (see docs/design/ports.md). */
 export enum PortKind {
+  /** A catalog prop that names a file an app registered (`self.assets.<name>`). No children. Never an agent's port. */
+  Asset = 'ASSET',
+  /** A catalog prop that reads and writes a local (`bind`); its one child, keyed '...', is what it writes. Never an agent's port. */
+  Binding = 'BINDING',
   /** A boolean. No children. */
   Bool = 'BOOL',
+  /** A catalog prop that holds a call (onClick); its children are the payload it is called with. Never an agent's port. */
+  Callback = 'CALLBACK',
   /** An ISO-8601 date or datetime string. No children. */
   Date = 'DATE',
   /** A string-keyed map. One child keyed '...' describes a homogeneous value type; several named children describe the known keys. */
@@ -1863,7 +1790,6 @@ export type ReturnPort = {
   choices?: Maybe<Array<Choice>>;
   description?: Maybe<Scalars['String']['output']>;
   dimension?: Maybe<Scalars['String']['output']>;
-  effects?: Maybe<Array<Effect>>;
   identifier?: Maybe<Scalars['Identifier']['output']>;
   key: Scalars['String']['output'];
   kind: PortKind;
@@ -1893,8 +1819,6 @@ export type ReturnPortInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   /** For QUANTITY ports: the pint dimensionality string, e.g. "[mass] * [length] ** 2 / [time] ** 3 / [current]". This is the wiring-compatibility key between quantity ports. */
   dimension?: InputMaybe<Scalars['String']['input']>;
-  /** The effects of the port */
-  effects?: InputMaybe<Array<EffectInput>>;
   /** The identifier of the port's type, of the form @package/key. Required for STRUCTURE, MEMORY_STRUCTURE and INTERFACE, where it is the only identity a value has; optional for MODEL and ENUM, where it names the class or enum the port was built from so that agents can map a value back to it. */
   identifier?: InputMaybe<Scalars['String']['input']>;
   /** The key of the port: unique among its siblings, free of '..', not 'value'. LIST/DICT item ports are conventionally keyed '...'. */
@@ -2949,16 +2873,7 @@ export type FlussArgChildPortNestedFragment = { __typename: 'ArgPort', kind: Por
   ) | (
     { __typename?: 'StringAssignWidget' }
     & FlussAssignWidget_StringAssignWidget_Fragment
-  ) | null, effects?: Array<(
-    { __typename?: 'CustomEffect' }
-    & FlussPortEffect_CustomEffect_Fragment
-  ) | (
-    { __typename?: 'HideEffect' }
-    & FlussPortEffect_HideEffect_Fragment
-  ) | (
-    { __typename?: 'MessageEffect' }
-    & FlussPortEffect_MessageEffect_Fragment
-  )> | null, validators?: Array<(
+  ) | null, validators?: Array<(
     { __typename?: 'Validator' }
     & ValidatorFragment
   )> | null };
@@ -2990,16 +2905,7 @@ export type FlussArgChildPortFragment = { __typename: 'ArgPort', kind: PortKind,
   ) | (
     { __typename?: 'StringAssignWidget' }
     & FlussAssignWidget_StringAssignWidget_Fragment
-  ) | null, effects?: Array<(
-    { __typename?: 'CustomEffect' }
-    & FlussPortEffect_CustomEffect_Fragment
-  ) | (
-    { __typename?: 'HideEffect' }
-    & FlussPortEffect_HideEffect_Fragment
-  ) | (
-    { __typename?: 'MessageEffect' }
-    & FlussPortEffect_MessageEffect_Fragment
-  )> | null, validators?: Array<(
+  ) | null, validators?: Array<(
     { __typename?: 'Validator' }
     & ValidatorFragment
   )> | null, choices?: Array<{ __typename?: 'Choice', value: any, label: string, description?: string | null }> | null };
@@ -3027,16 +2933,7 @@ export type FlussReturnChildPortNestedFragment = { __typename: 'ReturnPort', kin
   ) | (
     { __typename?: 'CustomReturnWidget' }
     & FlussReturnWidget_CustomReturnWidget_Fragment
-  ) | null, effects?: Array<(
-    { __typename?: 'CustomEffect' }
-    & FlussPortEffect_CustomEffect_Fragment
-  ) | (
-    { __typename?: 'HideEffect' }
-    & FlussPortEffect_HideEffect_Fragment
-  ) | (
-    { __typename?: 'MessageEffect' }
-    & FlussPortEffect_MessageEffect_Fragment
-  )> | null };
+  ) | null };
 
 export type FlussReturnChildPortFragment = { __typename: 'ReturnPort', kind: PortKind, key: string, label?: string | null, identifier?: any | null, referenceUnit?: string | null, proposedUnits?: Array<string> | null, dimension?: string | null, nullable: boolean, description?: string | null, children?: Array<(
     { __typename?: 'ReturnPort' }
@@ -3047,65 +2944,7 @@ export type FlussReturnChildPortFragment = { __typename: 'ReturnPort', kind: Por
   ) | (
     { __typename?: 'CustomReturnWidget' }
     & FlussReturnWidget_CustomReturnWidget_Fragment
-  ) | null, effects?: Array<(
-    { __typename?: 'CustomEffect' }
-    & FlussPortEffect_CustomEffect_Fragment
-  ) | (
-    { __typename?: 'HideEffect' }
-    & FlussPortEffect_HideEffect_Fragment
-  ) | (
-    { __typename?: 'MessageEffect' }
-    & FlussPortEffect_MessageEffect_Fragment
-  )> | null, choices?: Array<{ __typename?: 'Choice', value: any, label: string, description?: string | null }> | null };
-
-type FlussBaseEffect_CustomEffect_Fragment = { __typename: 'CustomEffect', kind: EffectKind, dependencies: Array<string>, source?: string | null, call: (
-    { __typename?: 'UtilCall' }
-    & FlussPortCallFragment
-  ) };
-
-type FlussBaseEffect_HideEffect_Fragment = { __typename: 'HideEffect', kind: EffectKind, dependencies: Array<string>, source?: string | null, call: (
-    { __typename?: 'UtilCall' }
-    & FlussPortCallFragment
-  ) };
-
-type FlussBaseEffect_MessageEffect_Fragment = { __typename: 'MessageEffect', kind: EffectKind, dependencies: Array<string>, source?: string | null, call: (
-    { __typename?: 'UtilCall' }
-    & FlussPortCallFragment
-  ) };
-
-export type FlussBaseEffectFragment = FlussBaseEffect_CustomEffect_Fragment | FlussBaseEffect_HideEffect_Fragment | FlussBaseEffect_MessageEffect_Fragment;
-
-export type FlussCustomEffectFragment = (
-  { __typename: 'CustomEffect', kind: EffectKind }
-  & FlussBaseEffect_CustomEffect_Fragment
-);
-
-export type FlussMessageEffectFragment = (
-  { __typename: 'MessageEffect', kind: EffectKind, message: string }
-  & FlussBaseEffect_MessageEffect_Fragment
-);
-
-export type FlussHideEffectFragment = (
-  { __typename: 'HideEffect', fade: boolean }
-  & FlussBaseEffect_HideEffect_Fragment
-);
-
-type FlussPortEffect_CustomEffect_Fragment = (
-  { __typename?: 'CustomEffect' }
-  & FlussCustomEffectFragment
-);
-
-type FlussPortEffect_HideEffect_Fragment = (
-  { __typename?: 'HideEffect' }
-  & FlussHideEffectFragment
-);
-
-type FlussPortEffect_MessageEffect_Fragment = (
-  { __typename?: 'MessageEffect' }
-  & FlussMessageEffectFragment
-);
-
-export type FlussPortEffectFragment = FlussPortEffect_CustomEffect_Fragment | FlussPortEffect_HideEffect_Fragment | FlussPortEffect_MessageEffect_Fragment;
+  ) | null, choices?: Array<{ __typename?: 'Choice', value: any, label: string, description?: string | null }> | null };
 
 type FlussAssignWidget_BlokAssignWidget_Fragment = (
   { __typename: 'BlokAssignWidget', kind: AssignWidgetKind }
@@ -3174,16 +3013,7 @@ export type ValidatorFragment = { __typename?: 'Validator', dependencies?: Array
     & FlussPortCallFragment
   ) };
 
-export type FlussArgPortFragment = { __typename: 'ArgPort', key: string, label?: string | null, nullable: boolean, description?: string | null, kind: PortKind, identifier?: any | null, referenceUnit?: string | null, proposedUnits?: Array<string> | null, dimension?: string | null, default?: any | null, effects?: Array<(
-    { __typename?: 'CustomEffect' }
-    & FlussPortEffect_CustomEffect_Fragment
-  ) | (
-    { __typename?: 'HideEffect' }
-    & FlussPortEffect_HideEffect_Fragment
-  ) | (
-    { __typename?: 'MessageEffect' }
-    & FlussPortEffect_MessageEffect_Fragment
-  )> | null, widget?: (
+export type FlussArgPortFragment = { __typename: 'ArgPort', key: string, label?: string | null, nullable: boolean, description?: string | null, kind: PortKind, identifier?: any | null, referenceUnit?: string | null, proposedUnits?: Array<string> | null, dimension?: string | null, default?: any | null, widget?: (
     { __typename?: 'BlokAssignWidget' }
     & FlussAssignWidget_BlokAssignWidget_Fragment
   ) | (
@@ -3215,16 +3045,7 @@ export type FlussArgPortFragment = { __typename: 'ArgPort', key: string, label?:
     & ValidatorFragment
   )> | null, requires?: Array<{ __typename?: 'Requires', key: string, operator: DescriptorOperator, value?: any | null }> | null };
 
-export type FlussReturnPortFragment = { __typename: 'ReturnPort', key: string, label?: string | null, nullable: boolean, description?: string | null, kind: PortKind, identifier?: any | null, referenceUnit?: string | null, proposedUnits?: Array<string> | null, dimension?: string | null, effects?: Array<(
-    { __typename?: 'CustomEffect' }
-    & FlussPortEffect_CustomEffect_Fragment
-  ) | (
-    { __typename?: 'HideEffect' }
-    & FlussPortEffect_HideEffect_Fragment
-  ) | (
-    { __typename?: 'MessageEffect' }
-    & FlussPortEffect_MessageEffect_Fragment
-  )> | null, widget?: (
+export type FlussReturnPortFragment = { __typename: 'ReturnPort', key: string, label?: string | null, nullable: boolean, description?: string | null, kind: PortKind, identifier?: any | null, referenceUnit?: string | null, proposedUnits?: Array<string> | null, dimension?: string | null, widget?: (
     { __typename?: 'ChoiceReturnWidget' }
     & FlussReturnWidget_ChoiceReturnWidget_Fragment
   ) | (
@@ -3740,110 +3561,6 @@ export const FeedWorkspaceFragmentDoc = gql`
   createdAt
 }
     `;
-export const FlussPortCallLeafArgumentFragmentDoc = gql`
-    fragment FlussPortCallLeafArgument on ActionArgument {
-  key
-  valueLiteral
-  valuePath
-}
-    `;
-export const FlussPortCallLeafFragmentDoc = gql`
-    fragment FlussPortCallLeaf on UtilCall {
-  operation
-  arguments {
-    ...FlussPortCallLeafArgument
-  }
-}
-    ${FlussPortCallLeafArgumentFragmentDoc}`;
-export const FlussPortCallInnerArgumentFragmentDoc = gql`
-    fragment FlussPortCallInnerArgument on ActionArgument {
-  ...FlussPortCallLeafArgument
-  utilCall {
-    ...FlussPortCallLeaf
-  }
-  valueList {
-    ...FlussPortCallLeafArgument
-  }
-  valueDict {
-    ...FlussPortCallLeafArgument
-  }
-}
-    ${FlussPortCallLeafArgumentFragmentDoc}
-${FlussPortCallLeafFragmentDoc}`;
-export const FlussPortCallInnerFragmentDoc = gql`
-    fragment FlussPortCallInner on UtilCall {
-  operation
-  arguments {
-    ...FlussPortCallInnerArgument
-  }
-}
-    ${FlussPortCallInnerArgumentFragmentDoc}`;
-export const FlussPortCallArgumentFragmentDoc = gql`
-    fragment FlussPortCallArgument on ActionArgument {
-  ...FlussPortCallLeafArgument
-  utilCall {
-    ...FlussPortCallInner
-  }
-  valueList {
-    ...FlussPortCallInnerArgument
-  }
-  valueDict {
-    ...FlussPortCallInnerArgument
-  }
-}
-    ${FlussPortCallLeafArgumentFragmentDoc}
-${FlussPortCallInnerFragmentDoc}
-${FlussPortCallInnerArgumentFragmentDoc}`;
-export const FlussPortCallFragmentDoc = gql`
-    fragment FlussPortCall on UtilCall {
-  operation
-  arguments {
-    ...FlussPortCallArgument
-  }
-}
-    ${FlussPortCallArgumentFragmentDoc}`;
-export const FlussBaseEffectFragmentDoc = gql`
-    fragment FlussBaseEffect on Effect {
-  __typename
-  kind
-  dependencies
-  source
-  call {
-    ...FlussPortCall
-  }
-}
-    ${FlussPortCallFragmentDoc}`;
-export const FlussCustomEffectFragmentDoc = gql`
-    fragment FlussCustomEffect on CustomEffect {
-  ...FlussBaseEffect
-  __typename
-  kind
-}
-    ${FlussBaseEffectFragmentDoc}`;
-export const FlussMessageEffectFragmentDoc = gql`
-    fragment FlussMessageEffect on MessageEffect {
-  ...FlussBaseEffect
-  __typename
-  kind
-  message
-}
-    ${FlussBaseEffectFragmentDoc}`;
-export const FlussHideEffectFragmentDoc = gql`
-    fragment FlussHideEffect on HideEffect {
-  ...FlussBaseEffect
-  __typename
-  fade
-}
-    ${FlussBaseEffectFragmentDoc}`;
-export const FlussPortEffectFragmentDoc = gql`
-    fragment FlussPortEffect on Effect {
-  ...FlussCustomEffect
-  ...FlussMessageEffect
-  ...FlussHideEffect
-}
-    ${FlussCustomEffectFragmentDoc}
-${FlussMessageEffectFragmentDoc}
-${FlussHideEffectFragmentDoc}`;
 export const FlussStringAssignWidgetFragmentDoc = gql`
     fragment FlussStringAssignWidget on StringAssignWidget {
   __typename
@@ -3905,6 +3622,36 @@ export const FlussProxyWidgetFragmentDoc = gql`
   targetDependency
 }
     `;
+export const FlussPortCallLeafArgumentFragmentDoc = gql`
+    fragment FlussPortCallLeafArgument on ActionArgument {
+  key
+  valueLiteral
+  valuePath
+}
+    `;
+export const FlussPortCallLeafFragmentDoc = gql`
+    fragment FlussPortCallLeaf on UtilCall {
+  operation
+  arguments {
+    ...FlussPortCallLeafArgument
+  }
+}
+    ${FlussPortCallLeafArgumentFragmentDoc}`;
+export const FlussPortCallInnerArgumentFragmentDoc = gql`
+    fragment FlussPortCallInnerArgument on ActionArgument {
+  ...FlussPortCallLeafArgument
+  utilCall {
+    ...FlussPortCallLeaf
+  }
+  valueList {
+    ...FlussPortCallLeafArgument
+  }
+  valueDict {
+    ...FlussPortCallLeafArgument
+  }
+}
+    ${FlussPortCallLeafArgumentFragmentDoc}
+${FlussPortCallLeafFragmentDoc}`;
 export const FlussBlokAgentCallLeafFragmentDoc = gql`
     fragment FlussBlokAgentCallLeaf on AgentCall {
   dependency
@@ -3972,6 +3719,38 @@ export const FlussBlokComponentPropFragmentDoc = gql`
   }
 }
     ${FlussBlokArgumentFragmentDoc}`;
+export const FlussPortCallInnerFragmentDoc = gql`
+    fragment FlussPortCallInner on UtilCall {
+  operation
+  arguments {
+    ...FlussPortCallInnerArgument
+  }
+}
+    ${FlussPortCallInnerArgumentFragmentDoc}`;
+export const FlussPortCallArgumentFragmentDoc = gql`
+    fragment FlussPortCallArgument on ActionArgument {
+  ...FlussPortCallLeafArgument
+  utilCall {
+    ...FlussPortCallInner
+  }
+  valueList {
+    ...FlussPortCallInnerArgument
+  }
+  valueDict {
+    ...FlussPortCallInnerArgument
+  }
+}
+    ${FlussPortCallLeafArgumentFragmentDoc}
+${FlussPortCallInnerFragmentDoc}
+${FlussPortCallInnerArgumentFragmentDoc}`;
+export const FlussPortCallFragmentDoc = gql`
+    fragment FlussPortCall on UtilCall {
+  operation
+  arguments {
+    ...FlussPortCallArgument
+  }
+}
+    ${FlussPortCallArgumentFragmentDoc}`;
 export const FlussStateChoiceAssignWidgetFragmentDoc = gql`
     fragment FlussStateChoiceAssignWidget on StateChoiceAssignWidget {
   __typename
@@ -4130,9 +3909,6 @@ export const FlussArgChildPortNestedFragmentDoc = gql`
   widget {
     ...FlussAssignWidget
   }
-  effects {
-    ...FlussPortEffect
-  }
   validators {
     ...Validator
   }
@@ -4142,7 +3918,6 @@ export const FlussArgChildPortNestedFragmentDoc = gql`
 }
     ${FlussArgChildPortDeepFragmentDoc}
 ${FlussAssignWidgetFragmentDoc}
-${FlussPortEffectFragmentDoc}
 ${ValidatorFragmentDoc}`;
 export const FlussArgChildPortFragmentDoc = gql`
     fragment FlussArgChildPort on ArgPort {
@@ -4160,9 +3935,6 @@ export const FlussArgChildPortFragmentDoc = gql`
   widget {
     ...FlussAssignWidget
   }
-  effects {
-    ...FlussPortEffect
-  }
   validators {
     ...Validator
   }
@@ -4177,7 +3949,6 @@ export const FlussArgChildPortFragmentDoc = gql`
 }
     ${FlussArgChildPortNestedFragmentDoc}
 ${FlussAssignWidgetFragmentDoc}
-${FlussPortEffectFragmentDoc}
 ${ValidatorFragmentDoc}`;
 export const FlussArgPortFragmentDoc = gql`
     fragment FlussArgPort on ArgPort {
@@ -4186,9 +3957,6 @@ export const FlussArgPortFragmentDoc = gql`
   label
   nullable
   description
-  effects {
-    ...FlussPortEffect
-  }
   widget {
     ...FlussAssignWidget
   }
@@ -4216,8 +3984,7 @@ export const FlussArgPortFragmentDoc = gql`
     value
   }
 }
-    ${FlussPortEffectFragmentDoc}
-${FlussAssignWidgetFragmentDoc}
+    ${FlussAssignWidgetFragmentDoc}
 ${FlussArgChildPortFragmentDoc}
 ${ValidatorFragmentDoc}`;
 export const FlussCustomReturnWidgetFragmentDoc = gql`
@@ -4298,15 +4065,11 @@ export const FlussReturnChildPortNestedFragmentDoc = gql`
   widget {
     ...FlussReturnWidget
   }
-  effects {
-    ...FlussPortEffect
-  }
   description
   nullable
 }
     ${FlussReturnChildPortDeepFragmentDoc}
-${FlussReturnWidgetFragmentDoc}
-${FlussPortEffectFragmentDoc}`;
+${FlussReturnWidgetFragmentDoc}`;
 export const FlussReturnChildPortFragmentDoc = gql`
     fragment FlussReturnChildPort on ReturnPort {
   __typename
@@ -4323,9 +4086,6 @@ export const FlussReturnChildPortFragmentDoc = gql`
   widget {
     ...FlussReturnWidget
   }
-  effects {
-    ...FlussPortEffect
-  }
   choices {
     value
     label
@@ -4335,8 +4095,7 @@ export const FlussReturnChildPortFragmentDoc = gql`
   description
 }
     ${FlussReturnChildPortNestedFragmentDoc}
-${FlussReturnWidgetFragmentDoc}
-${FlussPortEffectFragmentDoc}`;
+${FlussReturnWidgetFragmentDoc}`;
 export const FlussReturnPortFragmentDoc = gql`
     fragment FlussReturnPort on ReturnPort {
   __typename
@@ -4344,9 +4103,6 @@ export const FlussReturnPortFragmentDoc = gql`
   label
   nullable
   description
-  effects {
-    ...FlussPortEffect
-  }
   widget {
     ...FlussReturnWidget
   }
@@ -4370,8 +4126,7 @@ export const FlussReturnPortFragmentDoc = gql`
     value
   }
 }
-    ${FlussPortEffectFragmentDoc}
-${FlussReturnWidgetFragmentDoc}
+    ${FlussReturnWidgetFragmentDoc}
 ${FlussReturnChildPortFragmentDoc}`;
 export const BaseGraphNodeFragmentDoc = gql`
     fragment BaseGraphNode on GraphNode {

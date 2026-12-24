@@ -1,12 +1,10 @@
 import {
   ArgPortInput,
   AssignWidgetInput,
-  EffectInput,
   FlowFragment,
   FlussArgChildPortFragment,
   FlussArgPortFragment,
   FlussAssignWidgetFragment,
-  FlussPortEffectFragment,
   FlussReturnChildPortFragment,
   FlussReturnPortFragment,
   FlussReturnWidgetFragment,
@@ -22,7 +20,6 @@ import {
   StreamItemInput,
   AssignWidgetKind,
   ReturnWidgetKind,
-  EffectKind,
 } from "@/fluss/api/graphql";
 import { XYPosition } from "@xyflow/react";
 import {
@@ -98,15 +95,6 @@ const flussReturnWidgetKindMap: Record<
   CustomReturnWidget: ReturnWidgetKind.Custom,
 };
 
-const flussEffectKindMap: Record<
-  NonNullable<FlussPortEffectFragment["__typename"]>,
-  EffectKind
-> = {
-  CustomEffect: EffectKind.Custom,
-  HideEffect: EffectKind.Hide,
-  MessageEffect: EffectKind.Message,
-};
-
 // Choices live on the port now, not on the widget, so a widget round-trips by
 // dropping `__typename` at every depth (`fallback`, `filters`, `props`,
 // `stateCall`, `stateAccessors` are all nested output objects).
@@ -150,17 +138,6 @@ const stripTypenames = <T,>(value: T): T => {
   return value;
 };
 
-const flussPortEffectToInput = (
-  effect: FlussPortEffectFragment,
-): EffectInput => {
-  const { __typename, call, ...rest } = effect;
-  return {
-    ...rest,
-    call: stripTypenames(call),
-    kind: flussEffectKindMap[__typename],
-  };
-};
-
 // A port can sit on either side of a node regardless of its fragment type:
 // reactive/transform nodes take a source's *return* ports as their *ins* (and
 // vice versa). The input types differ per side (`default`/`validators`/
@@ -179,7 +156,6 @@ type AnyFlussPortLike = {
   proposedUnits?: string[] | null;
   dimension?: string | null;
   default?: unknown;
-  effects?: FlussPortEffectFragment[] | null;
   children?: AnyFlussPortLike[] | null;
   widget?: (FlussAssignWidgetFragment | FlussReturnWidgetFragment) | null;
   choices?: ({ __typename?: string } & Record<string, unknown>)[] | null;
@@ -198,7 +174,6 @@ const pickCommonPortFields = (port: AnyFlussPortLike) => ({
   referenceUnit: port.referenceUnit ?? undefined,
   proposedUnits: port.proposedUnits ?? undefined,
   dimension: port.dimension ?? undefined,
-  effects: port.effects?.map(flussPortEffectToInput),
   choices: port.choices?.map((c) => stripTypenames(c)) as ArgPortInput["choices"],
 });
 
@@ -691,9 +666,7 @@ export const flowToDefinition = (flow: Pick<FlowFragment, "id" | "title" | "desc
     args: [...args, ...kwargs],
     returns: returns,
     stateful: false,
-    isDev: false,
     collections: [],
-    portGroups: [],
     isTestFor: [],
   };
 };
@@ -720,9 +693,7 @@ export const pythonFlowToDefinition = (flow: {
   args: flow.args.map(flowPortToArgSignature),
   returns: flow.returns.map(flowPortToReturnSignature),
   stateful: false,
-  isDev: false,
   collections: [],
-  portGroups: [],
   isTestFor: [],
 });
 

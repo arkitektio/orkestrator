@@ -208,8 +208,6 @@ export type AgentDependencyInput = {
   name?: InputMaybe<Scalars['String']['input']>;
   /** Whether the dependency is optional or not. If the dependency is optional, users can choose to not provide it */
   optional?: Scalars['Boolean']['input'];
-  /** The prefered amount of instances for the agent. This is used to identify the demand in the system. */
-  preferedInstances?: InputMaybe<Scalars['Int']['input']>;
   /** The named state requirements of the agent — each a slot key plus the demand the agent's state must satisfy. */
   stateDependencies?: InputMaybe<Array<StateDependencyInput>>;
   /** The version of the app this dependency corresponds to. */
@@ -354,7 +352,6 @@ export type ArgPort = {
   default?: Maybe<Scalars['AnyDefault']['output']>;
   description?: Maybe<Scalars['String']['output']>;
   dimension?: Maybe<Scalars['String']['output']>;
-  effects?: Maybe<Array<Effect>>;
   identifier?: Maybe<Scalars['Identifier']['output']>;
   key: Scalars['String']['output'];
   kind: PortKind;
@@ -387,8 +384,6 @@ export type ArgPortInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   /** For QUANTITY ports: the pint dimensionality string, e.g. "[mass] * [length] ** 2 / [time] ** 3 / [current]". This is the wiring-compatibility key between quantity ports. */
   dimension?: InputMaybe<Scalars['String']['input']>;
-  /** The effects of the port */
-  effects?: InputMaybe<Array<EffectInput>>;
   /** The identifier of the port's type, of the form @package/key. Required for STRUCTURE, MEMORY_STRUCTURE and INTERFACE, where it is the only identity a value has; optional for MODEL and ENUM, where it names the class or enum the port was built from so that agents can map a value back to it. */
   identifier?: InputMaybe<Scalars['String']['input']>;
   /** The key of the port: unique among its siblings, free of '..', not 'value'. LIST/DICT item ports are conventionally keyed '...'. */
@@ -1138,17 +1133,6 @@ export type CustomAssignWidgetInput = {
   props?: InputMaybe<Array<ComponentPropInput>>;
 };
 
-/** An effect whose behaviour is entirely defined by its call. */
-export type CustomEffect = Effect & {
-  __typename?: 'CustomEffect';
-  call: UtilCall;
-  /** The full call tree as raw JSON, so deep trees are not truncated by fragment depth. */
-  callJson: Scalars['JSONSerializable']['output'];
-  dependencies: Array<Scalars['String']['output']>;
-  kind: EffectKind;
-  source?: Maybe<Scalars['String']['output']>;
-};
-
 /** A catalog component rendered for a returned value. */
 export type CustomReturnWidget = ReturnWidget & {
   __typename?: 'CustomReturnWidget';
@@ -1357,13 +1341,11 @@ export type DefinitionFilter = {
  *
  */
 export type DefinitionInput = {
-  /** Whether the action may be invoked as a probe: zero persistence, redis-held state, no history/replay/recovery. Only actions declaring this are callable via the call mutation. */
-  allowProbe?: Scalars['Boolean']['input'];
   /** The args of the definition. This is the input ports of the definition */
   args?: Array<ArgPortInput>;
   /** The action's own bloks, at most one per context: how a client shows a run of it (PANEL in a task panel, SCENE a 3D view, as a `Space` placing the run's dependencies). They name devices only by the action's dependency keys. Not part of the action's hash. */
   bloks?: Array<ActionBlokInput>;
-  /** Names of the UI catalogs that extend the base catalog (`base@1`, always applied) for this definition's effect and validator calls. Unknown names yield an unknown_catalog warning; conflicting operation definitions across catalogs are a registration error. */
+  /** Names of the UI catalogs that extend the base catalog (`base@1`, always applied) for this definition's validator calls. Unknown names yield an unknown_catalog warning; conflicting operation definitions across catalogs are a registration error. */
   catalogs?: InputMaybe<Array<Scalars['String']['input']>>;
   /** The collections of the definition. This is used to group definitions together in the UI */
   collections?: Array<Scalars['String']['input']>;
@@ -1371,8 +1353,6 @@ export type DefinitionInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   /** Whether the action is idempotent: safe to run multiple times with the same args without changing the outcome — on ambiguous executor loss it may be freely re-dispatched. */
   idempotent?: Scalars['Boolean']['input'];
-  /** Whether the definition is a dev definition or not. If the definition is a dev definition, it can be used to create a dev action. If the definition is not a dev definition, it cannot be used to create a dev action */
-  isDev?: Scalars['Boolean']['input'];
   /** The actions this definition is a test for, each identified by hash or by (app, key, version). */
   isTestFor?: Array<TestTargetInput>;
   /** The key of the definition. This is used to uniquely identify the definition */
@@ -1381,8 +1361,6 @@ export type DefinitionInput = {
   kind: ActionKind;
   /** The name of the actions. This is used to uniquely identify the definition */
   name: Scalars['String']['input'];
-  /** The port groups of the definition. This is used to group ports together in the UI */
-  portGroups?: Array<PortGroupInput>;
   /** Where the action means to hook in (`on_scene_annotation`): hints a caller filters on, stored beside the protocols the server infers. Not a contract, and not part of the action's hash. */
   protocols?: Array<Scalars['String']['input']>;
   /** Whether the action is pure: same args always produce the same result and no side effects — its results are replayable/cacheable. Implies idempotent. Incompatible with stateful and with IRREVERSIBLE effects. */
@@ -1533,49 +1511,6 @@ export type DynamicValueInput = {
   /** The path the prop reads: a root (`self`, `deps`, `args`, `task`, `queries`, `subscriptions`, `viewer`, `then`, `event`, `error`), a local, a loop variable or a record, and what follows it. */
   path?: InputMaybe<Scalars['String']['input']>;
 };
-
-export type Effect = {
-  call: UtilCall;
-  /** The full call tree as raw JSON, so deep trees are not truncated by fragment depth. */
-  callJson: Scalars['JSONSerializable']['output'];
-  dependencies: Array<Scalars['String']['output']>;
-  kind: EffectKind;
-  source?: Maybe<Scalars['String']['output']>;
-};
-
-/**
- *
- *     An effect is a way to modify a port based on a condition. For example,
- *     you could have an effect that hides the port if another port meets a condition,
- *     e.g. when the user selects a certain option in a dropdown, another port is hidden.
- *
- *     The condition is a pure blok UtilCall (`call`) evaluated client-side against the
- *     catalog; it must return a boolean deciding whether the effect applies. `dependencies`
- *     is the authoritative list of other ports the call may reference (plus `value` for the
- *     port's own value).
- *
- */
-export type EffectInput = {
-  /** The pure blok UtilCall, evaluated client-side against the catalog, that decides whether the effect applies. It must return a boolean. Argument value_paths may only reference names listed in `dependencies`, plus `value` for the port's own value. */
-  call: UtilCallInput;
-  /** The form-field subscription list of the effect: the keys of the other ports whose values the call may reference. This list is authoritative: a value_path in the call may only reference these names (plus `value` for the port's own value). Use the .. syntax to traverse the tree of ports, e.g. 'foo..bar' for the child 'bar' of port 'foo'. */
-  dependencies?: InputMaybe<Array<Scalars['String']['input']>>;
-  /** Whether to fade out the port when the effect is applied (if it is a hide effect) */
-  fade?: InputMaybe<Scalars['Boolean']['input']>;
-  /** The kind of the effect. Can be either message, hide or custom */
-  kind: EffectKind;
-  /** The message to display when the effect is applied (if it is a message effect) */
-  message?: InputMaybe<Scalars['String']['input']>;
-  /** The authoring expression the call was compiled from (informational; never parsed or validated by the server). */
-  source?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** The kind of effect. */
-export enum EffectKind {
-  Custom = 'CUSTOM',
-  Hide = 'HIDE',
-  Message = 'MESSAGE'
-}
 
 /** What running an implementation again would do to the world. Purely informational: shown to whoever decides about a lost task. */
 export enum Effects {
@@ -1885,18 +1820,7 @@ export enum Granularity {
   Year = 'YEAR'
 }
 
-export type HideEffect = Effect & {
-  __typename?: 'HideEffect';
-  call: UtilCall;
-  /** The full call tree as raw JSON, so deep trees are not truncated by fragment depth. */
-  callJson: Scalars['JSONSerializable']['output'];
-  dependencies: Array<Scalars['String']['output']>;
-  fade: Scalars['Boolean']['output'];
-  kind: EffectKind;
-  source?: Maybe<Scalars['String']['output']>;
-};
-
-/** A implementation is a blueprint for a action. It is composed of a definition, a list of dependencies, and a list of params. */
+/** A implementation is a blueprint for a action. It is composed of a definition and a list of dependencies. */
 export type ImplementationInput = {
   /** The bloks this implementation asks a person through, declared up front: a task asks one by its key. */
   asks?: InputMaybe<Array<AskBlokInput>>;
@@ -1922,8 +1846,6 @@ export type ImplementationInput = {
   fits?: InputMaybe<Array<FitsInput>>;
   /** The bloks this implementation shows a person while a task goes on, declared up front: a task shows one by its key. */
   informs?: InputMaybe<Array<InformBlokInput>>;
-  /** The instance id of the agent this implementation is bound to. */
-  instanceId?: InputMaybe<Scalars['String']['input']>;
   /** The interface of the implementation. This is used to group implementations together in the UI */
   interface: Scalars['String']['input'];
   /** The locks of the implementation. This is used to specify which resources the implementation needs to run */
@@ -1936,8 +1858,6 @@ export type ImplementationInput = {
   needsToken?: Scalars['Boolean']['input'];
   /** The optimistics of the definition. This is used to optimistically set state values when the action is assigned, to provide a better user experience. */
   optimistics?: InputMaybe<Array<OptimisticInput>>;
-  /** The params of the implementation. This is used to pass parameters to the implementation */
-  params?: InputMaybe<Scalars['AnyDefault']['input']>;
   /** The downstream service(s) the provenance token should be scoped to (the token's `aud`). If omitted, Rekuest derives the audience from the structures the assignment acts on. */
   provenanceAudience?: InputMaybe<Array<Scalars['String']['input']>>;
 };
@@ -2076,17 +1996,6 @@ export type ManifestInput = {
   logo?: InputMaybe<Scalars['String']['input']>;
   scopes?: Array<Scalars['String']['input']>;
   version: Scalars['String']['input'];
-};
-
-export type MessageEffect = Effect & {
-  __typename?: 'MessageEffect';
-  call: UtilCall;
-  /** The full call tree as raw JSON, so deep trees are not truncated by fragment depth. */
-  callJson: Scalars['JSONSerializable']['output'];
-  dependencies: Array<Scalars['String']['output']>;
-  kind: EffectKind;
-  message: Scalars['String']['output'];
-  source?: Maybe<Scalars['String']['output']>;
 };
 
 export type Mutation = {
@@ -2469,20 +2378,6 @@ export type PortDemandInput = {
   kind: DemandKind;
   /** The matches of the demand.  */
   matches?: InputMaybe<Array<PortMatchInput>>;
-};
-
-/** A Port Group is a group of ports that are related to each other. It is used to group ports together in the UI and provide a better user experience. */
-export type PortGroupInput = {
-  /** The description of the port group, displayed in the UI */
-  description?: InputMaybe<Scalars['String']['input']>;
-  /** The effects applied to the port group as a whole */
-  effects?: InputMaybe<Array<EffectInput>>;
-  /** The key of the port group. This is used to uniquely identify the port group */
-  key: Scalars['String']['input'];
-  /** The keys of the root arg ports in this group; a port belongs to at most one group */
-  ports?: Array<Scalars['String']['input']>;
-  /** The title of the port group, displayed in the UI */
-  title?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** The kind of a port: its structural type. Decides which of children, identifier and choices the port must, may or must not carry (see docs/design/ports.md). */
@@ -3240,7 +3135,6 @@ export type ReturnPort = {
   choices?: Maybe<Array<Choice>>;
   description?: Maybe<Scalars['String']['output']>;
   dimension?: Maybe<Scalars['String']['output']>;
-  effects?: Maybe<Array<Effect>>;
   identifier?: Maybe<Scalars['Identifier']['output']>;
   key: Scalars['String']['output'];
   kind: PortKind;
@@ -3270,8 +3164,6 @@ export type ReturnPortInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   /** For QUANTITY ports: the pint dimensionality string, e.g. "[mass] * [length] ** 2 / [time] ** 3 / [current]". This is the wiring-compatibility key between quantity ports. */
   dimension?: InputMaybe<Scalars['String']['input']>;
-  /** The effects of the port */
-  effects?: InputMaybe<Array<EffectInput>>;
   /** The identifier of the port's type, of the form @package/key. Required for STRUCTURE, MEMORY_STRUCTURE and INTERFACE, where it is the only identity a value has; optional for MODEL and ENUM, where it names the class or enum the port was built from so that agents can map a value back to it. */
   identifier?: InputMaybe<Scalars['String']['input']>;
   /** The key of the port: unique among its siblings, free of '..', not 'value'. LIST/DICT item ports are conventionally keyed '...'. */
@@ -4044,16 +3936,7 @@ export type ArgChildPortNestedFragment = { __typename: 'ArgPort', kind: PortKind
   ) | (
     { __typename?: 'StringAssignWidget' }
     & AssignWidget_StringAssignWidget_Fragment
-  ) | null, effects?: Array<(
-    { __typename?: 'CustomEffect' }
-    & PortEffect_CustomEffect_Fragment
-  ) | (
-    { __typename?: 'HideEffect' }
-    & PortEffect_HideEffect_Fragment
-  ) | (
-    { __typename?: 'MessageEffect' }
-    & PortEffect_MessageEffect_Fragment
-  )> | null, validators?: Array<(
+  ) | null, validators?: Array<(
     { __typename?: 'Validator' }
     & ValidatorFragment
   )> | null };
@@ -4085,16 +3968,7 @@ export type ArgChildPortFragment = { __typename: 'ArgPort', kind: PortKind, key:
   ) | (
     { __typename?: 'StringAssignWidget' }
     & AssignWidget_StringAssignWidget_Fragment
-  ) | null, effects?: Array<(
-    { __typename?: 'CustomEffect' }
-    & PortEffect_CustomEffect_Fragment
-  ) | (
-    { __typename?: 'HideEffect' }
-    & PortEffect_HideEffect_Fragment
-  ) | (
-    { __typename?: 'MessageEffect' }
-    & PortEffect_MessageEffect_Fragment
-  )> | null, validators?: Array<(
+  ) | null, validators?: Array<(
     { __typename?: 'Validator' }
     & ValidatorFragment
   )> | null, choices?: Array<{ __typename?: 'Choice', value: any, label: string, description?: string | null }> | null };
@@ -4122,16 +3996,7 @@ export type ReturnChildPortNestedFragment = { __typename: 'ReturnPort', kind: Po
   ) | (
     { __typename?: 'CustomReturnWidget' }
     & ReturnWidget_CustomReturnWidget_Fragment
-  ) | null, effects?: Array<(
-    { __typename?: 'CustomEffect' }
-    & PortEffect_CustomEffect_Fragment
-  ) | (
-    { __typename?: 'HideEffect' }
-    & PortEffect_HideEffect_Fragment
-  ) | (
-    { __typename?: 'MessageEffect' }
-    & PortEffect_MessageEffect_Fragment
-  )> | null };
+  ) | null };
 
 export type ReturnChildPortFragment = { __typename: 'ReturnPort', kind: PortKind, key: string, label?: string | null, identifier?: any | null, referenceUnit?: string | null, proposedUnits?: Array<string> | null, dimension?: string | null, nullable: boolean, description?: string | null, children?: Array<(
     { __typename?: 'ReturnPort' }
@@ -4142,65 +4007,7 @@ export type ReturnChildPortFragment = { __typename: 'ReturnPort', kind: PortKind
   ) | (
     { __typename?: 'CustomReturnWidget' }
     & ReturnWidget_CustomReturnWidget_Fragment
-  ) | null, effects?: Array<(
-    { __typename?: 'CustomEffect' }
-    & PortEffect_CustomEffect_Fragment
-  ) | (
-    { __typename?: 'HideEffect' }
-    & PortEffect_HideEffect_Fragment
-  ) | (
-    { __typename?: 'MessageEffect' }
-    & PortEffect_MessageEffect_Fragment
-  )> | null, choices?: Array<{ __typename?: 'Choice', value: any, label: string, description?: string | null }> | null };
-
-type BaseEffect_CustomEffect_Fragment = { __typename: 'CustomEffect', kind: EffectKind, dependencies: Array<string>, source?: string | null, call: (
-    { __typename?: 'UtilCall' }
-    & PortCallFragment
-  ) };
-
-type BaseEffect_HideEffect_Fragment = { __typename: 'HideEffect', kind: EffectKind, dependencies: Array<string>, source?: string | null, call: (
-    { __typename?: 'UtilCall' }
-    & PortCallFragment
-  ) };
-
-type BaseEffect_MessageEffect_Fragment = { __typename: 'MessageEffect', kind: EffectKind, dependencies: Array<string>, source?: string | null, call: (
-    { __typename?: 'UtilCall' }
-    & PortCallFragment
-  ) };
-
-export type BaseEffectFragment = BaseEffect_CustomEffect_Fragment | BaseEffect_HideEffect_Fragment | BaseEffect_MessageEffect_Fragment;
-
-export type CustomEffectFragment = (
-  { __typename: 'CustomEffect', kind: EffectKind }
-  & BaseEffect_CustomEffect_Fragment
-);
-
-export type MessageEffectFragment = (
-  { __typename: 'MessageEffect', kind: EffectKind, message: string }
-  & BaseEffect_MessageEffect_Fragment
-);
-
-export type HideEffectFragment = (
-  { __typename: 'HideEffect', fade: boolean }
-  & BaseEffect_HideEffect_Fragment
-);
-
-type PortEffect_CustomEffect_Fragment = (
-  { __typename?: 'CustomEffect' }
-  & CustomEffectFragment
-);
-
-type PortEffect_HideEffect_Fragment = (
-  { __typename?: 'HideEffect' }
-  & HideEffectFragment
-);
-
-type PortEffect_MessageEffect_Fragment = (
-  { __typename?: 'MessageEffect' }
-  & MessageEffectFragment
-);
-
-export type PortEffectFragment = PortEffect_CustomEffect_Fragment | PortEffect_HideEffect_Fragment | PortEffect_MessageEffect_Fragment;
+  ) | null, choices?: Array<{ __typename?: 'Choice', value: any, label: string, description?: string | null }> | null };
 
 type AssignWidget_BlokAssignWidget_Fragment = { __typename: 'BlokAssignWidget', kind: AssignWidgetKind };
 
@@ -4246,16 +4053,7 @@ export type ValidatorFragment = { __typename?: 'Validator', dependencies?: Array
     & PortCallFragment
   ) };
 
-export type ArgPortFragment = { __typename: 'ArgPort', key: string, label?: string | null, nullable: boolean, description?: string | null, kind: PortKind, identifier?: any | null, referenceUnit?: string | null, proposedUnits?: Array<string> | null, dimension?: string | null, default?: any | null, effects?: Array<(
-    { __typename?: 'CustomEffect' }
-    & PortEffect_CustomEffect_Fragment
-  ) | (
-    { __typename?: 'HideEffect' }
-    & PortEffect_HideEffect_Fragment
-  ) | (
-    { __typename?: 'MessageEffect' }
-    & PortEffect_MessageEffect_Fragment
-  )> | null, widget?: (
+export type ArgPortFragment = { __typename: 'ArgPort', key: string, label?: string | null, nullable: boolean, description?: string | null, kind: PortKind, identifier?: any | null, referenceUnit?: string | null, proposedUnits?: Array<string> | null, dimension?: string | null, default?: any | null, widget?: (
     { __typename?: 'BlokAssignWidget' }
     & AssignWidget_BlokAssignWidget_Fragment
   ) | (
@@ -4287,16 +4085,7 @@ export type ArgPortFragment = { __typename: 'ArgPort', key: string, label?: stri
     & ValidatorFragment
   )> | null, requires?: Array<{ __typename?: 'Requires', key: string, operator: DescriptorOperator, value?: any | null }> | null };
 
-export type ReturnPortFragment = { __typename: 'ReturnPort', key: string, label?: string | null, nullable: boolean, description?: string | null, kind: PortKind, identifier?: any | null, referenceUnit?: string | null, proposedUnits?: Array<string> | null, dimension?: string | null, effects?: Array<(
-    { __typename?: 'CustomEffect' }
-    & PortEffect_CustomEffect_Fragment
-  ) | (
-    { __typename?: 'HideEffect' }
-    & PortEffect_HideEffect_Fragment
-  ) | (
-    { __typename?: 'MessageEffect' }
-    & PortEffect_MessageEffect_Fragment
-  )> | null, widget?: (
+export type ReturnPortFragment = { __typename: 'ReturnPort', key: string, label?: string | null, nullable: boolean, description?: string | null, kind: PortKind, identifier?: any | null, referenceUnit?: string | null, proposedUnits?: Array<string> | null, dimension?: string | null, widget?: (
     { __typename?: 'ChoiceReturnWidget' }
     & ReturnWidget_ChoiceReturnWidget_Fragment
   ) | (
@@ -5299,110 +5088,6 @@ export const KabinetBlokFragmentDoc = gql`
   parseError
 }
     `;
-export const PortCallLeafArgumentFragmentDoc = gql`
-    fragment PortCallLeafArgument on ActionArgument {
-  key
-  valueLiteral
-  valuePath
-}
-    `;
-export const PortCallLeafFragmentDoc = gql`
-    fragment PortCallLeaf on UtilCall {
-  operation
-  arguments {
-    ...PortCallLeafArgument
-  }
-}
-    ${PortCallLeafArgumentFragmentDoc}`;
-export const PortCallInnerArgumentFragmentDoc = gql`
-    fragment PortCallInnerArgument on ActionArgument {
-  ...PortCallLeafArgument
-  utilCall {
-    ...PortCallLeaf
-  }
-  valueList {
-    ...PortCallLeafArgument
-  }
-  valueDict {
-    ...PortCallLeafArgument
-  }
-}
-    ${PortCallLeafArgumentFragmentDoc}
-${PortCallLeafFragmentDoc}`;
-export const PortCallInnerFragmentDoc = gql`
-    fragment PortCallInner on UtilCall {
-  operation
-  arguments {
-    ...PortCallInnerArgument
-  }
-}
-    ${PortCallInnerArgumentFragmentDoc}`;
-export const PortCallArgumentFragmentDoc = gql`
-    fragment PortCallArgument on ActionArgument {
-  ...PortCallLeafArgument
-  utilCall {
-    ...PortCallInner
-  }
-  valueList {
-    ...PortCallInnerArgument
-  }
-  valueDict {
-    ...PortCallInnerArgument
-  }
-}
-    ${PortCallLeafArgumentFragmentDoc}
-${PortCallInnerFragmentDoc}
-${PortCallInnerArgumentFragmentDoc}`;
-export const PortCallFragmentDoc = gql`
-    fragment PortCall on UtilCall {
-  operation
-  arguments {
-    ...PortCallArgument
-  }
-}
-    ${PortCallArgumentFragmentDoc}`;
-export const BaseEffectFragmentDoc = gql`
-    fragment BaseEffect on Effect {
-  __typename
-  kind
-  dependencies
-  source
-  call {
-    ...PortCall
-  }
-}
-    ${PortCallFragmentDoc}`;
-export const CustomEffectFragmentDoc = gql`
-    fragment CustomEffect on CustomEffect {
-  ...BaseEffect
-  __typename
-  kind
-}
-    ${BaseEffectFragmentDoc}`;
-export const MessageEffectFragmentDoc = gql`
-    fragment MessageEffect on MessageEffect {
-  ...BaseEffect
-  __typename
-  kind
-  message
-}
-    ${BaseEffectFragmentDoc}`;
-export const HideEffectFragmentDoc = gql`
-    fragment HideEffect on HideEffect {
-  ...BaseEffect
-  __typename
-  fade
-}
-    ${BaseEffectFragmentDoc}`;
-export const PortEffectFragmentDoc = gql`
-    fragment PortEffect on Effect {
-  ...CustomEffect
-  ...MessageEffect
-  ...HideEffect
-}
-    ${CustomEffectFragmentDoc}
-${MessageEffectFragmentDoc}
-${HideEffectFragmentDoc}`;
 export const StringAssignWidgetFragmentDoc = gql`
     fragment StringAssignWidget on StringAssignWidget {
   __typename
@@ -5464,6 +5149,36 @@ export const ProxyWidgetFragmentDoc = gql`
   targetDependency
 }
     `;
+export const PortCallLeafArgumentFragmentDoc = gql`
+    fragment PortCallLeafArgument on ActionArgument {
+  key
+  valueLiteral
+  valuePath
+}
+    `;
+export const PortCallLeafFragmentDoc = gql`
+    fragment PortCallLeaf on UtilCall {
+  operation
+  arguments {
+    ...PortCallLeafArgument
+  }
+}
+    ${PortCallLeafArgumentFragmentDoc}`;
+export const PortCallInnerArgumentFragmentDoc = gql`
+    fragment PortCallInnerArgument on ActionArgument {
+  ...PortCallLeafArgument
+  utilCall {
+    ...PortCallLeaf
+  }
+  valueList {
+    ...PortCallLeafArgument
+  }
+  valueDict {
+    ...PortCallLeafArgument
+  }
+}
+    ${PortCallLeafArgumentFragmentDoc}
+${PortCallLeafFragmentDoc}`;
 export const BlokAgentCallLeafFragmentDoc = gql`
     fragment BlokAgentCallLeaf on AgentCall {
   dependency
@@ -5531,6 +5246,38 @@ export const BlokComponentPropFragmentDoc = gql`
   }
 }
     ${BlokArgumentFragmentDoc}`;
+export const PortCallInnerFragmentDoc = gql`
+    fragment PortCallInner on UtilCall {
+  operation
+  arguments {
+    ...PortCallInnerArgument
+  }
+}
+    ${PortCallInnerArgumentFragmentDoc}`;
+export const PortCallArgumentFragmentDoc = gql`
+    fragment PortCallArgument on ActionArgument {
+  ...PortCallLeafArgument
+  utilCall {
+    ...PortCallInner
+  }
+  valueList {
+    ...PortCallInnerArgument
+  }
+  valueDict {
+    ...PortCallInnerArgument
+  }
+}
+    ${PortCallLeafArgumentFragmentDoc}
+${PortCallInnerFragmentDoc}
+${PortCallInnerArgumentFragmentDoc}`;
+export const PortCallFragmentDoc = gql`
+    fragment PortCall on UtilCall {
+  operation
+  arguments {
+    ...PortCallArgument
+  }
+}
+    ${PortCallArgumentFragmentDoc}`;
 export const StateChoiceAssignWidgetFragmentDoc = gql`
     fragment StateChoiceAssignWidget on StateChoiceAssignWidget {
   __typename
@@ -5663,9 +5410,6 @@ export const ArgChildPortNestedFragmentDoc = gql`
   widget {
     ...AssignWidget
   }
-  effects {
-    ...PortEffect
-  }
   validators {
     ...Validator
   }
@@ -5675,7 +5419,6 @@ export const ArgChildPortNestedFragmentDoc = gql`
 }
     ${ArgChildPortDeepFragmentDoc}
 ${AssignWidgetFragmentDoc}
-${PortEffectFragmentDoc}
 ${ValidatorFragmentDoc}`;
 export const ArgChildPortFragmentDoc = gql`
     fragment ArgChildPort on ArgPort {
@@ -5693,9 +5436,6 @@ export const ArgChildPortFragmentDoc = gql`
   widget {
     ...AssignWidget
   }
-  effects {
-    ...PortEffect
-  }
   validators {
     ...Validator
   }
@@ -5710,7 +5450,6 @@ export const ArgChildPortFragmentDoc = gql`
 }
     ${ArgChildPortNestedFragmentDoc}
 ${AssignWidgetFragmentDoc}
-${PortEffectFragmentDoc}
 ${ValidatorFragmentDoc}`;
 export const ArgPortFragmentDoc = gql`
     fragment ArgPort on ArgPort {
@@ -5719,9 +5458,6 @@ export const ArgPortFragmentDoc = gql`
   label
   nullable
   description
-  effects {
-    ...PortEffect
-  }
   widget {
     ...AssignWidget
   }
@@ -5749,8 +5485,7 @@ export const ArgPortFragmentDoc = gql`
     value
   }
 }
-    ${PortEffectFragmentDoc}
-${AssignWidgetFragmentDoc}
+    ${AssignWidgetFragmentDoc}
 ${ArgChildPortFragmentDoc}
 ${ValidatorFragmentDoc}`;
 export const CustomReturnWidgetFragmentDoc = gql`
@@ -5831,15 +5566,11 @@ export const ReturnChildPortNestedFragmentDoc = gql`
   widget {
     ...ReturnWidget
   }
-  effects {
-    ...PortEffect
-  }
   description
   nullable
 }
     ${ReturnChildPortDeepFragmentDoc}
-${ReturnWidgetFragmentDoc}
-${PortEffectFragmentDoc}`;
+${ReturnWidgetFragmentDoc}`;
 export const ReturnChildPortFragmentDoc = gql`
     fragment ReturnChildPort on ReturnPort {
   __typename
@@ -5856,9 +5587,6 @@ export const ReturnChildPortFragmentDoc = gql`
   widget {
     ...ReturnWidget
   }
-  effects {
-    ...PortEffect
-  }
   choices {
     value
     label
@@ -5868,8 +5596,7 @@ export const ReturnChildPortFragmentDoc = gql`
   description
 }
     ${ReturnChildPortNestedFragmentDoc}
-${ReturnWidgetFragmentDoc}
-${PortEffectFragmentDoc}`;
+${ReturnWidgetFragmentDoc}`;
 export const ReturnPortFragmentDoc = gql`
     fragment ReturnPort on ReturnPort {
   __typename
@@ -5877,9 +5604,6 @@ export const ReturnPortFragmentDoc = gql`
   label
   nullable
   description
-  effects {
-    ...PortEffect
-  }
   widget {
     ...ReturnWidget
   }
@@ -5903,8 +5627,7 @@ export const ReturnPortFragmentDoc = gql`
     value
   }
 }
-    ${PortEffectFragmentDoc}
-${ReturnWidgetFragmentDoc}
+    ${ReturnWidgetFragmentDoc}
 ${ReturnChildPortFragmentDoc}`;
 export const CudaSelectorFragmentDoc = gql`
     fragment CudaSelector on CudaSelector {

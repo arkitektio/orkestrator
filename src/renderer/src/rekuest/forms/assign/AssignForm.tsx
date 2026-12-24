@@ -259,7 +259,6 @@ export const AssignForm = ({
   // The generated argument form, in parts: an assign blok places some (`<arg />`, `<args />`),
   // the form shows the rest. What the caller gave (`hidden`) is decided: it is drawn nowhere,
   // or locked where a blok lists it (`<args given="show" />`).
-  const portGroups = action?.portGroups;
   const boundAgent = implementation?.agent.id;
   const argKeys = useMemo(() => (formPorts ?? []).map((port) => port.key), [formPorts]);
   const placedKey = assignBloks ? [...setup.argsPlaced(argKeys)].sort().join("\u0000") : "";
@@ -275,7 +274,7 @@ export const AssignForm = ({
       return (
         <ArgsContainer
           registry={registry}
-          groups={portGroups || []}
+          groups={[]}
           ports={ports}
           bound={boundAgent}
           options={{ layout: "stack", disable: locked }}
@@ -283,7 +282,7 @@ export const AssignForm = ({
         />
       );
     },
-    [boundAgent, formPorts, portGroups, registry],
+    [boundAgent, formPorts, registry],
   );
   const { argsSingled, depsSingled } = setup;
   const depKeys = useMemo(
@@ -455,7 +454,7 @@ export const AssignForm = ({
             <div className="hidden">
               <ArgsContainer
                 registry={registry}
-                groups={portGroups || []}
+                groups={[]}
                 ports={(formPorts ?? []).filter((port) => givenKeys.includes(port.key))}
                 hidden={hiddenKeys}
                 bound={boundAgent}

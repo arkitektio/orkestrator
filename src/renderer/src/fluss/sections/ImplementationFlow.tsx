@@ -1,4 +1,5 @@
 import { useImplementationQuery } from "@/rekuest/api/graphql";
+import { graphFlowOf } from "@/rekuest/lib/implementationFlow";
 import type { Object } from "@/core/types";
 import { useFlowQuery } from "../api/graphql";
 import { ShowFlow } from "../show/ShowFlow";
@@ -13,9 +14,9 @@ export const ImplementationFlow = (props: { identifier: string; object: Object }
   const { data: implementation } = useImplementationQuery({
     variables: { id: props.object.id },
   });
-  const flowId = implementation?.implementation.params.flow;
+  const flowId = implementation && graphFlowOf(implementation.implementation);
   const { data } = useFlowQuery({
-    variables: { id: flowId },
+    variables: { id: flowId ?? "" },
     skip: !flowId,
   });
 

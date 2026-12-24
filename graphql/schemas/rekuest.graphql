@@ -6,11 +6,6 @@ directive @unionElementOf(discriminator: String!, key: String!, union: String!) 
 
 """Represents an executable action in the system."""
 type Action {
-  """
-  Whether the action may be invoked as a probe (zero persistence, no history/replay/recovery). Declared by the action author.
-  """
-  allowProbe: Boolean!
-
   """The app this action belongs to."""
   app: App!
 
@@ -75,9 +70,6 @@ type Action {
   """List of implementations for this action."""
   implementations(filters: ImplementationFilter, ordering: [ImplementationOrder!]! = [], pagination: OffsetPaginationInput): [Implementation!]!
 
-  """Marks whether the action is in development."""
-  isDev: Boolean!
-
   """Actions for which this is a test."""
   isTestFor(filters: ActionFilter, ordering: [ActionOrder!]! = [], pagination: OffsetPaginationInput): [Action!]!
 
@@ -105,9 +97,6 @@ type Action {
 
   """The organization that owns this action."""
   organization: Organization!
-
-  """Port groups used in the action for organizing ports."""
-  portGroups: [PortGroup!]!
 
   """Protocols associated with the action."""
   protocols(filters: ProtocolFilter, ordering: [ProtocolOrder!]! = [], pagination: OffsetPaginationInput): [Protocol!]!
@@ -958,11 +947,6 @@ input AgentDependencyInput {
   """
   optional: Boolean! = false
 
-  """
-  The prefered amount of instances for the agent. This is used to identify the demand in the system.
-  """
-  preferedInstances: Int = null
-
   """Slots the bound agent must have"""
   slots: [SlotDemandInput!] = null
 
@@ -1363,7 +1347,6 @@ type ArgPort {
   default: AnyDefault
   description: String
   dimension: String
-  effects: [Effect!]
   identifier: Identifier
   key: String!
   kind: PortKind!
@@ -1398,9 +1381,6 @@ input ArgPortInput {
   For QUANTITY ports: the pint dimensionality string, e.g. "[mass] * [length] ** 2 / [time] ** 3 / [current]". This is the wiring-compatibility key between quantity ports.
   """
   dimension: String = null
-
-  """The effects of the port"""
-  effects: [EffectInput!] = null
 
   """
   The identifier of the port's type, of the form @package/key. Required for STRUCTURE, MEMORY_STRUCTURE and INTERFACE, where it is the only identity a value has; optional for MODEL and ENUM, where it names the class or enum the port was built from so that agents can map a value back to it.
@@ -1664,6 +1644,11 @@ input AssignInput {
   How long the task is expected to take, in seconds. Not set, the implementation's estimate (else an hour) for a scheduled task.
   """
   durationSeconds: Int = null
+
+  """
+  Whether the task, and what it calls, is dropped a while after it ends (the server's ephemeral retention) and left out of the task lists, for previews. If it returned a stored structure its row stays, without its history.
+  """
+  ephemeral: Boolean = null
 
   """
   The hooks of the task. This is used to identify the task in the system.
@@ -2616,14 +2601,6 @@ input CancelInput {
   task: ID!
 }
 
-"""
-The input for cancelling a probe. Idempotent: cancelling a finished probe is a no-op.
-"""
-input CancelProbeInput {
-  """The probe ID to cancel"""
-  probe: ID!
-}
-
 """An argument a catalog operation accepts."""
 type CatalogArgument {
   description: String
@@ -3560,19 +3537,6 @@ input CustomAssignWidgetInput {
   props: [ComponentPropInput!] = null
 }
 
-"""An effect whose behaviour is entirely defined by its call."""
-type CustomEffect implements Effect {
-  call: UtilCall!
-
-  """
-  The full call tree as raw JSON, so deep trees are not truncated by fragment depth.
-  """
-  callJson: JSONSerializable!
-  dependencies: [String!]!
-  kind: EffectKind!
-  source: String
-}
-
 """A catalog component rendered for a returned value."""
 type CustomReturnWidget implements ReturnWidget {
   component: String!
@@ -3633,11 +3597,6 @@ input DeclineHumanTaskInput {
 
 "A definition\n\n    Definitions are the building implementation for Actions and provide the\n    information needed to create a action. They are primarly composed of a name,\n    a description, and a list of ports.\n\n    Definitions provide a protocol of input and output, and do not contain\n    any information about the actual implementation of the action ( this is handled\n    by a implementation that implements a action).\n\n    "
 input DefinitionInput {
-  """
-  Whether the action may be invoked as a probe: zero persistence, redis-held state, no history/replay/recovery. Only actions declaring this are callable via the call mutation.
-  """
-  allowProbe: Boolean! = false
-
   """The args of the definition. This is the input ports of the definition"""
   args: [ArgPortInput!]! = []
 
@@ -3647,7 +3606,7 @@ input DefinitionInput {
   bloks: [ActionBlokInput!]! = []
 
   """
-  Names of the UI catalogs that extend the base catalog (`base@1`, always applied) for this definition's effect and validator calls. Unknown names yield an unknown_catalog warning; conflicting operation definitions across catalogs are a registration error.
+  Names of the UI catalogs that extend the base catalog (`base@1`, always applied) for this definition's validator calls. Unknown names yield an unknown_catalog warning; conflicting operation definitions across catalogs are a registration error.
   """
   catalogs: [String!] = []
 
@@ -3665,11 +3624,6 @@ input DefinitionInput {
   Whether the action is idempotent: safe to run multiple times with the same args without changing the outcome — on ambiguous executor loss it may be freely re-dispatched.
   """
   idempotent: Boolean! = false
-
-  """
-  Whether the definition is a dev definition or not. If the definition is a dev definition, it can be used to create a dev action. If the definition is not a dev definition, it cannot be used to create a dev action
-  """
-  isDev: Boolean! = false
 
   """
   The actions this definition is a test for, each identified by hash or by (app, key, version).
@@ -3690,11 +3644,6 @@ input DefinitionInput {
   The name of the actions. This is used to uniquely identify the definition
   """
   name: String!
-
-  """
-  The port groups of the definition. This is used to group ports together in the UI
-  """
-  portGroups: [PortGroupInput!]! = []
 
   """
   Where the action means to hook in (`on_scene_annotation`): hints a caller filters on, stored beside the protocols the server infers. Not a contract, and not part of the action's hash.
@@ -4055,56 +4004,6 @@ input EditBlokInput {
   vocab: Int = null
 }
 
-interface Effect {
-  call: UtilCall!
-
-  """
-  The full call tree as raw JSON, so deep trees are not truncated by fragment depth.
-  """
-  callJson: JSONSerializable!
-  dependencies: [String!]!
-  kind: EffectKind!
-  source: String
-}
-
-"\n    An effect is a way to modify a port based on a condition. For example,\n    you could have an effect that hides the port if another port meets a condition,\n    e.g. when the user selects a certain option in a dropdown, another port is hidden.\n\n    The condition is a pure blok UtilCall (`call`) evaluated client-side against the\n    catalog; it must return a boolean deciding whether the effect applies. `dependencies`\n    is the authoritative list of other ports the call may reference (plus `value` for the\n    port's own value).\n    "
-input EffectInput {
-  """
-  The pure blok UtilCall, evaluated client-side against the catalog, that decides whether the effect applies. It must return a boolean. Argument value_paths may only reference names listed in `dependencies`, plus `value` for the port's own value.
-  """
-  call: UtilCallInput!
-
-  """
-  The form-field subscription list of the effect: the keys of the other ports whose values the call may reference. This list is authoritative: a value_path in the call may only reference these names (plus `value` for the port's own value). Use the .. syntax to traverse the tree of ports, e.g. 'foo..bar' for the child 'bar' of port 'foo'.
-  """
-  dependencies: [String!] = []
-
-  """
-  Whether to fade out the port when the effect is applied (if it is a hide effect)
-  """
-  fade: Boolean = true
-
-  """The kind of the effect. Can be either message, hide or custom"""
-  kind: EffectKind!
-
-  """
-  The message to display when the effect is applied (if it is a message effect)
-  """
-  message: String = null
-
-  """
-  The authoring expression the call was compiled from (informational; never parsed or validated by the server).
-  """
-  source: String = null
-}
-
-"""The kind of effect."""
-enum EffectKind {
-  CUSTOM
-  HIDE
-  MESSAGE
-}
-
 """
 What running an implementation again would do to the world. Purely informational: shown to whoever decides about a lost task.
 """
@@ -4323,19 +4222,6 @@ enum Granularity {
   QUARTER
   WEEK
   YEAR
-}
-
-type HideEffect implements Effect {
-  call: UtilCall!
-
-  """
-  The full call tree as raw JSON, so deep trees are not truncated by fragment depth.
-  """
-  callJson: JSONSerializable!
-  dependencies: [String!]!
-  fade: Boolean!
-  kind: EffectKind!
-  source: String
 }
 
 """
@@ -4609,9 +4495,6 @@ type Implementation {
   """
   needsToken: Boolean!
 
-  """Arbitrary parameters for the implementation."""
-  params: AnyDefault!
-
   """
   Declared audience for the provenance token's `aud`, or null to derive it at dispatch.
   """
@@ -4737,7 +4620,7 @@ type ImplementationFit {
 }
 
 """
-A implementation is a blueprint for a action. It is composed of a definition, a list of dependencies, and a list of params.
+A implementation is a blueprint for a action. It is composed of a definition and a list of dependencies.
 """
 input ImplementationInput {
   """
@@ -4798,9 +4681,6 @@ input ImplementationInput {
   """
   informs: [InformBlokInput!] = null
 
-  """The instance id of the agent this implementation is bound to."""
-  instanceId: String = null
-
   """
   The interface of the implementation. This is used to group implementations together in the UI
   """
@@ -4830,11 +4710,6 @@ input ImplementationInput {
   The optimistics of the definition. This is used to optimistically set state values when the action is assigned, to provide a better user experience.
   """
   optimistics: [OptimisticInput!] = null
-
-  """
-  The params of the implementation. This is used to pass parameters to the implementation
-  """
-  params: AnyDefault = null
 
   """
   Where its dependencies must be before it runs: a thing in a slot, a slot filled. Unmet holds the task until a person sees to it.
@@ -5617,19 +5492,6 @@ input MemoryShelveOrder @oneOf {
   name: Ordering
 }
 
-type MessageEffect implements Effect {
-  call: UtilCall!
-
-  """
-  The full call tree as raw JSON, so deep trees are not truncated by fragment depth.
-  """
-  callJson: JSONSerializable!
-  dependencies: [String!]!
-  kind: EffectKind!
-  message: String!
-  source: String
-}
-
 """The limits a 3D model is held to when it is added to the store."""
 type ModelPolicy {
   """The glTF extensions a model may require."""
@@ -5769,11 +5631,6 @@ type Mutation {
   Cancel every unfinished task of an agent. Only its owner or an organization admin may. Returns the tasks asked to cancel.
   """
   cancelAgentTasks(input: AgentTasksInput!): [Task!]!
-
-  """
-  Cancel a probe. Idempotent: cancelling a finished probe is a no-op returning its terminal state.
-  """
-  cancelProbe(input: CancelProbeInput!): Probe!
 
   """Delete unreferenced actions from the system."""
   cleanupActions(actionIds: [ID!] = null): Int!
@@ -5972,11 +5829,6 @@ type Mutation {
   """Pause an ongoing task."""
   pause(input: PauseInput!): Task!
 
-  """
-  Pause a probe. Idempotent on finished probes; the agent's Paused report settles the state.
-  """
-  pauseProbe(input: PauseProbeInput!): Probe!
-
   """Pin an agent to the user."""
   pinAgent(input: PinInput!): Agent!
 
@@ -5990,11 +5842,6 @@ type Mutation {
   Keep a materialization at one revision of its blok, or let it follow the head again.
   """
   pinMaterializedBlokRevision(input: PinMaterializedBlokRevisionInput!): MaterializedBlok!
-
-  """
-  Fire a probe at an agent — zero persistence, redis-held state under a TTL, never appears in task history. For high-frequency interactive work (previews, live parameter tweaks).
-  """
-  probe(input: ProbeInput!): Probe!
 
   """
   Give a scheduled task that has not been dispatched yet to another agent, checked as an assign to that agent would be. Its caller may, and a coordinator (rekuest_coordinator) for anyone's.
@@ -6049,11 +5896,6 @@ type Mutation {
 
   """Resume a paused task."""
   resume(input: ResumeInput!): Task!
-
-  """
-  Resume a paused probe. Idempotent on finished probes; the agent's Resumed report settles the state.
-  """
-  resumeProbe(input: ResumeProbeInput!): Probe!
 
   """
   Make an earlier revision's content a custom blok's head again, as a new revision.
@@ -6292,14 +6134,6 @@ input PauseInput {
   task: ID!
 }
 
-"""
-The input for pausing a probe. Idempotent: pausing a finished probe is a no-op.
-"""
-input PauseProbeInput {
-  """The probe ID to pause"""
-  probe: ID!
-}
-
 """The input for pinning an model."""
 input PinInput {
   """The unique identifier of the item to pin."""
@@ -6435,38 +6269,6 @@ input PortDemandInput {
 
   """The matches of the demand. """
   matches: [PortMatchInput!] = null
-}
-
-type PortGroup {
-  description: String
-  effects: [Effect!]
-  key: String!
-  ports: [String!]!
-  title: String
-}
-
-"""
-A Port Group is a group of ports that are related to each other. It is used to group ports together in the UI and provide a better user experience.
-"""
-input PortGroupInput {
-  """The description of the port group, displayed in the UI"""
-  description: String = null
-
-  """The effects applied to the port group as a whole"""
-  effects: [EffectInput!] = []
-
-  """
-  The key of the port group. This is used to uniquely identify the port group
-  """
-  key: String!
-
-  """
-  The keys of the root arg ports in this group; a port belongs to at most one group
-  """
-  ports: [String!]! = []
-
-  """The title of the port group, displayed in the UI"""
-  title: String = null
 }
 
 """
@@ -6610,92 +6412,6 @@ type PortUsage {
 
   """The key of the root port this usage sits under."""
   portKey: String!
-}
-
-"""
-A probe — a zero-persistence invocation. Redis-held under a TTL; never appears in task history.
-"""
-type Probe {
-  """The called action."""
-  action: ID!
-
-  """The agent executing this probe."""
-  agent: ID!
-
-  """When the probe was created."""
-  createdAt: DateTime
-
-  """The terminal error, if the probe failed."""
-  error: String
-  id: ID!
-
-  """The resolved implementation."""
-  implementation: ID!
-
-  """The implementation interface the agent runs."""
-  interface: String!
-
-  """Whether the probe reached a terminal state."""
-  isDone: Boolean!
-
-  """Kind of the latest event."""
-  kind: TaskEventKind!
-
-  """The caller-side reference, if any."""
-  reference: String
-
-  """The latest YIELD payload, if any."""
-  returns: AnyDefault
-
-  """Per-probe monotonic sequence of the latest event."""
-  seq: Int!
-}
-
-"""
-A single event of a probe, relayed payload-carrying (no lookups). `seq` orders the stream.
-"""
-type ProbeEvent {
-  createdAt: DateTime!
-  kind: TaskEventKind!
-  message: String
-  probe: ID!
-  progress: Int
-  returns: AnyDefault
-  seq: Int!
-}
-
-"""The input for a probe — a zero-persistence invocation."""
-input ProbeInput {
-  """The action ID to probe"""
-  action: ID = null
-
-  """The hash of the action to probe"""
-  actionHash: ActionHash = null
-
-  """The args of the probe. A dictionary of ports and values"""
-  args: Args!
-
-  """The implementation ID to probe directly"""
-  implementation: ID = null
-
-  """An optional caller-side reference echoed to the agent"""
-  reference: String = null
-}
-
-"""
-Live probe counts from redis — probes have no rows, so stats come from the TTL keyspace.
-"""
-type ProbeStats {
-  """The per-caller in-flight cap (PROBE_MAX_INFLIGHT_PER_CALLER)."""
-  maxInflight: Int!
-
-  """The requesting caller's in-flight probes."""
-  myInflight: Int!
-
-  """
-  Live (non-expired) probes across the whole instance — a bare count, not scoped.
-  """
-  totalLive: Int!
 }
 
 """A set of related actions forming a protocol."""
@@ -6987,16 +6703,6 @@ type Query {
 
   """List all placements."""
   placements(filters: PlacementFilter, ordering: [PlacementOrder!]! = [], pagination: OffsetPaginationInput): [Placement!]!
-
-  """
-  Fetch a live (or lingering) probe by ID. Expired probes are gone — probes are never persisted.
-  """
-  probe(id: ID!): Probe!
-
-  """
-  Live probe counts: instance-wide total plus your in-flight count and cap.
-  """
-  probeStats: ProbeStats!
 
   """Retrieve protocols grouping actions."""
   protocols(filters: ProtocolFilter, ordering: [ProtocolOrder!]! = [], pagination: OffsetPaginationInput): [Protocol!]!
@@ -7382,7 +7088,6 @@ type ResolvedBlokLocal {
   default: AnyDefault
   description: String
   dimension: String
-  effects: [Effect!]
   identifier: Identifier
   key: String!
   kind: LocalKind!
@@ -7557,20 +7262,11 @@ input ResumeInput {
   task: ID!
 }
 
-"""
-The input for resuming a paused probe. Idempotent: resuming a finished probe is a no-op.
-"""
-input ResumeProbeInput {
-  """The probe ID to resume"""
-  probe: ID!
-}
-
 type ReturnPort {
   children: [ReturnPort!]
   choices: [Choice!]
   description: String
   dimension: String
-  effects: [Effect!]
   identifier: Identifier
   key: String!
   kind: PortKind!
@@ -7601,9 +7297,6 @@ input ReturnPortInput {
   For QUANTITY ports: the pint dimensionality string, e.g. "[mass] * [length] ** 2 / [time] ** 3 / [current]". This is the wiring-compatibility key between quantity ports.
   """
   dimension: String = null
-
-  """The effects of the port"""
-  effects: [EffectInput!] = null
 
   """
   The identifier of the port's type, of the form @package/key. Required for STRUCTURE, MEMORY_STRUCTURE and INTERFACE, where it is the only identity a value has; optional for MODEL and ENUM, where it names the class or enum the port was built from so that agents can map a value back to it.
@@ -9289,11 +8982,6 @@ type Subscription {
 
   """Subscribe to root tasks created by this client (caller-scoped)."""
   mytasks: TaskChangeEvent! @deprecated(reason: "Follow the caller session's `tasks:mine` topic on takt (`/session`) instead.")
-
-  """
-  Stream the events of one probe (caller-scoped, payload-carrying). Emits a state snapshot first when events already happened.
-  """
-  probeEvents(probe: ID!): ProbeEvent! @deprecated(reason: "Follow the caller session's `probe:<probe>` topic on takt (`/session`) instead.")
 
   """
   Subscribe to the organization's schedules being created, changed (by a user or by their runs) or deleted.

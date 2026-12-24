@@ -17,8 +17,8 @@ export const registeredCallbacks = new Map<
 >();
 
 /**
- * Kinds that end a task. Drives the callback teardown in `TaskUpdater`, the
- * `finishedAt` write in `taskCache`, and the stream teardown in `useProbe`.
+ * Kinds that end a task. Drives the callback teardown in `TaskUpdater` and the
+ * `finishedAt` write in `taskCache`.
  *
  * `LOST` is terminal and final: the task's agent died while it ran and the
  * server re-runs nothing on its own. A report the agent sends afterwards is

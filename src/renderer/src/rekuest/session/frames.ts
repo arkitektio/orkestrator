@@ -44,9 +44,7 @@ export type CallFrame =
       values?: Record<string, unknown> | null;
       remember?: string | null;
     }
-  | { type: "DEADMAN"; task: string; seconds: number | null }
-  | { type: "PROBE"; input: Record<string, unknown> }
-  | { type: "PROBE_CANCEL" | "PROBE_PAUSE" | "PROBE_RESUME"; probe: string };
+  | { type: "DEADMAN"; task: string; seconds: number | null };
 
 export type ClientFrame =
   | {

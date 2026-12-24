@@ -1,6 +1,5 @@
 import { AssignWidgetKind } from '@arkitektio/bsx/ports/rekuest';
 import { DescriptorOperator } from '@arkitektio/bsx/ports/rekuest';
-import { EffectKind } from '@arkitektio/bsx/ports/rekuest';
 import { OptionKey } from '@arkitektio/bsx/ports/rekuest';
 import { PortKind } from '@arkitektio/bsx/ports/rekuest';
 import { ReturnWidgetKind } from '@arkitektio/bsx/ports/rekuest';
@@ -52,8 +51,6 @@ export type Scalars = {
 /** Represents an executable action in the system. */
 export type Action = {
   __typename?: 'Action';
-  /** Whether the action may be invoked as a probe (zero persistence, no history/replay/recovery). Declared by the action author. */
-  allowProbe: Scalars['Boolean']['output'];
   /** The app this action belongs to. */
   app: App;
   /** Input arguments (ports) for the action. */
@@ -86,8 +83,6 @@ export type Action = {
   idempotent: Scalars['Boolean']['output'];
   /** List of implementations for this action. */
   implementations: Array<Implementation>;
-  /** Marks whether the action is in development. */
-  isDev: Scalars['Boolean']['output'];
   /** Actions for which this is a test. */
   isTestFor: Array<Action>;
   /** Key of the action, used for grouping and identification. */
@@ -104,8 +99,6 @@ export type Action = {
   name: Scalars['String']['output'];
   /** The organization that owns this action. */
   organization: Organization;
-  /** Port groups used in the action for organizing ports. */
-  portGroups: Array<PortGroup>;
   /** Protocols associated with the action. */
   protocols: Array<Protocol>;
   /** Whether the action is pure: same args always produce the same result, no side effects — replayable. */
@@ -822,8 +815,6 @@ export type AgentDependencyInput = {
   name?: InputMaybe<Scalars['String']['input']>;
   /** Whether the dependency is optional or not. If the dependency is optional, users can choose to not provide it */
   optional?: Scalars['Boolean']['input'];
-  /** The prefered amount of instances for the agent. This is used to identify the demand in the system. */
-  preferedInstances?: InputMaybe<Scalars['Int']['input']>;
   /** Slots the bound agent must have */
   slots?: InputMaybe<Array<SlotDemandInput>>;
   /** The named state requirements of the agent — each a slot key plus the demand the agent's state must satisfy. */
@@ -1134,7 +1125,6 @@ export type ArgPort = {
   default?: Maybe<Scalars['AnyDefault']['output']>;
   description?: Maybe<Scalars['String']['output']>;
   dimension?: Maybe<Scalars['String']['output']>;
-  effects?: Maybe<Array<Effect>>;
   identifier?: Maybe<Scalars['Identifier']['output']>;
   key: Scalars['String']['output'];
   kind: PortKind;
@@ -1167,8 +1157,6 @@ export type ArgPortInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   /** For QUANTITY ports: the pint dimensionality string, e.g. "[mass] * [length] ** 2 / [time] ** 3 / [current]". This is the wiring-compatibility key between quantity ports. */
   dimension?: InputMaybe<Scalars['String']['input']>;
-  /** The effects of the port */
-  effects?: InputMaybe<Array<EffectInput>>;
   /** The identifier of the port's type, of the form @package/key. Required for STRUCTURE, MEMORY_STRUCTURE and INTERFACE, where it is the only identity a value has; optional for MODEL and ENUM, where it names the class or enum the port was built from so that agents can map a value back to it. */
   identifier?: InputMaybe<Scalars['String']['input']>;
   /** The key of the port: unique among its siblings, free of '..', not 'value'. LIST/DICT item ports are conventionally keyed '...'. */
@@ -1327,6 +1315,8 @@ export type AssignInput = {
   dependencies?: InputMaybe<Array<ResolvedDependencyInput>>;
   /** How long the task is expected to take, in seconds. Not set, the implementation's estimate (else an hour) for a scheduled task. */
   durationSeconds?: InputMaybe<Scalars['Int']['input']>;
+  /** Whether the task, and what it calls, is dropped a while after it ends (the server's ephemeral retention) and left out of the task lists, for previews. If it returned a stored structure its row stays, without its history. */
+  ephemeral?: InputMaybe<Scalars['Boolean']['input']>;
   /** The hooks of the task. This is used to identify the task in the system. */
   hooks?: InputMaybe<Array<HookInput>>;
   /** The implementation ID to assign to when directly assingint to a implementation */
@@ -1907,12 +1897,6 @@ export type Caller = {
 export type CancelInput = {
   /** The task ID to cancel */
   task: Scalars['ID']['input'];
-};
-
-/** The input for cancelling a probe. Idempotent: cancelling a finished probe is a no-op. */
-export type CancelProbeInput = {
-  /** The probe ID to cancel */
-  probe: Scalars['ID']['input'];
 };
 
 /** An argument a catalog operation accepts. */
@@ -2617,17 +2601,6 @@ export type CustomAssignWidgetInput = {
   props?: InputMaybe<Array<ComponentPropInput>>;
 };
 
-/** An effect whose behaviour is entirely defined by its call. */
-export type CustomEffect = Effect & {
-  __typename?: 'CustomEffect';
-  call: UtilCall;
-  /** The full call tree as raw JSON, so deep trees are not truncated by fragment depth. */
-  callJson: Scalars['JSONSerializable']['output'];
-  dependencies: Array<Scalars['String']['output']>;
-  kind: EffectKind;
-  source?: Maybe<Scalars['String']['output']>;
-};
-
 /** A catalog component rendered for a returned value. */
 export type CustomReturnWidget = ReturnWidget & {
   __typename?: 'CustomReturnWidget';
@@ -2680,13 +2653,11 @@ export type DeclineHumanTaskInput = {
  *
  */
 export type DefinitionInput = {
-  /** Whether the action may be invoked as a probe: zero persistence, redis-held state, no history/replay/recovery. Only actions declaring this are callable via the call mutation. */
-  allowProbe?: Scalars['Boolean']['input'];
   /** The args of the definition. This is the input ports of the definition */
   args?: Array<ArgPortInput>;
   /** The action's own bloks, at most one per context: how a client shows a run of it (PANEL in a task panel, SCENE a 3D view, as a `Space` placing the run's dependencies). They name devices only by the action's dependency keys. Not part of the action's hash. */
   bloks?: Array<ActionBlokInput>;
-  /** Names of the UI catalogs that extend the base catalog (`base@1`, always applied) for this definition's effect and validator calls. Unknown names yield an unknown_catalog warning; conflicting operation definitions across catalogs are a registration error. */
+  /** Names of the UI catalogs that extend the base catalog (`base@1`, always applied) for this definition's validator calls. Unknown names yield an unknown_catalog warning; conflicting operation definitions across catalogs are a registration error. */
   catalogs?: InputMaybe<Array<Scalars['String']['input']>>;
   /** The collections of the definition. This is used to group definitions together in the UI */
   collections?: Array<Scalars['String']['input']>;
@@ -2694,8 +2665,6 @@ export type DefinitionInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   /** Whether the action is idempotent: safe to run multiple times with the same args without changing the outcome — on ambiguous executor loss it may be freely re-dispatched. */
   idempotent?: Scalars['Boolean']['input'];
-  /** Whether the definition is a dev definition or not. If the definition is a dev definition, it can be used to create a dev action. If the definition is not a dev definition, it cannot be used to create a dev action */
-  isDev?: Scalars['Boolean']['input'];
   /** The actions this definition is a test for, each identified by hash or by (app, key, version). */
   isTestFor?: Array<TestTargetInput>;
   /** The key of the definition. This is used to uniquely identify the definition */
@@ -2704,8 +2673,6 @@ export type DefinitionInput = {
   kind: ActionKind;
   /** The name of the actions. This is used to uniquely identify the definition */
   name: Scalars['String']['input'];
-  /** The port groups of the definition. This is used to group ports together in the UI */
-  portGroups?: Array<PortGroupInput>;
   /** Where the action means to hook in (`on_scene_annotation`): hints a caller filters on, stored beside the protocols the server infers. Not a contract, and not part of the action's hash. */
   protocols?: Array<Scalars['String']['input']>;
   /** Whether the action is pure: same args always produce the same result and no side effects — its results are replayable/cacheable. Implies idempotent. Incompatible with stateful and with IRREVERSIBLE effects. */
@@ -2929,44 +2896,6 @@ export type EditBlokInput = {
   vocab?: InputMaybe<Scalars['Int']['input']>;
 };
 
-export type Effect = {
-  call: UtilCall;
-  /** The full call tree as raw JSON, so deep trees are not truncated by fragment depth. */
-  callJson: Scalars['JSONSerializable']['output'];
-  dependencies: Array<Scalars['String']['output']>;
-  kind: EffectKind;
-  source?: Maybe<Scalars['String']['output']>;
-};
-
-/**
- *
- *     An effect is a way to modify a port based on a condition. For example,
- *     you could have an effect that hides the port if another port meets a condition,
- *     e.g. when the user selects a certain option in a dropdown, another port is hidden.
- *
- *     The condition is a pure blok UtilCall (`call`) evaluated client-side against the
- *     catalog; it must return a boolean deciding whether the effect applies. `dependencies`
- *     is the authoritative list of other ports the call may reference (plus `value` for the
- *     port's own value).
- *
- */
-export type EffectInput = {
-  /** The pure blok UtilCall, evaluated client-side against the catalog, that decides whether the effect applies. It must return a boolean. Argument value_paths may only reference names listed in `dependencies`, plus `value` for the port's own value. */
-  call: UtilCallInput;
-  /** The form-field subscription list of the effect: the keys of the other ports whose values the call may reference. This list is authoritative: a value_path in the call may only reference these names (plus `value` for the port's own value). Use the .. syntax to traverse the tree of ports, e.g. 'foo..bar' for the child 'bar' of port 'foo'. */
-  dependencies?: InputMaybe<Array<Scalars['String']['input']>>;
-  /** Whether to fade out the port when the effect is applied (if it is a hide effect) */
-  fade?: InputMaybe<Scalars['Boolean']['input']>;
-  /** The kind of the effect. Can be either message, hide or custom */
-  kind: EffectKind;
-  /** The message to display when the effect is applied (if it is a message effect) */
-  message?: InputMaybe<Scalars['String']['input']>;
-  /** The authoring expression the call was compiled from (informational; never parsed or validated by the server). */
-  source?: InputMaybe<Scalars['String']['input']>;
-};
-
-export { EffectKind };
-
 /** What running an implementation again would do to the world. Purely informational: shown to whoever decides about a lost task. */
 export enum Effects {
   Irreversible = 'IRREVERSIBLE',
@@ -3128,17 +3057,6 @@ export enum Granularity {
   Week = 'WEEK',
   Year = 'YEAR'
 }
-
-export type HideEffect = Effect & {
-  __typename?: 'HideEffect';
-  call: UtilCall;
-  /** The full call tree as raw JSON, so deep trees are not truncated by fragment depth. */
-  callJson: Scalars['JSONSerializable']['output'];
-  dependencies: Array<Scalars['String']['output']>;
-  fade: Scalars['Boolean']['output'];
-  kind: EffectKind;
-  source?: Maybe<Scalars['String']['output']>;
-};
 
 /** What an approval is remembered as: the allowance it leaves on the user's auto list. RUN: this action, whoever asks, for the rest of this run. ASKER: this action whenever the action that asked now asks again, in every run of the user. ALWAYS: this action, whoever asks, in every run of the user. */
 export enum HoldRemember {
@@ -3306,8 +3224,6 @@ export type Implementation = {
   name: Scalars['String']['output'];
   /** Whether a signed provenance token is minted when this implementation is assigned. */
   needsToken: Scalars['Boolean']['output'];
-  /** Arbitrary parameters for the implementation. */
-  params: Scalars['AnyDefault']['output'];
   /** Declared audience for the provenance token's `aud`, or null to derive it at dispatch. */
   provenanceAudience?: Maybe<Array<Scalars['String']['output']>>;
   /** The resolved dependencies */
@@ -3420,7 +3336,7 @@ export type ImplementationFit = {
   source?: Maybe<Scalars['String']['output']>;
 };
 
-/** A implementation is a blueprint for a action. It is composed of a definition, a list of dependencies, and a list of params. */
+/** A implementation is a blueprint for a action. It is composed of a definition and a list of dependencies. */
 export type ImplementationInput = {
   /** The bloks this implementation asks a person through, declared up front: a task asks one by its key. */
   asks?: InputMaybe<Array<AskBlokInput>>;
@@ -3446,8 +3362,6 @@ export type ImplementationInput = {
   fits?: InputMaybe<Array<FitsInput>>;
   /** The bloks this implementation shows a person while a task goes on, declared up front: a task shows one by its key. */
   informs?: InputMaybe<Array<InformBlokInput>>;
-  /** The instance id of the agent this implementation is bound to. */
-  instanceId?: InputMaybe<Scalars['String']['input']>;
   /** The interface of the implementation. This is used to group implementations together in the UI */
   interface: Scalars['String']['input'];
   /** The locks of the implementation. This is used to specify which resources the implementation needs to run */
@@ -3460,8 +3374,6 @@ export type ImplementationInput = {
   needsToken?: Scalars['Boolean']['input'];
   /** The optimistics of the definition. This is used to optimistically set state values when the action is assigned, to provide a better user experience. */
   optimistics?: InputMaybe<Array<OptimisticInput>>;
-  /** The params of the implementation. This is used to pass parameters to the implementation */
-  params?: InputMaybe<Scalars['AnyDefault']['input']>;
   /** Where its dependencies must be before it runs: a thing in a slot, a slot filled. Unmet holds the task until a person sees to it. */
   placeRequires?: InputMaybe<Array<PlaceRequirementInput>>;
   /** The downstream service(s) the provenance token should be scoped to (the token's `aud`). If omitted, Rekuest derives the audience from the structures the assignment acts on. */
@@ -4003,17 +3915,6 @@ export type MemoryShelveFilter = {
 export type MemoryShelveOrder =
   { name: Ordering; };
 
-export type MessageEffect = Effect & {
-  __typename?: 'MessageEffect';
-  call: UtilCall;
-  /** The full call tree as raw JSON, so deep trees are not truncated by fragment depth. */
-  callJson: Scalars['JSONSerializable']['output'];
-  dependencies: Array<Scalars['String']['output']>;
-  kind: EffectKind;
-  message: Scalars['String']['output'];
-  source?: Maybe<Scalars['String']['output']>;
-};
-
 /** The limits a 3D model is held to when it is added to the store. */
 export type ModelPolicy = {
   __typename?: 'ModelPolicy';
@@ -4106,8 +4007,6 @@ export type Mutation = {
   cancel: Task;
   /** Cancel every unfinished task of an agent. Only its owner or an organization admin may. Returns the tasks asked to cancel. */
   cancelAgentTasks: Array<Task>;
-  /** Cancel a probe. Idempotent: cancelling a finished probe is a no-op returning its terminal state. */
-  cancelProbe: Probe;
   /** Delete unreferenced actions from the system. */
   cleanupActions: Scalars['Int']['output'];
   /** Collect results from a task. */
@@ -4206,8 +4105,6 @@ export type Mutation = {
   materializeBlok: MaterializedBlok;
   /** Pause an ongoing task. */
   pause: Task;
-  /** Pause a probe. Idempotent on finished probes; the agent's Paused report settles the state. */
-  pauseProbe: Probe;
   /** Pin an agent to the user. */
   pinAgent: Agent;
   /** Pin a blok of any kind for the caller, or unpin it. */
@@ -4216,8 +4113,6 @@ export type Mutation = {
   pinMaterializedBlok: MaterializedBlok;
   /** Keep a materialization at one revision of its blok, or let it follow the head again. */
   pinMaterializedBlokRevision: MaterializedBlok;
-  /** Fire a probe at an agent — zero persistence, redis-held state under a TTL, never appears in task history. For high-frequency interactive work (previews, live parameter tweaks). */
-  probe: Probe;
   /** Give a scheduled task that has not been dispatched yet to another agent, checked as an assign to that agent would be. Its caller may, and a coordinator (rekuest_coordinator) for anyone's. */
   reassign: Task;
   /** Reissue upload credentials for a media upload still in flight, to the same key, so a write that outlives its credentials carries on. Only the uploader may, never for a finished store, and never past the upload's time limit */
@@ -4242,8 +4137,6 @@ export type Mutation = {
   resetPlacement?: Maybe<Scalars['ID']['output']>;
   /** Resume a paused task. */
   resume: Task;
-  /** Resume a paused probe. Idempotent on finished probes; the agent's Resumed report settles the state. */
-  resumeProbe: Probe;
   /** Make an earlier revision's content a custom blok's head again, as a new revision. */
   revertBlok: BlokRevision;
   /** Take an allowance off your auto list: the action is asked for again. */
@@ -4374,12 +4267,6 @@ export type MutationCancelArgs = {
 /** Root mutation type for executing write operations on the API. */
 export type MutationCancelAgentTasksArgs = {
   input: AgentTasksInput;
-};
-
-
-/** Root mutation type for executing write operations on the API. */
-export type MutationCancelProbeArgs = {
-  input: CancelProbeInput;
 };
 
 
@@ -4672,12 +4559,6 @@ export type MutationPauseArgs = {
 
 
 /** Root mutation type for executing write operations on the API. */
-export type MutationPauseProbeArgs = {
-  input: PauseProbeInput;
-};
-
-
-/** Root mutation type for executing write operations on the API. */
 export type MutationPinAgentArgs = {
   input: PinInput;
 };
@@ -4698,12 +4579,6 @@ export type MutationPinMaterializedBlokArgs = {
 /** Root mutation type for executing write operations on the API. */
 export type MutationPinMaterializedBlokRevisionArgs = {
   input: PinMaterializedBlokRevisionInput;
-};
-
-
-/** Root mutation type for executing write operations on the API. */
-export type MutationProbeArgs = {
-  input: ProbeInput;
 };
 
 
@@ -4776,12 +4651,6 @@ export type MutationResetPlacementArgs = {
 /** Root mutation type for executing write operations on the API. */
 export type MutationResumeArgs = {
   input: ResumeInput;
-};
-
-
-/** Root mutation type for executing write operations on the API. */
-export type MutationResumeProbeArgs = {
-  input: ResumeProbeInput;
 };
 
 
@@ -5035,12 +4904,6 @@ export type PauseInput = {
   task: Scalars['ID']['input'];
 };
 
-/** The input for pausing a probe. Idempotent: pausing a finished probe is a no-op. */
-export type PauseProbeInput = {
-  /** The probe ID to pause */
-  probe: Scalars['ID']['input'];
-};
-
 /** The input for pinning an model. */
 export type PinInput = {
   /** The unique identifier of the item to pin. */
@@ -5132,29 +4995,6 @@ export type PortDemandInput = {
   matches?: InputMaybe<Array<PortMatchInput>>;
 };
 
-export type PortGroup = {
-  __typename?: 'PortGroup';
-  description?: Maybe<Scalars['String']['output']>;
-  effects?: Maybe<Array<Effect>>;
-  key: Scalars['String']['output'];
-  ports: Array<Scalars['String']['output']>;
-  title?: Maybe<Scalars['String']['output']>;
-};
-
-/** A Port Group is a group of ports that are related to each other. It is used to group ports together in the UI and provide a better user experience. */
-export type PortGroupInput = {
-  /** The description of the port group, displayed in the UI */
-  description?: InputMaybe<Scalars['String']['input']>;
-  /** The effects applied to the port group as a whole */
-  effects?: InputMaybe<Array<EffectInput>>;
-  /** The key of the port group. This is used to uniquely identify the port group */
-  key: Scalars['String']['input'];
-  /** The keys of the root arg ports in this group; a port belongs to at most one group */
-  ports?: Array<Scalars['String']['input']>;
-  /** The title of the port group, displayed in the UI */
-  title?: InputMaybe<Scalars['String']['input']>;
-};
-
 export { PortKind };
 
 export type PortMatch = {
@@ -5205,71 +5045,6 @@ export type PortUsage = {
   modifiers: Array<Scalars['String']['output']>;
   /** The key of the root port this usage sits under. */
   portKey: Scalars['String']['output'];
-};
-
-/** A probe — a zero-persistence invocation. Redis-held under a TTL; never appears in task history. */
-export type Probe = {
-  __typename?: 'Probe';
-  /** The called action. */
-  action: Scalars['ID']['output'];
-  /** The agent executing this probe. */
-  agent: Scalars['ID']['output'];
-  /** When the probe was created. */
-  createdAt?: Maybe<Scalars['DateTime']['output']>;
-  /** The terminal error, if the probe failed. */
-  error?: Maybe<Scalars['String']['output']>;
-  id: Scalars['ID']['output'];
-  /** The resolved implementation. */
-  implementation: Scalars['ID']['output'];
-  /** The implementation interface the agent runs. */
-  interface: Scalars['String']['output'];
-  /** Whether the probe reached a terminal state. */
-  isDone: Scalars['Boolean']['output'];
-  /** Kind of the latest event. */
-  kind: TaskEventKind;
-  /** The caller-side reference, if any. */
-  reference?: Maybe<Scalars['String']['output']>;
-  /** The latest YIELD payload, if any. */
-  returns?: Maybe<Scalars['AnyDefault']['output']>;
-  /** Per-probe monotonic sequence of the latest event. */
-  seq: Scalars['Int']['output'];
-};
-
-/** A single event of a probe, relayed payload-carrying (no lookups). `seq` orders the stream. */
-export type ProbeEvent = {
-  __typename?: 'ProbeEvent';
-  createdAt: Scalars['DateTime']['output'];
-  kind: TaskEventKind;
-  message?: Maybe<Scalars['String']['output']>;
-  probe: Scalars['ID']['output'];
-  progress?: Maybe<Scalars['Int']['output']>;
-  returns?: Maybe<Scalars['AnyDefault']['output']>;
-  seq: Scalars['Int']['output'];
-};
-
-/** The input for a probe — a zero-persistence invocation. */
-export type ProbeInput = {
-  /** The action ID to probe */
-  action?: InputMaybe<Scalars['ID']['input']>;
-  /** The hash of the action to probe */
-  actionHash?: InputMaybe<Scalars['ActionHash']['input']>;
-  /** The args of the probe. A dictionary of ports and values */
-  args: Scalars['Args']['input'];
-  /** The implementation ID to probe directly */
-  implementation?: InputMaybe<Scalars['ID']['input']>;
-  /** An optional caller-side reference echoed to the agent */
-  reference?: InputMaybe<Scalars['String']['input']>;
-};
-
-/** Live probe counts from redis — probes have no rows, so stats come from the TTL keyspace. */
-export type ProbeStats = {
-  __typename?: 'ProbeStats';
-  /** The per-caller in-flight cap (PROBE_MAX_INFLIGHT_PER_CALLER). */
-  maxInflight: Scalars['Int']['output'];
-  /** The requesting caller's in-flight probes. */
-  myInflight: Scalars['Int']['output'];
-  /** Live (non-expired) probes across the whole instance — a bare count, not scoped. */
-  totalLive: Scalars['Int']['output'];
 };
 
 /** A set of related actions forming a protocol. */
@@ -5457,10 +5232,6 @@ export type Query = {
   placement: Placement;
   /** List all placements. */
   placements: Array<Placement>;
-  /** Fetch a live (or lingering) probe by ID. Expired probes are gone — probes are never persisted. */
-  probe: Probe;
-  /** Live probe counts: instance-wide total plus your in-flight count and cap. */
-  probeStats: ProbeStats;
   /** Retrieve protocols grouping actions. */
   protocols: Array<Protocol>;
   /** Fetch a client by ID. */
@@ -5868,11 +5639,6 @@ export type QueryPlacementsArgs = {
   filters?: InputMaybe<PlacementFilter>;
   ordering?: Array<PlacementOrder>;
   pagination?: InputMaybe<OffsetPaginationInput>;
-};
-
-
-export type QueryProbeArgs = {
-  id: Scalars['ID']['input'];
 };
 
 
@@ -6316,7 +6082,6 @@ export type ResolvedBlokLocal = {
   default?: Maybe<Scalars['AnyDefault']['output']>;
   description?: Maybe<Scalars['String']['output']>;
   dimension?: Maybe<Scalars['String']['output']>;
-  effects?: Maybe<Array<Effect>>;
   identifier?: Maybe<Scalars['Identifier']['output']>;
   key: Scalars['String']['output'];
   kind: LocalKind;
@@ -6465,19 +6230,12 @@ export type ResumeInput = {
   task: Scalars['ID']['input'];
 };
 
-/** The input for resuming a paused probe. Idempotent: resuming a finished probe is a no-op. */
-export type ResumeProbeInput = {
-  /** The probe ID to resume */
-  probe: Scalars['ID']['input'];
-};
-
 export type ReturnPort = {
   __typename?: 'ReturnPort';
   children?: Maybe<Array<ReturnPort>>;
   choices?: Maybe<Array<Choice>>;
   description?: Maybe<Scalars['String']['output']>;
   dimension?: Maybe<Scalars['String']['output']>;
-  effects?: Maybe<Array<Effect>>;
   identifier?: Maybe<Scalars['Identifier']['output']>;
   key: Scalars['String']['output'];
   kind: PortKind;
@@ -6507,8 +6265,6 @@ export type ReturnPortInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   /** For QUANTITY ports: the pint dimensionality string, e.g. "[mass] * [length] ** 2 / [time] ** 3 / [current]". This is the wiring-compatibility key between quantity ports. */
   dimension?: InputMaybe<Scalars['String']['input']>;
-  /** The effects of the port */
-  effects?: InputMaybe<Array<EffectInput>>;
   /** The identifier of the port's type, of the form @package/key. Required for STRUCTURE, MEMORY_STRUCTURE and INTERFACE, where it is the only identity a value has; optional for MODEL and ENUM, where it names the class or enum the port was built from so that agents can map a value back to it. */
   identifier?: InputMaybe<Scalars['String']['input']>;
   /** The key of the port: unique among its siblings, free of '..', not 'value'. LIST/DICT item ports are conventionally keyed '...'. */
@@ -7714,11 +7470,6 @@ export type Subscription = {
    * @deprecated Follow the caller session's `tasks:mine` topic on takt (`/session`) instead.
    */
   mytasks: TaskChangeEvent;
-  /**
-   * Stream the events of one probe (caller-scoped, payload-carrying). Emits a state snapshot first when events already happened.
-   * @deprecated Follow the caller session's `probe:<probe>` topic on takt (`/session`) instead.
-   */
-  probeEvents: ProbeEvent;
   /** Subscribe to the organization's schedules being created, changed (by a user or by their runs) or deleted. */
   schedules: RuleChangeEvent;
   /** Subscribe to the signals services send about the organization's objects: one arrived, or triggers were matched against it. */
@@ -7787,12 +7538,6 @@ export type SubscriptionImplementationsArgs = {
 export type SubscriptionLatestTaskArgs = {
   agent: Scalars['ID']['input'];
   interface: Scalars['String']['input'];
-};
-
-
-/** Root subscription type for real-time event streams from the system. */
-export type SubscriptionProbeEventsArgs = {
-  probe: Scalars['ID']['input'];
 };
 
 
@@ -9135,7 +8880,7 @@ export type ListActionFragment = { __typename?: 'Action', id: string, availabili
   ) | null, implementations: Array<{ __typename?: 'Implementation', id: string, agent: { __typename?: 'Agent', id: string, name: string, active: boolean, connected: boolean } }>, app: { __typename?: 'App', identifier: string } };
 
 export type BrowseActionFragment = (
-  { __typename?: 'Action', definedAt: any, isDev: boolean, collections: Array<{ __typename?: 'Collection', id: string, name: string }> }
+  { __typename?: 'Action', definedAt: any, collections: Array<{ __typename?: 'Collection', id: string, name: string }> }
   & ListActionFragment
 );
 
@@ -9143,7 +8888,7 @@ export type ProvidingImplementationFragment = { __typename?: 'Implementation', i
 
 export type ActionTestCaseFragment = { __typename?: 'TestCase', id: string, name: string, description: string, isBenchmark: boolean, tester: { __typename?: 'Action', id: string, name: string, hash: any }, results: Array<{ __typename?: 'TestResult', id: string, passed: boolean, createdAt: any, implementation: { __typename?: 'Implementation', id: string, interface: string, agent: { __typename?: 'Agent', id: string, name: string } }, tester: { __typename?: 'Implementation', id: string, interface: string } }> };
 
-export type ActionOverviewFragment = { __typename?: 'Action', id: string, name: string, hash: any, key: string, version: string, kind: ActionKind, stateful: boolean, pure: boolean, idempotent: boolean, isDev: boolean, scope: ActionScope, definedAt: any, app: { __typename?: 'App', identifier: string }, protocols: Array<{ __typename?: 'Protocol', id: string, name: string }>, collections: Array<{ __typename?: 'Collection', id: string, name: string }>, implementations: Array<(
+export type ActionOverviewFragment = { __typename?: 'Action', id: string, name: string, hash: any, key: string, version: string, kind: ActionKind, stateful: boolean, pure: boolean, idempotent: boolean, scope: ActionScope, definedAt: any, app: { __typename?: 'App', identifier: string }, protocols: Array<{ __typename?: 'Protocol', id: string, name: string }>, collections: Array<{ __typename?: 'Collection', id: string, name: string }>, implementations: Array<(
     { __typename?: 'Implementation' }
     & ProvidingImplementationFragment
   )>, testCases?: Array<(
@@ -9159,7 +8904,7 @@ export type GraphNodeActionFragment = (
 );
 
 export type DetailActionFragment = (
-  { __typename?: 'Action', key: string, version: string, hash: any, allowProbe: boolean, logo?: (
+  { __typename?: 'Action', key: string, version: string, hash: any, logo?: (
     { __typename?: 'Blok' }
     & BlokLogoFragment
   ) | null, implementations: Array<(
@@ -9615,7 +9360,7 @@ export type FrozenBindingFragment = { __typename?: 'ResolvedAgentDependency', ke
         & AgentPlacementFragment
       )> } }> };
 
-export type DetailImplementationFragment = { __typename?: 'Implementation', id: string, name: string, interface: string, execution: Execution, dynamicAsks: boolean, dynamicCalls: boolean, dynamicInforms: boolean, effects: Effects, codeHash?: string | null, needsToken: boolean, provenanceAudience?: Array<string> | null, params: any, higherOrderConfig: any, interactions: Array<(
+export type DetailImplementationFragment = { __typename?: 'Implementation', id: string, name: string, interface: string, execution: Execution, dynamicAsks: boolean, dynamicCalls: boolean, dynamicInforms: boolean, effects: Effects, codeHash?: string | null, needsToken: boolean, provenanceAudience?: Array<string> | null, higherOrderConfig: any, interactions: Array<(
     { __typename?: 'ImplementationInteraction' }
     & ImplementationInteractionFragment
   )>, estimatedRuntime?: (
@@ -9857,16 +9602,7 @@ export type ArgChildPortNestedFragment = { __typename: 'ArgPort', kind: PortKind
   ) | (
     { __typename?: 'StringAssignWidget' }
     & AssignWidget_StringAssignWidget_Fragment
-  ) | null, effects?: Array<(
-    { __typename?: 'CustomEffect' }
-    & PortEffect_CustomEffect_Fragment
-  ) | (
-    { __typename?: 'HideEffect' }
-    & PortEffect_HideEffect_Fragment
-  ) | (
-    { __typename?: 'MessageEffect' }
-    & PortEffect_MessageEffect_Fragment
-  )> | null, validators?: Array<(
+  ) | null, validators?: Array<(
     { __typename?: 'Validator' }
     & ValidatorFragment
   )> | null };
@@ -9898,16 +9634,7 @@ export type ArgChildPortFragment = { __typename: 'ArgPort', kind: PortKind, key:
   ) | (
     { __typename?: 'StringAssignWidget' }
     & AssignWidget_StringAssignWidget_Fragment
-  ) | null, effects?: Array<(
-    { __typename?: 'CustomEffect' }
-    & PortEffect_CustomEffect_Fragment
-  ) | (
-    { __typename?: 'HideEffect' }
-    & PortEffect_HideEffect_Fragment
-  ) | (
-    { __typename?: 'MessageEffect' }
-    & PortEffect_MessageEffect_Fragment
-  )> | null, validators?: Array<(
+  ) | null, validators?: Array<(
     { __typename?: 'Validator' }
     & ValidatorFragment
   )> | null, choices?: Array<{ __typename?: 'Choice', value: any, label: string, description?: string | null }> | null };
@@ -9935,16 +9662,7 @@ export type ReturnChildPortNestedFragment = { __typename: 'ReturnPort', kind: Po
   ) | (
     { __typename?: 'CustomReturnWidget' }
     & ReturnWidget_CustomReturnWidget_Fragment
-  ) | null, effects?: Array<(
-    { __typename?: 'CustomEffect' }
-    & PortEffect_CustomEffect_Fragment
-  ) | (
-    { __typename?: 'HideEffect' }
-    & PortEffect_HideEffect_Fragment
-  ) | (
-    { __typename?: 'MessageEffect' }
-    & PortEffect_MessageEffect_Fragment
-  )> | null };
+  ) | null };
 
 export type ReturnChildPortFragment = { __typename: 'ReturnPort', kind: PortKind, key: string, label?: string | null, identifier?: any | null, referenceUnit?: string | null, proposedUnits?: Array<string> | null, dimension?: string | null, nullable: boolean, description?: string | null, provides?: Array<{ __typename?: 'Provides', key: string, operator: DescriptorOperator, value?: any | null }> | null, children?: Array<(
     { __typename?: 'ReturnPort' }
@@ -9955,65 +9673,7 @@ export type ReturnChildPortFragment = { __typename: 'ReturnPort', kind: PortKind
   ) | (
     { __typename?: 'CustomReturnWidget' }
     & ReturnWidget_CustomReturnWidget_Fragment
-  ) | null, effects?: Array<(
-    { __typename?: 'CustomEffect' }
-    & PortEffect_CustomEffect_Fragment
-  ) | (
-    { __typename?: 'HideEffect' }
-    & PortEffect_HideEffect_Fragment
-  ) | (
-    { __typename?: 'MessageEffect' }
-    & PortEffect_MessageEffect_Fragment
-  )> | null, choices?: Array<{ __typename?: 'Choice', value: any, label: string, description?: string | null }> | null };
-
-type BaseEffect_CustomEffect_Fragment = { __typename: 'CustomEffect', kind: EffectKind, dependencies: Array<string>, source?: string | null, call: (
-    { __typename?: 'UtilCall' }
-    & PortCallFragment
-  ) };
-
-type BaseEffect_HideEffect_Fragment = { __typename: 'HideEffect', kind: EffectKind, dependencies: Array<string>, source?: string | null, call: (
-    { __typename?: 'UtilCall' }
-    & PortCallFragment
-  ) };
-
-type BaseEffect_MessageEffect_Fragment = { __typename: 'MessageEffect', kind: EffectKind, dependencies: Array<string>, source?: string | null, call: (
-    { __typename?: 'UtilCall' }
-    & PortCallFragment
-  ) };
-
-export type BaseEffectFragment = BaseEffect_CustomEffect_Fragment | BaseEffect_HideEffect_Fragment | BaseEffect_MessageEffect_Fragment;
-
-export type CustomEffectFragment = (
-  { __typename: 'CustomEffect', kind: EffectKind }
-  & BaseEffect_CustomEffect_Fragment
-);
-
-export type MessageEffectFragment = (
-  { __typename: 'MessageEffect', kind: EffectKind, message: string }
-  & BaseEffect_MessageEffect_Fragment
-);
-
-export type HideEffectFragment = (
-  { __typename: 'HideEffect', fade: boolean }
-  & BaseEffect_HideEffect_Fragment
-);
-
-type PortEffect_CustomEffect_Fragment = (
-  { __typename?: 'CustomEffect' }
-  & CustomEffectFragment
-);
-
-type PortEffect_HideEffect_Fragment = (
-  { __typename?: 'HideEffect' }
-  & HideEffectFragment
-);
-
-type PortEffect_MessageEffect_Fragment = (
-  { __typename?: 'MessageEffect' }
-  & MessageEffectFragment
-);
-
-export type PortEffectFragment = PortEffect_CustomEffect_Fragment | PortEffect_HideEffect_Fragment | PortEffect_MessageEffect_Fragment;
+  ) | null, choices?: Array<{ __typename?: 'Choice', value: any, label: string, description?: string | null }> | null };
 
 type AssignWidget_BlokAssignWidget_Fragment = (
   { __typename: 'BlokAssignWidget', kind: AssignWidgetKind }
@@ -10062,16 +9722,7 @@ export type ValidatorFragment = { __typename?: 'Validator', dependencies?: Array
     & PortCallFragment
   ) };
 
-export type ArgPortFragment = { __typename: 'ArgPort', key: string, label?: string | null, nullable: boolean, description?: string | null, kind: PortKind, identifier?: any | null, referenceUnit?: string | null, proposedUnits?: Array<string> | null, dimension?: string | null, default?: any | null, effects?: Array<(
-    { __typename?: 'CustomEffect' }
-    & PortEffect_CustomEffect_Fragment
-  ) | (
-    { __typename?: 'HideEffect' }
-    & PortEffect_HideEffect_Fragment
-  ) | (
-    { __typename?: 'MessageEffect' }
-    & PortEffect_MessageEffect_Fragment
-  )> | null, widget?: (
+export type ArgPortFragment = { __typename: 'ArgPort', key: string, label?: string | null, nullable: boolean, description?: string | null, kind: PortKind, identifier?: any | null, referenceUnit?: string | null, proposedUnits?: Array<string> | null, dimension?: string | null, default?: any | null, widget?: (
     { __typename?: 'BlokAssignWidget' }
     & AssignWidget_BlokAssignWidget_Fragment
   ) | (
@@ -10103,16 +9754,7 @@ export type ArgPortFragment = { __typename: 'ArgPort', key: string, label?: stri
     & ValidatorFragment
   )> | null, requires?: Array<{ __typename?: 'Requires', key: string, operator: DescriptorOperator, value?: any | null }> | null };
 
-export type ReturnPortFragment = { __typename: 'ReturnPort', key: string, label?: string | null, nullable: boolean, description?: string | null, kind: PortKind, identifier?: any | null, referenceUnit?: string | null, proposedUnits?: Array<string> | null, dimension?: string | null, effects?: Array<(
-    { __typename?: 'CustomEffect' }
-    & PortEffect_CustomEffect_Fragment
-  ) | (
-    { __typename?: 'HideEffect' }
-    & PortEffect_HideEffect_Fragment
-  ) | (
-    { __typename?: 'MessageEffect' }
-    & PortEffect_MessageEffect_Fragment
-  )> | null, widget?: (
+export type ReturnPortFragment = { __typename: 'ReturnPort', key: string, label?: string | null, nullable: boolean, description?: string | null, kind: PortKind, identifier?: any | null, referenceUnit?: string | null, proposedUnits?: Array<string> | null, dimension?: string | null, widget?: (
     { __typename?: 'ChoiceReturnWidget' }
     & ReturnWidget_ChoiceReturnWidget_Fragment
   ) | (
@@ -10142,26 +9784,12 @@ type ReturnWidget_CustomReturnWidget_Fragment = (
 
 export type ReturnWidgetFragment = ReturnWidget_ChoiceReturnWidget_Fragment | ReturnWidget_CustomReturnWidget_Fragment;
 
-export type PortGroupFragment = { __typename?: 'PortGroup', key: string, title?: string | null, description?: string | null, ports: Array<string>, effects?: Array<(
-    { __typename?: 'CustomEffect' }
-    & PortEffect_CustomEffect_Fragment
-  ) | (
-    { __typename?: 'HideEffect' }
-    & PortEffect_HideEffect_Fragment
-  ) | (
-    { __typename?: 'MessageEffect' }
-    & PortEffect_MessageEffect_Fragment
-  )> | null };
-
 export type PortsFragment = { __typename?: 'Action', args: Array<(
     { __typename?: 'ArgPort' }
     & ArgPortFragment
   )>, returns: Array<(
     { __typename?: 'ReturnPort' }
     & ReturnPortFragment
-  )>, portGroups: Array<(
-    { __typename?: 'PortGroup' }
-    & PortGroupFragment
   )> };
 
 export type PortCallLeafArgumentFragment = { __typename?: 'ActionArgument', key?: string | null, valueLiteral?: any | null, valuePath?: string | null };
@@ -10208,12 +9836,6 @@ export type PortCallFragment = { __typename?: 'UtilCall', operation: string, arg
     { __typename?: 'ActionArgument' }
     & PortCallArgumentFragment
   )> | null };
-
-export type ProbeFragment = { __typename?: 'Probe', id: string, agent: string, action: string, implementation: string, interface: string, reference?: string | null, kind: TaskEventKind, seq: number, isDone: boolean, returns?: any | null, error?: string | null, createdAt?: any | null };
-
-export type ProbeEventFragment = { __typename?: 'ProbeEvent', probe: string, kind: TaskEventKind, seq: number, message?: string | null, progress?: number | null, returns?: any | null, createdAt: any };
-
-export type ProbeStatsFragment = { __typename?: 'ProbeStats', totalLive: number, myInflight: number, maxInflight: number };
 
 export type ResolutionFragment = { __typename?: 'Resolution', id: string, name: string, implementation: (
     { __typename?: 'Implementation' }
@@ -11044,46 +10666,6 @@ export type HumanTaskTokenMutationVariables = Exact<{
 
 
 export type HumanTaskTokenMutation = { __typename?: 'Mutation', humanTaskToken?: string | null };
-
-export type StartProbeMutationVariables = Exact<{
-  input: ProbeInput;
-}>;
-
-
-export type StartProbeMutation = { __typename?: 'Mutation', probe: (
-    { __typename?: 'Probe' }
-    & ProbeFragment
-  ) };
-
-export type CancelProbeMutationVariables = Exact<{
-  input: CancelProbeInput;
-}>;
-
-
-export type CancelProbeMutation = { __typename?: 'Mutation', cancelProbe: (
-    { __typename?: 'Probe' }
-    & ProbeFragment
-  ) };
-
-export type PauseProbeMutationVariables = Exact<{
-  input: PauseProbeInput;
-}>;
-
-
-export type PauseProbeMutation = { __typename?: 'Mutation', pauseProbe: (
-    { __typename?: 'Probe' }
-    & ProbeFragment
-  ) };
-
-export type ResumeProbeMutationVariables = Exact<{
-  input: ResumeProbeInput;
-}>;
-
-
-export type ResumeProbeMutation = { __typename?: 'Mutation', resumeProbe: (
-    { __typename?: 'Probe' }
-    & ProbeFragment
-  ) };
 
 export type AutoResolveMutationVariables = Exact<{
   input: AutoResolveInput;
@@ -12876,7 +12458,6 @@ export const BrowseActionFragmentDoc = gql`
     fragment BrowseAction on Action {
   ...ListAction
   definedAt
-  isDev
   collections {
     id
     name
@@ -12938,7 +12519,6 @@ export const ActionOverviewFragmentDoc = gql`
   stateful
   pure
   idempotent
-  isDev
   scope
   definedAt
   app {
@@ -13304,80 +12884,6 @@ export const RunTaskFragmentDoc = gql`
     ${TaskEventFragmentDoc}
 ${ActionBlokFragmentDoc}
 ${TaskDependencyAgentFragmentDoc}`;
-export const PortCallInnerFragmentDoc = gql`
-    fragment PortCallInner on UtilCall {
-  operation
-  arguments {
-    ...PortCallInnerArgument
-  }
-}
-    ${PortCallInnerArgumentFragmentDoc}`;
-export const PortCallArgumentFragmentDoc = gql`
-    fragment PortCallArgument on ActionArgument {
-  ...PortCallLeafArgument
-  utilCall {
-    ...PortCallInner
-  }
-  valueList {
-    ...PortCallInnerArgument
-  }
-  valueDict {
-    ...PortCallInnerArgument
-  }
-}
-    ${PortCallLeafArgumentFragmentDoc}
-${PortCallInnerFragmentDoc}
-${PortCallInnerArgumentFragmentDoc}`;
-export const PortCallFragmentDoc = gql`
-    fragment PortCall on UtilCall {
-  operation
-  arguments {
-    ...PortCallArgument
-  }
-}
-    ${PortCallArgumentFragmentDoc}`;
-export const BaseEffectFragmentDoc = gql`
-    fragment BaseEffect on Effect {
-  __typename
-  kind
-  dependencies
-  source
-  call {
-    ...PortCall
-  }
-}
-    ${PortCallFragmentDoc}`;
-export const CustomEffectFragmentDoc = gql`
-    fragment CustomEffect on CustomEffect {
-  ...BaseEffect
-  __typename
-  kind
-}
-    ${BaseEffectFragmentDoc}`;
-export const MessageEffectFragmentDoc = gql`
-    fragment MessageEffect on MessageEffect {
-  ...BaseEffect
-  __typename
-  kind
-  message
-}
-    ${BaseEffectFragmentDoc}`;
-export const HideEffectFragmentDoc = gql`
-    fragment HideEffect on HideEffect {
-  ...BaseEffect
-  __typename
-  fade
-}
-    ${BaseEffectFragmentDoc}`;
-export const PortEffectFragmentDoc = gql`
-    fragment PortEffect on Effect {
-  ...CustomEffect
-  ...MessageEffect
-  ...HideEffect
-}
-    ${CustomEffectFragmentDoc}
-${MessageEffectFragmentDoc}
-${HideEffectFragmentDoc}`;
 export const BlokComponentPropFragmentDoc = gql`
     fragment BlokComponentProp on ComponentProp {
   key
@@ -13490,15 +12996,11 @@ export const ReturnChildPortNestedFragmentDoc = gql`
   widget {
     ...ReturnWidget
   }
-  effects {
-    ...PortEffect
-  }
   description
   nullable
 }
     ${ReturnChildPortDeepFragmentDoc}
-${ReturnWidgetFragmentDoc}
-${PortEffectFragmentDoc}`;
+${ReturnWidgetFragmentDoc}`;
 export const ReturnChildPortFragmentDoc = gql`
     fragment ReturnChildPort on ReturnPort {
   __typename
@@ -13520,9 +13022,6 @@ export const ReturnChildPortFragmentDoc = gql`
   widget {
     ...ReturnWidget
   }
-  effects {
-    ...PortEffect
-  }
   choices {
     value
     label
@@ -13532,8 +13031,7 @@ export const ReturnChildPortFragmentDoc = gql`
   description
 }
     ${ReturnChildPortNestedFragmentDoc}
-${ReturnWidgetFragmentDoc}
-${PortEffectFragmentDoc}`;
+${ReturnWidgetFragmentDoc}`;
 export const ReturnPortFragmentDoc = gql`
     fragment ReturnPort on ReturnPort {
   __typename
@@ -13541,9 +13039,6 @@ export const ReturnPortFragmentDoc = gql`
   label
   nullable
   description
-  effects {
-    ...PortEffect
-  }
   widget {
     ...ReturnWidget
   }
@@ -13567,8 +13062,7 @@ export const ReturnPortFragmentDoc = gql`
     value
   }
 }
-    ${PortEffectFragmentDoc}
-${ReturnWidgetFragmentDoc}
+    ${ReturnWidgetFragmentDoc}
 ${ReturnChildPortFragmentDoc}`;
 export const StateFragmentDoc = gql`
     fragment State on State {
@@ -13652,6 +13146,38 @@ export const ProxyWidgetFragmentDoc = gql`
   targetDependency
 }
     `;
+export const PortCallInnerFragmentDoc = gql`
+    fragment PortCallInner on UtilCall {
+  operation
+  arguments {
+    ...PortCallInnerArgument
+  }
+}
+    ${PortCallInnerArgumentFragmentDoc}`;
+export const PortCallArgumentFragmentDoc = gql`
+    fragment PortCallArgument on ActionArgument {
+  ...PortCallLeafArgument
+  utilCall {
+    ...PortCallInner
+  }
+  valueList {
+    ...PortCallInnerArgument
+  }
+  valueDict {
+    ...PortCallInnerArgument
+  }
+}
+    ${PortCallLeafArgumentFragmentDoc}
+${PortCallInnerFragmentDoc}
+${PortCallInnerArgumentFragmentDoc}`;
+export const PortCallFragmentDoc = gql`
+    fragment PortCall on UtilCall {
+  operation
+  arguments {
+    ...PortCallArgument
+  }
+}
+    ${PortCallArgumentFragmentDoc}`;
 export const StateChoiceAssignWidgetFragmentDoc = gql`
     fragment StateChoiceAssignWidget on StateChoiceAssignWidget {
   __typename
@@ -13826,9 +13352,6 @@ export const ArgChildPortNestedFragmentDoc = gql`
   widget {
     ...AssignWidget
   }
-  effects {
-    ...PortEffect
-  }
   validators {
     ...Validator
   }
@@ -13838,7 +13361,6 @@ export const ArgChildPortNestedFragmentDoc = gql`
 }
     ${ArgChildPortDeepFragmentDoc}
 ${AssignWidgetFragmentDoc}
-${PortEffectFragmentDoc}
 ${ValidatorFragmentDoc}`;
 export const ArgChildPortFragmentDoc = gql`
     fragment ArgChildPort on ArgPort {
@@ -13861,9 +13383,6 @@ export const ArgChildPortFragmentDoc = gql`
   widget {
     ...AssignWidget
   }
-  effects {
-    ...PortEffect
-  }
   validators {
     ...Validator
   }
@@ -13878,7 +13397,6 @@ export const ArgChildPortFragmentDoc = gql`
 }
     ${ArgChildPortNestedFragmentDoc}
 ${AssignWidgetFragmentDoc}
-${PortEffectFragmentDoc}
 ${ValidatorFragmentDoc}`;
 export const ArgPortFragmentDoc = gql`
     fragment ArgPort on ArgPort {
@@ -13887,9 +13405,6 @@ export const ArgPortFragmentDoc = gql`
   label
   nullable
   description
-  effects {
-    ...PortEffect
-  }
   widget {
     ...AssignWidget
   }
@@ -13917,8 +13432,7 @@ export const ArgPortFragmentDoc = gql`
     value
   }
 }
-    ${PortEffectFragmentDoc}
-${AssignWidgetFragmentDoc}
+    ${AssignWidgetFragmentDoc}
 ${ArgChildPortFragmentDoc}
 ${ValidatorFragmentDoc}`;
 export const ProtocolAgentFragmentDoc = gql`
@@ -15639,40 +15153,6 @@ export const ListPlacementFragmentDoc = gql`
   affineMatrix
 }
     `;
-export const ProbeFragmentDoc = gql`
-    fragment Probe on Probe {
-  id
-  agent
-  action
-  implementation
-  interface
-  reference
-  kind
-  seq
-  isDone
-  returns
-  error
-  createdAt
-}
-    `;
-export const ProbeEventFragmentDoc = gql`
-    fragment ProbeEvent on ProbeEvent {
-  probe
-  kind
-  seq
-  message
-  progress
-  returns
-  createdAt
-}
-    `;
-export const ProbeStatsFragmentDoc = gql`
-    fragment ProbeStats on ProbeStats {
-  totalLive
-  myInflight
-  maxInflight
-}
-    `;
 export const ImplementationInteractionFragmentDoc = gql`
     fragment ImplementationInteraction on ImplementationInteraction {
   id
@@ -15742,17 +15222,6 @@ export const EstimatedRuntimeFragmentDoc = gql`
   uiSource
 }
     `;
-export const PortGroupFragmentDoc = gql`
-    fragment PortGroup on PortGroup {
-  key
-  title
-  description
-  effects {
-    ...PortEffect
-  }
-  ports
-}
-    ${PortEffectFragmentDoc}`;
 export const PortsFragmentDoc = gql`
     fragment Ports on Action {
   args {
@@ -15761,13 +15230,9 @@ export const PortsFragmentDoc = gql`
   returns {
     ...ReturnPort
   }
-  portGroups {
-    ...PortGroup
-  }
 }
     ${ArgPortFragmentDoc}
-${ReturnPortFragmentDoc}
-${PortGroupFragmentDoc}`;
+${ReturnPortFragmentDoc}`;
 export const GraphNodeActionFragmentDoc = gql`
     fragment GraphNodeAction on Action {
   name
@@ -15830,7 +15295,6 @@ export const DetailActionFragmentDoc = gql`
     identifier
   }
   hash
-  allowProbe
 }
     ${GraphNodeActionFragmentDoc}
 ${BlokLogoFragmentDoc}
@@ -15899,7 +15363,6 @@ export const DetailImplementationFragmentDoc = gql`
   codeHash
   needsToken
   provenanceAudience
-  params
   higherOrderConfig
   estimatedRuntime {
     ...EstimatedRuntime
@@ -19303,138 +18766,6 @@ export function useHumanTaskTokenMutation(baseOptions?: ApolloReactHooks.Mutatio
 export type HumanTaskTokenMutationHookResult = ReturnType<typeof useHumanTaskTokenMutation>;
 export type HumanTaskTokenMutationResult = Apollo.MutationResult<HumanTaskTokenMutation>;
 export type HumanTaskTokenMutationOptions = Apollo.BaseMutationOptions<HumanTaskTokenMutation, HumanTaskTokenMutationVariables>;
-export const StartProbeDocument = gql`
-    mutation StartProbe($input: ProbeInput!) {
-  probe(input: $input) {
-    ...Probe
-  }
-}
-    ${ProbeFragmentDoc}`;
-export type StartProbeMutationFn = Apollo.MutationFunction<StartProbeMutation, StartProbeMutationVariables>;
-
-/**
- * __useStartProbeMutation__
- *
- * To run a mutation, you first call `useStartProbeMutation` within a React component and pass it any options that fit your needs.
- * When your component renders, `useStartProbeMutation` returns a tuple that includes:
- * - A mutate function that you can call at any time to execute the mutation
- * - An object with fields that represent the current status of the mutation's execution
- *
- * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
- *
- * @example
- * const [startProbeMutation, { data, loading, error }] = useStartProbeMutation({
- *   variables: {
- *      input: // value for 'input'
- *   },
- * });
- */
-export function useStartProbeMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<StartProbeMutation, StartProbeMutationVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useMutation<StartProbeMutation, StartProbeMutationVariables>(StartProbeDocument, options);
-      }
-export type StartProbeMutationHookResult = ReturnType<typeof useStartProbeMutation>;
-export type StartProbeMutationResult = Apollo.MutationResult<StartProbeMutation>;
-export type StartProbeMutationOptions = Apollo.BaseMutationOptions<StartProbeMutation, StartProbeMutationVariables>;
-export const CancelProbeDocument = gql`
-    mutation CancelProbe($input: CancelProbeInput!) {
-  cancelProbe(input: $input) {
-    ...Probe
-  }
-}
-    ${ProbeFragmentDoc}`;
-export type CancelProbeMutationFn = Apollo.MutationFunction<CancelProbeMutation, CancelProbeMutationVariables>;
-
-/**
- * __useCancelProbeMutation__
- *
- * To run a mutation, you first call `useCancelProbeMutation` within a React component and pass it any options that fit your needs.
- * When your component renders, `useCancelProbeMutation` returns a tuple that includes:
- * - A mutate function that you can call at any time to execute the mutation
- * - An object with fields that represent the current status of the mutation's execution
- *
- * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
- *
- * @example
- * const [cancelProbeMutation, { data, loading, error }] = useCancelProbeMutation({
- *   variables: {
- *      input: // value for 'input'
- *   },
- * });
- */
-export function useCancelProbeMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<CancelProbeMutation, CancelProbeMutationVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useMutation<CancelProbeMutation, CancelProbeMutationVariables>(CancelProbeDocument, options);
-      }
-export type CancelProbeMutationHookResult = ReturnType<typeof useCancelProbeMutation>;
-export type CancelProbeMutationResult = Apollo.MutationResult<CancelProbeMutation>;
-export type CancelProbeMutationOptions = Apollo.BaseMutationOptions<CancelProbeMutation, CancelProbeMutationVariables>;
-export const PauseProbeDocument = gql`
-    mutation PauseProbe($input: PauseProbeInput!) {
-  pauseProbe(input: $input) {
-    ...Probe
-  }
-}
-    ${ProbeFragmentDoc}`;
-export type PauseProbeMutationFn = Apollo.MutationFunction<PauseProbeMutation, PauseProbeMutationVariables>;
-
-/**
- * __usePauseProbeMutation__
- *
- * To run a mutation, you first call `usePauseProbeMutation` within a React component and pass it any options that fit your needs.
- * When your component renders, `usePauseProbeMutation` returns a tuple that includes:
- * - A mutate function that you can call at any time to execute the mutation
- * - An object with fields that represent the current status of the mutation's execution
- *
- * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
- *
- * @example
- * const [pauseProbeMutation, { data, loading, error }] = usePauseProbeMutation({
- *   variables: {
- *      input: // value for 'input'
- *   },
- * });
- */
-export function usePauseProbeMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<PauseProbeMutation, PauseProbeMutationVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useMutation<PauseProbeMutation, PauseProbeMutationVariables>(PauseProbeDocument, options);
-      }
-export type PauseProbeMutationHookResult = ReturnType<typeof usePauseProbeMutation>;
-export type PauseProbeMutationResult = Apollo.MutationResult<PauseProbeMutation>;
-export type PauseProbeMutationOptions = Apollo.BaseMutationOptions<PauseProbeMutation, PauseProbeMutationVariables>;
-export const ResumeProbeDocument = gql`
-    mutation ResumeProbe($input: ResumeProbeInput!) {
-  resumeProbe(input: $input) {
-    ...Probe
-  }
-}
-    ${ProbeFragmentDoc}`;
-export type ResumeProbeMutationFn = Apollo.MutationFunction<ResumeProbeMutation, ResumeProbeMutationVariables>;
-
-/**
- * __useResumeProbeMutation__
- *
- * To run a mutation, you first call `useResumeProbeMutation` within a React component and pass it any options that fit your needs.
- * When your component renders, `useResumeProbeMutation` returns a tuple that includes:
- * - A mutate function that you can call at any time to execute the mutation
- * - An object with fields that represent the current status of the mutation's execution
- *
- * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
- *
- * @example
- * const [resumeProbeMutation, { data, loading, error }] = useResumeProbeMutation({
- *   variables: {
- *      input: // value for 'input'
- *   },
- * });
- */
-export function useResumeProbeMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<ResumeProbeMutation, ResumeProbeMutationVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useMutation<ResumeProbeMutation, ResumeProbeMutationVariables>(ResumeProbeDocument, options);
-      }
-export type ResumeProbeMutationHookResult = ReturnType<typeof useResumeProbeMutation>;
-export type ResumeProbeMutationResult = Apollo.MutationResult<ResumeProbeMutation>;
-export type ResumeProbeMutationOptions = Apollo.BaseMutationOptions<ResumeProbeMutation, ResumeProbeMutationVariables>;
 export const AutoResolveDocument = gql`
     mutation AutoResolve($input: AutoResolveInput!) {
   autoResolve(input: $input) {

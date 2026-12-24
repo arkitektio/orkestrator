@@ -156,9 +156,6 @@ fragment ArgChildPortNested on ArgPort {
   widget {
     ...AssignWidget
   }
-  effects {
-    ...PortEffect
-  }
   validators {
     ...Validator
   }
@@ -181,9 +178,6 @@ fragment ArgChildPort on ArgPort {
   }
   widget {
     ...AssignWidget
-  }
-  effects {
-    ...PortEffect
   }
   validators {
     ...Validator
@@ -249,9 +243,6 @@ fragment ReturnChildPortNested on ReturnPort {
   widget {
     ...ReturnWidget
   }
-  effects {
-    ...PortEffect
-  }
   description
   nullable
 }
@@ -271,9 +262,6 @@ fragment ReturnChildPort on ReturnPort {
   widget {
     ...ReturnWidget
   }
-  effects {
-    ...PortEffect
-  }
   choices {
     value
     label
@@ -281,41 +269,6 @@ fragment ReturnChildPort on ReturnPort {
   }
   nullable
   description
-}
-
-fragment BaseEffect on Effect {
-  __typename
-  kind
-  dependencies
-  source
-  call {
-    ...PortCall
-  }
-}
-
-fragment CustomEffect on CustomEffect {
-  ...BaseEffect
-  __typename
-  kind
-}
-
-fragment MessageEffect on MessageEffect {
-  ...BaseEffect
-  __typename
-  kind
-  message
-}
-
-fragment HideEffect on HideEffect {
-  ...BaseEffect
-  __typename
-  fade
-}
-
-fragment PortEffect on Effect {
-  ...CustomEffect
-  ...MessageEffect
-  ...HideEffect
 }
 
 fragment AssignWidget on AssignWidget {
@@ -346,9 +299,6 @@ fragment ArgPort on ArgPort {
   label
   nullable
   description
-  effects {
-    ...PortEffect
-  }
   widget {
     ...AssignWidget
   }
@@ -383,9 +333,6 @@ fragment ReturnPort on ReturnPort {
   label
   nullable
   description
-  effects {
-    ...PortEffect
-  }
   widget {
     ...ReturnWidget
   }

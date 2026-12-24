@@ -67,7 +67,6 @@ export const ActionHeader = ({
         {action.stateful && <Badge variant="secondary">stateful</Badge>}
         {overview?.pure && <Badge variant="secondary">pure</Badge>}
         {overview?.idempotent && <Badge variant="secondary">idempotent</Badge>}
-        {overview?.isDev && <Badge variant="outline">dev</Badge>}
 
         {protocols.map((protocol) => (
           <Link key={protocol.id} to={actionsBrowseLink({ protocol: protocol.id })}>

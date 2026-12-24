@@ -156,9 +156,6 @@ fragment FlussArgChildPortNested on ArgPort {
   widget {
     ...FlussAssignWidget
   }
-  effects {
-    ...FlussPortEffect
-  }
   validators {
     ...Validator
   }
@@ -181,9 +178,6 @@ fragment FlussArgChildPort on ArgPort {
   }
   widget {
     ...FlussAssignWidget
-  }
-  effects {
-    ...FlussPortEffect
   }
   validators {
     ...Validator
@@ -249,9 +243,6 @@ fragment FlussReturnChildPortNested on ReturnPort {
   widget {
     ...FlussReturnWidget
   }
-  effects {
-    ...FlussPortEffect
-  }
   description
   nullable
 }
@@ -271,9 +262,6 @@ fragment FlussReturnChildPort on ReturnPort {
   widget {
     ...FlussReturnWidget
   }
-  effects {
-    ...FlussPortEffect
-  }
   choices {
     value
     label
@@ -281,41 +269,6 @@ fragment FlussReturnChildPort on ReturnPort {
   }
   nullable
   description
-}
-
-fragment FlussBaseEffect on Effect {
-  __typename
-  kind
-  dependencies
-  source
-  call {
-    ...FlussPortCall
-  }
-}
-
-fragment FlussCustomEffect on CustomEffect {
-  ...FlussBaseEffect
-  __typename
-  kind
-}
-
-fragment FlussMessageEffect on MessageEffect {
-  ...FlussBaseEffect
-  __typename
-  kind
-  message
-}
-
-fragment FlussHideEffect on HideEffect {
-  ...FlussBaseEffect
-  __typename
-  fade
-}
-
-fragment FlussPortEffect on Effect {
-  ...FlussCustomEffect
-  ...FlussMessageEffect
-  ...FlussHideEffect
 }
 
 fragment FlussAssignWidget on AssignWidget {
@@ -367,9 +320,6 @@ fragment FlussArgPort on ArgPort {
   label
   nullable
   description
-  effects {
-    ...FlussPortEffect
-  }
   widget {
     ...FlussAssignWidget
   }
@@ -404,9 +354,6 @@ fragment FlussReturnPort on ReturnPort {
   label
   nullable
   description
-  effects {
-    ...FlussPortEffect
-  }
   widget {
     ...FlussReturnWidget
   }
