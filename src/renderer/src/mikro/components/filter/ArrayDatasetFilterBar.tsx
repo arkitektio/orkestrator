@@ -39,6 +39,7 @@ import {
 } from "../../api/graphql";
 import { ADATASET_SPEC_BY_SLUG, ADATASET_SPECS } from "../../specs";
 import { AppFilter } from "./AppFilter";
+import { useRecordedFilter } from "./RecordedFilter";
 import { useSpecimenFilter } from "./SpecimenFilter";
 
 const SORT_FIELDS = ["createdAt", "name", "id"] as const;
@@ -203,6 +204,8 @@ export const useArrayDatasetFilterBar = ({
   const [app, setApp] = useQueryState("app", parseAsString);
   // What the data is about (the specimen, a channel): only `measuredArrayDatasets` asks it.
   const specimen = useSpecimenFilter();
+  // Which parts recorded it, and how they were set.
+  const recorded = useRecordedFilter();
 
   // Debounced so a keystroke does not refetch: the list refetches whenever
   // `filters` changes identity.
@@ -238,10 +241,12 @@ export const useArrayDatasetFilterBar = ({
       ...(app ? { createdWithApp: app } : {}),
       ...(specimen.about ? { about: specimen.about } : {}),
       ...(specimen.channel ? { channel: specimen.channel } : {}),
+      ...(recorded.read ? { read: recorded.read } : {}),
     };
   }, [
     specimen.about,
     specimen.channel,
+    recorded.read,
     collaboration,
     app,
     debouncedSearch,
@@ -334,6 +339,7 @@ export const useArrayDatasetFilterBar = ({
     !!collaboration ||
     !!app ||
     specimen.active ||
+    recorded.active ||
     isCustomOrder;
 
   const clear = () => {
@@ -347,6 +353,7 @@ export const useArrayDatasetFilterBar = ({
     setCollaboration(null);
     setApp(null);
     specimen.clear();
+    recorded.clear();
     setSortField(null);
     setSortDirection(null);
   };
@@ -456,6 +463,7 @@ export const useArrayDatasetFilterBar = ({
       </DropdownMenu>
 
       {specimen.pill}
+      {recorded.pill}
 
       <CollaborationFilter value={collaboration} onChange={setCollaboration} />
       <AppFilter value={app} onChange={setApp} kind={LineageNodeKind.Dataset} />

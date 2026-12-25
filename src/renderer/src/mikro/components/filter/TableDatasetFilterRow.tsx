@@ -23,12 +23,14 @@ import { ArrowUpDown, Shapes, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { LineageNodeKind,
   Ordering,
+  type ReadFilterInput,
   TableDatasetFilter,
   TableDatasetOrder,
   TableDatasetSpec,
   useHomeFilterOptionsQuery,
 } from "../../api/graphql";
 import { AppFilter } from "./AppFilter";
+import { useRecordedFilter } from "./RecordedFilter";
 import { TDATASET_SPECS } from "../../specs";
 import { PeopleFilter } from "../home/HomeFilters";
 
@@ -53,6 +55,8 @@ export type TableFilterState = {
   to: Date | null;
   /** The identifier of the app it was made with. */
   app: string | null;
+  /** How it was recorded, as the Recorded pill asks it. */
+  read?: ReadFilterInput;
 };
 
 /**
@@ -60,7 +64,7 @@ export type TableFilterState = {
  * when it does not narrow, so an untouched row asks exactly what the
  * unfiltered page asked.
  */
-export const tableDatasetFilter = ({ search, user, specs, from, to, app }: TableFilterState): TableDatasetFilter => {
+export const tableDatasetFilter = ({ search, user, specs, from, to, app, read }: TableFilterState): TableDatasetFilter => {
   const text = search.trim();
   return {
     ...(text ? { search: text } : {}),
@@ -69,6 +73,7 @@ export const tableDatasetFilter = ({ search, user, specs, from, to, app }: Table
     ...(specs.length ? { spec: specs } : {}),
     ...(from ? { createdAfter: from.toISOString() } : {}),
     ...(to ? { createdBefore: to.toISOString() } : {}),
+    ...(read ? { read } : {}),
   };
 };
 
@@ -81,6 +86,7 @@ export const useTableDatasetFilters = () => {
   const debouncedSearch = useDebounce(search.trim(), 400);
   const [user, setUser] = useQueryState("user", parseAsString);
   const [app, setApp] = useQueryState("app", parseAsString);
+  const recorded = useRecordedFilter();
   const [from, setFrom] = useQueryState("from", parseAsIsoDateTime);
   const [to, setTo] = useQueryState("to", parseAsIsoDateTime);
   const [sort, setSort] = useQueryState("sort", parseAsStringLiteral(TABLE_SORTS).withDefault("newest"));
@@ -96,10 +102,10 @@ export const useTableDatasetFilters = () => {
   const fromKey = from?.getTime();
   const toKey = to?.getTime();
   const filters = useMemo(
-    () => tableDatasetFilter({ search: debouncedSearch, user, specs, from, to, app }),
+    () => tableDatasetFilter({ search: debouncedSearch, user, specs, from, to, app, read: recorded.read }),
     // The dates are compared by time: the URL parser hands out a fresh Date.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [debouncedSearch, user, specs, fromKey, toKey, app],
+    [debouncedSearch, user, specs, fromKey, toKey, app, recorded.read],
   );
   const ordering = useMemo(() => [SORT_ORDER[sort]], [sort]);
 
@@ -110,7 +116,8 @@ export const useTableDatasetFilters = () => {
     sort,
     specSlugs,
     // The typed text counts at once, so Clear shows while the search settles.
-    active: Object.keys(filters).length > 0 || search.trim().length > 0,
+    active: Object.keys(filters).length > 0 || search.trim().length > 0 || recorded.active,
+    recorded,
     setSearch: (next: string) => setSearch(next || null),
     setUser,
     setApp,
@@ -121,6 +128,7 @@ export const useTableDatasetFilters = () => {
       setTo(next.to ?? null);
     },
     clear: () => {
+      recorded.clear();
       setSearch(null);
       setUser(null);
       setApp(null);
@@ -213,7 +221,7 @@ const SortFilter = ({ value, onChange }: { value: TableSort; onChange: (sort: Ta
  * line over the grid; a filter that narrows is tinted.
  */
 export const TableDatasetFilterRow = ({ filters }: { filters: TableDatasetFilters }) => {
-  const { state, active, sort, specSlugs, setSearch, setUser, setApp, setSort, setSpecSlugs, setRange, clear } = filters;
+  const { state, active, recorded, sort, specSlugs, setSearch, setUser, setApp, setSort, setSpecSlugs, setRange, clear } = filters;
   const { data } = useHomeFilterOptionsQuery({ fetchPolicy: "cache-first" });
   // The range picker keeps its own range; remount it when Clear resets it.
   const [pickerKey, setPickerKey] = useState(0);
@@ -225,6 +233,7 @@ export const TableDatasetFilterRow = ({ filters }: { filters: TableDatasetFilter
       <PeopleFilter value={state.user} onChange={setUser} members={members} />
       <AppFilter value={state.app} onChange={setApp} kind={LineageNodeKind.TableDataset} />
       <TableSpecFilter value={specSlugs} onChange={setSpecSlugs} />
+      {recorded.pill}
       <DateTimeRangePicker
         key={pickerKey}
         align="start"

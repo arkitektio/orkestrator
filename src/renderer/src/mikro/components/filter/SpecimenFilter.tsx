@@ -292,7 +292,7 @@ export const useSpecimenFilter = () => {
           <span className="text-sm font-medium">What the data is about</span>
           <span className="text-xs text-muted-foreground">
             The specimen an image was taken of: a mouse, a slice. An image of a part of one (a
-            cell of the slice) counts as the specimen's, was stained when it was, and is where it is.
+            cell of the slice) counts as the specimen&apos;s, was stained when it was, and is where it is.
           </span>
         </div>
         <Section
