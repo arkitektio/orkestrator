@@ -59,6 +59,8 @@ fragment ArrayDataset on ArrayDataset {
   axisNames
   shape
   multiscale
+  # What compression had done to its values before they came here; null: nobody said.
+  sourceCompression
   # What the dataset structurally is. On the list fragment for the card badges;
   # here because the detail page's Info panel leads with the same tags.
   spec

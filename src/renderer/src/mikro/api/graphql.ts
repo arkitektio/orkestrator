@@ -29798,7 +29798,7 @@ export type ListArrayDatasetFragment = { __typename?: 'ArrayDataset', descriptor
     & SceneSnapshotFragment
   ) | null, defaultScene?: { __typename?: 'Scene', id: string, name: string } | null, fullLens?: { __typename?: 'ArrayLens', id: string } | null };
 
-export type ArrayDatasetFragment = { __typename?: 'ArrayDataset', descriptors: any, id: string, name: string, description?: string | null, axisNames: Array<string>, shape: Array<number>, multiscale: boolean, spec: Array<ArrayDatasetSpec>, folder?: { __typename?: 'Folder', id: string, name: string } | null, intrinsicSystem?: (
+export type ArrayDatasetFragment = { __typename?: 'ArrayDataset', descriptors: any, id: string, name: string, description?: string | null, axisNames: Array<string>, shape: Array<number>, multiscale: boolean, sourceCompression?: SourceCompression | null, spec: Array<ArrayDatasetSpec>, folder?: { __typename?: 'Folder', id: string, name: string } | null, intrinsicSystem?: (
     { __typename?: 'CoordinateSystem' }
     & SpaceAxesFragment
   ) | null, dataArrays: Array<(
@@ -41050,6 +41050,7 @@ export const ArrayDatasetFragmentDoc = gql`
   axisNames
   shape
   multiscale
+  sourceCompression
   spec
   folder {
     id

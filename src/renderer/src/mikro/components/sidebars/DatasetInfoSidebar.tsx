@@ -5,7 +5,7 @@ import {
   PopoverTrigger,
 } from "@/core/ui/popover";
 import { MikroCoordinateSystem } from "@/core/linkers";
-import { GetArrayDatasetQuery, LineageNodeKind, useGetArrayDatasetDerivedQuery } from "../../api/graphql";
+import { GetArrayDatasetQuery, LineageNodeKind, SourceCompression, useGetArrayDatasetDerivedQuery } from "../../api/graphql";
 import {
   ADATASET_SPEC_INFO,
   arrayNbytes,
@@ -75,6 +75,22 @@ export const DatasetFacts = ({ dataset }: { dataset: PageDataset }) => {
           <div className="flex items-baseline gap-2">
             <span className="text-xs text-muted-foreground">Dtype</span>
             <span className="font-mono text-xs">{dtype}</span>
+          </div>
+        )}
+        {/* Of the source, not of the storage below it. No row: nobody said. */}
+        {dataset.sourceCompression && (
+          <div
+            className="flex items-baseline gap-2"
+            title={
+              dataset.sourceCompression === SourceCompression.Lossy
+                ? "The values were changed to make the file smaller (a JPEG, most slide scans) before they came here"
+                : "Every value came here as it was measured"
+            }
+          >
+            <span className="text-xs text-muted-foreground">Source</span>
+            <span className="text-xs">
+              {dataset.sourceCompression === SourceCompression.Lossy ? "lossy compression" : "lossless"}
+            </span>
           </div>
         )}
         {chunkShape && (
