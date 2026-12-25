@@ -1,3 +1,10 @@
+## [8.83.1](https://github.com/arkitektio/orkestrator/compare/v8.83.0...v8.83.1) (2026-12-25)
+
+
+### Performance Improvements
+
+* **ui:** one icon set, Lucide ([f106feb](https://github.com/arkitektio/orkestrator/commit/f106febb8bc2018e3dbc22204a445cce75939697))
+
 # [8.83.0](https://github.com/arkitektio/orkestrator/compare/v8.82.0...v8.83.0) (2026-12-25)
 
 
