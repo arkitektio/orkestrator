@@ -6,8 +6,8 @@ import { Switch } from "@/core/ui/switch";
 import {
   ColorMap,
   ColumnControl,
-  type ColumnSummaryInput,
-  usePinColumnSummaryMutation,
+  type SetColumnSummaryInput,
+  useSetColumnSummaryMutation,
   useTableColumnStatsLazyQuery,
 } from "@/mikro/api/graphql";
 import { useDatalayerEndpoint } from "@/core/connection/arkitekt/host";
@@ -68,8 +68,8 @@ import { formatUnit } from "@/core/util/units";
  * mount to learn the column's role, then its contents: the range comes off the
  * parquet's footer (`Column.stats`, read by the server at upload), and the
  * histogram or distinct values from `Column.summary`, which the first client to
- * need them computed with DuckDB and pinned to the table (`PinColumnSummary`).
- * A parquet never changes, so a pinned summary never goes stale and the scan
+ * need them computed with DuckDB and kept on the column (`SetColumnSummary`).
+ * A parquet never changes, so a kept summary never goes stale and the scan
  * happens once per column, not once per unfold.
  */
 
@@ -567,7 +567,7 @@ export const ColumnEntrySettings = ({
   // One query for the table's name, store, columns (with their roles) and what
   // the server knows of their ranges: the whole `GetTableDataset` is a page's.
   const [loadStats, statsResult] = useTableColumnStatsLazyQuery({ fetchPolicy: "cache-first" });
-  const [pinSummary] = usePinColumnSummaryMutation();
+  const [setSummary] = useSetColumnSummaryMutation();
   // What was scanned, for a column the server had no summary of yet.
   const [scannedDomain, setDomain] = useState<ColumnDomain>(null);
   const [scannedHistogram, setHistogram] = useState<number[] | null>(null);
@@ -595,14 +595,16 @@ export const ColumnEntrySettings = ({
       known?.stats?.min != null && known.stats.max != null ? { min: known.stats.min, max: known.stats.max } : null,
     [known],
   );
-  /** A measure the server can draw unscanned: the footer's range and a pinned histogram. */
+  /** A measure the server can draw unscanned: the footer's range (else the histogram's own) and a kept histogram. */
   const storedMeasure = useMemo(() => {
-    const histogram = known?.summary?.histogram;
-    return control === ColumnControl.Measure && footerDomain && histogram && histogram.length > 0
-      ? { domain: footerDomain, histogram }
-      : null;
+    const { histogram, bins } = known?.summary ?? {};
+    if (control !== ColumnControl.Measure || !histogram?.length) return null;
+    // Bin edges span the values; centres, as many as the counts, do not.
+    const edges = bins?.length === histogram.length + 1 ? { min: bins[0], max: bins[bins.length - 1] } : null;
+    const domain = footerDomain ?? edges;
+    return domain ? { domain, histogram } : null;
   }, [control, footerDomain, known]);
-  /** A categorical column's pinned distinct values. */
+  /** A categorical column's kept distinct values. */
   const storedDistinct = useMemo(() => {
     const stored = known?.summary;
     if (control === ColumnControl.Measure || !stored || !Array.isArray(stored.distinctValues)) return null;
@@ -617,8 +619,8 @@ export const ColumnEntrySettings = ({
   // axis by construction.
   //
   // What the server already has is used first: the footer's range
-  // (`stats`), and a summary pinned by an earlier read (`summary`). Only what
-  // is missing is scanned, and what was scanned is pinned for the next one.
+  // (`stats`), and a summary kept by an earlier read (`summary`). Only what
+  // is missing is scanned, and what was scanned is kept for the next one.
   useEffect(() => {
     // Wait for the server's answer; an older server without the fields errors,
     // and then everything is scanned as before.
@@ -626,9 +628,9 @@ export const ColumnEntrySettings = ({
     let cancelled = false;
     const target = { table: { store: table.store }, column: { name: column.name } };
     const footer = footerDomain;
-    const pin = (summary: Omit<ColumnSummaryInput, "column">) =>
-      void pinSummary({ variables: { table: table.id, summary: { column: column.name, ...summary } } }).catch(
-        (error: unknown) => console.warn("[layer] could not pin the column summary:", error),
+    const keep = (summary: Omit<SetColumnSummaryInput, "table" | "column">) =>
+      void setSummary({ variables: { input: { table: table.id, column: column.name, ...summary } } }).catch(
+        (error: unknown) => console.warn("[layer] could not keep the column summary:", error),
       );
 
     // The server had it: nothing to scan.
@@ -644,14 +646,14 @@ export const ColumnEntrySettings = ({
             if (cancelled) return;
             setHistogram(counts);
             const step = (result.max - result.min) / counts.length;
-            pin({ histogram: counts, bins: counts.map((_, i) => result.min + i * step).concat(result.max) });
+            keep({ histogram: counts, bins: counts.map((_, i) => result.min + i * step).concat(result.max) });
           })
         : readColumnDistinct(service.engine, target).then((result) => {
             if (cancelled) return;
             setDistinct(result);
             // A truncated list is still the first DISTINCT_LIMIT; the count is
             // unknown then, so it is stated as one more than listed.
-            pin({
+            keep({
               distinctValues: result.values,
               distinctCount: result.truncated ? result.values.length + 1 : result.values.length,
             });
@@ -667,7 +669,7 @@ export const ColumnEntrySettings = ({
     return () => {
       cancelled = true;
     };
-  }, [service, table, column, control, footerDomain, storedMeasure, storedDistinct, statsResult.data, statsResult.error, pinSummary]);
+  }, [service, table, column, control, footerDomain, storedMeasure, storedDistinct, statsResult.data, statsResult.error, setSummary]);
 
   // What the server had wins over a scan; a scan only runs when it had nothing.
   const domain = storedMeasure?.domain ?? scannedDomain;

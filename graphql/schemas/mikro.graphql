@@ -5306,7 +5306,7 @@ type Column {
   stats: ColumnStats
 
   """
-  What a client computed over this column for the whole table -- its histogram, its distinct values -- pinned to the table's global anchor (`createCoordinateAnchor` with `columnSummaries`). Null until someone computed it. A summary at a narrower coordinate is on that anchor's `columnSummaries`
+  What a client computed over this column for the whole table -- its histogram, its distinct values -- kept with `setColumnSummary`. Null until someone computed it
   """
   summary: ColumnSummary
 
@@ -23099,6 +23099,11 @@ type Mutation {
   revertFolder(input: RevertInput!): Folder!
 
   """
+  Keep what you computed over a table's column (its histogram, its distinct values) on the column, so the next reader need not scan the table. A summary set again replaces the earlier one
+  """
+  setColumnSummary(input: SetColumnSummaryInput!): Column!
+
+  """
   Set how a channel is drawn unless a layer says otherwise -- from fields, or from an intensity layer ('make this the default') -- or remove it by naming a lens and no field. It sits at the channel's coordinate anchor; every intensity layer created over the channel without a colour, and data derived from it, reads it
   """
   setDefaultDisplay(input: SetDefaultDisplayInput!): DefaultDisplay
@@ -32716,6 +32721,29 @@ type SeriesChartLayer implements ChartLayer {
   The lens' windows as row filters, always applied: a row is read when every one keeps it (`min <= column <= max`, an omitted side open). The selection the series draws, derived from the lens; empty for a whole lens
   """
   windowFilters: [LabelFilterBy!]!
+}
+
+"""
+What you computed over one column of a whole table: its histogram, its distinct values. The server never scans a table's rows, so whoever holds an access grant computes this once and every later reader finds it on the column. It replaces the column's earlier summary as a whole: what is left out is not kept
+"""
+input SetColumnSummaryInput {
+  """
+  The bins (x values): their edges, one more than the counts, or their centres, as many
+  """
+  bins: [Float!]! = []
+
+  """The name of the column summarised"""
+  column: String!
+
+  """How many distinct values the column holds"""
+  distinctCount: RowCount = null
+
+  """The distinct values, most frequent first"""
+  distinctValues: Any = null
+
+  """The counts per bin (y values)"""
+  histogram: [Float!]! = []
+  table: ID!
 }
 
 """Input for setting how a channel is drawn unless a layer says otherwise"""

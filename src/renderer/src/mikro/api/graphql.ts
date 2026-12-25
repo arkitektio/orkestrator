@@ -3850,7 +3850,7 @@ export type Column = {
   role: ColumnRole;
   /** What the parquet footer says of this column: its range and how many values are null. Read once, never by scanning the rows. Null until the footer was read */
   stats?: Maybe<ColumnStats>;
-  /** What a client computed over this column for the whole table -- its histogram, its distinct values -- pinned to the table's global anchor (`createCoordinateAnchor` with `columnSummaries`). Null until someone computed it. A summary at a narrower coordinate is on that anchor's `columnSummaries` */
+  /** What a client computed over this column for the whole table -- its histogram, its distinct values -- kept with `setColumnSummary`. Null until someone computed it */
   summary?: Maybe<ColumnSummary>;
   /** The table this column is declared on. Trivial when the column was read through its table, load-bearing when it was not -- an options list is flat, and a column with no table on it cannot be named in a `colorBy` */
   table: TableDataset;
@@ -16268,6 +16268,8 @@ export type Mutation = {
   restoreTrash: Scalars['ID']['output'];
   /** Revert folder to a previous version */
   revertFolder: Folder;
+  /** Keep what you computed over a table's column (its histogram, its distinct values) on the column, so the next reader need not scan the table. A summary set again replaces the earlier one */
+  setColumnSummary: Column;
   /** Set how a channel is drawn unless a layer says otherwise -- from fields, or from an intensity layer ('make this the default') -- or remove it by naming a lens and no field. It sits at the channel's coordinate anchor; every intensity layer created over the channel without a colour, and data derived from it, reads it */
   setDefaultDisplay?: Maybe<DefaultDisplay>;
   /** Nominate the scene to open for a dataset, and take its thumbnail from. Null clears it */
@@ -17567,6 +17569,11 @@ export type MutationRestoreTrashArgs = {
 
 export type MutationRevertFolderArgs = {
   input: RevertInput;
+};
+
+
+export type MutationSetColumnSummaryArgs = {
+  input: SetColumnSummaryInput;
 };
 
 
@@ -25257,6 +25264,21 @@ export type SeriesChartLayerPlacementInvarianceArgs = {
 /** A layer that reads one numeric column of a table against a coordinate column. The value column is the layer's; the coordinate column is the graph's -- whichever of the table's coordinate columns its registration lays along the chart's axis */
 export type SeriesChartLayerPlacementValidityArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
+};
+
+/** What you computed over one column of a whole table: its histogram, its distinct values. The server never scans a table's rows, so whoever holds an access grant computes this once and every later reader finds it on the column. It replaces the column's earlier summary as a whole: what is left out is not kept */
+export type SetColumnSummaryInput = {
+  /** The bins (x values): their edges, one more than the counts, or their centres, as many */
+  bins?: Array<Scalars['Float']['input']>;
+  /** The name of the column summarised */
+  column: Scalars['String']['input'];
+  /** How many distinct values the column holds */
+  distinctCount?: InputMaybe<Scalars['RowCount']['input']>;
+  /** The distinct values, most frequent first */
+  distinctValues?: InputMaybe<Scalars['Any']['input']>;
+  /** The counts per bin (y values) */
+  histogram?: Array<Scalars['Float']['input']>;
+  table: Scalars['ID']['input'];
 };
 
 /** Input for setting how a channel is drawn unless a layer says otherwise */
@@ -36782,13 +36804,12 @@ export type TableColumnStatsQuery = { __typename?: 'Query', tableDataset: { __ty
       & TableDatasetColumnFragment
     )> } };
 
-export type PinColumnSummaryMutationVariables = Exact<{
-  table: Scalars['ID']['input'];
-  summary: ColumnSummaryInput;
+export type SetColumnSummaryMutationVariables = Exact<{
+  input: SetColumnSummaryInput;
 }>;
 
 
-export type PinColumnSummaryMutation = { __typename?: 'Mutation', createCoordinateAnchor: { __typename?: 'CoordinateAnchor', id: string } };
+export type SetColumnSummaryMutation = { __typename?: 'Mutation', setColumnSummary: { __typename?: 'Column', id: string, summary?: { __typename?: 'ColumnSummary', id: string, histogram: Array<number>, bins: Array<number>, distinctValues?: any | null, distinctCount?: number | null } | null } };
 
 export type ColumnOptionJoinStepFragment = { __typename?: 'ColumnOptionJoinStep', table: { __typename?: 'TableDataset', id: string, name: string, store: (
       { __typename?: 'ParquetStore' }
@@ -54755,42 +54776,46 @@ export function useTableColumnStatsLazyQuery(baseOptions?: ApolloReactHooks.Lazy
 export type TableColumnStatsQueryHookResult = ReturnType<typeof useTableColumnStatsQuery>;
 export type TableColumnStatsLazyQueryHookResult = ReturnType<typeof useTableColumnStatsLazyQuery>;
 export type TableColumnStatsQueryResult = Apollo.QueryResult<TableColumnStatsQuery, TableColumnStatsQueryVariables>;
-export const PinColumnSummaryDocument = gql`
-    mutation PinColumnSummary($table: ID!, $summary: ColumnSummaryInput!) {
-  createCoordinateAnchor(
-    input: {table: $table, anchor: {axisAnchors: [], columnSummaries: [$summary]}}
-  ) {
+export const SetColumnSummaryDocument = gql`
+    mutation SetColumnSummary($input: SetColumnSummaryInput!) {
+  setColumnSummary(input: $input) {
     id
+    summary {
+      id
+      histogram
+      bins
+      distinctValues
+      distinctCount
+    }
   }
 }
     `;
-export type PinColumnSummaryMutationFn = Apollo.MutationFunction<PinColumnSummaryMutation, PinColumnSummaryMutationVariables>;
+export type SetColumnSummaryMutationFn = Apollo.MutationFunction<SetColumnSummaryMutation, SetColumnSummaryMutationVariables>;
 
 /**
- * __usePinColumnSummaryMutation__
+ * __useSetColumnSummaryMutation__
  *
- * To run a mutation, you first call `usePinColumnSummaryMutation` within a React component and pass it any options that fit your needs.
- * When your component renders, `usePinColumnSummaryMutation` returns a tuple that includes:
+ * To run a mutation, you first call `useSetColumnSummaryMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useSetColumnSummaryMutation` returns a tuple that includes:
  * - A mutate function that you can call at any time to execute the mutation
  * - An object with fields that represent the current status of the mutation's execution
  *
  * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
  *
  * @example
- * const [pinColumnSummaryMutation, { data, loading, error }] = usePinColumnSummaryMutation({
+ * const [setColumnSummaryMutation, { data, loading, error }] = useSetColumnSummaryMutation({
  *   variables: {
- *      table: // value for 'table'
- *      summary: // value for 'summary'
+ *      input: // value for 'input'
  *   },
  * });
  */
-export function usePinColumnSummaryMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<PinColumnSummaryMutation, PinColumnSummaryMutationVariables>) {
+export function useSetColumnSummaryMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<SetColumnSummaryMutation, SetColumnSummaryMutationVariables>) {
         const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useMutation<PinColumnSummaryMutation, PinColumnSummaryMutationVariables>(PinColumnSummaryDocument, options);
+        return ApolloReactHooks.useMutation<SetColumnSummaryMutation, SetColumnSummaryMutationVariables>(SetColumnSummaryDocument, options);
       }
-export type PinColumnSummaryMutationHookResult = ReturnType<typeof usePinColumnSummaryMutation>;
-export type PinColumnSummaryMutationResult = Apollo.MutationResult<PinColumnSummaryMutation>;
-export type PinColumnSummaryMutationOptions = Apollo.BaseMutationOptions<PinColumnSummaryMutation, PinColumnSummaryMutationVariables>;
+export type SetColumnSummaryMutationHookResult = ReturnType<typeof useSetColumnSummaryMutation>;
+export type SetColumnSummaryMutationResult = Apollo.MutationResult<SetColumnSummaryMutation>;
+export type SetColumnSummaryMutationOptions = Apollo.BaseMutationOptions<SetColumnSummaryMutation, SetColumnSummaryMutationVariables>;
 export const MeshColorByOptionsDocument = gql`
     query MeshColorByOptions($meshCollection: ID!, $filters: ColumnOptionFilter, $maxJoinDepth: Int) {
   options: colorByOptions(

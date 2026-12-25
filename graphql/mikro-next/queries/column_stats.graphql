@@ -1,5 +1,5 @@
 # What the server knows of a table's columns without a scan: the footer's
-# range and null count, and the summary a client computed once and pinned
+# range and null count, and the summary a client computed once and kept
 # (histogram, distinct values). The column editor reads these first and scans
 # the parquet only for what is missing.
 #
@@ -32,11 +32,18 @@ query TableColumnStats($id: ID!) {
   }
 }
 
-# Pins what a client computed over a column (its histogram, or its distinct
-# values) to the table's global anchor, so the next open reads it instead of
-# scanning the parquet again. A parquet never changes, so it never goes stale.
-mutation PinColumnSummary($table: ID!, $summary: ColumnSummaryInput!) {
-  createCoordinateAnchor(input: { table: $table, anchor: { axisAnchors: [], columnSummaries: [$summary] } }) {
+# Keeps what a client computed over a column (its histogram, or its distinct
+# values) on the column, so the next open reads it instead of scanning the
+# parquet again. A parquet never changes, so it never goes stale.
+mutation SetColumnSummary($input: SetColumnSummaryInput!) {
+  setColumnSummary(input: $input) {
     id
+    summary {
+      id
+      histogram
+      bins
+      distinctValues
+      distinctCount
+    }
   }
 }

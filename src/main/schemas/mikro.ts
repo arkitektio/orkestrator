@@ -3836,7 +3836,7 @@ export type Column = {
   role: ColumnRole;
   /** What the parquet footer says of this column: its range and how many values are null. Read once, never by scanning the rows. Null until the footer was read */
   stats?: Maybe<ColumnStats>;
-  /** What a client computed over this column for the whole table -- its histogram, its distinct values -- pinned to the table's global anchor (`createCoordinateAnchor` with `columnSummaries`). Null until someone computed it. A summary at a narrower coordinate is on that anchor's `columnSummaries` */
+  /** What a client computed over this column for the whole table -- its histogram, its distinct values -- kept with `setColumnSummary`. Null until someone computed it */
   summary?: Maybe<ColumnSummary>;
   /** The table this column is declared on. Trivial when the column was read through its table, load-bearing when it was not -- an options list is flat, and a column with no table on it cannot be named in a `colorBy` */
   table: TableDataset;
@@ -16254,6 +16254,8 @@ export type Mutation = {
   restoreTrash: Scalars['ID']['output'];
   /** Revert folder to a previous version */
   revertFolder: Folder;
+  /** Keep what you computed over a table's column (its histogram, its distinct values) on the column, so the next reader need not scan the table. A summary set again replaces the earlier one */
+  setColumnSummary: Column;
   /** Set how a channel is drawn unless a layer says otherwise -- from fields, or from an intensity layer ('make this the default') -- or remove it by naming a lens and no field. It sits at the channel's coordinate anchor; every intensity layer created over the channel without a colour, and data derived from it, reads it */
   setDefaultDisplay?: Maybe<DefaultDisplay>;
   /** Nominate the scene to open for a dataset, and take its thumbnail from. Null clears it */
@@ -17553,6 +17555,11 @@ export type MutationRestoreTrashArgs = {
 
 export type MutationRevertFolderArgs = {
   input: RevertInput;
+};
+
+
+export type MutationSetColumnSummaryArgs = {
+  input: SetColumnSummaryInput;
 };
 
 
@@ -25245,6 +25252,21 @@ export type SeriesChartLayerPlacementValidityArgs = {
   at?: InputMaybe<Array<CoordinateInput>>;
 };
 
+/** What you computed over one column of a whole table: its histogram, its distinct values. The server never scans a table's rows, so whoever holds an access grant computes this once and every later reader finds it on the column. It replaces the column's earlier summary as a whole: what is left out is not kept */
+export type SetColumnSummaryInput = {
+  /** The bins (x values): their edges, one more than the counts, or their centres, as many */
+  bins?: Array<Scalars['Float']['input']>;
+  /** The name of the column summarised */
+  column: Scalars['String']['input'];
+  /** How many distinct values the column holds */
+  distinctCount?: InputMaybe<Scalars['RowCount']['input']>;
+  /** The distinct values, most frequent first */
+  distinctValues?: InputMaybe<Scalars['Any']['input']>;
+  /** The counts per bin (y values) */
+  histogram?: Array<Scalars['Float']['input']>;
+  table: Scalars['ID']['input'];
+};
+
 /** Input for setting how a channel is drawn unless a layer says otherwise */
 export type SetDefaultDisplayInput = {
   climMax?: InputMaybe<Scalars['Float']['input']>;
@@ -32287,13 +32309,12 @@ export type TableColumnStatsQueryVariables = Exact<{
 
 export type TableColumnStatsQuery = { __typename?: 'Query', tableDataset: { __typename?: 'TableDataset', id: string, name: string, rowCount?: any | null, store: { __typename?: 'ParquetStore', id: string, key: string, bucket: string, path: string, sizeBytes?: any | null }, columns: Array<{ __typename?: 'Column', id: string, name: string, longName?: string | null, description?: string | null, dtype: string, role: ColumnRole, axisType?: AxisType | null, unit?: any | null, order: number, stats?: { __typename?: 'ColumnStats', min?: number | null, max?: number | null, nullCount?: any | null } | null, summary?: { __typename?: 'ColumnSummary', id: string, histogram: Array<number>, bins: Array<number>, distinctValues?: any | null, distinctCount?: any | null } | null, references?: { __typename?: 'TableDataset', id: string, name: string } | null, nodeReferences?: { __typename?: 'NetworkCollection', id: string } | null, bounds?: { __typename?: 'ColumnBounds', axis: string, side: BoundSide } | null }> } };
 
-export type PinColumnSummaryMutationVariables = Exact<{
-  table: Scalars['ID']['input'];
-  summary: ColumnSummaryInput;
+export type SetColumnSummaryMutationVariables = Exact<{
+  input: SetColumnSummaryInput;
 }>;
 
 
-export type PinColumnSummaryMutation = { __typename?: 'Mutation', createCoordinateAnchor: { __typename?: 'CoordinateAnchor', id: string } };
+export type SetColumnSummaryMutation = { __typename?: 'Mutation', setColumnSummary: { __typename?: 'Column', id: string, summary?: { __typename?: 'ColumnSummary', id: string, histogram: Array<number>, bins: Array<number>, distinctValues?: any | null, distinctCount?: any | null } | null } };
 
 export type ColumnOptionJoinStepFragment = { __typename?: 'ColumnOptionJoinStep', table: { __typename?: 'TableDataset', id: string, name: string, store: { __typename?: 'ParquetStore', id: string, key: string, bucket: string, path: string, sizeBytes?: any | null } }, column: { __typename?: 'Column', id: string, name: string, longName?: string | null, description?: string | null, dtype: string, role: ColumnRole, axisType?: AxisType | null, unit?: any | null, order: number, references?: { __typename?: 'TableDataset', id: string, name: string } | null, nodeReferences?: { __typename?: 'NetworkCollection', id: string } | null, bounds?: { __typename?: 'ColumnBounds', axis: string, side: BoundSide } | null } };
 
@@ -42093,12 +42114,17 @@ export const TableColumnStatsDocument = gql`
 }
     ${ParquetStoreFragmentDoc}
 ${TableDatasetColumnFragmentDoc}`;
-export const PinColumnSummaryDocument = gql`
-    mutation PinColumnSummary($table: ID!, $summary: ColumnSummaryInput!) {
-  createCoordinateAnchor(
-    input: {table: $table, anchor: {axisAnchors: [], columnSummaries: [$summary]}}
-  ) {
+export const SetColumnSummaryDocument = gql`
+    mutation SetColumnSummary($input: SetColumnSummaryInput!) {
+  setColumnSummary(input: $input) {
     id
+    summary {
+      id
+      histogram
+      bins
+      distinctValues
+      distinctCount
+    }
   }
 }
     `;
@@ -45485,8 +45511,8 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     TableColumnStats(variables: TableColumnStatsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<TableColumnStatsQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<TableColumnStatsQuery>({ document: TableColumnStatsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'TableColumnStats', 'query', variables);
     },
-    PinColumnSummary(variables: PinColumnSummaryMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<PinColumnSummaryMutation> {
-      return withWrapper((wrappedRequestHeaders) => client.request<PinColumnSummaryMutation>({ document: PinColumnSummaryDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'PinColumnSummary', 'mutation', variables);
+    SetColumnSummary(variables: SetColumnSummaryMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<SetColumnSummaryMutation> {
+      return withWrapper((wrappedRequestHeaders) => client.request<SetColumnSummaryMutation>({ document: SetColumnSummaryDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'SetColumnSummary', 'mutation', variables);
     },
     MeshColorByOptions(variables: MeshColorByOptionsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<MeshColorByOptionsQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<MeshColorByOptionsQuery>({ document: MeshColorByOptionsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'MeshColorByOptions', 'query', variables);
