@@ -38,7 +38,6 @@ export const BlokArgsForm = (props: {
     <ArgsContainer
       registry={registry}
       ports={props.ports}
-      groups={[]}
       path={[]}
       hidden={hiddenKeys}
       options={dialog ? { layout: "stack" } : undefined}

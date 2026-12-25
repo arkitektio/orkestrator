@@ -195,8 +195,8 @@ importers:
   .:
     dependencies:
       '@arkitektio/bsx':
-        specifier: ^7.8.0
-        version: 7.8.0(5a22b775d39681a84d02eb656dc80014)
+        specifier: ^7.9.0
+        version: 7.9.0(5a22b775d39681a84d02eb656dc80014)
       '@aws-sdk/client-s3':
         specifier: ^3.1010.0
         version: 3.1048.0
@@ -728,8 +728,8 @@ packages:
     peerDependencies:
       graphql: '*'
 
-  '@arkitektio/bsx@7.8.0':
-    resolution: {integrity: sha512-ASm6L2YAT051/9/kOBJMzzPanbQJJKbLL2tg/xl6r5UOtd6WSVJ7KjaWeWZTENPvzX42yWNNILEueLUtwOt7rg==}
+  '@arkitektio/bsx@7.9.0':
+    resolution: {integrity: sha512-K8/sfPEii688jcZp3A+PQuepHoCJmv08pxAa3hkLwVZsV7bJV2Y6cC0U0JMK2lLxJN7cSVup6vy1eatp0Kee8Q==}
     peerDependencies:
       '@hookform/resolvers': ^5.2.2
       '@monaco-editor/react': ^4.7.0
@@ -10225,7 +10225,7 @@ snapshots:
       immutable: 5.1.9
       invariant: 2.2.4
 
-  '@arkitektio/bsx@7.8.0(5a22b775d39681a84d02eb656dc80014)':
+  '@arkitektio/bsx@7.9.0(5a22b775d39681a84d02eb656dc80014)':
     dependencies:
       graphql: 16.14.0
       react: 19.2.7

@@ -626,7 +626,6 @@ export const AutomationBuilder = ({
                     {!mismatch && formPorts.length > 0 && (
                       <ArgsContainer
                         registry={registry}
-                        groups={[]}
                         ports={formPorts}
                         options={{ layout: "stack" }}
                         path={[]}

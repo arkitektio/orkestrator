@@ -113,7 +113,7 @@ export const HumanTaskPanel = ({ task }: { task: PostmanTaskFragment }) => {
       ) : (
         <Form {...form}>
           <form onSubmit={submit} className="flex flex-col gap-3">
-            {ports.length > 0 && <ArgsContainer registry={registry} ports={ports} groups={[]} path={[]} />}
+            {ports.length > 0 && <ArgsContainer registry={registry} ports={ports} path={[]} />}
             <Button type="submit" className="w-fit" disabled={busy}>
               Done
             </Button>

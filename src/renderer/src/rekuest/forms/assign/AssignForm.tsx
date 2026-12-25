@@ -274,7 +274,6 @@ export const AssignForm = ({
       return (
         <ArgsContainer
           registry={registry}
-          groups={[]}
           ports={ports}
           bound={boundAgent}
           options={{ layout: "stack", disable: locked }}
@@ -457,7 +456,6 @@ export const AssignForm = ({
             <div className="hidden">
               <ArgsContainer
                 registry={registry}
-                groups={[]}
                 ports={(formPorts ?? []).filter((port) => givenKeys.includes(port.key))}
                 hidden={hiddenKeys}
                 bound={boundAgent}

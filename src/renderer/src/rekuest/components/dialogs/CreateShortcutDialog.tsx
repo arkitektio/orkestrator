@@ -199,7 +199,6 @@ export const CreateShortcutDialog = (props: {
                     <div className="rounded-md border bg-background/60 p-3">
                       <ArgsContainer
                         registry={registry}
-                        groups={[]}
                         ports={chosenPorts}
                         options={{ layout: "stack" }}
                         path={[]}
