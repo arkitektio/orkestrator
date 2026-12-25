@@ -3,7 +3,7 @@ import { ErrorNote } from "@/core/ui/error-note";
 import { formatDisplay } from "@/core/util/quantities";
 import { useGetArrayDatasetAcquisitionQuery, type AcquisitionAnchorFragment } from "@/mikro/api/graphql";
 import type { RecordedLike } from "@/mikro/lib/recording/recordingAt";
-import { useDatasetRecording } from "@/mikro/lib/recording/useRecording";
+import { useDatasetRecording, useTableRecording } from "@/mikro/lib/recording/useRecording";
 import { useMemo } from "react";
 import { RecordedBoxes } from "../recorded/RecordedBoxes";
 import { WholePlan } from "../recorded/RecordingPlan";
@@ -120,6 +120,18 @@ const WholeRecording = ({
       {dataset.recording && dataset.recording.blocks.length > 0 && <WholePlan dataset={dataset} />}
       <RecordedBoxes dataset={dataset} positions={positions} />
     </>
+  );
+};
+
+/** How a table was recorded, a row per event: an event camera's, a photon counter's. */
+export const TableAcquisition = ({ table }: { table: { id: string } }) => {
+  const { recorded, loading, error } = useTableRecording(table.id);
+  if (error) return <ErrorNote error={error} title="Couldn't load how this was acquired" />;
+  if (recorded) return <WholeRecording dataset={recorded} anchors={[]} />;
+  return (
+    <p className="text-xs text-muted-foreground">
+      {loading ? "Loading…" : "Nobody said how this table was recorded. One computed from other data says so in its lineage."}
+    </p>
   );
 };
 

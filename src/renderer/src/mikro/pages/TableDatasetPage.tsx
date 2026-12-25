@@ -5,6 +5,7 @@ import { asDetailQueryRoute } from "@/core/layout/routes/DetailQueryRoute";
 import { Sidebars } from "@/core/layout/Sidebars";
 import { MikroTableDataset } from "@/core/linkers";
 import { useGetTableDatasetQuery } from "../api/graphql";
+import { TableAcquisition } from "../components/acquisition/DatasetAcquisition";
 import CoordinateGraphView from "../components/coordinates/CoordinateGraphView";
 import { AttributeServiceProvider } from "../lib/attributes/AttributeServiceProvider";
 import { TableDatasetInfoSidebar } from "../components/sidebars/TableDatasetInfoSidebar";
@@ -72,6 +73,12 @@ export const TableDatasetPage = asDetailQueryRoute(
             <>
               <Sidebars.Tab label="Info">
                 <TableDatasetInfoSidebar dataset={dataset} rowCount={rowCount} />
+              </Sidebars.Tab>
+              {/* What an instrument did to make its rows: fetched when it is opened. */}
+              <Sidebars.Tab label="Acquisition">
+                <div className="flex h-full flex-col gap-4 overflow-y-auto p-4">
+                  <TableAcquisition table={dataset} />
+                </div>
               </Sidebars.Tab>
               {/* The table owns its coordinate system, so the graph around that
                   system is this table's neighbourhood: what it is registered

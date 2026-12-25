@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   GetLookupArrayDocument,
   useGetDatasetRecordingQuery,
+  useGetTableRecordingQuery,
   type GetLookupArrayQuery,
   type GetLookupArrayQueryVariables,
 } from "@/mikro/api/graphql";
@@ -15,6 +16,7 @@ import {
   type HeldNumbers,
   type PositionReading,
 } from "./recordingAt";
+import { tableRecorded } from "./tableRecorded";
 
 /** How a dataset was recorded, fetched once. Null while loading, and when nobody said. */
 export const useDatasetRecording = (datasetId: string): RecordedLike | null => {
@@ -24,6 +26,13 @@ export const useDatasetRecording = (datasetId: string): RecordedLike | null => {
   });
   const dataset = data?.arrayDataset;
   return dataset?.recordedWith || dataset?.recording ? dataset : null;
+};
+
+/** How a table was recorded, fetched once: null like {@link useDatasetRecording}'s. */
+export const useTableRecording = (tableId: string): { recorded: RecordedLike | null; loading: boolean; error?: Error } => {
+  const { data, loading, error } = useGetTableRecordingQuery({ variables: { id: tableId }, fetchPolicy: "cache-first" });
+  const table = data?.tableDataset;
+  return { recorded: useMemo(() => (table ? tableRecorded(table) : null), [table]), loading, error };
 };
 
 /**

@@ -39005,6 +39005,19 @@ export type GetDatasetRecordingQuery = { __typename?: 'Query', arrayDataset: { _
       & RecordingFragment
     ) | null } };
 
+export type GetTableRecordingQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetTableRecordingQuery = { __typename?: 'Query', tableDataset: { __typename?: 'TableDataset', id: string, coordinateSystem: { __typename?: 'CoordinateSystem', id: string, axes: Array<{ __typename?: 'Axis', id: string, name: string, type: AxisType }> }, recordedWith?: (
+      { __typename?: 'Instrument' }
+      & RecordedInstrumentFragment
+    ) | null, recording?: (
+      { __typename?: 'Recording' }
+      & RecordingFragment
+    ) | null } };
+
 export type GetLookupArrayQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
@@ -61622,6 +61635,56 @@ export function useGetDatasetRecordingLazyQuery(baseOptions?: ApolloReactHooks.L
 export type GetDatasetRecordingQueryHookResult = ReturnType<typeof useGetDatasetRecordingQuery>;
 export type GetDatasetRecordingLazyQueryHookResult = ReturnType<typeof useGetDatasetRecordingLazyQuery>;
 export type GetDatasetRecordingQueryResult = Apollo.QueryResult<GetDatasetRecordingQuery, GetDatasetRecordingQueryVariables>;
+export const GetTableRecordingDocument = gql`
+    query GetTableRecording($id: ID!) {
+  tableDataset(id: $id) {
+    id
+    coordinateSystem {
+      id
+      axes {
+        id
+        name
+        type
+      }
+    }
+    recordedWith {
+      ...RecordedInstrument
+    }
+    recording {
+      ...Recording
+    }
+  }
+}
+    ${RecordedInstrumentFragmentDoc}
+${RecordingFragmentDoc}`;
+
+/**
+ * __useGetTableRecordingQuery__
+ *
+ * To run a query within a React component, call `useGetTableRecordingQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetTableRecordingQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetTableRecordingQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetTableRecordingQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetTableRecordingQuery, GetTableRecordingQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetTableRecordingQuery, GetTableRecordingQueryVariables>(GetTableRecordingDocument, options);
+      }
+export function useGetTableRecordingLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetTableRecordingQuery, GetTableRecordingQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetTableRecordingQuery, GetTableRecordingQueryVariables>(GetTableRecordingDocument, options);
+        }
+export type GetTableRecordingQueryHookResult = ReturnType<typeof useGetTableRecordingQuery>;
+export type GetTableRecordingLazyQueryHookResult = ReturnType<typeof useGetTableRecordingLazyQuery>;
+export type GetTableRecordingQueryResult = Apollo.QueryResult<GetTableRecordingQuery, GetTableRecordingQueryVariables>;
 export const GetLookupArrayDocument = gql`
     query GetLookupArray($id: ID!) {
   arrayDataset(id: $id) {
