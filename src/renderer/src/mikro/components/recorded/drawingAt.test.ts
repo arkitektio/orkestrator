@@ -60,10 +60,21 @@ describe("a light path from its recording", () => {
       recording: recording(hold([of("LASER", "sted", { power: "1 milliwatt" })], {}, [read("camera")])),
     }).path;
     expect(elements[0].details).toEqual([
+      { label: "power", value: "1 mW" },
       { label: "sold as", value: "775 nm" },
       { label: "pulse length", value: "650 ps · assumed: an application note" },
-      { label: "power", value: "1 mW" },
     ]);
+  });
+
+  it("says of the part that recorded for how long it did", () => {
+    const { elements } = draw("light", {
+      axisNames: ["y", "x"],
+      shape: [4, 4],
+      recordedWith: { elements: [{ id: "lamp", kind: "LAMP" }, { id: "camera", kind: "CAMERA" }] },
+      recording: recording(hold([of("LAMP", "lamp", { power: "1 milliwatt" })], {}, [read("camera", { duration: "20 millisecond" })])),
+    }).path;
+    expect(elements.find(({ id }) => id === "camera")!.details).toContainEqual({ label: "recorded for", value: "20 ms" });
+    expect(elements.find(({ id }) => id === "lamp")!.details.map(({ label }) => label)).not.toContain("recorded for");
   });
 
   it("tells what a laser can be tuned over from what it was tuned to", () => {
@@ -77,8 +88,8 @@ describe("a light path from its recording", () => {
       recording: recording(hold([of("LASER", "wll", { wavelength: "488 nanometer" })], {}, [read("camera")])),
     }).path;
     expect(elements[0].details).toEqual([
-      { label: "can be tuned over", value: "470 nm – 670 nm · assumed: the maker's flyer" },
       { label: "wavelength", value: "488 nm" },
+      { label: "can be tuned over", value: "470 nm – 670 nm · assumed: the maker's flyer" },
     ]);
   });
 

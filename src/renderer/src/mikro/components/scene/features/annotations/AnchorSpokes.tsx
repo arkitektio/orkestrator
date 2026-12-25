@@ -4,6 +4,7 @@ import {
   DeviceRows,
   MetadataAnchorBox,
   MetadataChip,
+  MetadataFold,
   MetadataHeader,
   MetadataRow,
   ValueHistogramSpoke,
@@ -57,10 +58,31 @@ export type PanelAnchor = {
   omeMetadata?: { metadata: unknown } | null;
 };
 
+/** Whether an anchor says anything besides how its data was made. */
+export const saysMoreThanHow = (anchor: PanelAnchor): boolean =>
+  Boolean(anchor.meaning) ||
+  Boolean(anchor.valueHistogram) ||
+  (anchor.phasorCalibrations?.length ?? 0) > 0 ||
+  (anchor.phasorHistograms?.length ?? 0) > 0 ||
+  omeEntries(anchor.omeMetadata?.metadata).length > 0;
+
+/** An anchor without how its data was made: its recording says that, in fewer words. */
+export const withoutHow = (anchor: PanelAnchor): PanelAnchor => ({
+  ...anchor,
+  lightPath: null,
+  microscope: null,
+  rig: null,
+  mr: null,
+  ct: null,
+});
+
 export const MicroscopeSpoke = ({
   microscope,
+  drawn = false,
 }: {
   microscope: NonNullable<FullCoordinateAnchorFragment["microscope"]>;
+  /** Its light path is drawn, which says most of it already. */
+  drawn?: boolean;
 }) => {
   const { stage, focus, temperature, humidity, co2, devices } = microscope.state;
   const stagePose = stage
@@ -73,6 +95,7 @@ export const MicroscopeSpoke = ({
   if (!stagePose && focus == null && temperature == null && humidity == null && co2 == null && devices.length === 0) {
     return null;
   }
+  const rows = <DeviceRows devices={devices} />;
 
   return (
     <div className="flex flex-col gap-1">
@@ -84,7 +107,7 @@ export const MicroscopeSpoke = ({
       )}
       {humidity != null && <MetadataRow label="humidity" value={percent(humidity)} />}
       {co2 != null && <MetadataRow label="CO₂" value={percent(co2)} />}
-      <DeviceRows devices={devices} />
+      {drawn && devices.length > 0 ? <MetadataFold title="What the file says">{rows}</MetadataFold> : rows}
     </div>
   );
 };
@@ -227,7 +250,7 @@ export const ActiveAnchor = ({
         </div>
       )}
 
-      {anchor.microscope && <MicroscopeSpoke microscope={anchor.microscope} />}
+      {anchor.microscope && <MicroscopeSpoke microscope={anchor.microscope} drawn={Boolean(anchor.lightPath?.path)} />}
 
       {anchor.rig && <RigSpoke state={anchor.rig.state} />}
 

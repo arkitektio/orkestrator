@@ -41,11 +41,14 @@ const microscopeFacts = (microscope: AcquisitionAnchorFragment["microscope"]): [
   return facts.filter((fact): fact is [string, string] => fact[1] !== null);
 };
 
-const AnchorAcquisition = ({ anchor }: { anchor: AcquisitionAnchorFragment }) => {
+/** `recorded`: how it was made is the recording's to say, and is not said again here. */
+const AnchorAcquisition = ({ anchor, recorded }: { anchor: AcquisitionAnchorFragment; recorded: boolean }) => {
   const where = anchorWhere(anchor.coordinates);
   const window = anchor.acquisitionWindow;
-  const facts = microscopeFacts(anchor.microscope);
-  const instrument = anchor.lightPath?.instrument;
+  const facts = recorded ? [] : microscopeFacts(anchor.microscope);
+  const lightPath = recorded ? null : anchor.lightPath;
+  const instrument = lightPath?.instrument;
+  if (recorded && !window && !anchor.omeMetadata && !anchor.acquisitionMetadata) return null;
 
   return (
     <section className="flex min-w-0 flex-col gap-3 border-t border-border/50 pt-3 first:border-t-0 first:pt-0">
@@ -75,7 +78,7 @@ const AnchorAcquisition = ({ anchor }: { anchor: AcquisitionAnchorFragment }) =>
         </div>
       )}
 
-      {anchor.lightPath?.path && (
+      {lightPath?.path && (
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex items-baseline gap-2">
             <div className="text-xs font-semibold">Light path</div>
@@ -89,8 +92,8 @@ const AnchorAcquisition = ({ anchor }: { anchor: AcquisitionAnchorFragment }) =>
             )}
           </div>
           <GraphLightPathSpoke
-            graph={anchor.lightPath.path}
-            state={anchor.lightPath.state}
+            graph={lightPath.path}
+            state={lightPath.state}
             assets={instrument?.assets}
             title={anchor.channelLabel?.label}
             instrument={instrument}
@@ -106,7 +109,7 @@ const AnchorAcquisition = ({ anchor }: { anchor: AcquisitionAnchorFragment }) =>
   );
 };
 
-/** How all of a dataset was recorded: a box per channel where channels differ. */
+/** How all of a dataset was recorded, a channel at a time where channels differ. */
 const WholeRecording = ({
   dataset,
   anchors,
@@ -161,7 +164,7 @@ export const DatasetAcquisition = ({ dataset }: { dataset: { id: string } }) => 
         </p>
       )}
       {anchors.map((anchor) => (
-        <AnchorAcquisition key={anchor.id} anchor={anchor} />
+        <AnchorAcquisition key={anchor.id} anchor={anchor} recorded={Boolean(recorded)} />
       ))}
       {anchors.length >= ANCHOR_PAGE && (
         <p className="text-xs text-muted-foreground">

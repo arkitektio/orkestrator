@@ -23,6 +23,7 @@ import {
   useLayerDimSelections,
   type PanelAnchor,
 } from "./AnchorMetadata";
+import { saysMoreThanHow, withoutHow } from "./AnchorSpokes";
 import { matchAnchor, pointCoverage } from "./anchorVisibility";
 import { ProbedPlan } from "./ProbedPlan";
 import { RecordedReadout } from "./RecordedReadout";
@@ -55,6 +56,10 @@ type Reading = { id: string; name: string; color: string; layerId: string; coord
 
 const sameLens = (prev: { layer: LayerState }, next: { layer: LayerState }) =>
   prev.layer.lens === next.layer.lens && prev.layer.phasorAxis === next.layer.phasorAxis;
+
+/** What anchors have to add: how the data was made is the recording's to say, where there is one. */
+const besides = (anchors: readonly PanelAnchor[], recorded: boolean): readonly PanelAnchor[] =>
+  recorded ? anchors.filter(saysMoreThanHow).map(withoutHow) : anchors;
 
 /** What the anchors call the channels a layer shows. */
 const channelsOf = (layer: LayerState, anchors: readonly PanelAnchor[]) => {
@@ -101,9 +106,10 @@ const LayerProbeMetadata = ({
   layer: LayerState;
   readings: readonly Reading[];
 }) => {
-  const { anchors, loading } = useLayerAnchors(layer);
+  const { anchors: all, loading } = useLayerAnchors(layer);
   const recorded = useDatasetRecording(layer.lens.dataset.id);
-  const names = useMemo(() => channelsOf(layer, anchors), [layer, anchors]);
+  const names = useMemo(() => channelsOf(layer, all), [layer, all]);
+  const anchors = useMemo(() => besides(all, Boolean(recorded)), [all, recorded]);
   const places = useMemo(
     () => readings.map((reading) => ({ reading, coords: reading.coords })),
     [readings],
@@ -174,9 +180,10 @@ const NO_PLACES: readonly never[] = [];
 
 /** Nothing probed: the active layer and what it is showing. */
 const ActiveLayerMetadata = memo(({ layer }: { layer: LayerState }) => {
-  const { anchors, loading } = useLayerAnchors(layer);
+  const { anchors: all, loading } = useLayerAnchors(layer);
   const recorded = useDatasetRecording(layer.lens.dataset.id);
-  const names = useMemo(() => channelsOf(layer, anchors), [layer, anchors]);
+  const names = useMemo(() => channelsOf(layer, all), [layer, all]);
+  const anchors = useMemo(() => besides(all, Boolean(recorded)), [all, recorded]);
   const dimSelections = useLayerDimSelections(layer.id);
   if (anchors.length === 0 && !recorded) return null;
   return (

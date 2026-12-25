@@ -1,7 +1,8 @@
-import { Fragment, useMemo } from "react";
+import { Fragment, useMemo, useState } from "react";
 import {
   MetadataAnchorBox,
   MetadataChip,
+  MetadataFold,
   MetadataHeader,
   MetadataRow,
 } from "@/core/data/scene/metadata/MetadataChrome";
@@ -30,13 +31,15 @@ import { recordedParts } from "@/mikro/lib/recording/recorded";
 import { useRecordingAt } from "@/mikro/lib/recording/useRecording";
 import { FlameButton } from "./FlameGraph";
 import { RecordedDrawings } from "./RecordedDrawing";
-import { groupRecorded, shownAt, type Read, type RecordedPosition } from "./recordedGroups";
+import { channelsIn, ofChannel, pickedOf, type Channel } from "./channels";
+import { groupRecorded, shownAt, type Read, type RecordedGroup, type RecordedPosition } from "./recordedGroups";
 import { TimingDiagram } from "./TimingDiagram";
 
 /**
- * What a dataset's recording says at these positions, as boxes: what recorded
- * it, drawn as it was set there, when that was and how each part was set. What
- * several positions share is said once.
+ * What a dataset's recording says at these positions, one channel at a time:
+ * what recorded it, drawn as it was set there. Pointing at a part says how it
+ * was set; the timing and all of it as text are folded away. What several
+ * positions share is said once.
  */
 
 /** With milliseconds: consecutive frames are often less than a second apart. */
@@ -124,7 +127,6 @@ const Part = ({ part }: { part: PartReading }) => {
           </span>
         )}
       </MetadataHeader>
-      {settings.length === 0 && stated.length === 0 && <MetadataRow label="used" value="nobody said how it was set" />}
       {settings.map((setting) => (
         <Setting key={setting.name} setting={setting} />
       ))}
@@ -205,6 +207,78 @@ const Reads = ({ read }: { read: Read }) => {
   );
 };
 
+/** Whether there is nothing to say of a part but that it was there. */
+const isBare = ({ settings, stated, duration, untilRead, relation, role }: PartReading) =>
+  !settings.length && !stated.length && !duration && !untilRead && !RELATION[relation] && !role;
+
+/** All that is said in a box, in words. */
+const AsText = ({ group }: { group: RecordedGroup<unknown> }) => {
+  const told = group.parts.filter((part) => !isBare(part));
+  const said = new Set(told.map(({ name }) => name));
+  const bare = [...new Set(group.parts.filter(isBare).map(({ name }) => name))].filter((name) => !said.has(name));
+  return (
+    <>
+      {group.reads.map((read, place) => (
+        <Reads key={place} read={read} />
+      ))}
+      {told.map((part, place) => (
+        <Part key={place} part={part} />
+      ))}
+      {bare.length > 0 && <MetadataRow label="also in use" value={bare.join(", ")} />}
+      {group.routines.map((routine) => (
+        <Routine key={routine.block} routine={routine} />
+      ))}
+      {group.stated.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <MetadataHeader>Stated by the machine</MetadataHeader>
+          {group.stated.map((one, place) => (
+            <Setting
+              key={place}
+              setting={{
+                ...one,
+                name: [one.name, one.about, RELATION[one.relation]].filter(Boolean).join(", "),
+              }}
+            />
+          ))}
+        </div>
+      )}
+      {group.unused.length > 0 && <MetadataRow label="not used" value={group.unused.join(", ")} />}
+    </>
+  );
+};
+
+const hasText = ({ reads, parts, routines, stated, unused }: RecordedGroup<unknown>) =>
+  [reads, parts, routines, stated, unused].some((said) => said.length > 0);
+
+const ChannelPicker = ({
+  channels,
+  channel,
+  onPick,
+}: {
+  channels: readonly Channel[];
+  channel: number;
+  onPick: (channel: number) => void;
+}) => (
+  <div className="flex flex-wrap gap-1" role="group" aria-label="Channel">
+    {channels.map(({ index, label }) => (
+      <button
+        key={index}
+        type="button"
+        aria-pressed={index === channel}
+        className={cn(
+          "max-w-full truncate rounded border px-1.5 py-0.5 text-[10px] transition-colors",
+          index === channel
+            ? "border-primary/40 bg-primary/15 text-foreground"
+            : "border-foreground/10 text-foreground/50 hover:text-foreground",
+        )}
+        onClick={() => onPick(index)}
+      >
+        {label ?? `channel ${index}`}
+      </button>
+    ))}
+  </div>
+);
+
 export const RecordedBoxes = <R,>({
   dataset,
   positions,
@@ -215,66 +289,54 @@ export const RecordedBoxes = <R,>({
   /** Who a box is about: the readings it holds at. */
   caption?: (readings: R[]) => React.ReactNode;
 }) => {
-  const at = useMemo(() => positions.map((position) => position.at), [positions]);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [timed, setTimed] = useState(false);
+  const [worded, setWorded] = useState<boolean | null>(null);
+  const channels = useMemo(() => channelsIn(positions), [positions]);
+  const channel = pickedOf(channels, picked);
+  const told = useMemo(() => ofChannel(positions, channel), [positions, channel]);
+  const at = useMemo(() => told.map((position) => position.at), [told]);
   const answers = useRecordingAt(dataset, at);
   const names = useMemo(
     () => new Map(recordedParts(dataset.recordedWith).map(({ id, name }) => [id, name])),
     [dataset],
   );
-  const groups = useMemo(
-    () =>
-      groupRecorded(
-        positions,
-        positions.map((position, index) => shownAt(dataset, position.at, answers[index] ?? [])),
-      ),
-    [positions, answers, dataset],
-  );
+  const groups = useMemo(() => {
+    const all = groupRecorded(
+      told,
+      told.map((position, index) => shownAt(dataset, position.at, answers[index] ?? [])),
+    );
+    // A picture first; what several of them share has none of its own.
+    return all.sort((a, b) => Number(b.drawings.length > 0) - Number(a.drawings.length > 0));
+  }, [told, answers, dataset]);
+  // Without a picture the words are all there is.
+  const isWorded = worded ?? !groups.some(({ drawings }) => drawings.length > 0);
 
   return (
     <div className="flex min-w-0 flex-col gap-2 text-[10px]">
+      {channel !== null && <ChannelPicker channels={channels} channel={channel} onPick={setPicked} />}
       {groups.map((group, index) => (
         <MetadataAnchorBox key={index} align="start">
           {caption?.(group.readings.filter((reading): reading is R => reading !== null))}
-          {group.channels.length > 0 && (
+          {channel === null && group.channels.length > 0 && (
             <div className="flex flex-wrap gap-1">
-              {group.channels.map((channel) => (
-                <MetadataChip key={channel.index}>
-                  {channel.label ?? `channel ${channel.index}`}
-                </MetadataChip>
+              {group.channels.map((one) => (
+                <MetadataChip key={one.index}>{one.label ?? `channel ${one.index}`}</MetadataChip>
               ))}
             </div>
           )}
           <RecordedDrawings drawings={group.drawings} title={group.channels[0]?.label ?? undefined} />
           {group.timing && (
-            <TimingDiagram {...group.timing} names={names}>
-              <FlameButton timing={group.timing} names={names} />
-            </TimingDiagram>
+            <MetadataFold title="Timing" open={timed} onOpenChange={setTimed}>
+              <TimingDiagram {...group.timing} names={names}>
+                <FlameButton timing={group.timing} names={names} />
+              </TimingDiagram>
+            </MetadataFold>
           )}
-          {group.reads.map((read, place) => (
-            <Reads key={place} read={read} />
-          ))}
-          {group.parts.map((part, place) => (
-            <Part key={place} part={part} />
-          ))}
-          {group.routines.map((routine) => (
-            <Routine key={routine.block} routine={routine} />
-          ))}
-          {group.stated.length > 0 && (
-            <div className="flex flex-col gap-1">
-              <MetadataHeader>Stated by the machine</MetadataHeader>
-              {group.stated.map((one, place) => (
-                <Setting
-                  key={place}
-                  setting={{
-                    ...one,
-                    name: [one.name, one.about, RELATION[one.relation]].filter(Boolean).join(", "),
-                  }}
-                />
-              ))}
-            </div>
-          )}
-          {group.unused.length > 0 && (
-            <MetadataRow label="not used" value={group.unused.join(", ")} />
+          {hasText(group) && (
+            <MetadataFold title="As text" open={isWorded} onOpenChange={setWorded}>
+              <AsText group={group} />
+            </MetadataFold>
           )}
         </MetadataAnchorBox>
       ))}

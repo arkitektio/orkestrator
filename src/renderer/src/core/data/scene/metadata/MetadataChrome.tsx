@@ -1,7 +1,7 @@
 import { formatDisplay } from "@/core/util/quantities";
 import { cn } from "@/core/util/utils";
-import { ChevronDown, Tags } from "lucide-react";
-import { memo } from "react";
+import { ChevronDown, ChevronRight, Tags } from "lucide-react";
+import { memo, useState } from "react";
 
 /**
  * The chrome both viewers' in-view metadata is drawn with — mikro's scene
@@ -23,6 +23,40 @@ export const MetadataRow = ({ label, value }: { label: string; value: React.Reac
     <span className="min-w-0 truncate font-mono text-foreground/85">{value}</span>
   </div>
 );
+
+/**
+ * Something few people look for, one click away. Its host may hold whether it
+ * is open, to keep several alike.
+ */
+export const MetadataFold = ({
+  title,
+  open,
+  onOpenChange,
+  children,
+}: {
+  title: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  children: React.ReactNode;
+}) => {
+  const [own, setOwn] = useState(false);
+  const isOpen = open ?? own;
+  const Chevron = isOpen ? ChevronDown : ChevronRight;
+  return (
+    <div className="flex w-full flex-col gap-1.5">
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        className="flex items-center gap-0.5 self-start text-[10px] text-foreground/50 transition-colors hover:text-foreground"
+        onClick={() => (onOpenChange ?? setOwn)(!isOpen)}
+      >
+        <Chevron className="size-3 shrink-0" />
+        {title}
+      </button>
+      {isOpen && children}
+    </div>
+  );
+};
 
 /** The channel label an anchor names, as a small chip. */
 export const MetadataChip = ({ children }: { children: React.ReactNode }) => (
