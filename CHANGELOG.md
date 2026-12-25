@@ -1,3 +1,16 @@
+# [8.83.0](https://github.com/arkitektio/orkestrator/compare/v8.82.0...v8.83.0) (2026-12-25)
+
+
+### Bug Fixes
+
+* **build:** give the app build 6 GB of memory ([5ad22ef](https://github.com/arkitektio/orkestrator/commit/5ad22ef6554eb17f5b1c0bacfbcde5e831f45966))
+
+
+### Features
+
+* **mikro:** a recording is a node of a signed lineage ([69da38b](https://github.com/arkitektio/orkestrator/commit/69da38bf643f8c7f1f07f4d877e4dea04fbe0ac5))
+* **mikro:** the home page is filtered by how data was recorded ([396db69](https://github.com/arkitektio/orkestrator/commit/396db6988d235353b251a52cc739444ec8ad6f00))
+
 # [8.82.0](https://github.com/arkitektio/orkestrator/compare/v8.81.0...v8.82.0) (2026-12-25)
 
 
