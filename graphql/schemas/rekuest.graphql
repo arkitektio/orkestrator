@@ -1140,6 +1140,9 @@ type AgentMapping {
   """Get the agent's ID from the mapping."""
   agentId: String!
 
+  """The arguments of its actions the implementation passes by other names."""
+  args: [ArgName!]!
+
   """Its locks for names the implementation asks for otherwise."""
   locks: [LockName!]!
 
@@ -1350,6 +1353,34 @@ type App {
 
 """The `Arg` scalar type represents a an Argument in a Action assignment"""
 scalar Arg
+
+"""
+The argument of the agent's action one of the implementation's means, when they differ.
+"""
+type ArgName {
+  """The action's argument, by key."""
+  arg: String!
+
+  """The method the implementation calls."""
+  method: String!
+
+  """The argument as the implementation passes it."""
+  name: String!
+}
+
+"""
+An argument of the bound agent's action, for one the implementation passes by another name.
+"""
+input ArgNameInput {
+  """The argument of the agent's action it means, by key: 'exposure_ms'."""
+  arg: String!
+
+  """The method the implementation calls: 'acquire'."""
+  method: String!
+
+  """The argument as the implementation passes it: 'exposure'."""
+  name: String!
+}
 
 type ArgPort {
   children: [ArgPort!]
@@ -4208,14 +4239,34 @@ input FitsInput {
   source: String = null
 }
 
+"""An action of an agent that a method could mean."""
+type FittingAction {
+  """The action, by key."""
+  action: String!
+
+  """Which of its arguments each one the implementation passes could be."""
+  args: [FittingArgs!]!
+}
+
 """
 A method an implementation calls, and which actions of an agent it could mean.
 """
 type FittingActions {
-  """The agent's actions that take and return what it demands, by key."""
-  actions: [String!]!
+  """The agent's actions that take and return what it demands."""
+  actions: [FittingAction!]!
 
   """The method the implementation calls."""
+  name: String!
+}
+
+"""
+An argument an implementation passes, and which of an action's it could be.
+"""
+type FittingArgs {
+  """The action's arguments of that kind, by key."""
+  args: [String!]!
+
+  """The argument as the implementation passes it."""
   name: String!
 }
 
@@ -5207,6 +5258,11 @@ input MappedAgentInput {
   The agent ID to map the actions to. This is used to identify the agent in the system.
   """
   agent: ID!
+
+  """
+  The arguments of its actions, where they are called otherwise than the implementation passes them. The value goes over as it is. A name left out means the argument of that key.
+  """
+  args: [ArgNameInput!] = null
 
   """
   Overwrites one level down: for the dependencies of the implementations bound on this agent. A dependency key repeats across levels, so an overwrite only ever applies at the level it is given.

@@ -6,12 +6,14 @@ import {
   pickHint,
   pickLimits,
   unmetDependencies,
+  withArgName,
   withLevelBelow,
   withName,
   withPin,
   withSlotName,
   type DependencyBinding,
   type DependencyNode,
+  type Names as PinnedNames,
   type ResolvedDependencyInput,
 } from "@arkitektio/bsx/ports/dependencies/tree";
 import type { ListDependencyFragment as PortDependency } from "@arkitektio/bsx/ports/rekuest";
@@ -449,6 +451,7 @@ const DependencyField = ({ dependency, owner, pin, onPin, node, error: fieldErro
               label={pin.mappedAgents.length > 1 ? labelOf(known[mapped.agent] ?? bound[mapped.agent], mapped.agent) : null}
               pinned={mapped}
               onName={(kind, name, to) => onPin(withName(pin, mapped.agent, kind, name, to))}
+              onArg={(method, name, arg) => onPin(withArgName(pin, mapped.agent, method, name, arg))}
             />
           ))}
       </div>
@@ -566,10 +569,49 @@ const hasIt = (agent: Candidate, used: UsedName): boolean =>
     ? (agent.implementations ?? []).some((i) => i.action.hash === used.hash)
     : offered(agent, used.kind).includes(used.key ?? used.name);
 
+/** "`name` is …": one of the implementation's names, and which of the agent's it means. */
+const NameRow = ({
+  name,
+  noun,
+  title,
+  choices,
+  value,
+  nested,
+  onPick,
+}: {
+  name: string;
+  noun: string;
+  title: string;
+  choices: string[];
+  value: string;
+  nested?: boolean;
+  onPick: (to: string) => void;
+}) => (
+  <div className={cn("flex min-w-0 items-center gap-2 text-xs", nested && "pl-3")}>
+    <span className={cn("shrink-0 truncate font-mono", nested ? "w-21 text-muted-foreground" : "w-24")} title={title}>
+      {name}
+    </span>
+    <span className="text-muted-foreground">is</span>
+    <Select value={value} onValueChange={onPick}>
+      <SelectTrigger size="sm" className={cn("min-w-32", !value && "border-destructive/60")} aria-label={`The ${noun} ${name} means`}>
+        <SelectValue placeholder={choices.length > 0 ? `Pick a${/^a/.test(noun) ? "n" : ""} ${noun}` : `No ${noun} fits`} />
+      </SelectTrigger>
+      <SelectContent>
+        {choices.map((choice) => (
+          <SelectItem key={choice} value={choice}>
+            {choice}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  </div>
+);
+
 /**
  * Under a picked agent: each action, state or lock the implementation calls by a name the agent
- * lacks, and which of the agent's it means. One the agent has by that name shows no row. Of its
- * actions only those that take and return what is demanded are offered, where the server can tell.
+ * lacks, and which of the agent's it means; below an action, the arguments it calls otherwise.
+ * What the agent has by that name shows no row. Of its actions only those that take and return
+ * what is demanded are offered, where the server can tell.
  */
 const OtherNames = ({
   dependency,
@@ -578,52 +620,69 @@ const OtherNames = ({
   label,
   pinned,
   onName,
+  onArg,
 }: {
   dependency: string | null;
   used: UsedName[];
   agent: Candidate | undefined;
   label: string | null;
-  pinned: { actions?: { name: string; action: string }[] | null; states?: { name: string; state: string }[] | null; locks?: { name: string; lock: string }[] | null };
+  pinned: PinnedNames;
   onName: (kind: NameKind, name: string, to: string | null) => void;
+  onArg: (method: string, name: string, arg: string | null) => void;
 }) => {
   const { data } = useFittingActionsQuery({
     variables: { dependency: dependency ?? "", agent: agent?.id ?? "" },
     skip: !dependency || !agent?.implementations || !used.some((u) => u.kind === "actions"),
   });
   if (!agent?.implementations) return null;
-  const fits = (u: UsedName): string[] | undefined =>
-    u.kind === "actions" ? data?.dependency.fitting.find((f) => f.name === u.name)?.actions : undefined;
+  const fits = (u: UsedName) => (u.kind === "actions" ? data?.dependency.fitting.find((f) => f.name === u.name)?.actions : undefined);
   const given = (u: UsedName): string | undefined =>
     ((pinned[u.kind] ?? []) as Record<string, string>[]).find((named) => named.name === u.name)?.[TO[u.kind]];
-  const rows = used.filter((u) => given(u) || !hasIt(agent, u) || (!u.hash && fits(u)?.includes(u.key ?? u.name) === false));
+
+  const rows = used.flatMap((u) => {
+    const fitting = fits(u);
+    const choices = fitting?.map((fit) => fit.action) ?? offered(agent, u.kind);
+    const own = u.key ?? u.name;
+    const to = given(u);
+    const lacks = !hasIt(agent, u) || (!u.hash && !!fitting && !choices.includes(own));
+    const args = (fitting?.find((fit) => fit.action === (to ?? own))?.args ?? []).flatMap((arg) => {
+      const means = pinned.args?.find((named) => named.method === u.name && named.name === arg.name)?.arg;
+      return means || !arg.args.includes(arg.name) ? [{ ...arg, means }] : [];
+    });
+    return to || lacks || args.length > 0 ? [{ u, to, choices, args, renamed: !!to || lacks }] : [];
+  });
   if (rows.length === 0) return null;
   return (
     <div className="flex flex-col gap-1 pt-1">
       {label && <span className="text-[11px] text-muted-foreground">{label}</span>}
-      {rows.map((u) => {
-        const choices = fits(u) ?? offered(agent, u.kind);
-        const value = given(u) ?? "";
-        return (
-          <div key={`${u.kind}-${u.name}`} className="flex min-w-0 items-center gap-2 text-xs">
-            <span className="w-24 shrink-0 truncate font-mono" title={`The ${NOUN[u.kind]} the implementation calls ${u.name}`}>
-              {u.name}
-            </span>
-            <span className="text-muted-foreground">is</span>
-            <Select value={value} onValueChange={(next) => onName(u.kind, u.name, next)}>
-              <SelectTrigger size="sm" className={cn("min-w-32", !value && "border-destructive/60")} aria-label={`The ${NOUN[u.kind]} ${u.name} means`}>
-                <SelectValue placeholder={choices.length > 0 ? `Pick a${u.kind === "actions" ? "n" : ""} ${NOUN[u.kind]}` : `No ${NOUN[u.kind]}${u.kind === "actions" ? " fits" : ""}`} />
-              </SelectTrigger>
-              <SelectContent>
-                {choices.map((choice) => (
-                  <SelectItem key={choice} value={choice}>
-                    {choice}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        );
-      })}
+      {rows.map(({ u, to, choices, args, renamed }) => (
+        <div key={`${u.kind}-${u.name}`} className="flex flex-col gap-1">
+          {renamed ? (
+            <NameRow
+              name={u.name}
+              noun={NOUN[u.kind]}
+              title={`The ${NOUN[u.kind]} the implementation calls ${u.name}`}
+              choices={choices}
+              value={to ?? ""}
+              onPick={(next) => onName(u.kind, u.name, next)}
+            />
+          ) : (
+            <span className="font-mono text-xs">{u.name}</span>
+          )}
+          {args.map((arg) => (
+            <NameRow
+              key={arg.name}
+              nested
+              name={arg.name}
+              noun="argument"
+              title={`What the implementation passes to ${u.name} as ${arg.name}. The value goes over as it is.`}
+              choices={arg.args}
+              value={arg.means ?? ""}
+              onPick={(next) => onArg(u.name, arg.name, next)}
+            />
+          ))}
+        </div>
+      ))}
     </div>
   );
 };

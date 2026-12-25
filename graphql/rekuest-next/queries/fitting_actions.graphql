@@ -5,7 +5,13 @@ query FittingActions($dependency: ID!, $agent: ID!) {
     id
     fitting(agent: $agent) {
       name
-      actions
+      actions {
+        action
+        args {
+          name
+          args
+        }
+      }
     }
   }
 }
