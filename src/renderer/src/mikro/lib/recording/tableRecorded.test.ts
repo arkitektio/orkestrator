@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { codeText, recordingCode } from "@/mikro/components/recorded/codeLines";
 import { wholePositions } from "@/mikro/components/recorded/recordedGroups";
-import { recordingAt } from "./recordingAt";
+import { flameOf } from "./flame";
+import { recordingAt, type RecordedLike } from "./recordingAt";
 import { tableRecorded } from "./tableRecorded";
 import { hold, loop, of, read, recording } from "./testing";
+import { knownAxes } from "./turn";
 
 /** An event camera's table: a row per change, at the frame of the stimulus and the pixel it was. */
 const EVENTS = tableRecorded({
@@ -17,7 +19,7 @@ const EVENTS = tableRecorded({
   ] },
   recording: recording(
     hold([of("LASER", "laser", { power: "5 milliwatt" }), of("CAMERA", "camera", { mode: "CHANGES" })], {}, [
-      loop(["t"], [read("camera", { duration: "10 millisecond" })]),
+      loop(["t"], [read("camera", { duration: "10 millisecond" })], { every: "20 millisecond" }),
     ]),
   ),
 })!;
@@ -29,7 +31,9 @@ describe("a table's recording", () => {
     const readings = recordingAt(EVENTS, {});
     expect(readings).toHaveLength(1);
     // How long the whole of it took, nobody can say: no flame graph.
-    expect(readings[0].timing?.flame() ?? null).toBeNull();
+    const flame = (dataset: RecordedLike) => flameOf(recordingAt(dataset, {})[0].readout!.read, {}, knownAxes(dataset));
+    expect(flame(EVENTS)).toBeNull();
+    expect(flame({ ...EVENTS, shape: [10, 64, 64] })?.total).toBeCloseTo(0.2);
     const code = codeText(recordingCode(EVENTS, {}, readings));
     expect(code).toContain("loop");
     expect(code).not.toMatch(/9007199254740\d+/);
