@@ -1,0 +1,7 @@
+# Whoever could serve a dependency by other names, searched by their actions too. Its own query:
+# a hub whose rekuest does not know it yet keeps the picker as it was.
+query LoosenedAgents($dependency: ID!, $mentions: String) {
+  agents(filters: { loosenedDependency: $dependency, mentions: $mentions }, pagination: { limit: 20 }) {
+    ...DependencyCandidate
+  }
+}

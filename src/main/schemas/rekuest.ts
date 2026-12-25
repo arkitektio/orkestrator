@@ -861,8 +861,12 @@ export type AgentFilter = {
   kind?: InputMaybe<AgentKind>;
   /** Things whose label contains this (case-insensitive) */
   label?: InputMaybe<Scalars['String']['input']>;
+  /** The agents that could serve this dependency by other names, of any app: with actions that take and return what it demands, and states with the fields. A pin says what each name means (`actions`, `states`). */
+  loosenedDependency?: InputMaybe<Scalars['ID']['input']>;
   /** Things made from the design with this hash */
   madeFrom?: InputMaybe<Scalars['String']['input']>;
+  /** The agents this word leads to: it is in their name, their app's identifier, or the name or key of one of their actions. */
+  mentions?: InputMaybe<Scalars['String']['input']>;
   /** Filter by pinned agents */
   pinned?: InputMaybe<Scalars['Boolean']['input']>;
   /** Agents that can be put in a room (true): they have an extent, a person always; or those that cannot (false). */
@@ -2738,6 +2742,8 @@ export type Dependency = {
   autoResolvable: Scalars['Boolean']['output'];
   /** Optional description of the dependency. */
   description?: Maybe<Scalars['String']['output']>;
+  /** Per method of this dependency, the actions of `agent` a pin may let it mean, whatever they are called. */
+  fitting: Array<FittingActions>;
   /** Unique ID of the dependency. */
   id: Scalars['ID']['output'];
   /** The implementation this dependency belongs to. */
@@ -2762,6 +2768,12 @@ export type Dependency = {
   thing?: Maybe<ThingDesign>;
   /** Optional filter string to limit which agents can be bound to this dependency based on the version of the app they belong to. The filter string should be in the format 'version' where version can be a specific version or a wildcard '*'. For example, '*' would allow any version, while '1.0.0' would only allow agents with that specific version. */
   versionFilter?: Maybe<Scalars['String']['output']>;
+};
+
+
+/** Represents a dependency between implementations and actions. */
+export type DependencyFittingArgs = {
+  agent: Scalars['ID']['input'];
 };
 
 export type DependencyFilter = {
@@ -3039,6 +3051,15 @@ export type FitsInput = {
   port: Scalars['String']['input'];
   /** The formula as its author wrote it (informational). */
   source?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** A method an implementation calls, and which actions of an agent it could mean. */
+export type FittingActions = {
+  __typename?: 'FittingActions';
+  /** The agent's actions that take and return what it demands, by key. */
+  actions: Array<Scalars['String']['output']>;
+  /** The method the implementation calls. */
+  name: Scalars['String']['output'];
 };
 
 /** Drop something you took on. */
@@ -10082,7 +10103,9 @@ export type AgentsForDependencyQueryVariables = Exact<{
 }>;
 
 
-export type AgentsForDependencyQuery = { __typename?: 'Query', agents: Array<{ __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, app: { __typename?: 'App', identifier: string }, release: { __typename?: 'Release', version: string }, user: { __typename?: 'User', sub: string }, thing?: { __typename?: 'Thing', id: string, label?: string | null } | null, slots: Array<{ __typename?: 'Slot', name: string, extent?: Array<number> | null }>, implementations?: Array<{ __typename?: 'Implementation', action: { __typename?: 'Action', key: string, hash: any } }>, states?: Array<{ __typename?: 'State', key?: string | null, interface: string }>, locks?: Array<{ __typename?: 'Lock', key: string }> }> };
+export type AgentsForDependencyQuery = { __typename?: 'Query', agents: Array<{ __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, implementations?: Array<{ __typename?: 'Implementation', action: { __typename?: 'Action', key: string, hash: any } }>, states?: Array<{ __typename?: 'State', key?: string | null, interface: string }>, locks?: Array<{ __typename?: 'Lock', key: string }>, app: { __typename?: 'App', identifier: string }, release: { __typename?: 'Release', version: string }, user: { __typename?: 'User', sub: string }, thing?: { __typename?: 'Thing', id: string, label?: string | null } | null, slots: Array<{ __typename?: 'Slot', name: string, extent?: Array<number> | null }> }> };
+
+export type DependencyCandidateFragment = { __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, app: { __typename?: 'App', identifier: string }, release: { __typename?: 'Release', version: string }, user: { __typename?: 'User', sub: string }, thing?: { __typename?: 'Thing', id: string, label?: string | null } | null, slots: Array<{ __typename?: 'Slot', name: string, extent?: Array<number> | null }> };
 
 export type ActionAllowanceFragment = { __typename?: 'ActionAllowance', id: string, key: string, askerKey?: string | null, createdAt: any, app: { __typename?: 'App', id: string, identifier: string }, action?: { __typename?: 'Action', id: string, name: string } | null, asker?: { __typename?: 'Action', id: string, name: string } | null };
 
@@ -10402,6 +10425,14 @@ export type GetMemoryDrawerQueryVariables = Exact<{
 
 export type GetMemoryDrawerQuery = { __typename?: 'Query', memoryDrawer: { __typename?: 'MemoryDrawer', id: string, label: string, identifier: string } };
 
+export type FittingActionsQueryVariables = Exact<{
+  dependency: Scalars['ID']['input'];
+  agent: Scalars['ID']['input'];
+}>;
+
+
+export type FittingActionsQuery = { __typename?: 'Query', dependency: { __typename?: 'Dependency', id: string, fitting: Array<{ __typename?: 'FittingActions', name: string, actions: Array<string> }> } };
+
 export type GlobalSearchQueryVariables = Exact<{
   search?: InputMaybe<Scalars['String']['input']>;
   noActions: Scalars['Boolean']['input'];
@@ -10578,6 +10609,14 @@ export type BreakLockMutationVariables = Exact<{
 
 
 export type BreakLockMutation = { __typename?: 'Mutation', breakLock: { __typename?: 'Task', id: string, isDone: boolean } };
+
+export type LoosenedAgentsQueryVariables = Exact<{
+  dependency: Scalars['ID']['input'];
+  mentions?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+
+export type LoosenedAgentsQuery = { __typename?: 'Query', agents: Array<{ __typename?: 'Agent', id: string, name: string, connected: boolean, kind: AgentKind, app: { __typename?: 'App', identifier: string }, release: { __typename?: 'Release', version: string }, user: { __typename?: 'User', sub: string }, thing?: { __typename?: 'Thing', id: string, label?: string | null } | null, slots: Array<{ __typename?: 'Slot', name: string, extent?: Array<number> | null }> }> };
 
 export type MaterializedBlokQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -15274,6 +15313,31 @@ export const ListModuleFragmentDoc = gql`
   isRegistered
 }
     `;
+export const DependencyCandidateFragmentDoc = gql`
+    fragment DependencyCandidate on Agent {
+  id
+  name
+  connected
+  kind
+  app {
+    identifier
+  }
+  release {
+    version
+  }
+  user {
+    sub
+  }
+  thing {
+    id
+    label
+  }
+  slots {
+    name
+    extent
+  }
+}
+    `;
 export const ActionAllowanceFragmentDoc = gql`
     fragment ActionAllowance on ActionAllowance {
   id
@@ -16144,27 +16208,7 @@ export const AgentsForDependencyDocument = gql`
     filters: {search: $search, ids: $values, dependency: $dependency, blokDependency: $blokDependency}
     pagination: {limit: 20}
   ) {
-    id
-    name
-    connected
-    kind
-    app {
-      identifier
-    }
-    release {
-      version
-    }
-    user {
-      sub
-    }
-    thing {
-      id
-      label
-    }
-    slots {
-      name
-      extent
-    }
+    ...DependencyCandidate
     implementations(pagination: {limit: 500}) @include(if: $withNames) {
       action {
         key
@@ -16180,7 +16224,7 @@ export const AgentsForDependencyDocument = gql`
     }
   }
 }
-    `;
+    ${DependencyCandidateFragmentDoc}`;
 export const MyAllowancesDocument = gql`
     query MyAllowances($action: ID) {
   myAllowances(action: $action) {
@@ -16608,6 +16652,17 @@ export const GetMemoryDrawerDocument = gql`
   }
 }
     `;
+export const FittingActionsDocument = gql`
+    query FittingActions($dependency: ID!, $agent: ID!) {
+  dependency(id: $dependency) {
+    id
+    fitting(agent: $agent) {
+      name
+      actions
+    }
+  }
+}
+    `;
 export const GlobalSearchDocument = gql`
     query GlobalSearch($search: String, $noActions: Boolean!, $noAgents: Boolean!, $pagination: OffsetPaginationInput) {
   actions: actions(filters: {search: $search}, pagination: $pagination) @skip(if: $noActions) {
@@ -16916,6 +16971,16 @@ export const BreakLockDocument = gql`
   }
 }
     `;
+export const LoosenedAgentsDocument = gql`
+    query LoosenedAgents($dependency: ID!, $mentions: String) {
+  agents(
+    filters: {loosenedDependency: $dependency, mentions: $mentions}
+    pagination: {limit: 20}
+  ) {
+    ...DependencyCandidate
+  }
+}
+    ${DependencyCandidateFragmentDoc}`;
 export const MaterializedBlokDocument = gql`
     query MaterializedBlok($id: ID!) {
   materializedBlok(id: $id) {
@@ -18043,6 +18108,9 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     GetMemoryDrawer(variables: GetMemoryDrawerQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetMemoryDrawerQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<GetMemoryDrawerQuery>({ document: GetMemoryDrawerDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetMemoryDrawer', 'query', variables);
     },
+    FittingActions(variables: FittingActionsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<FittingActionsQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<FittingActionsQuery>({ document: FittingActionsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'FittingActions', 'query', variables);
+    },
     GlobalSearch(variables: GlobalSearchQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GlobalSearchQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<GlobalSearchQuery>({ document: GlobalSearchDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GlobalSearch', 'query', variables);
     },
@@ -18114,6 +18182,9 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     BreakLock(variables: BreakLockMutationVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<BreakLockMutation> {
       return withWrapper((wrappedRequestHeaders) => client.request<BreakLockMutation>({ document: BreakLockDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'BreakLock', 'mutation', variables);
+    },
+    LoosenedAgents(variables: LoosenedAgentsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<LoosenedAgentsQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<LoosenedAgentsQuery>({ document: LoosenedAgentsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'LoosenedAgents', 'query', variables);
     },
     MaterializedBlok(variables: MaterializedBlokQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<MaterializedBlokQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<MaterializedBlokQuery>({ document: MaterializedBlokDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'MaterializedBlok', 'query', variables);

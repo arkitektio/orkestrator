@@ -12,29 +12,8 @@ query AgentsForDependency(
     filters: { search: $search, ids: $values, dependency: $dependency, blokDependency: $blokDependency }
     pagination: { limit: 20 }
   ) {
-    id
-    name
-    connected
-    kind
-    app {
-      identifier
-    }
-    release {
-      version
-    }
-    user {
-      sub
-    }
-    thing {
-      id
-      label
-    }
-    # What a pin may map the implementation's slot names to.
-    slots {
-      name
-      extent
-    }
-    # ... and its actions, states and locks: only for the picked ones.
+    ...DependencyCandidate
+    # What a pin may map the implementation's names to: only for the picked ones.
     implementations(pagination: { limit: 500 }) @include(if: $withNames) {
       action {
         key
@@ -48,5 +27,30 @@ query AgentsForDependency(
     locks @include(if: $withNames) {
       key
     }
+  }
+}
+
+fragment DependencyCandidate on Agent {
+  id
+  name
+  connected
+  kind
+  app {
+    identifier
+  }
+  release {
+    version
+  }
+  user {
+    sub
+  }
+  thing {
+    id
+    label
+  }
+  # What a pin may map the implementation's slot names to.
+  slots {
+    name
+    extent
   }
 }

@@ -22,10 +22,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/core/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/core/ui/select";
 import { useDebouncedCallback } from "@/core/util/hooks/useDebouncedCallback";
 import { cn } from "@/core/util/utils";
-import { AlertCircle, Box, ChevronRight, ChevronsUpDown, CircleSlash, Zap } from "lucide-react";
+import { AlertCircle, Box, ChevronRight, ChevronsUpDown, CircleSlash, Undo2, Unlink, Zap } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
-import { AgentKind, type AgentsForDependencyQuery, useAgentsForDependencyLazyQuery } from "../../api/graphql";
+import { AgentKind, type DependencyCandidateFragment, useAgentsForDependencyLazyQuery, useFittingActionsQuery, useLoosenedAgentsLazyQuery } from "../../api/graphql";
 
 /**
  * The assign form's "Runs with": bsx's dependency picker, drawn by the app because what binds a
@@ -63,7 +63,7 @@ type Candidate = {
   locks?: { key: string }[] | null;
 };
 
-type Found = AgentsForDependencyQuery["agents"][number];
+type Found = DependencyCandidateFragment;
 
 /** Whose dependency the id names: an implementation's, or a blok's. */
 export type DependencyOwner = "implementation" | "blok";
@@ -123,6 +123,13 @@ const designOf = (dependency: Dependency): string | null => {
   return [dependency.thing.label ? `a ${dependency.thing.label}` : "a thing", boxOf(dependency.thing.extent)].filter(Boolean).join(", ");
 };
 
+/** What an empty list says. */
+const emptyOf = (dependency: Dependency, loose: boolean): string => {
+  if (dependency.thing) return "No thing of this design is registered.";
+  if (loose) return "No app has actions that take and return the same.";
+  return dependency.appFilter ? `No ${dependency.appFilter} is here.` : "Nothing provides this.";
+};
+
 /** The groups the list shows, in this order; one with nothing in it is left out. */
 const GROUPS: { title: string; holds: (agent: Candidate) => boolean }[] = [
   { title: "Things", holds: isThing },
@@ -147,12 +154,17 @@ const DependencyField = ({ dependency, owner, pin, onPin, node, error: fieldErro
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const [term, setTerm] = useState("");
+  const [loose, setLoose] = useState(false);
   const labelId = useId();
   // A late answer to an earlier search must not replace a newer one.
   const request = useRef(0);
   const [fetchAgents] = useAgentsForDependencyLazyQuery({ fetchPolicy: "network-only" });
+  const [fetchLoosened] = useLoosenedAgentsLazyQuery({ fetchPolicy: "network-only" });
   const filter = owner === "blok" ? { blokDependency: dependency.id } : { dependency: dependency.id };
   const thingDependency = !!dependency.thing;
+  // Its app and action names are the quick way there. Loosened, whoever takes and returns the
+  // same is offered, and the names are mapped below. Things and bloks bind by more than ports.
+  const loosens = owner === "implementation" && !thingDependency && !!dependency.id;
 
   const selected = useMemo(() => pin?.mappedAgents.map((mapped) => mapped.agent) ?? [], [pin]);
   const pinned = selected.length > 0;
@@ -164,13 +176,16 @@ const DependencyField = ({ dependency, owner, pin, onPin, node, error: fieldErro
   const remember = (found: Candidate[]) =>
     setKnown((was) => ({ ...was, ...Object.fromEntries(found.map((agent) => [agent.id, { ...was[agent.id], ...agent }])) }));
 
-  const load = (search: string) => {
+  const load = (search: string, loosened = loose) => {
     if (!dependency.id) {
       setLoaded(true);
       return;
     }
     const mine = ++request.current;
-    fetchAgents({ variables: { search, ...filter } })
+    const asked: Promise<{ data?: { agents: Found[] }; error?: Error }> = loosened
+      ? fetchLoosened({ variables: { mentions: search, dependency: dependency.id } })
+      : fetchAgents({ variables: { search, ...filter } });
+    asked
       .then(({ data, error }) => {
         if (request.current !== mine) return;
         if (!data) throw error ?? new Error("No answer");
@@ -186,6 +201,13 @@ const DependencyField = ({ dependency, owner, pin, onPin, node, error: fieldErro
       .finally(() => request.current === mine && setLoaded(true));
   };
   const searchSoon = useDebouncedCallback(load);
+  const loosen = (next: boolean) => {
+    setLoose(next);
+    setTerm("");
+    setLoaded(false);
+    setAgents([]);
+    load("", next);
+  };
 
   // Asked when the list opens, not when the form mounts: most runs never open it.
   useEffect(() => {
@@ -294,14 +316,18 @@ const DependencyField = ({ dependency, owner, pin, onPin, node, error: fieldErro
           <PopoverContent side="bottom" align="start" className="w-[max(var(--radix-popover-trigger-width),20rem)] p-0">
             <Command shouldFilter={false} className="bg-transparent">
               <CommandInput
-                placeholder={thingDependency ? "Search things…" : "Search apps and people…"}
+                placeholder={thingDependency ? "Search things…" : loose ? "Search apps and their actions…" : "Search apps and people…"}
                 value={term}
                 onValueChange={(next) => {
                   setTerm(next);
                   searchSoon(next);
                 }}
               />
-              {hint && <div className="px-3.5 pt-2 text-[11px] text-muted-foreground">{hint}</div>}
+              {loose ? (
+                <div className="px-3.5 pt-2 text-[11px] text-muted-foreground">Any app whose actions take and return the same</div>
+              ) : (
+                hint && <div className="px-3.5 pt-2 text-[11px] text-muted-foreground">{hint}</div>
+              )}
               <CommandList>
                 {(dependency.autoResolvable || dependency.optional) && (
                   <>
@@ -347,7 +373,7 @@ const DependencyField = ({ dependency, owner, pin, onPin, node, error: fieldErro
                 )}
                 {loaded && !failed && agents.length === 0 && (
                   <div className="px-3.5 py-4 text-center text-xs text-muted-foreground">
-                    {term ? `Nothing matches “${term}”.` : thingDependency ? "No thing of this design is registered." : "Nothing provides this."}
+                    {term ? `Nothing matches “${term}”.` : emptyOf(dependency, loose)}
                   </div>
                 )}
                 {full && <div className="px-3.5 pt-2 text-[11px] text-muted-foreground">{max} picked, unpick one to change</div>}
@@ -381,6 +407,20 @@ const DependencyField = ({ dependency, owner, pin, onPin, node, error: fieldErro
                     </CommandGroup>
                   );
                 })}
+                {loosens && loaded && (
+                  <>
+                    <CommandSeparator />
+                    <CommandGroup>
+                      <CommandItem value="__loosen" onSelect={() => loosen(!loose)}>
+                        {loose ? <Undo2 className="text-muted-foreground" /> : <Unlink className="text-muted-foreground" />}
+                        <span className="flex min-w-0 flex-col">
+                          <span>{loose ? `Back to ${dependency.appFilter ?? "the names it asks for"}` : "Loosen: look in other apps"}</span>
+                          {!loose && <span className="text-[11px] text-muted-foreground">Whoever can do the same under another name</span>}
+                        </span>
+                      </CommandItem>
+                    </CommandGroup>
+                  </>
+                )}
               </CommandList>
             </Command>
           </PopoverContent>
@@ -403,6 +443,7 @@ const DependencyField = ({ dependency, owner, pin, onPin, node, error: fieldErro
           pin.mappedAgents.map((mapped) => (
             <OtherNames
               key={`names-${mapped.agent}`}
+              dependency={loosens ? dependency.id : null}
               used={namesUsed(dependency)}
               agent={known[mapped.agent]}
               label={pin.mappedAgents.length > 1 ? labelOf(known[mapped.agent] ?? bound[mapped.agent], mapped.agent) : null}
@@ -527,31 +568,40 @@ const hasIt = (agent: Candidate, used: UsedName): boolean =>
 
 /**
  * Under a picked agent: each action, state or lock the implementation calls by a name the agent
- * lacks, and which of the agent's it means. One the agent has by that name shows no row.
+ * lacks, and which of the agent's it means. One the agent has by that name shows no row. Of its
+ * actions only those that take and return what is demanded are offered, where the server can tell.
  */
 const OtherNames = ({
+  dependency,
   used,
   agent,
   label,
   pinned,
   onName,
 }: {
+  dependency: string | null;
   used: UsedName[];
   agent: Candidate | undefined;
   label: string | null;
   pinned: { actions?: { name: string; action: string }[] | null; states?: { name: string; state: string }[] | null; locks?: { name: string; lock: string }[] | null };
   onName: (kind: NameKind, name: string, to: string | null) => void;
 }) => {
+  const { data } = useFittingActionsQuery({
+    variables: { dependency: dependency ?? "", agent: agent?.id ?? "" },
+    skip: !dependency || !agent?.implementations || !used.some((u) => u.kind === "actions"),
+  });
   if (!agent?.implementations) return null;
+  const fits = (u: UsedName): string[] | undefined =>
+    u.kind === "actions" ? data?.dependency.fitting.find((f) => f.name === u.name)?.actions : undefined;
   const given = (u: UsedName): string | undefined =>
     ((pinned[u.kind] ?? []) as Record<string, string>[]).find((named) => named.name === u.name)?.[TO[u.kind]];
-  const rows = used.filter((u) => given(u) || !hasIt(agent, u));
+  const rows = used.filter((u) => given(u) || !hasIt(agent, u) || (!u.hash && fits(u)?.includes(u.key ?? u.name) === false));
   if (rows.length === 0) return null;
   return (
     <div className="flex flex-col gap-1 pt-1">
       {label && <span className="text-[11px] text-muted-foreground">{label}</span>}
       {rows.map((u) => {
-        const choices = offered(agent, u.kind);
+        const choices = fits(u) ?? offered(agent, u.kind);
         const value = given(u) ?? "";
         return (
           <div key={`${u.kind}-${u.name}`} className="flex min-w-0 items-center gap-2 text-xs">
@@ -561,7 +611,7 @@ const OtherNames = ({
             <span className="text-muted-foreground">is</span>
             <Select value={value} onValueChange={(next) => onName(u.kind, u.name, next)}>
               <SelectTrigger size="sm" className={cn("min-w-32", !value && "border-destructive/60")} aria-label={`The ${NOUN[u.kind]} ${u.name} means`}>
-                <SelectValue placeholder={choices.length > 0 ? `Pick a${u.kind === "actions" ? "n" : ""} ${NOUN[u.kind]}` : `No ${NOUN[u.kind]}`} />
+                <SelectValue placeholder={choices.length > 0 ? `Pick a${u.kind === "actions" ? "n" : ""} ${NOUN[u.kind]}` : `No ${NOUN[u.kind]}${u.kind === "actions" ? " fits" : ""}`} />
               </SelectTrigger>
               <SelectContent>
                 {choices.map((choice) => (

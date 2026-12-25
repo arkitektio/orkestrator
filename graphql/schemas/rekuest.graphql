@@ -1028,8 +1028,18 @@ input AgentFilter {
   """Things whose label contains this (case-insensitive)"""
   label: String
 
+  """
+  The agents that could serve this dependency by other names, of any app: with actions that take and return what it demands, and states with the fields. A pin says what each name means (`actions`, `states`).
+  """
+  loosenedDependency: ID
+
   """Things made from the design with this hash"""
   madeFrom: String
+
+  """
+  The agents this word leads to: it is in their name, their app's identifier, or the name or key of one of their actions.
+  """
+  mentions: String
 
   """Filter by pinned agents"""
   pinned: Boolean
@@ -3741,6 +3751,11 @@ type Dependency {
   """Optional description of the dependency."""
   description: String
 
+  """
+  Per method of this dependency, the actions of `agent` a pin may let it mean, whatever they are called.
+  """
+  fitting(agent: ID!): [FittingActions!]!
+
   """Unique ID of the dependency."""
   id: ID!
 
@@ -4191,6 +4206,17 @@ input FitsInput {
 
   """The formula as its author wrote it (informational)."""
   source: String = null
+}
+
+"""
+A method an implementation calls, and which actions of an agent it could mean.
+"""
+type FittingActions {
+  """The agent's actions that take and return what it demands, by key."""
+  actions: [String!]!
+
+  """The method the implementation calls."""
+  name: String!
 }
 
 """Drop something you took on."""

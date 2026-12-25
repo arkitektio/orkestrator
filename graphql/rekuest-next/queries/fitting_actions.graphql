@@ -1,0 +1,11 @@
+# Which of an agent's actions each method of a dependency could mean: what they take and return
+# fits, whatever they are called.
+query FittingActions($dependency: ID!, $agent: ID!) {
+  dependency(id: $dependency) {
+    id
+    fitting(agent: $agent) {
+      name
+      actions
+    }
+  }
+}

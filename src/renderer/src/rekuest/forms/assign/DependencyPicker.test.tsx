@@ -43,9 +43,12 @@ vi.mock("@/core/smart/display/StructureDisplay", () => ({
 vi.mock("@/rekuest/human/DoItMyself", () => ({ DoItMyself: () => null }));
 
 const fetchAgents = vi.fn();
+const fetchLoosened = vi.fn();
 vi.mock("../../api/graphql", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../api/graphql")>()),
   useAgentsForDependencyLazyQuery: () => [fetchAgents],
+  useLoosenedAgentsLazyQuery: () => [fetchLoosened],
+  useFittingActionsQuery: () => ({ data: undefined }),
 }));
 
 import { AgentKind } from "../../api/graphql";
@@ -114,5 +117,18 @@ describe("DependencyPicker", () => {
   it("names the dependency, not the dry run's kind, when nothing is there", async () => {
     await mount([declared("rack", { thing: { label: "holder" } })], []);
     expect(screen.getByText("No thing of this design is registered.")).toBeTruthy();
+    expect(screen.queryByText(/Loosen/)).toBeNull();
+  });
+
+  it("loosens to other apps when the named one is not there", async () => {
+    await mount([declared("helper", { appFilter: "live.cellpose" })], []);
+    expect(screen.getByText("No live.cellpose is here.")).toBeTruthy();
+    fetchLoosened.mockResolvedValue({ data: { agents: [app] } });
+    await act(async () => {
+      fireEvent.click(screen.getByText("Loosen: look in other apps"));
+    });
+    expect(fetchLoosened).toHaveBeenLastCalledWith({ variables: { mentions: "", dependency: "helper" } });
+    expect(screen.getByText("Stardist")).toBeTruthy();
+    expect(screen.getByText("Back to live.cellpose")).toBeTruthy();
   });
 });
