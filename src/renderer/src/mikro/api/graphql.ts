@@ -36587,7 +36587,7 @@ export type ChannelLabellingQueryVariables = Exact<{
 }>;
 
 
-export type ChannelLabellingQuery = { __typename?: 'Query', channelLabelling: { __typename?: 'ChannelLabelling', acquiredAt?: any | null, entities: Array<{ __typename?: 'Entity', id: string, name: string }>, channels: Array<{ __typename?: 'ChannelReading', index?: number | null, name?: string | null, transmitted: boolean, conflict?: string | null, anchor?: { __typename?: 'CoordinateAnchor', id: string } | null, spectrum?: { __typename?: 'ChannelSpectrum', excitation?: Length | null, emission?: Length | null } | null, fluorophores: Array<{ __typename?: 'DetectedFluorophore', source: ChannelEvidence, kind: (
+export type ChannelLabellingQuery = { __typename?: 'Query', channelLabelling: { __typename?: 'ChannelLabelling', acquiredAt?: any | null, entities: Array<{ __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, partOf?: { __typename?: 'Entity', id: string, partOf?: { __typename?: 'Entity', id: string } | null } | null } | null }>, channels: Array<{ __typename?: 'ChannelReading', index?: number | null, name?: string | null, transmitted: boolean, conflict?: string | null, anchor?: { __typename?: 'CoordinateAnchor', id: string } | null, spectrum?: { __typename?: 'ChannelSpectrum', excitation?: Length | null, emission?: Length | null, detection?: { __typename?: 'Spectrum', min: Length, max: Length } | null } | null, fluorophores: Array<{ __typename?: 'DetectedFluorophore', source: ChannelEvidence, kind: (
           { __typename?: 'EntityKind' }
           & KindRefFragment
         ) }>, candidates: Array<(
@@ -36603,6 +36603,38 @@ export type ChannelLabellingQuery = { __typename?: 'Query', channelLabelling: { 
           { __typename?: 'EntityKind' }
           & KindRefFragment
         )>, events: Array<{ __typename?: 'Event', id: string, start?: any | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, participants: Array<{ __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, entity: { __typename?: 'Entity', id: string, name: string } }> }> }> }> } };
+
+export type StepsOnSampleQueryVariables = Exact<{
+  entities: Array<Scalars['ID']['input']> | Scalars['ID']['input'];
+}>;
+
+
+export type StepsOnSampleQuery = { __typename?: 'Query', sample: Array<(
+    { __typename?: 'Entity' }
+    & SampleStepsFragment
+  )>, origins: Array<(
+    { __typename?: 'Entity' }
+    & SampleStepsFragment
+  )> };
+
+export type SampleStepsFragment = { __typename?: 'Entity', id: string, history: Array<{ __typename?: 'Participant', id: string, event: { __typename?: 'Event', id: string, category: EventCategory, start?: any | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, participants: Array<{ __typename?: 'Participant', id: string, direction?: RoleDirection | null, entity: { __typename?: 'Entity', id: string, name: string, kind: (
+            { __typename?: 'EntityKind', bears: Array<(
+              { __typename?: 'EntityKind', bears: Array<(
+                { __typename?: 'EntityKind', bears: Array<(
+                  { __typename?: 'EntityKind' }
+                  & FluorophoreKindFragment
+                )> }
+                & FluorophoreKindFragment
+              )> }
+              & FluorophoreKindFragment
+            )> }
+            & FluorophoreKindFragment
+          ) } }> } }> };
+
+export type FluorophoreKindFragment = (
+  { __typename?: 'EntityKind', category: KindCategory, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: Length | null, emission?: Length | null }> }
+  & KindRefFragment
+);
 
 export type GetPlayableProtocolsQueryVariables = Exact<{
   entity: Scalars['ID']['input'];
@@ -44332,6 +44364,59 @@ export const DeletePreflightFragmentDoc = gql`
   deletable
 }
     `;
+export const FluorophoreKindFragmentDoc = gql`
+    fragment FluorophoreKind on EntityKind {
+  ...KindRef
+  category
+  identifiers {
+    source
+    accession
+  }
+  behaviours {
+    id
+    type
+    excitation
+    emission
+  }
+}
+    ${KindRefFragmentDoc}`;
+export const SampleStepsFragmentDoc = gql`
+    fragment SampleSteps on Entity {
+  id
+  history(inherited: true) {
+    id
+    event {
+      id
+      category
+      start
+      protocol {
+        id
+        name
+      }
+      participants {
+        id
+        direction
+        entity {
+          id
+          name
+          kind {
+            ...FluorophoreKind
+            bears {
+              ...FluorophoreKind
+              bears {
+                ...FluorophoreKind
+                bears {
+                  ...FluorophoreKind
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+    ${FluorophoreKindFragmentDoc}`;
 export const WindowLensSubjectFragmentDoc = gql`
     fragment WindowLensSubject on Lens {
   id
@@ -56296,6 +56381,15 @@ export const ChannelLabellingDocument = gql`
     entities {
       id
       name
+      partOf {
+        id
+        partOf {
+          id
+          partOf {
+            id
+          }
+        }
+      }
     }
     channels {
       index
@@ -56307,6 +56401,10 @@ export const ChannelLabellingDocument = gql`
       spectrum {
         excitation
         emission
+        detection {
+          min
+          max
+        }
       }
       fluorophores {
         kind {
@@ -56380,6 +56478,44 @@ export function useChannelLabellingLazyQuery(baseOptions?: ApolloReactHooks.Lazy
 export type ChannelLabellingQueryHookResult = ReturnType<typeof useChannelLabellingQuery>;
 export type ChannelLabellingLazyQueryHookResult = ReturnType<typeof useChannelLabellingLazyQuery>;
 export type ChannelLabellingQueryResult = Apollo.QueryResult<ChannelLabellingQuery, ChannelLabellingQueryVariables>;
+export const StepsOnSampleDocument = gql`
+    query StepsOnSample($entities: [ID!]!) {
+  sample: entities(filters: {ids: $entities}, pagination: {limit: 200}) {
+    ...SampleSteps
+  }
+  origins: entities(filters: {ancestorsOf: $entities}, pagination: {limit: 200}) {
+    ...SampleSteps
+  }
+}
+    ${SampleStepsFragmentDoc}`;
+
+/**
+ * __useStepsOnSampleQuery__
+ *
+ * To run a query within a React component, call `useStepsOnSampleQuery` and pass it any options that fit your needs.
+ * When your component renders, `useStepsOnSampleQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useStepsOnSampleQuery({
+ *   variables: {
+ *      entities: // value for 'entities'
+ *   },
+ * });
+ */
+export function useStepsOnSampleQuery(baseOptions: ApolloReactHooks.QueryHookOptions<StepsOnSampleQuery, StepsOnSampleQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<StepsOnSampleQuery, StepsOnSampleQueryVariables>(StepsOnSampleDocument, options);
+      }
+export function useStepsOnSampleLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<StepsOnSampleQuery, StepsOnSampleQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<StepsOnSampleQuery, StepsOnSampleQueryVariables>(StepsOnSampleDocument, options);
+        }
+export type StepsOnSampleQueryHookResult = ReturnType<typeof useStepsOnSampleQuery>;
+export type StepsOnSampleLazyQueryHookResult = ReturnType<typeof useStepsOnSampleLazyQuery>;
+export type StepsOnSampleQueryResult = Apollo.QueryResult<StepsOnSampleQuery, StepsOnSampleQueryVariables>;
 export const GetPlayableProtocolsDocument = gql`
     query GetPlayableProtocols($entity: ID!) {
   entity(id: $entity) {

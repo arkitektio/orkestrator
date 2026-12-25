@@ -31771,7 +31771,18 @@ export type ChannelLabellingQueryVariables = Exact<{
 }>;
 
 
-export type ChannelLabellingQuery = { __typename?: 'Query', channelLabelling: { __typename?: 'ChannelLabelling', acquiredAt?: any | null, entities: Array<{ __typename?: 'Entity', id: string, name: string }>, channels: Array<{ __typename?: 'ChannelReading', index?: number | null, name?: string | null, transmitted: boolean, conflict?: string | null, anchor?: { __typename?: 'CoordinateAnchor', id: string } | null, spectrum?: { __typename?: 'ChannelSpectrum', excitation?: any | null, emission?: any | null } | null, fluorophores: Array<{ __typename?: 'DetectedFluorophore', source: ChannelEvidence, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }>, candidates: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, shows: Array<{ __typename?: 'ShownKind', source: ChannelEvidence, asserted: boolean, kind: { __typename?: 'EntityKind', id: string, key: string, label: string }, via?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, path: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, events: Array<{ __typename?: 'Event', id: string, start?: any | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, participants: Array<{ __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, entity: { __typename?: 'Entity', id: string, name: string } }> }> }> }> } };
+export type ChannelLabellingQuery = { __typename?: 'Query', channelLabelling: { __typename?: 'ChannelLabelling', acquiredAt?: any | null, entities: Array<{ __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, partOf?: { __typename?: 'Entity', id: string, partOf?: { __typename?: 'Entity', id: string } | null } | null } | null }>, channels: Array<{ __typename?: 'ChannelReading', index?: number | null, name?: string | null, transmitted: boolean, conflict?: string | null, anchor?: { __typename?: 'CoordinateAnchor', id: string } | null, spectrum?: { __typename?: 'ChannelSpectrum', excitation?: any | null, emission?: any | null, detection?: { __typename?: 'Spectrum', min: any, max: any } | null } | null, fluorophores: Array<{ __typename?: 'DetectedFluorophore', source: ChannelEvidence, kind: { __typename?: 'EntityKind', id: string, key: string, label: string } }>, candidates: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, shows: Array<{ __typename?: 'ShownKind', source: ChannelEvidence, asserted: boolean, kind: { __typename?: 'EntityKind', id: string, key: string, label: string }, via?: { __typename?: 'EntityKind', id: string, key: string, label: string } | null, path: Array<{ __typename?: 'EntityKind', id: string, key: string, label: string }>, events: Array<{ __typename?: 'Event', id: string, start?: any | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, participants: Array<{ __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, entity: { __typename?: 'Entity', id: string, name: string } }> }> }> }> } };
+
+export type StepsOnSampleQueryVariables = Exact<{
+  entities: Array<Scalars['ID']['input']> | Scalars['ID']['input'];
+}>;
+
+
+export type StepsOnSampleQuery = { __typename?: 'Query', sample: Array<{ __typename?: 'Entity', id: string, history: Array<{ __typename?: 'Participant', id: string, event: { __typename?: 'Event', id: string, category: EventCategory, start?: any | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, participants: Array<{ __typename?: 'Participant', id: string, direction?: RoleDirection | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', category: KindCategory, id: string, key: string, label: string, bears: Array<{ __typename?: 'EntityKind', category: KindCategory, id: string, key: string, label: string, bears: Array<{ __typename?: 'EntityKind', category: KindCategory, id: string, key: string, label: string, bears: Array<{ __typename?: 'EntityKind', category: KindCategory, id: string, key: string, label: string, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: any | null, emission?: any | null }> }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: any | null, emission?: any | null }> }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: any | null, emission?: any | null }> }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: any | null, emission?: any | null }> } } }> } }> }>, origins: Array<{ __typename?: 'Entity', id: string, history: Array<{ __typename?: 'Participant', id: string, event: { __typename?: 'Event', id: string, category: EventCategory, start?: any | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, participants: Array<{ __typename?: 'Participant', id: string, direction?: RoleDirection | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', category: KindCategory, id: string, key: string, label: string, bears: Array<{ __typename?: 'EntityKind', category: KindCategory, id: string, key: string, label: string, bears: Array<{ __typename?: 'EntityKind', category: KindCategory, id: string, key: string, label: string, bears: Array<{ __typename?: 'EntityKind', category: KindCategory, id: string, key: string, label: string, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: any | null, emission?: any | null }> }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: any | null, emission?: any | null }> }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: any | null, emission?: any | null }> }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: any | null, emission?: any | null }> } } }> } }> }> };
+
+export type SampleStepsFragment = { __typename?: 'Entity', id: string, history: Array<{ __typename?: 'Participant', id: string, event: { __typename?: 'Event', id: string, category: EventCategory, start?: any | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, participants: Array<{ __typename?: 'Participant', id: string, direction?: RoleDirection | null, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', category: KindCategory, id: string, key: string, label: string, bears: Array<{ __typename?: 'EntityKind', category: KindCategory, id: string, key: string, label: string, bears: Array<{ __typename?: 'EntityKind', category: KindCategory, id: string, key: string, label: string, bears: Array<{ __typename?: 'EntityKind', category: KindCategory, id: string, key: string, label: string, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: any | null, emission?: any | null }> }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: any | null, emission?: any | null }> }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: any | null, emission?: any | null }> }>, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: any | null, emission?: any | null }> } } }> } }> };
+
+export type FluorophoreKindFragment = { __typename?: 'EntityKind', category: KindCategory, id: string, key: string, label: string, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: any | null, emission?: any | null }> };
 
 export type GetPlayableProtocolsQueryVariables = Exact<{
   entity: Scalars['ID']['input'];
@@ -38640,6 +38651,59 @@ export const DeletePreflightFragmentDoc = gql`
   deletable
 }
     `;
+export const FluorophoreKindFragmentDoc = gql`
+    fragment FluorophoreKind on EntityKind {
+  ...KindRef
+  category
+  identifiers {
+    source
+    accession
+  }
+  behaviours {
+    id
+    type
+    excitation
+    emission
+  }
+}
+    ${KindRefFragmentDoc}`;
+export const SampleStepsFragmentDoc = gql`
+    fragment SampleSteps on Entity {
+  id
+  history(inherited: true) {
+    id
+    event {
+      id
+      category
+      start
+      protocol {
+        id
+        name
+      }
+      participants {
+        id
+        direction
+        entity {
+          id
+          name
+          kind {
+            ...FluorophoreKind
+            bears {
+              ...FluorophoreKind
+              bears {
+                ...FluorophoreKind
+                bears {
+                  ...FluorophoreKind
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+    ${FluorophoreKindFragmentDoc}`;
 export const WindowLensSubjectFragmentDoc = gql`
     fragment WindowLensSubject on Lens {
   id
@@ -41802,6 +41866,15 @@ export const ChannelLabellingDocument = gql`
     entities {
       id
       name
+      partOf {
+        id
+        partOf {
+          id
+          partOf {
+            id
+          }
+        }
+      }
     }
     channels {
       index
@@ -41813,6 +41886,10 @@ export const ChannelLabellingDocument = gql`
       spectrum {
         excitation
         emission
+        detection {
+          min
+          max
+        }
       }
       fluorophores {
         kind {
@@ -41858,6 +41935,16 @@ export const ChannelLabellingDocument = gql`
   }
 }
     ${KindRefFragmentDoc}`;
+export const StepsOnSampleDocument = gql`
+    query StepsOnSample($entities: [ID!]!) {
+  sample: entities(filters: {ids: $entities}, pagination: {limit: 200}) {
+    ...SampleSteps
+  }
+  origins: entities(filters: {ancestorsOf: $entities}, pagination: {limit: 200}) {
+    ...SampleSteps
+  }
+}
+    ${SampleStepsFragmentDoc}`;
 export const GetPlayableProtocolsDocument = gql`
     query GetPlayableProtocols($entity: ID!) {
   entity(id: $entity) {
@@ -44670,6 +44757,9 @@ export function getSdk(client: GraphQLClient, withWrapper: SdkFunctionWrapper = 
     },
     ChannelLabelling(variables: ChannelLabellingQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<ChannelLabellingQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<ChannelLabellingQuery>({ document: ChannelLabellingDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'ChannelLabelling', 'query', variables);
+    },
+    StepsOnSample(variables: StepsOnSampleQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<StepsOnSampleQuery> {
+      return withWrapper((wrappedRequestHeaders) => client.request<StepsOnSampleQuery>({ document: StepsOnSampleDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'StepsOnSample', 'query', variables);
     },
     GetPlayableProtocols(variables: GetPlayableProtocolsQueryVariables, requestHeaders?: GraphQLClientRequestHeaders, signal?: RequestInit['signal']): Promise<GetPlayableProtocolsQuery> {
       return withWrapper((wrappedRequestHeaders) => client.request<GetPlayableProtocolsQuery>({ document: GetPlayableProtocolsDocument, variables, requestHeaders: { ...requestHeaders, ...wrappedRequestHeaders }, signal }), 'GetPlayableProtocols', 'query', variables);

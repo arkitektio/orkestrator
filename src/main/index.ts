@@ -32,6 +32,7 @@ import { McpService } from "./mcp/McpService";
 import Store from "electron-store";
 import { BluetoothService } from "./bluetooth/BluetoothService";
 import { WifiService } from "./wifi/WifiService";
+import { FpbaseService } from "./fpbase/FpbaseService";
 import { FactoryResetService, finishFactoryReset } from "./modules/FactoryReset";
 import { DoctorService, defaultDoctorDeps } from "./doctor/DoctorService";
 import { VoiceService } from "./voice/VoiceService";
@@ -225,6 +226,11 @@ const wifiService = new WifiService(transport, {
   secrets: safeStorage,
   fetch: (input, init) => net.fetch(input as string, init),
 });
+// What dyes absorb and emit, looked up when somebody asks for it.
+const fpbaseService = new FpbaseService(transport, {
+  userData: () => app.getPath("userData"),
+  fetch: (input, init) => net.fetch(input as string, init),
+});
 const factoryResetService = new FactoryResetService(transport);
 // Voice input: the speech model runs in a utilityProcess (`voice/worker.ts`,
 // built to `out/main/voice-worker.js`), started only once a user switches
@@ -268,6 +274,7 @@ appManager.register(
 );
 appManager.register(bluetoothService);
 appManager.register(wifiService);
+appManager.register(fpbaseService);
 appManager.register(factoryResetService);
 appManager.register(doctorService);
 appManager.register(voiceService);

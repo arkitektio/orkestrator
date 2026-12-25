@@ -14,7 +14,11 @@ import {
   useChannelLabellingQuery,
   useCreateClassMentionMutation
 } from '../../api/graphql'
+import type { AppliedDye } from '../../lib/fluorophores/appliedDyes'
+import type { Match } from '../../lib/fluorophores/match'
 import { resolveSource } from './mentionTargets'
+import { SpectraPrompt } from './SpectraPrompt'
+import { saidOf, useChannelMatches } from './useChannelMatches'
 
 type Reading = ChannelLabellingQuery['channelLabelling']['channels'][number]
 
@@ -113,39 +117,127 @@ const BondChain = ({ shown }: { shown: Shown }) => {
   )
 }
 
-/** Settle an undecided channel: one DETECTS mention, on that channel's anchor. */
-const Settle = ({ dataset, reading }: { dataset: string; reading: Reading }) => {
+/** Say what a channel detects: one DETECTS mention, on that channel's anchor. */
+const useDetects = (dataset: string, reading: Reading) => {
   const client = useMikro()
   const [create] = useCreateClassMentionMutation({
     refetchQueries: ['ChannelLabelling', 'GetClassMentions']
   })
-  const detects = (kind: KindRefFragment) => async () => {
+  return async (kind: string) => {
     try {
       const source = await resolveSource(client, { kind: 'dataset', id: dataset }, reading.index)
-      await create({ variables: { input: { verb: ClassVerb.Detects, kind: kind.id, source } } })
+      await create({ variables: { input: { verb: ClassVerb.Detects, kind, source } } })
     } catch (error) {
       reportError(error, "Couldn't say what the channel detects")
     }
   }
+}
+
+/** Which step put it on, and what carried it. */
+const PutOn = ({ dye }: { dye: AppliedDye }) => (
+  <ul className="grid gap-0.5 text-xs text-muted-foreground">
+    {dye.putOn.map(({ event, with: carrier }) => (
+      <li key={`${event.id}:${carrier}`}>
+        {carrier === dye.label ? 'put on in ' : `put on with ${carrier}, in `}
+        <MikroEvent.DetailLink object={{ id: event.id }} className="text-foreground hover:underline">
+          {event.protocol?.name ?? 'an event'}
+        </MikroEvent.DetailLink>
+        {event.start && ` · ${new Date(event.start).toLocaleDateString('sv-SE')}`}
+      </li>
+    ))}
+  </ul>
+)
+
+/** What was worked out here, with why. It is kept only once somebody says so. */
+const Matched = ({
+  dataset,
+  reading,
+  match
+}: {
+  dataset: string
+  reading: Reading
+  match: Match<AppliedDye>
+}) => {
+  const detects = useDetects(dataset, reading)
+  const { shows, candidates } = match
+  if (shows) {
+    const { dye, by, reason } = shows
+    return (
+      <div className="grid gap-0.5">
+        <div className="flex items-baseline gap-1">
+          <span className="text-xs text-muted-foreground">probably </span>
+          <Kind kind={dye} />
+          <span className="text-xs text-muted-foreground">
+            {by === 'name' ? '(by name)' : '(by its light)'}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            className="ml-auto h-6 px-2 text-xs"
+            onClick={() => detects(dye.id)}
+          >
+            Confirm
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">{reason}</p>
+        <PutOn dye={dye} />
+      </div>
+    )
+  }
+  if (candidates.length === 0) return null
   return (
-    <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-      Detects?
-      {reading.candidates.map((kind) => (
-        <Button
-          key={kind.id}
-          variant="outline"
-          size="sm"
-          className="h-6 px-2 text-xs"
-          onClick={detects(kind)}
-        >
-          {kind.label}
-        </Button>
+    <div className="grid gap-1 text-xs text-muted-foreground">
+      <span>Not clear. Which one is it?</span>
+      {candidates.map(({ dye, reason }) => (
+        <div key={dye.id} className="flex items-baseline gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-6 shrink-0 px-2 text-xs"
+            onClick={() => detects(dye.id)}
+          >
+            {dye.label}
+          </Button>
+          <span>{reason}</span>
+        </div>
       ))}
     </div>
   )
 }
 
-const ChannelRow = ({ dataset, reading }: { dataset: string; reading: Reading }) => (
+/**
+ * What a reading says as it is shown here: in fluorescence, what a person said,
+ * and what follows from that or from what was matched here. What Mikro guesses
+ * by itself is left out. A stain in transmitted light has no spectrum to match.
+ */
+const shownOf = (reading: Reading, match: Match<AppliedDye> | undefined) => {
+  if (!match) return reading
+  const fluorophores = saidOf(reading)
+  const detected = new Set([
+    ...fluorophores.map(({ kind }) => kind.id),
+    ...(match.shows ? [match.shows.dye.id] : [])
+  ])
+  const shows = reading.shows.filter(
+    ({ source, path }) =>
+      source !== ChannelEvidence.Derived || (path[0] !== undefined && detected.has(path[0].id))
+  )
+  return {
+    ...reading,
+    fluorophores,
+    shows,
+    conflict: shows.length === reading.shows.length ? reading.conflict : null
+  }
+}
+
+const ChannelRow = ({
+  dataset,
+  reading,
+  match
+}: {
+  dataset: string
+  reading: Reading
+  match: Match<AppliedDye> | undefined
+}) => (
   <li className="grid gap-1 rounded-md border p-2 text-sm">
     <div className="flex items-baseline gap-1.5">
       <span className="font-mono text-xs text-muted-foreground">
@@ -207,26 +299,37 @@ const ChannelRow = ({ dataset, reading }: { dataset: string; reading: Reading })
         {reading.conflict}
       </p>
     )}
-    {reading.fluorophores.length === 0 && reading.candidates.length > 0 && (
-      <Settle dataset={dataset} reading={reading} />
+    {match && reading.fluorophores.length === 0 && (
+      <Matched dataset={dataset} reading={reading} match={match} />
     )}
   </li>
 )
 
-/** What each channel shows, computed from the stains on record: nothing here is stored. */
+/** What each channel shows: what was said, else which dye put on the sample fits its light. */
 export const ChannelsSection = ({ object }: { identifier: string; object: Object }) => {
   const { data, error } = useChannelLabellingQuery({ variables: { dataset: object.id } })
-  if (error) return <p className="p-3 text-xs text-muted-foreground">{error.message}</p>
   const labelling = data?.channelLabelling
+  const { dyes, matches, error: stepsError } = useChannelMatches(object.id, labelling)
+  if (error) return <p className="p-3 text-xs text-muted-foreground">{error.message}</p>
   if (!labelling) return null
-  const said = labelling.channels.some(
-    (c) => c.fluorophores.length || c.shows.length || c.candidates.length
+  const rows = labelling.channels.map((reading) => {
+    const match = matches.get(reading)
+    return { match, reading: shownOf(reading, match) }
+  })
+  const said = rows.some(
+    ({ reading, match }) =>
+      reading.fluorophores.length || reading.shows.length || match?.shows || match?.candidates.length
   )
   // Measuring nothing, the sidebar is the search to say which sample it is (KnowledgeSection);
   // the channels follow once the sample's stains can be read.
   if (labelling.entities.length === 0 && !said) return null
   return (
     <div className="grid gap-2 p-3">
+      {stepsError && (
+        <p className="text-xs text-muted-foreground">
+          Couldn&apos;t read what was done to the sample: {stepsError.message}
+        </p>
+      )}
       {labelling.entities.length > 0 && !labelling.acquiredAt && (
         <p className="text-xs text-muted-foreground">
           Acquisition time unknown: every stain of the sample counts.
@@ -234,17 +337,28 @@ export const ChannelsSection = ({ object }: { identifier: string; object: Object
       )}
       {said ? (
         <ul className="grid gap-1.5">
-          {labelling.channels.map((reading) => (
-            <ChannelRow key={reading.index ?? 'all'} dataset={object.id} reading={reading} />
+          {rows.map(({ reading, match }) => (
+            <ChannelRow
+              key={reading.index ?? 'all'}
+              dataset={object.id}
+              reading={reading}
+              match={match}
+            />
           ))}
         </ul>
       ) : (
-        labelling.entities.length > 0 && (
+        dyes &&
+        (dyes.length === 0 ? (
           <p className="text-xs text-muted-foreground">
-            No stain of the sample bears a fluorophore yet.
+            No protocol step on record put a fluorescent dye on this sample.
           </p>
-        )
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            None of the dyes put on the sample fits the light of these channels.
+          </p>
+        ))
       )}
+      {dyes && <SpectraPrompt dyes={dyes} />}
     </div>
   )
 }

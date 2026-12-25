@@ -254,6 +254,15 @@ query ChannelLabelling($dataset: ID!) {
     entities {
       id
       name
+      partOf {
+        id
+        partOf {
+          id
+          partOf {
+            id
+          }
+        }
+      }
     }
     channels {
       index
@@ -265,6 +274,10 @@ query ChannelLabelling($dataset: ID!) {
       spectrum {
         excitation
         emission
+        detection {
+          min
+          max
+        }
       }
       fluorophores {
         kind {
@@ -307,6 +320,68 @@ query ChannelLabelling($dataset: ID!) {
       }
       conflict
     }
+  }
+}
+
+# What was done to a sample, and to what it was made from: which dyes were put on it is read
+# off this (`lib/fluorophores/appliedDyes.ts`), those a reagent carries included.
+query StepsOnSample($entities: [ID!]!) {
+  sample: entities(filters: { ids: $entities }, pagination: { limit: 200 }) {
+    ...SampleSteps
+  }
+  origins: entities(filters: { ancestorsOf: $entities }, pagination: { limit: 200 }) {
+    ...SampleSteps
+  }
+}
+
+fragment SampleSteps on Entity {
+  id
+  history(inherited: true) {
+    id
+    event {
+      id
+      category
+      start
+      protocol {
+        id
+        name
+      }
+      participants {
+        id
+        direction
+        entity {
+          id
+          name
+          kind {
+            ...FluorophoreKind
+            bears {
+              ...FluorophoreKind
+              bears {
+                ...FluorophoreKind
+                bears {
+                  ...FluorophoreKind
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+fragment FluorophoreKind on EntityKind {
+  ...KindRef
+  category
+  identifiers {
+    source
+    accession
+  }
+  behaviours {
+    id
+    type
+    excitation
+    emission
   }
 }
 

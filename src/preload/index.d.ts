@@ -15,6 +15,7 @@ import type {
   BluetoothScanRequest,
   BluetoothWriteRequest,
 } from "../main/bluetooth/protocol";
+import type { FluorophoreSpectrum, FpbaseEntry } from "../main/fpbase/protocol";
 import type { EduroamInstitution, WifiProfile, WifiProfileList } from "../main/wifi/protocol";
 import type {
   VoiceCatalogEntry,
@@ -65,6 +66,15 @@ export type BluetoothApi = {
   stopNotifications: (ref: BluetoothCharacteristicRef) => Promise<void>;
   onNotification: (cb: (event: BluetoothNotification) => void) => () => void;
   onDisconnected: (cb: (event: BluetoothDisconnected) => void) => () => void;
+};
+
+export type FpbaseApi = {
+  /** Dyes and fluorescent proteins by name (at least 2 characters): it is sent to fpbase.org. */
+  search: (name: string) => Promise<FpbaseEntry[]>;
+  /** One's whole spectrum, kept on this computer from then on. */
+  fetch: (accession: string) => Promise<FluorophoreSpectrum>;
+  /** Those fetched before. */
+  kept: () => Promise<FluorophoreSpectrum[]>;
 };
 
 export type WifiApi = {
@@ -266,6 +276,7 @@ declare global {
       network: { onChange: (cb: (change: NetworkChange) => void) => () => void };
       bluetooth: BluetoothApi;
       wifi: WifiApi;
+      fpbase: FpbaseApi;
       executeElectron: (task: Assign) => Promise<void>;
       onAgentYield: (cb: (data: any) => void) => () => void;
       onAgentDone: (cb: (data: any) => void) => () => void;
