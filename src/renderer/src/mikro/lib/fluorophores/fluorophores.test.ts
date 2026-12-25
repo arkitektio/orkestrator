@@ -2,6 +2,7 @@ import { CONFOCAL } from "@/mikro/components/recorded/recorded.fixtures";
 import { describe, expect, it } from "vitest";
 import { namedInColumns, sampleDyes, type CarrierLike, type SampleLike, type StepLike } from "./sampleDyes";
 import { channelLight, type ChannelLight } from "./channelLight";
+import { lightText, workedOutName } from "./channelName";
 import { matched, type ChannelLike, type DyeLike } from "./match";
 import { aroundPeaks, emittedInto, excitedBy, excitedByBand } from "./spectra";
 
@@ -202,5 +203,22 @@ describe("sampleDyes", () => {
     const [before] = sampleDyes([steps], UNTIL, new Map());
     const [after] = sampleDyes([steps], UNTIL, new Map([[whole.accession, whole]]));
     expect([before.spectrum?.measured, after.spectrum?.measured]).toEqual([false, true]);
+  });
+});
+
+describe("what a channel is called", () => {
+  it("names the light it was recorded with, and the sample's dye before it", () => {
+    expect(workedOutName([], light(488, 500, 550))).toBe("488 nm → 500–550 nm");
+    expect(workedOutName(["EGFP"], light(488, 500, 550))).toBe("EGFP · 488 nm → 500–550 nm");
+    expect(workedOutName(["EGFP"], null)).toBe("EGFP");
+    expect(workedOutName([], null)).toBeNull();
+  });
+  it("says what is known where that is not all", () => {
+    const { lit, seen, recorded } = light(920, 500, 550);
+    expect(lightText({ lit: [{ ...lit![0], photons: 2 }], seen: null, recorded })).toBe("two-photon 920 nm");
+    expect(lightText({ lit: null, seen, recorded })).toBe("seen at 500–550 nm");
+    expect(lightText({ lit: [lit![0], { ...lit![0], nm: 405 }], seen: [{ min: 650, max: null }], recorded })).toBe(
+      "920 nm + 405 nm → above 650 nm",
+    );
   });
 });

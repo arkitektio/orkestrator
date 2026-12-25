@@ -2,11 +2,13 @@ import { useMemo } from 'react'
 import {
   type ChannelLabellingQuery,
   ChannelEvidence,
+  useChannelLabellingQuery,
   useFluorophoreKindsQuery,
   useStepsOnSampleQuery
 } from '../../api/graphql'
 import { namedInColumns, sampleDyes, type SampleDye } from '../../lib/fluorophores/sampleDyes'
 import { channelLight } from '../../lib/fluorophores/channelLight'
+import { workedOutName } from '../../lib/fluorophores/channelName'
 import { matched, type Match } from '../../lib/fluorophores/match'
 import { useKeptSpectra } from '../../lib/fluorophores/useKeptSpectra'
 import { useDatasetRecording } from '../../lib/recording/useRecording'
@@ -46,14 +48,24 @@ export const useChannelMatches = (dataset: string, labelling: Labelling | undefi
     const kinds = new Map(named?.entityKinds.map((kind) => [kind.id, kind] as const))
     return sampleDyes(steps, acquiredAt, spectra, kinds)
   }, [steps, ids, named, acquiredAt, spectra])
+  const lights = useMemo(
+    () =>
+      new Map(
+        (labelling?.channels ?? []).map((channel) => [
+          channel,
+          channelLight(recorded, channel.index ?? null, channel.spectrum)
+        ])
+      ),
+    [labelling, recorded]
+  )
   const matches = useMemo(() => {
     const channels = labelling?.channels ?? []
     const lit = channels.filter(({ transmitted }) => !transmitted)
     const found = matched(
-      lit.map(({ index, name, spectrum }) => ({
-        index: index ?? null,
-        name: name ?? null,
-        light: channelLight(recorded, index ?? null, spectrum)
+      lit.map((channel) => ({
+        index: channel.index ?? null,
+        name: channel.name ?? null,
+        light: lights.get(channel) ?? null
       })),
       dyes ?? [],
       new Map(
@@ -66,7 +78,34 @@ export const useChannelMatches = (dataset: string, labelling: Labelling | undefi
     return new Map<Labelling['channels'][number], Match<SampleDye>>(
       lit.map((channel, place) => [channel, found[place]])
     )
-  }, [labelling, recorded, dyes])
+  }, [labelling, lights, dyes])
 
-  return { dyes, matches, error: error ?? namedError }
+  return { dyes, matches, lights, error: error ?? namedError }
+}
+
+/**
+ * What each channel of a dataset is called by what is on record, by its index
+ * (null: the picture has no channels). A fluorophore is only named when it is in
+ * the sample, whatever a person said the channel detects.
+ */
+export const useWorkedOutNames = (dataset: string): ReadonlyMap<number | null, string> => {
+  const { data } = useChannelLabellingQuery({ variables: { dataset }, fetchPolicy: 'cache-first' })
+  const labelling = data?.channelLabelling
+  const { dyes, matches, lights } = useChannelMatches(dataset, labelling)
+  return useMemo(
+    () =>
+      new Map(
+        (labelling?.channels ?? []).flatMap((channel) => {
+          const said = new Set(saidOf(channel).map(({ kind }) => kind.id))
+          const matching = matches.get(channel)?.shows?.dye
+          const shown = matching ? [matching] : (dyes ?? []).filter(({ id }) => said.has(id))
+          const name = workedOutName(
+            shown.map(({ label }) => label),
+            lights.get(channel) ?? null
+          )
+          return name ? [[channel.index ?? null, name] as const] : []
+        })
+      ),
+    [labelling, dyes, matches, lights]
+  )
 }

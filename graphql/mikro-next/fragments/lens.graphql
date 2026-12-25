@@ -149,6 +149,12 @@ fragment SceneLens on ArrayLens {
   activeAnchors {
     id
     coordinates
+    # What the values are of, where they are not how much light there was.
+    meaning {
+      id
+      quantity
+      unit
+    }
     # `id` is not optional: the same anchor is reached through
     # `dataset.fullLens` above with a narrower histogram, and without an id the
     # two selections replace each other in the cache instead of merging.

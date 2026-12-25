@@ -4162,7 +4162,7 @@ export type Coordinate = {
   value: Scalars['Int']['output'];
 };
 
-/** The axis-agnostic hub that pins metadata spokes (microscope, rig, MRI and CT scanner and electron microscope state, OME and acquisition metadata, value histograms, channel labels, light paths, phasor distributions and calibrations) to specific coordinates of an array, table or sparse dataset. Exactly one of `dataset`, `table` and `sparse` is set */
+/** Describes the values at specific coordinates of an array, table or sparse dataset: what they are called, what they are of, whether they are a segmentation, how they are distributed. How they came to be is said by the dataset's `recording`; the microscope and scanner states and the metadata of older data still hang here. Exactly one of `dataset`, `table` and `sparse` is set */
 export type CoordinateAnchor = {
   __typename?: 'CoordinateAnchor';
   /** What the source format said at this coordinate (a DICOM header, a BIDS sidecar, an ABF header), as it said it */
@@ -4211,13 +4211,13 @@ export type CoordinateAnchor = {
 };
 
 
-/** The axis-agnostic hub that pins metadata spokes (microscope, rig, MRI and CT scanner and electron microscope state, OME and acquisition metadata, value histograms, channel labels, light paths, phasor distributions and calibrations) to specific coordinates of an array, table or sparse dataset. Exactly one of `dataset`, `table` and `sparse` is set */
+/** Describes the values at specific coordinates of an array, table or sparse dataset: what they are called, what they are of, whether they are a segmentation, how they are distributed. How they came to be is said by the dataset's `recording`; the microscope and scanner states and the metadata of older data still hang here. Exactly one of `dataset`, `table` and `sparse` is set */
 export type CoordinateAnchorPhasorCalibrationsArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
 
-/** The axis-agnostic hub that pins metadata spokes (microscope, rig, MRI and CT scanner and electron microscope state, OME and acquisition metadata, value histograms, channel labels, light paths, phasor distributions and calibrations) to specific coordinates of an array, table or sparse dataset. Exactly one of `dataset`, `table` and `sparse` is set */
+/** Describes the values at specific coordinates of an array, table or sparse dataset: what they are called, what they are of, whether they are a segmentation, how they are distributed. How they came to be is said by the dataset's `recording`; the microscope and scanner states and the metadata of older data still hang here. Exactly one of `dataset`, `table` and `sparse` is set */
 export type CoordinateAnchorPhasorHistogramsArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
@@ -4243,7 +4243,7 @@ export type CoordinateAnchorFilter = {
   table?: InputMaybe<IdFilterLookup>;
 };
 
-/** Input type for a coordinate anchor, which specifies a list of dimension anchors to anchor to */
+/** Describes the values at some coordinates: what they are called, what they are of, whether they are a segmentation, how they are distributed. How they came to be is no anchor's: what happened is the dataset's `recording`, what they were computed from its `derivedFrom` */
 export type CoordinateAnchorInput = {
   acquisitionMetadata?: InputMaybe<AcquisitionMetadataInput>;
   acquisitionWindow?: InputMaybe<AcquisitionWindowInput>;
@@ -9205,6 +9205,8 @@ export type File = {
   /** The folder this file is filed in, or null once its folder was deleted (deleting a folder unfiles what is in it and destroys nothing). Organisational only: it says where a user keeps the file, nothing about its contents */
   folder?: Maybe<Folder>;
   id: Scalars['ID']['output'];
+  /** What this file says of itself, as apps read it out: one entry per part read (the images of a LIF), and one of the whole file where that was read. Ask for `metadata` inside only where it is shown: a header can be large */
+  metadata: Array<FileMetadata>;
   name: Scalars['String']['output'];
   /** The organization this file belongs to */
   organization: Organization;
@@ -9285,7 +9287,7 @@ export type FileFilter = {
   folder?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by a list of folder IDs */
   folders?: InputMaybe<Array<Scalars['ID']['input']>>;
-  /** Filter by whether any unstructured metadata has been attached to the file */
+  /** Filter by whether anybody read out what the file says of itself, or attached metadata to it */
   hasMetadata?: InputMaybe<Scalars['Boolean']['input']>;
   /** Filter by whether the file's bytes ever arrived: false finds the `File` rows whose upload was granted and never completed, which carry no store at all */
   hasStore?: InputMaybe<Scalars['Boolean']['input']>;
@@ -9339,6 +9341,8 @@ export type FileLink = {
   /** The file side of the link */
   file: File;
   id: Scalars['ID']['output'];
+  /** What the file says of the part this link concerns: how a dataset reaches the header it was converted from. Null: nobody read it out */
+  metadata?: Maybe<FileMetadata>;
   /** The organization this link belongs to */
   organization: Organization;
   /** Provenance entries for this link */
@@ -9423,6 +9427,30 @@ export type FileLinkFilter = {
   requires?: InputMaybe<Array<DescriptorConstraintInput>>;
   seriesIdentifier?: InputMaybe<StrFilterLookup>;
   valueRelation?: InputMaybe<ValueRelation>;
+};
+
+/** What a file says of itself, as an app read it out: Leica's XML, a DICOM header, an OME document. Kept once with the bytes, however many datasets were made of them */
+export type FileMetadata = {
+  __typename?: 'FileMetadata';
+  /** Who assigned that task: who asked for it */
+  assigner?: Maybe<User>;
+  /** The task it was read through, if any */
+  createdThrough?: Maybe<Task>;
+  /** Who read it last */
+  creator?: Maybe<User>;
+  /** The client (one login of an app) it was read through: its app, release and device */
+  creatorClient?: Maybe<Client>;
+  /** The file that says it */
+  file: File;
+  /** The format it was read from, e.g. 'leica-lif' */
+  format?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  /** What it says, as a JSON object */
+  metadata: Scalars['Any']['output'];
+  /** When it was last read out of the file */
+  readAt: Scalars['DateTime']['output'];
+  /** The part of the file it is of, as `FileLink.seriesIdentifier` names it. Empty: the whole file */
+  seriesIdentifier: Scalars['String']['output'];
 };
 
 /** A coarse bucket for what sort of thing a file holds, for a picker that wants "just the images". **Derived at query time from the file's extension, never stored** -- so it cannot drift from the file it describes, and it is a filter only. Classified by extension rather than by `contentType` on purpose: a CZI, LIF or ND2 is uploaded as `application/octet-stream`, so a content-type rule would file every vendor image under OTHER, which is precisely the case worth finding. `contentType` is the fallback when the extension is unknown. It is a curated list, not an authority: filter on `name` or `contentType` directly when you need an exact answer */
@@ -12530,7 +12558,7 @@ export type LampFilterInput = {
   power?: InputMaybe<RangeInput>;
   /** (LASER, LAMP) How long a pulse is, of a laser that knows only one length, e.g. '650 ps' */
   pulseWidth?: InputMaybe<RangeInput>;
-  /** (LASER, LAMP) How often a laser pulses that knows only one rate, e.g. '80 MHz' */
+  /** (LASER, LAMP) How often it pulsed, e.g. '80 MHz': the clock a fluorescence lifetime is read against */
   repetitionRate?: InputMaybe<RangeInput>;
   /** (LASER, LAMP, GRADIENT, COIL) What it was there for, as a HOLD or an edge says: any of these, e.g. DEPLETION */
   role?: InputMaybe<Array<Scalars['String']['input']>>;
@@ -12650,7 +12678,7 @@ export type LaserFilterInput = {
   power?: InputMaybe<RangeInput>;
   /** (LASER, LAMP) How long a pulse is, of a laser that knows only one length, e.g. '650 ps' */
   pulseWidth?: InputMaybe<RangeInput>;
-  /** (LASER, LAMP) How often a laser pulses that knows only one rate, e.g. '80 MHz' */
+  /** (LASER, LAMP) How often it pulsed, e.g. '80 MHz': the clock a fluorescence lifetime is read against */
   repetitionRate?: InputMaybe<RangeInput>;
   /** (LASER, LAMP, GRADIENT, COIL) What it was there for, as a HOLD or an edge says: any of these, e.g. DEPLETION */
   role?: InputMaybe<Array<Scalars['String']['input']>>;
@@ -12698,6 +12726,8 @@ export type LaserSettingsInput = {
   part: Scalars['ID']['input'];
   /** (LASER, LAMP) Its power. At zero it gave no light */
   power?: InputMaybe<AxisValueInput>;
+  /** (LASER) How often it pulsed, e.g. '80 MHz': the clock a fluorescence lifetime is read against */
+  repetitionRate?: InputMaybe<AxisValueInput>;
   /** (LASER, LAMP) The wavelength it was tuned to */
   wavelength?: InputMaybe<AxisValueInput>;
 };
@@ -15786,7 +15816,7 @@ export type Mutation = {
   applySchedule: Array<PlannedEvent>;
   /** Archive a project: read-only and out of lists until unarchived. Curators, admins and (unless this mikro says otherwise) its owner */
   archiveProject: Project;
-  /** Attach unstructured metadata to a file */
+  /** Attach free-form metadata to a file. For what the file says of itself, use `setFileMetadata` */
   attachUnstructuredMeta: UnstructuredMeta;
   /** Show a coordinate system or a lens as whichever composition fits it: a chart over a space with exactly one metric, unit-carrying axis, a grid over two enumerating axes, a scene over any other space with a time or space axis. Bootstrapped from what already resides in the space; authors no edges */
   autoVisualize: Visualization;
@@ -16242,6 +16272,8 @@ export type Mutation = {
   setDefaultDisplay?: Maybe<DefaultDisplay>;
   /** Nominate the scene to open for a dataset, and take its thumbnail from. Null clears it */
   setDefaultScene: ArrayDataset;
+  /** Keep what a file, or one image in it, says of itself beside its bytes. Read again, it is replaced */
+  setFileMetadata: FileMetadata;
   /** Store who an IDENTIFIABLE entity is: a custodian, where identities are stored; logged */
   setIdentity: Entity;
   /** Put an instrument in a setup as a revision, move it to another, or take it out. Its ref stays */
@@ -17545,6 +17577,11 @@ export type MutationSetDefaultDisplayArgs = {
 
 export type MutationSetDefaultSceneArgs = {
   input: SetDefaultSceneInput;
+};
+
+
+export type MutationSetFileMetadataArgs = {
+  input: SetFileMetadataInput;
 };
 
 
@@ -19942,7 +19979,7 @@ export enum PhasorColorMode {
   Phase = 'PHASE'
 }
 
-/** Everything needed to reduce one axis of a lens to a phasor, at one harmonic. Derived from the dataset's physical space, its lightpath and its phasor spokes; nothing here is stored on the lens. A phasor render node states *which* axis and harmonic to reduce, and reads the rest from here -- the instrument is an acquisition fact, so two layers over one dataset cannot disagree about it */
+/** Everything needed to reduce one axis of a lens to a phasor, at one harmonic. Derived from the dataset's physical space, its recording and its phasor spokes; nothing here is stored on the lens. A phasor render node states *which* axis and harmonic to reduce, and reads the rest from here -- the instrument is an acquisition fact, so two layers over one dataset cannot disagree about it */
 export type PhasorContext = {
   __typename?: 'PhasorContext';
   /** The axis the phasor is taken over */
@@ -19957,7 +19994,7 @@ export type PhasorContext = {
   calibration?: Maybe<PhasorCalibration>;
   /** The harmonic this context was resolved for. It selects the calibration and the distribution below, which are both harmonic-specific */
   harmonic: Scalars['Int']['output'];
-  /** The repetition rate of the pulsed source, read from the lightpath graph anchored to this data: the clock a FLIM phasor runs on, and what makes a phase an absolute lifetime. Prefer it over `window` for a lifetime, and note the two diverge on a lens that crops its microtime axis. Null for a spectrum axis, or when no lightpath states a rate */
+  /** How often the laser pulsed, as the recording says: the clock a FLIM phasor runs on, and what makes a phase an absolute lifetime. Prefer it over `window` for a lifetime, and note the two diverge on a lens that crops its microtime axis. Null when nobody said, or when lasers that were on pulsed differently */
   laserFrequency?: Maybe<Scalars['Frequency']['output']>;
   /** The persisted (g, s) density at this axis and harmonic, so a client can range the overlay's colormap without reading the cube. Null until a task has computed one */
   phasorHistogram?: Maybe<PhasorHistogram>;
@@ -23501,7 +23538,7 @@ export type RecordedPartFilterInput = {
   referenceVoltage?: InputMaybe<RangeInput>;
   /** (BEAM_SPLITTER) The fraction a splitter reflects, 0-1 */
   reflects?: InputMaybe<RangeInput>;
-  /** (LASER, LAMP) How often a laser pulses that knows only one rate, e.g. '80 MHz' */
+  /** (LASER, LAMP) How often it pulsed, e.g. '80 MHz': the clock a fluorescence lifetime is read against */
   repetitionRate?: InputMaybe<RangeInput>;
   /** (ELECTRODE) An electrode's resistance in the bath, before it was sealed, e.g. '5 Mohm' */
   resistance?: InputMaybe<RangeInput>;
@@ -25245,6 +25282,18 @@ export type SetDefaultSceneInput = {
   scene?: InputMaybe<Scalars['ID']['input']>;
 };
 
+/** Input for keeping what a file says of itself (Leica's XML, a DICOM header, an OME document) beside its bytes */
+export type SetFileMetadataInput = {
+  /** The ID of the file that says it */
+  file: Scalars['ID']['input'];
+  /** The format it was read from, e.g. 'leica-lif', 'nikon-nd2', 'dicom' */
+  format?: InputMaybe<Scalars['String']['input']>;
+  /** What it says, as a JSON string. Must be a JSON object. Replaces what was read of this part before */
+  metadataString: Scalars['String']['input'];
+  /** The part of the file it is of: the `seriesIdentifier` its datasets name in `sourceFiles`. Omit for the whole file */
+  seriesIdentifier?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** Store who an IDENTIFIABLE entity is (a custodian, where the server stores identities); a field left out stays, a null clears it */
 export type SetIdentityInput = {
   address?: InputMaybe<Scalars['PersonalAddress']['input']>;
@@ -25474,6 +25523,8 @@ export type SettingsInput = {
   pressure?: InputMaybe<AxisValueInput>;
   /** (COIL) What it was calibrated to need for a standard pulse, e.g. '213.4 V' */
   referenceVoltage?: InputMaybe<AxisValueInput>;
+  /** (LASER) How often it pulsed, e.g. '80 MHz': the clock a fluorescence lifetime is read against */
+  repetitionRate?: InputMaybe<AxisValueInput>;
   /** (STAGE) How it was turned in its plane */
   rotation?: InputMaybe<AxisValueInput>;
   /** (STAGE) Its second tilt (beta) */
@@ -28800,6 +28851,8 @@ export type ValueMeaningInput = {
 export enum ValueQuantity {
   /** How much of the X-rays was taken away: a CT's values, in Hounsfield units. */
   Attenuation = 'ATTENUATION',
+  /** How far each point is from something: a distance map. The label says from what. */
+  Distance = 'DISTANCE',
   /** How far the static field was off, as a frequency. */
   FieldMap = 'FIELD_MAP',
   /** The imaginary part of a complex signal. */
@@ -29292,7 +29345,7 @@ export type ZarrUploadGrant = {
   uploadFileName: Scalars['String']['output'];
 };
 
-export type _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationLayer | AnnotationLens | AnnotationSource | ArrayDataset | ArrayLens | Atlas | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | EmState | Entity | EntityKind | Event | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KindContainsProposal | KonnektionStore | KulisseStore | LabelLayer | LineageExport | LineageImport | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PlannedEvent | PlannedParticipant | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | ScheduleTemplate | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SetupBlock | SetupPart | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | SpecimenFrame | StockCheck | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | TrustedHub | UnmappableTransformation | User | ValueHistogram | ValueMeaning | VectorLayer | ZarrStore;
+export type _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationLayer | AnnotationLens | AnnotationSource | ArrayDataset | ArrayLens | Atlas | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | EmState | Entity | EntityKind | Event | FabriksStore | File | FileLink | FileMetadata | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KindContainsProposal | KonnektionStore | KulisseStore | LabelLayer | LineageExport | LineageImport | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PlannedEvent | PlannedParticipant | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | ScheduleTemplate | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SetupBlock | SetupPart | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | SpecimenFrame | StockCheck | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | TrustedHub | UnmappableTransformation | User | ValueHistogram | ValueMeaning | VectorLayer | ZarrStore;
 
 export type _Service = {
   __typename?: '_Service';
@@ -31260,7 +31313,7 @@ export type SceneLensFragment = { __typename: 'ArrayLens', descriptors: any, id:
       ) | null, relativeScale?: Array<{ __typename?: 'AxisScaleFactor', axis: string, factor: number }> | null, store: (
         { __typename?: 'ZarrStore' }
         & ZarrStoreFragment
-      ) }> }, activeAnchors: Array<{ __typename?: 'CoordinateAnchor', id: string, coordinates: any, valueHistogram?: { __typename?: 'ValueHistogram', id: string, bins: Array<number>, histogram: Array<number>, min?: number | null, max?: number | null, p1?: number | null, p99?: number | null } | null, channelLabel?: { __typename?: 'ChannelLabel', label: string } | null }> };
+      ) }> }, activeAnchors: Array<{ __typename?: 'CoordinateAnchor', id: string, coordinates: any, meaning?: { __typename?: 'ValueMeaning', id: string, quantity: ValueQuantity, unit?: string | null } | null, valueHistogram?: { __typename?: 'ValueHistogram', id: string, bins: Array<number>, histogram: Array<number>, min?: number | null, max?: number | null, p1?: number | null, p99?: number | null } | null, channelLabel?: { __typename?: 'ChannelLabel', label: string } | null }> };
 
 export type LensWindowFragment = { __typename?: 'Window', axis: string, min?: number | null, max?: number | null };
 
@@ -44008,6 +44061,11 @@ export const SceneLensFragmentDoc = gql`
   activeAnchors {
     id
     coordinates
+    meaning {
+      id
+      quantity
+      unit
+    }
     valueHistogram {
       id
       bins

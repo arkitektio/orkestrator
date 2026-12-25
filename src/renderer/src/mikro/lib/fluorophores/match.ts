@@ -1,5 +1,6 @@
 import type { ChannelLight, Lit } from "./channelLight";
-import { emittedInto, excitedBy, excitedByBand, type Band, type Spectrum } from "./spectra";
+import { bandText } from "./channelName";
+import { emittedInto, excitedBy, excitedByBand, type Spectrum } from "./spectra";
 
 /**
  * Which of the fluorophores in a sample each channel shows. Worked out here, never
@@ -50,13 +51,6 @@ const CLEARLY = 2;
 const LEAKS = 10;
 
 const percent = (part: number): string => `${Math.round(part * 100)}%`;
-const bandText = ({ min, max }: Band): string =>
-  min !== null && max !== null
-    ? `${Math.round(min)}–${Math.round(max)} nm`
-    : min !== null
-      ? `above ${Math.round(min)} nm`
-      : `below ${Math.round(max ?? 0)} nm`;
-
 const takesIn = (spectrum: Spectrum, { nm, bands, photons }: Lit): number =>
   nm !== null
     ? excitedBy(spectrum, nm / photons)

@@ -5773,7 +5773,7 @@ type Coordinate {
 }
 
 """
-The axis-agnostic hub that pins metadata spokes (microscope, rig, MRI and CT scanner and electron microscope state, OME and acquisition metadata, value histograms, channel labels, light paths, phasor distributions and calibrations) to specific coordinates of an array, table or sparse dataset. Exactly one of `dataset`, `table` and `sparse` is set
+Describes the values at specific coordinates of an array, table or sparse dataset: what they are called, what they are of, whether they are a segmentation, how they are distributed. How they came to be is said by the dataset's `recording`; the microscope and scanner states and the metadata of older data still hang here. Exactly one of `dataset`, `table` and `sparse` is set
 """
 type CoordinateAnchor {
   """
@@ -5882,7 +5882,7 @@ input CoordinateAnchorFilter {
 }
 
 """
-Input type for a coordinate anchor, which specifies a list of dimension anchors to anchor to
+Describes the values at some coordinates: what they are called, what they are of, whether they are a segmentation, how they are distributed. How they came to be is no anchor's: what happened is the dataset's `recording`, what they were computed from its `derivedFrom`
 """
 input CoordinateAnchorInput {
   acquisitionMetadata: AcquisitionMetadataInput = null
@@ -12813,6 +12813,11 @@ type File {
   """
   folder: Folder
   id: ID!
+
+  """
+  What this file says of itself, as apps read it out: one entry per part read (the images of a LIF), and one of the whole file where that was read. Ask for `metadata` inside only where it is shown: a header can be large
+  """
+  metadata: [FileMetadata!]!
   name: String!
 
   """The organization this file belongs to"""
@@ -12897,7 +12902,7 @@ input FileFilter {
   folders: [ID!]
 
   """
-  Filter by whether any unstructured metadata has been attached to the file
+  Filter by whether anybody read out what the file says of itself, or attached metadata to it
   """
   hasMetadata: Boolean
 
@@ -13004,6 +13009,11 @@ type FileLink {
   """The file side of the link"""
   file: File!
   id: ID!
+
+  """
+  What the file says of the part this link concerns: how a dataset reaches the header it was converted from. Null: nobody read it out
+  """
+  metadata: FileMetadata
 
   """The organization this link belongs to"""
   organization: Organization!
@@ -13137,6 +13147,43 @@ input FileLinkFilter {
   requires: [DescriptorConstraintInput!]
   seriesIdentifier: StrFilterLookup
   valueRelation: ValueRelation
+}
+
+"""
+What a file says of itself, as an app read it out: Leica's XML, a DICOM header, an OME document. Kept once with the bytes, however many datasets were made of them
+"""
+type FileMetadata {
+  """Who assigned that task: who asked for it"""
+  assigner: User
+
+  """The task it was read through, if any"""
+  createdThrough: Task
+
+  """Who read it last"""
+  creator: User
+
+  """
+  The client (one login of an app) it was read through: its app, release and device
+  """
+  creatorClient: Client
+
+  """The file that says it"""
+  file: File!
+
+  """The format it was read from, e.g. 'leica-lif'"""
+  format: String
+  id: ID!
+
+  """What it says, as a JSON object"""
+  metadata: Any!
+
+  """When it was last read out of the file"""
+  readAt: DateTime!
+
+  """
+  The part of the file it is of, as `FileLink.seriesIdentifier` names it. Empty: the whole file
+  """
+  seriesIdentifier: String!
 }
 
 """
@@ -17310,7 +17357,7 @@ input LampFilterInput {
   pulseWidth: RangeInput = null
 
   """
-  (LASER, LAMP) How often a laser pulses that knows only one rate, e.g. '80 MHz'
+  (LASER, LAMP) How often it pulsed, e.g. '80 MHz': the clock a fluorescence lifetime is read against
   """
   repetitionRate: RangeInput = null
 
@@ -17490,7 +17537,7 @@ input LaserFilterInput {
   pulseWidth: RangeInput = null
 
   """
-  (LASER, LAMP) How often a laser pulses that knows only one rate, e.g. '80 MHz'
+  (LASER, LAMP) How often it pulsed, e.g. '80 MHz': the clock a fluorescence lifetime is read against
   """
   repetitionRate: RangeInput = null
 
@@ -17570,6 +17617,11 @@ input LaserSettingsInput {
 
   """(LASER, LAMP) Its power. At zero it gave no light"""
   power: AxisValueInput = null
+
+  """
+  (LASER) How often it pulsed, e.g. '80 MHz': the clock a fluorescence lifetime is read against
+  """
+  repetitionRate: AxisValueInput = null
 
   """(LASER, LAMP) The wavelength it was tuned to"""
   wavelength: AxisValueInput = null
@@ -22082,7 +22134,9 @@ type Mutation {
   """
   archiveProject(input: ArchiveProjectInput!): Project!
 
-  """Attach unstructured metadata to a file"""
+  """
+  Attach free-form metadata to a file. For what the file says of itself, use `setFileMetadata`
+  """
   attachUnstructuredMeta(input: UnstructuredMetaInput!): UnstructuredMeta!
 
   """
@@ -23053,6 +23107,11 @@ type Mutation {
   Nominate the scene to open for a dataset, and take its thumbnail from. Null clears it
   """
   setDefaultScene(input: SetDefaultSceneInput!): ArrayDataset!
+
+  """
+  Keep what a file, or one image in it, says of itself beside its bytes. Read again, it is replaced
+  """
+  setFileMetadata(input: SetFileMetadataInput!): FileMetadata!
 
   """
   Store who an IDENTIFIABLE entity is: a custodian, where identities are stored; logged
@@ -26315,7 +26374,7 @@ enum PhasorColorMode {
 }
 
 """
-Everything needed to reduce one axis of a lens to a phasor, at one harmonic. Derived from the dataset's physical space, its lightpath and its phasor spokes; nothing here is stored on the lens. A phasor render node states *which* axis and harmonic to reduce, and reads the rest from here -- the instrument is an acquisition fact, so two layers over one dataset cannot disagree about it
+Everything needed to reduce one axis of a lens to a phasor, at one harmonic. Derived from the dataset's physical space, its recording and its phasor spokes; nothing here is stored on the lens. A phasor render node states *which* axis and harmonic to reduce, and reads the rest from here -- the instrument is an acquisition fact, so two layers over one dataset cannot disagree about it
 """
 type PhasorContext {
   """The axis the phasor is taken over"""
@@ -26347,7 +26406,7 @@ type PhasorContext {
   harmonic: Int!
 
   """
-  The repetition rate of the pulsed source, read from the lightpath graph anchored to this data: the clock a FLIM phasor runs on, and what makes a phase an absolute lifetime. Prefer it over `window` for a lifetime, and note the two diverge on a lens that crops its microtime axis. Null for a spectrum axis, or when no lightpath states a rate
+  How often the laser pulsed, as the recording says: the clock a FLIM phasor runs on, and what makes a phase an absolute lifetime. Prefer it over `window` for a lifetime, and note the two diverge on a lens that crops its microtime axis. Null when nobody said, or when lasers that were on pulsed differently
   """
   laserFrequency: Frequency
 
@@ -30204,7 +30263,7 @@ input RecordedPartFilterInput {
   reflects: RangeInput = null
 
   """
-  (LASER, LAMP) How often a laser pulses that knows only one rate, e.g. '80 MHz'
+  (LASER, LAMP) How often it pulsed, e.g. '80 MHz': the clock a fluorescence lifetime is read against
   """
   repetitionRate: RangeInput = null
 
@@ -32688,6 +32747,27 @@ input SetDefaultSceneInput {
 }
 
 """
+Input for keeping what a file says of itself (Leica's XML, a DICOM header, an OME document) beside its bytes
+"""
+input SetFileMetadataInput {
+  """The ID of the file that says it"""
+  file: ID!
+
+  """The format it was read from, e.g. 'leica-lif', 'nikon-nd2', 'dicom'"""
+  format: String = null
+
+  """
+  What it says, as a JSON string. Must be a JSON object. Replaces what was read of this part before
+  """
+  metadataString: String!
+
+  """
+  The part of the file it is of: the `seriesIdentifier` its datasets name in `sourceFiles`. Omit for the whole file
+  """
+  seriesIdentifier: String = null
+}
+
+"""
 Store who an IDENTIFIABLE entity is (a custodian, where the server stores identities); a field left out stays, a null clears it
 """
 input SetIdentityInput {
@@ -33053,6 +33133,11 @@ input SettingsInput {
   (COIL) What it was calibrated to need for a standard pulse, e.g. '213.4 V'
   """
   referenceVoltage: AxisValueInput = null
+
+  """
+  (LASER) How often it pulsed, e.g. '80 MHz': the clock a fluorescence lifetime is read against
+  """
+  repetitionRate: AxisValueInput = null
 
   """(STAGE) How it was turned in its plane"""
   rotation: AxisValueInput = null
@@ -37615,6 +37700,11 @@ enum ValueQuantity {
   """
   ATTENUATION
 
+  """
+  How far each point is from something: a distance map. The label says from what.
+  """
+  DISTANCE
+
   """How far the static field was off, as a frequency."""
   FIELD_MAP
 
@@ -38330,7 +38420,7 @@ type ZarrUploadGrant {
 
 scalar _Any
 
-union _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationLayer | AnnotationLens | AnnotationSource | ArrayDataset | ArrayLens | Atlas | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | EmState | Entity | EntityKind | Event | FabriksStore | File | FileLink | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KindContainsProposal | KonnektionStore | KulisseStore | LabelLayer | LineageExport | LineageImport | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PlannedEvent | PlannedParticipant | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | ScheduleTemplate | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SetupBlock | SetupPart | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | SpecimenFrame | StockCheck | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | TrustedHub | UnmappableTransformation | User | ValueHistogram | ValueMeaning | VectorLayer | ZarrStore
+union _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationLayer | AnnotationLens | AnnotationSource | ArrayDataset | ArrayLens | Atlas | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | EmState | Entity | EntityKind | Event | FabriksStore | File | FileLink | FileMetadata | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KindContainsProposal | KonnektionStore | KulisseStore | LabelLayer | LineageExport | LineageImport | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PlannedEvent | PlannedParticipant | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | ScheduleTemplate | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SetupBlock | SetupPart | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | SpecimenFrame | StockCheck | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | TrustedHub | UnmappableTransformation | User | ValueHistogram | ValueMeaning | VectorLayer | ZarrStore
 
 type _Service {
   sdl: String!

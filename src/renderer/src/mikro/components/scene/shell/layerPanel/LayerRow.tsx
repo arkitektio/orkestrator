@@ -9,6 +9,7 @@ import { LensButton } from "../../platform/layerui/LensButton";
 import { RemoveLayerButton } from "../../platform/layerui/LayerCardActions";
 import { useLayerCardHeaderActions } from "../../platform/layerui/layerCardSlot";
 import { LayerNamePopover } from "../../platform/layerui/LayerNamePopover";
+import { WorkedOutName } from "../../platform/layerui/WorkedOutName";
 import { Name } from "@/core/ui/name";
 import { NewMaskButton } from "../../features/maskDesign/ui/NewMaskButton";
 
@@ -97,9 +98,12 @@ export const LayerRow = ({
       </LayerTile>
       {/* The name folds the card like the rest of the row; renaming is the
           pencil among the actions. */}
-      <Name className={`flex-1 font-medium text-foreground/90 ${compact ? "text-[11px]" : "text-xs"}`}>
-        {label}
-      </Name>
+      <div className="min-w-0 flex-1">
+        <Name className={`font-medium text-foreground/90 ${compact ? "text-[11px]" : "text-xs"}`}>
+          {label}
+        </Name>
+        <WorkedOutName layer={layer} label={label} />
+      </div>
       {graphDirty && onSaveGraph && (
         <button
           className="shrink-0 rounded p-0.5 text-warning/90 transition-colors hover:text-warning/80 disabled:opacity-50"
