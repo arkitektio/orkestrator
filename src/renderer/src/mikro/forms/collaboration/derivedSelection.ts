@@ -36,10 +36,11 @@ export const LINEAGE_IDENTIFIER: Record<`${LineageNodeKind}`, string> = {
   LEVEL: "@mikro/dataarray",
   ANCHOR: "@mikro/coordinateanchor",
   INSTRUMENT: "@mikro/instrument",
+  RECORDING: "@mikro/recording",
 };
 
 /** Only in a signed lineage's manifest: no walk starts from one. */
-const NEVER_WALKED: ReadonlySet<string> = new Set(["LEVEL", "ANCHOR", "INSTRUMENT"]);
+const NEVER_WALKED: ReadonlySet<string> = new Set(["LEVEL", "ANCHOR", "INSTRUMENT", "RECORDING"]);
 
 const KIND_OF_IDENTIFIER = Object.fromEntries(
   Object.entries(LINEAGE_IDENTIFIER)

@@ -47,6 +47,7 @@ import {
   Spline,
   Table2,
   Tags,
+  Timer,
   UserRound,
   Workflow,
 } from "lucide-react";
@@ -97,6 +98,7 @@ export const KIND_ICON: Record<LineageNodeKind, LucideIcon> = {
   [LineageNodeKind.Level]: Box,
   [LineageNodeKind.Anchor]: Tags,
   [LineageNodeKind.Instrument]: Aperture,
+  [LineageNodeKind.Recording]: Timer,
 };
 
 /**

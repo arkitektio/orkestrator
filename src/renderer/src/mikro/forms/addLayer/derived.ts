@@ -25,6 +25,7 @@ const KEY_PREFIX: Record<`${LineageNodeKind}`, string> = {
   LEVEL: "level",
   ANCHOR: "anchor",
   INSTRUMENT: "instrument",
+  RECORDING: "recording",
 };
 
 export const nodeKey = (kind: `${LineageNodeKind}`, id: string) => `${KEY_PREFIX[kind]}:${id}`;

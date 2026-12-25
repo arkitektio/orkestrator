@@ -177,6 +177,7 @@ export const KIND_SEGMENT: Record<LineageNodeKind, string> = {
   [LineageNodeKind.Level]: "level",
   [LineageNodeKind.Anchor]: "anchor",
   [LineageNodeKind.Instrument]: "instrument",
+  [LineageNodeKind.Recording]: "recording",
 };
 
 export const kindFromSegment = (segment: string | undefined): LineageNodeKind | undefined =>
@@ -203,6 +204,7 @@ export const KIND_LABEL: Record<LineageNodeKind, string> = {
   [LineageNodeKind.Level]: "Resolution level",
   [LineageNodeKind.Anchor]: "Anchor",
   [LineageNodeKind.Instrument]: "Instrument",
+  [LineageNodeKind.Recording]: "Recording",
 };
 
 export type FlowDataNode = {

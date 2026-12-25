@@ -13739,6 +13739,7 @@ export enum LineageNodeKind {
   Level = 'LEVEL',
   MeshCollection = 'MESH_COLLECTION',
   NetworkCollection = 'NETWORK_COLLECTION',
+  Recording = 'RECORDING',
   ScalarDataset = 'SCALAR_DATASET',
   SparseDataset = 'SPARSE_DATASET',
   TableDataset = 'TABLE_DATASET'
