@@ -12,6 +12,7 @@ vi.mock('../../api/graphql', async (original) => ({
   ...(await original<object>()),
   useChannelLabellingQuery: () => ({ data: { channelLabelling: state.labelling } }),
   useStepsOnSampleQuery: () => ({ data: state.steps }),
+  useFluorophoreKindsQuery: () => ({}),
   useCreateClassMentionMutation: () => [state.create],
   useEnsureEntityKindMutation: () => [vi.fn()]
 }))
@@ -49,6 +50,8 @@ beforeEach(() => {
     sample: [
       {
         id: 's',
+        name: 'Slice',
+        kind: { id: 'k', key: 'Slice', label: 'Slice' },
         history: [
           {
             event: {
@@ -94,6 +97,6 @@ describe('ChannelsSection', () => {
   it('says so when no step put a dye on', () => {
     state.steps = { origins: [], sample: [] }
     render(<ChannelsSection identifier="@mikro/arraydataset" object={{ id: 'd' }} />)
-    expect(screen.getByText(/No protocol step on record/)).toBeTruthy()
+    expect(screen.getByText(/Nothing fluorescent is on record/)).toBeTruthy()
   })
 })

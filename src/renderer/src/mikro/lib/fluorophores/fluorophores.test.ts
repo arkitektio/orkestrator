@@ -1,6 +1,6 @@
 import { CONFOCAL } from "@/mikro/components/recorded/recorded.fixtures";
 import { describe, expect, it } from "vitest";
-import { appliedDyes, type CarrierLike, type StepLike } from "./appliedDyes";
+import { namedInColumns, sampleDyes, type CarrierLike, type SampleLike, type StepLike } from "./sampleDyes";
 import { channelLight, type ChannelLight } from "./channelLight";
 import { matched, type ChannelLike, type DyeLike } from "./match";
 import { aroundPeaks, emittedInto, excitedBy, excitedByBand } from "./spectra";
@@ -119,42 +119,62 @@ describe("matched", () => {
   });
 });
 
-describe("appliedDyes", () => {
+describe("sampleDyes", () => {
   const glow = (label: string): CarrierLike => ({
     id: label,
     key: label,
     label,
     behaviours: [{ type: "FLUORESCES", excitation: "495 nm", emission: "519 nm" }],
   });
-  const antibody: CarrierLike = { id: "ab", key: "ab", label: "goat anti-rabbit", bears: [glow("A488")] };
-  const mouse: CarrierLike = { id: "m", key: "m", label: "Mouse", bears: [glow("YFP")] };
-  const step = (id: string, start: string, kind: CarrierLike, category: StepLike["category"] = "PROCEDURE"): StepLike => ({
+  const kind = (label: string, more: Partial<CarrierLike> = {}): CarrierLike => ({ id: label, key: label, label, ...more });
+  const antibody = kind("goat anti-rabbit", { bears: [glow("A488")] });
+  const step = (id: string, start: string, put: CarrierLike, category: StepLike["category"] = "PROCEDURE"): StepLike => ({
     id,
     category,
     start,
     participants: [
-      { direction: "THROUGH", entity: { id: "slice", name: "Slice", kind: mouse } },
-      { direction: "IN", entity: { id: `lot-${id}`, name: "Lot", kind } },
+      { direction: "THROUGH", entity: { id: "slice", name: "Slice", kind: kind("Slice") } },
+      { direction: "IN", entity: { id: `lot-${id}`, name: "Lot", kind: put } },
     ],
   });
-  const labelsOf = (steps: StepLike[], kept = new Map()) =>
-    appliedDyes([{ id: "slice", history: steps.map((event) => ({ event })) }], "2026-02-01T00:00:00Z", kept);
+  const slice = (...steps: StepLike[]): SampleLike => ({
+    id: "slice",
+    name: "Slice",
+    kind: kind("Slice"),
+    history: steps.map((event) => ({ event })),
+  });
+  const UNTIL = "2026-02-01T00:00:00Z";
 
   it("takes what a step put on before the picture, carried or not, and nothing else", () => {
-    const dyes = labelsOf([
+    const steps = slice(
       step("1", "2026-01-01T00:00:00Z", antibody),
       step("2", "2026-01-02T00:00:00Z", glow("DAPI")),
       step("3", "2026-03-01T00:00:00Z", glow("TooLate")),
       step("4", "2026-01-03T00:00:00Z", glow("Seen"), "OCCURRENCE"),
-    ]);
+    );
+    const dyes = sampleDyes([steps], UNTIL, new Map());
     expect(dyes.map(({ label }) => label)).toEqual(["A488", "DAPI"]);
-    expect(dyes[0].putOn).toMatchObject([{ with: "goat anti-rabbit", event: { id: "1" } }]);
+    expect(dyes[0]).toMatchObject({ putOn: [{ with: "goat anti-rabbit", event: { id: "1" } }], carriedBy: [] });
+  });
+  it("takes what the mouse a slice was made from carries, as its line does or of its own", () => {
+    const line: SampleLike = { id: "m1", name: "Mouse 1", kind: kind("Thy1 mouse", { bears: [glow("YFP")] }), history: [] };
+    const each = kind("Mouse", { behaviours: [{ type: "BEARS", attribute: "bears" }] });
+    const own: SampleLike = { id: "m7", name: "Mouse 7", kind: each, attributes: { bears: ["54"] }, history: [] };
+    const plain: SampleLike = { ...own, id: "m8", name: "Mouse 8", attributes: {} };
+    const samples = [slice(), line, own, plain];
+    expect(namedInColumns(samples, UNTIL)).toEqual(["54"]);
+    const dyes = sampleDyes(samples, UNTIL, new Map(), new Map([["54", glow("GFP")]]));
+    expect(dyes.map(({ label, carriedBy }) => [label, carriedBy.map(({ name }) => name)])).toEqual([
+      ["YFP", ["Mouse 1"]],
+      ["GFP", ["Mouse 7"]],
+    ]);
   });
   it("uses the whole spectrum once it was fetched", () => {
-    const kind = { ...glow("DAPI"), identifiers: [{ source: "FPBASE" as const, accession: "dye/dapi-default" }] };
+    const dapi = { ...glow("DAPI"), identifiers: [{ source: "FPBASE" as const, accession: "dye/dapi-default" }] };
     const whole = { accession: "dye/dapi-default", name: "DAPI", excitation: [], emission: [] };
-    const [before] = labelsOf([step("1", "2026-01-01T00:00:00Z", kind)]);
-    const [after] = labelsOf([step("1", "2026-01-01T00:00:00Z", kind)], new Map([[whole.accession, whole]]));
+    const steps = slice(step("1", "2026-01-01T00:00:00Z", dapi));
+    const [before] = sampleDyes([steps], UNTIL, new Map());
+    const [after] = sampleDyes([steps], UNTIL, new Map([[whole.accession, whole]]));
     expect([before.spectrum?.measured, after.spectrum?.measured]).toEqual([false, true]);
   });
 });

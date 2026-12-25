@@ -36617,22 +36617,40 @@ export type StepsOnSampleQuery = { __typename?: 'Query', sample: Array<(
     & SampleStepsFragment
   )> };
 
-export type SampleStepsFragment = { __typename?: 'Entity', id: string, history: Array<{ __typename?: 'Participant', id: string, event: { __typename?: 'Event', id: string, category: EventCategory, start?: any | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, participants: Array<{ __typename?: 'Participant', id: string, direction?: RoleDirection | null, entity: { __typename?: 'Entity', id: string, name: string, kind: (
-            { __typename?: 'EntityKind', bears: Array<(
-              { __typename?: 'EntityKind', bears: Array<(
-                { __typename?: 'EntityKind', bears: Array<(
-                  { __typename?: 'EntityKind' }
-                  & FluorophoreKindFragment
-                )> }
-                & FluorophoreKindFragment
-              )> }
-              & FluorophoreKindFragment
-            )> }
-            & FluorophoreKindFragment
+export type FluorophoreKindsQueryVariables = Exact<{
+  ids: Array<Scalars['ID']['input']> | Scalars['ID']['input'];
+}>;
+
+
+export type FluorophoreKindsQuery = { __typename?: 'Query', entityKinds: Array<(
+    { __typename?: 'EntityKind' }
+    & FluorophoreCarrierFragment
+  )> };
+
+export type SampleStepsFragment = { __typename?: 'Entity', id: string, name: string, attributes: any, kind: (
+    { __typename?: 'EntityKind' }
+    & FluorophoreCarrierFragment
+  ), history: Array<{ __typename?: 'Participant', id: string, event: { __typename?: 'Event', id: string, category: EventCategory, start?: any | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, participants: Array<{ __typename?: 'Participant', id: string, direction?: RoleDirection | null, entity: { __typename?: 'Entity', id: string, name: string, attributes: any, kind: (
+            { __typename?: 'EntityKind' }
+            & FluorophoreCarrierFragment
           ) } }> } }> };
 
+export type FluorophoreCarrierFragment = (
+  { __typename?: 'EntityKind', bears: Array<(
+    { __typename?: 'EntityKind', bears: Array<(
+      { __typename?: 'EntityKind', bears: Array<(
+        { __typename?: 'EntityKind' }
+        & FluorophoreKindFragment
+      )> }
+      & FluorophoreKindFragment
+    )> }
+    & FluorophoreKindFragment
+  )> }
+  & FluorophoreKindFragment
+);
+
 export type FluorophoreKindFragment = (
-  { __typename?: 'EntityKind', category: KindCategory, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: Length | null, emission?: Length | null }> }
+  { __typename?: 'EntityKind', category: KindCategory, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: Length | null, emission?: Length | null, perEntity: boolean, attribute?: string | null }> }
   & KindRefFragment
 );
 
@@ -44377,12 +44395,33 @@ export const FluorophoreKindFragmentDoc = gql`
     type
     excitation
     emission
+    perEntity
+    attribute
   }
 }
     ${KindRefFragmentDoc}`;
+export const FluorophoreCarrierFragmentDoc = gql`
+    fragment FluorophoreCarrier on EntityKind {
+  ...FluorophoreKind
+  bears {
+    ...FluorophoreKind
+    bears {
+      ...FluorophoreKind
+      bears {
+        ...FluorophoreKind
+      }
+    }
+  }
+}
+    ${FluorophoreKindFragmentDoc}`;
 export const SampleStepsFragmentDoc = gql`
     fragment SampleSteps on Entity {
   id
+  name
+  attributes
+  kind {
+    ...FluorophoreCarrier
+  }
   history(inherited: true) {
     id
     event {
@@ -44399,24 +44438,16 @@ export const SampleStepsFragmentDoc = gql`
         entity {
           id
           name
+          attributes
           kind {
-            ...FluorophoreKind
-            bears {
-              ...FluorophoreKind
-              bears {
-                ...FluorophoreKind
-                bears {
-                  ...FluorophoreKind
-                }
-              }
-            }
+            ...FluorophoreCarrier
           }
         }
       }
     }
   }
 }
-    ${FluorophoreKindFragmentDoc}`;
+    ${FluorophoreCarrierFragmentDoc}`;
 export const WindowLensSubjectFragmentDoc = gql`
     fragment WindowLensSubject on Lens {
   id
@@ -56516,6 +56547,41 @@ export function useStepsOnSampleLazyQuery(baseOptions?: ApolloReactHooks.LazyQue
 export type StepsOnSampleQueryHookResult = ReturnType<typeof useStepsOnSampleQuery>;
 export type StepsOnSampleLazyQueryHookResult = ReturnType<typeof useStepsOnSampleLazyQuery>;
 export type StepsOnSampleQueryResult = Apollo.QueryResult<StepsOnSampleQuery, StepsOnSampleQueryVariables>;
+export const FluorophoreKindsDocument = gql`
+    query FluorophoreKinds($ids: [ID!]!) {
+  entityKinds(filters: {ids: $ids}, pagination: {limit: 200}) {
+    ...FluorophoreCarrier
+  }
+}
+    ${FluorophoreCarrierFragmentDoc}`;
+
+/**
+ * __useFluorophoreKindsQuery__
+ *
+ * To run a query within a React component, call `useFluorophoreKindsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useFluorophoreKindsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useFluorophoreKindsQuery({
+ *   variables: {
+ *      ids: // value for 'ids'
+ *   },
+ * });
+ */
+export function useFluorophoreKindsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<FluorophoreKindsQuery, FluorophoreKindsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<FluorophoreKindsQuery, FluorophoreKindsQueryVariables>(FluorophoreKindsDocument, options);
+      }
+export function useFluorophoreKindsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<FluorophoreKindsQuery, FluorophoreKindsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<FluorophoreKindsQuery, FluorophoreKindsQueryVariables>(FluorophoreKindsDocument, options);
+        }
+export type FluorophoreKindsQueryHookResult = ReturnType<typeof useFluorophoreKindsQuery>;
+export type FluorophoreKindsLazyQueryHookResult = ReturnType<typeof useFluorophoreKindsLazyQuery>;
+export type FluorophoreKindsQueryResult = Apollo.QueryResult<FluorophoreKindsQuery, FluorophoreKindsQueryVariables>;
 export const GetPlayableProtocolsDocument = gql`
     query GetPlayableProtocols($entity: ID!) {
   entity(id: $entity) {

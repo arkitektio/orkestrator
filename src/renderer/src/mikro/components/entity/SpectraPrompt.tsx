@@ -6,14 +6,14 @@ import { Download, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import type { FpbaseEntry } from '../../../../../main/fpbase/protocol'
 import { type KindCategory, KindSource, useEnsureEntityKindMutation } from '../../api/graphql'
-import type { AppliedDye } from '../../lib/fluorophores/appliedDyes'
+import type { SampleDye } from '../../lib/fluorophores/sampleDyes'
 import { fpbase, useKeptSpectra } from '../../lib/fluorophores/useKeptSpectra'
 
 const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
 
 /** The one entry a dye's name leaves no doubt about. */
 export const surelyIs = (
-  dye: Pick<AppliedDye, 'label'>,
+  dye: Pick<SampleDye, 'label'>,
   found: readonly FpbaseEntry[]
 ): FpbaseEntry | null => {
   const same = found.filter(({ name }) => plain(name) === plain(dye.label))
@@ -23,8 +23,8 @@ export const surelyIs = (
 /** Fetch one's spectrum, and write on the kind which entry it is, so nobody has to look for it again. */
 const useTake = () => {
   const { fetch } = useKeptSpectra()
-  const [ensure] = useEnsureEntityKindMutation({ refetchQueries: ['StepsOnSample'] })
-  return async (dye: AppliedDye, accession: string) => {
+  const [ensure] = useEnsureEntityKindMutation({ refetchQueries: ['StepsOnSample', 'FluorophoreKinds'] })
+  return async (dye: SampleDye, accession: string) => {
     await fetch(accession)
     if (dye.accession === accession) return
     await ensure({
@@ -44,7 +44,7 @@ const peaks = ({ excitation, emission }: FpbaseEntry) =>
   excitation === null && emission === null ? null : `${excitation ?? '?'} → ${emission ?? '?'} nm`
 
 /** Look a dye up in FPbase by a name, and take its spectrum. */
-const Search = ({ dye }: { dye: AppliedDye }) => {
+const Search = ({ dye }: { dye: SampleDye }) => {
   const take = useTake()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState(dye.label)
@@ -132,7 +132,7 @@ const Search = ({ dye }: { dye: AppliedDye }) => {
  * somebody asks: all that FPbase has under the very same name at once, any
  * other by looking for it.
  */
-export const SpectraPrompt = ({ dyes }: { dyes: readonly AppliedDye[] }) => {
+export const SpectraPrompt = ({ dyes }: { dyes: readonly SampleDye[] }) => {
   const take = useTake()
   const [busy, setBusy] = useState(false)
   const missing = dyes.filter(({ spectrum }) => !spectrum?.measured)

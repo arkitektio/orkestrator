@@ -14,7 +14,7 @@ import {
   useChannelLabellingQuery,
   useCreateClassMentionMutation
 } from '../../api/graphql'
-import type { AppliedDye } from '../../lib/fluorophores/appliedDyes'
+import type { SampleDye } from '../../lib/fluorophores/sampleDyes'
 import type { Match } from '../../lib/fluorophores/match'
 import { resolveSource } from './mentionTargets'
 import { SpectraPrompt } from './SpectraPrompt'
@@ -133,9 +133,17 @@ const useDetects = (dataset: string, reading: Reading) => {
   }
 }
 
-/** Which step put it on, and what carried it. */
-const PutOn = ({ dye }: { dye: AppliedDye }) => (
+/** How it came to be in the sample: which step put it on, or whose own it is. */
+const CameFrom = ({ dye }: { dye: SampleDye }) => (
   <ul className="grid gap-0.5 text-xs text-muted-foreground">
+    {dye.carriedBy.map((carrier) => (
+      <li key={carrier.id}>
+        carried by{' '}
+        <MikroEntity.DetailLink object={carrier} className="text-foreground hover:underline">
+          {carrier.name}
+        </MikroEntity.DetailLink>
+      </li>
+    ))}
     {dye.putOn.map(({ event, with: carrier }) => (
       <li key={`${event.id}:${carrier}`}>
         {carrier === dye.label ? 'put on in ' : `put on with ${carrier}, in `}
@@ -156,7 +164,7 @@ const Matched = ({
 }: {
   dataset: string
   reading: Reading
-  match: Match<AppliedDye>
+  match: Match<SampleDye>
 }) => {
   const detects = useDetects(dataset, reading)
   const { shows, candidates } = match
@@ -180,7 +188,7 @@ const Matched = ({
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">{reason}</p>
-        <PutOn dye={dye} />
+        <CameFrom dye={dye} />
       </div>
     )
   }
@@ -210,7 +218,7 @@ const Matched = ({
  * and what follows from that or from what was matched here. What Mikro guesses
  * by itself is left out. A stain in transmitted light has no spectrum to match.
  */
-const shownOf = (reading: Reading, match: Match<AppliedDye> | undefined) => {
+const shownOf = (reading: Reading, match: Match<SampleDye> | undefined) => {
   if (!match) return reading
   const fluorophores = saidOf(reading)
   const detected = new Set([
@@ -236,7 +244,7 @@ const ChannelRow = ({
 }: {
   dataset: string
   reading: Reading
-  match: Match<AppliedDye> | undefined
+  match: Match<SampleDye> | undefined
 }) => (
   <li className="grid gap-1 rounded-md border p-2 text-sm">
     <div className="flex items-baseline gap-1.5">
@@ -305,7 +313,7 @@ const ChannelRow = ({
   </li>
 )
 
-/** What each channel shows: what was said, else which dye put on the sample fits its light. */
+/** What each channel shows: what was said, else which fluorophore in the sample fits its light. */
 export const ChannelsSection = ({ object }: { identifier: string; object: Object }) => {
   const { data, error } = useChannelLabellingQuery({ variables: { dataset: object.id } })
   const labelling = data?.channelLabelling
@@ -350,11 +358,12 @@ export const ChannelsSection = ({ object }: { identifier: string; object: Object
         dyes &&
         (dyes.length === 0 ? (
           <p className="text-xs text-muted-foreground">
-            No protocol step on record put a fluorescent dye on this sample.
+            Nothing fluorescent is on record: no protocol step put a dye on this sample, and it
+            carries none itself.
           </p>
         ) : (
           <p className="text-xs text-muted-foreground">
-            None of the dyes put on the sample fits the light of these channels.
+            Nothing fluorescent in the sample fits the light of these channels.
           </p>
         ))
       )}

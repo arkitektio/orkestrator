@@ -2,7 +2,7 @@ import type { ChannelLight, Lit } from "./channelLight";
 import { emittedInto, excitedBy, excitedByBand, type Band, type Spectrum } from "./spectra";
 
 /**
- * Which of the dyes put on a sample each channel shows. Worked out here, never
+ * Which of the fluorophores in a sample each channel shows. Worked out here, never
  * stored: a person keeps an answer by saying that the channel detects it.
  * Always with its reason.
  */
