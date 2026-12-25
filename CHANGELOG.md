@@ -1,3 +1,46 @@
+# [8.82.0](https://github.com/arkitektio/orkestrator/compare/v8.81.0...v8.82.0) (2026-12-25)
+
+
+### Bug Fixes
+
+* **mikro:** a laser's pulses are its bars in the timing, not that its power was held around them ([5f784e2](https://github.com/arkitektio/orkestrator/commit/5f784e20bbded2f2952d64898fe4aa96d6a02fa8))
+* **mikro:** light comes in where it joins, Raman goes straight through, and lasers of one name are two lines ([431c70f](https://github.com/arkitektio/orkestrator/commit/431c70fafd2e0020d247a769210f375e2fc1db83))
+* **rekuest:** the session notices a dead socket, and a tracked task hears every event ([0975b4b](https://github.com/arkitektio/orkestrator/commit/0975b4bd01bca900a8bb42a11140810f9fe9a3e5))
+
+
+### Features
+
+* follow rekuest, fluss and kabinet without port groups, port effects and probes ([2dcab88](https://github.com/arkitektio/orkestrator/commit/2dcab88eccaa452572a22b36218305200757a36f))
+* **mikro:** a channel can show what the sample carries itself, as a mouse its GFP ([0f78a96](https://github.com/arkitektio/orkestrator/commit/0f78a9626623ff5619cba63da9d5b63245da12bc))
+* **mikro:** a dataset says when its source was compressed ([e3a150c](https://github.com/arkitektio/orkestrator/commit/e3a150c9ac96857587d8f90a0aaa650c6fbd14ae))
+* **mikro:** a flame graph says where the time of a recording went ([89df6c5](https://github.com/arkitektio/orkestrator/commit/89df6c5e64c2deb304125512fcdf3862a5b8cd99))
+* **mikro:** a part's details say what a laser can be tuned over ([acb251f](https://github.com/arkitektio/orkestrator/commit/acb251f99af44f825cb6393ba4b01b24f399a7b5))
+* **mikro:** a patch-clamp rig is drawn from its recording, and steps in turn all show ([70f7326](https://github.com/arkitektio/orkestrator/commit/70f7326e46509677193fb17925573c1cec24ff39))
+* **mikro:** a probe reads the dataset's recording ([2793a0d](https://github.com/arkitektio/orkestrator/commit/2793a0dd71878d4343f7c3b5d977c1a934482e18))
+* **mikro:** a probe says how the dataset was recorded at that point, worked out from its facts ([2cdc23f](https://github.com/arkitektio/orkestrator/commit/2cdc23f5a52a6e413b8f51caae707847930fa43b))
+* **mikro:** a recording's routines are shown, with what they found and when they last ran ([d590052](https://github.com/arkitektio/orkestrator/commit/d590052a23d83f8b1da6f249088e4e8ead2f928b))
+* **mikro:** a table an instrument recorded shows how ([b3c55e9](https://github.com/arkitektio/orkestrator/commit/b3c55e9bb11934d3cb4766f0990e095bba931189))
+* **mikro:** always show the timing, lasers in their colour, and light from before faintly ([2070aff](https://github.com/arkitektio/orkestrator/commit/2070affcd229cf58395b010e83ab55aa538a285b))
+* **mikro:** barcoded kinds, kept when a kind's behaviours are edited ([1f97480](https://github.com/arkitektio/orkestrator/commit/1f97480458e6dc035adaa90992acbff9334fd266))
+* **mikro:** datasets and tables are found by how they were recorded ([53e07b8](https://github.com/arkitektio/orkestrator/commit/53e07b8b424958d4d89e7090bcc6534dbd05357b))
+* **mikro:** DNA, what is made from it, and channels that follow it to the protein ([6271336](https://github.com/arkitektio/orkestrator/commit/627133633144cf1c6672069c05d0ac663c29e4d9))
+* **mikro:** draw probes, the other patched cells and a second X-ray tube ([49812b7](https://github.com/arkitektio/orkestrator/commit/49812b7a50627eb16beb98ffe8bf906d77e20de0))
+* **mikro:** draw what was calculated from what was read, and what values mean ([656422d](https://github.com/arkitektio/orkestrator/commit/656422dd99357ffb11878083dbbb5fc8eb464030))
+* **mikro:** light paths are drawn in an order that explains them ([eb18a03](https://github.com/arkitektio/orkestrator/commit/eb18a03edbb5648a8f4e95608ecd4ede203e0124))
+* **mikro:** light paths, MR, EM and CT are drawn from a dataset's facts ([219be15](https://github.com/arkitektio/orkestrator/commit/219be156ed62213daf931888f0a39e1f10f9c5bb))
+* **mikro:** one instrument, whatever goes through it, with a drawing of each machine it is ([d288abf](https://github.com/arkitektio/orkestrator/commit/d288abf98f91c24126bd9901d3e69fca62424cfd))
+* **mikro:** show a routine that kept running, and what ran meanwhile ([dd319fe](https://github.com/arkitektio/orkestrator/commit/dd319fe7634bc250566a46241c19b8ad7abcfc6d))
+* **mikro:** show why a value is known, and stripe a pulse that was only assumed ([851b6c3](https://github.com/arkitektio/orkestrator/commit/851b6c3dc8b95add31ef87792f9649757fd32205))
+* **mikro:** the probe says what became of repeated reads, and how a detector can work ([39644b0](https://github.com/arkitektio/orkestrator/commit/39644b084d6498deac036f0957a592b8b292a82d))
+* **mikro:** the recording as highlighted code, following the probe or what is on screen ([fee3b9f](https://github.com/arkitektio/orkestrator/commit/fee3b9fff7f564c916dbe8a1d191a9bb87f3b68f))
+* **mikro:** the timing draws one channel where nobody said when the others were ([843f42d](https://github.com/arkitektio/orkestrator/commit/843f42dfe91ba65fe305fe6ebbc3d6b0482e646f))
+* **mikro:** the timing says how long this channel took, and finds a time further out ([6027e56](https://github.com/arkitektio/orkestrator/commit/6027e5692d955447bc06922e467431be6a0e49f0))
+* **mikro:** the timing says what one turn made: a pixel, a line, a frame ([e69325c](https://github.com/arkitektio/orkestrator/commit/e69325cf7b4cea2432be949e4e094fdaf2be1b4a))
+* **mikro:** what the machine stated stands with the part it came of, marked as stated ([ef79c9c](https://github.com/arkitektio/orkestrator/commit/ef79c9c94a99389170a7364c3425a049d4440709))
+* **mikro:** which dye put on the sample a channel shows, matched here by its whole spectrum ([9687149](https://github.com/arkitektio/orkestrator/commit/96871495070bb8b797ec11190947f8e7daa0f183))
+* **rekuest:** a schedule or trigger says who its runs use, and slots hold only things ([99ee7ec](https://github.com/arkitektio/orkestrator/commit/99ee7ec62940ef6fc80dddcc5baee71c4c247c0b))
+* **rekuest:** the assign form waits until a run's routes are taught ([58fb04a](https://github.com/arkitektio/orkestrator/commit/58fb04a0193576fb98c06acd59ec3c0928479d1d))
+
 # [8.81.0](https://github.com/arkitektio/orkestrator/compare/v8.80.0...v8.81.0) (2026-12-18)
 
 
