@@ -120,3 +120,21 @@ describe('barcodes', () => {
     expect(() => withBehaviour(tubes, { barcoded: { symbology: BarcodeSymbology.DataMatrix } })).toThrow('already has barcodes')
   })
 })
+
+describe('what DNA encodes', () => {
+  const encodes = (product: string, promoter?: string, ...needs: string[]) => ({
+    type: BehaviourType.Encodes, target: target(product), promoter: promoter ? { id: promoter } : null, needs: needs.map((id) => ({ id })), excitation: null, emission: null, ...fact
+  })
+  const dna = { label: 'Ai14', behaviours: [encodes('tdTomato', 'CAG', 'Cre')] }
+  const said = { encodes: { product: 'tdTomato', promoter: 'CAG', needs: ['Cre'] } }
+
+  it('stays when an edit replaces the list', () => {
+    expect(behaviourInputsOf(dna)).toEqual([said])
+    expect(keptInputsOf(dna)).toEqual([said])
+  })
+
+  it('is said once for each promoter', () => {
+    expect(() => withBehaviour(dna, { encodes: { product: 'tdTomato', promoter: 'CAG' } })).toThrow('already encodes tdTomato')
+    expect(withBehaviour(dna, { encodes: { product: 'tdTomato' } })).toHaveLength(2)
+  })
+})

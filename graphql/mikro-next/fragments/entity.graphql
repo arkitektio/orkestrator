@@ -24,6 +24,60 @@ fragment KindRef on EntityKind {
   label
 }
 
+# What can be made from DNA: a protein, with its parts (a fusion protein carries both), and
+# where each of them fluoresces.
+fragment MadeKind on EntityKind {
+  ...KindRef
+  category
+  behaviours {
+    id
+    type
+    emission
+    attribute
+  }
+  bears {
+    ...KindRef
+    behaviours {
+      id
+      type
+      emission
+      attribute
+    }
+  }
+}
+
+# A kind with what is made from it, where it is DNA (or RNA).
+fragment CodingKind on EntityKind {
+  ...KindRef
+  category
+  behaviours {
+    id
+    type
+    emission
+    attribute
+    target {
+      ...MadeKind
+    }
+    promoter {
+      ...KindRef
+    }
+    needs {
+      ...KindRef
+    }
+  }
+}
+
+# A kind with the DNA in it: a mouse line's, a virus's, or itself where it is the DNA.
+fragment DnaCarrier on EntityKind {
+  ...CodingKind
+  bears {
+    ...CodingKind
+    bears {
+      ...CodingKind
+    }
+  }
+}
+
 # A named part of a kind a link points at: `general` (the whole thing), `soma`, `ais.start`.
 fragment KindFeature on KindFeature {
   key
@@ -120,6 +174,13 @@ fragment DetailEntityKind on EntityKind {
     }
     # BARCODED: how the code on each one is drawn; what it says is its reference.
     barcodeSymbology
+    # ENCODES: the promoter in front of it, and what it was built to need.
+    promoter {
+      ...KindRef
+    }
+    needs {
+      ...KindRef
+    }
   }
   attributes {
     ...Parameter

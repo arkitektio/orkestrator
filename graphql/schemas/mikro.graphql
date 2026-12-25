@@ -252,6 +252,55 @@ input AmountInput {
 }
 
 """
+The fields AMPLIFIER reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input AmplifierFilterInput {
+  """
+  (HEADSTAGE, AMPLIFIER) The capacitance of the cell it was set to make up for, e.g. '25 pF'
+  """
+  capacitanceCompensation: RangeInput = null
+
+  """
+  (HEADSTAGE, AMPLIFIER) What it held, and so what it left to the cell: VOLTAGE_CLAMP, CURRENT_CLAMP, ZERO_CURRENT. Any of these
+  """
+  clamp: [String!] = null
+
+  """
+  (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA'
+  """
+  current: RangeInput = null
+
+  """(DETECTOR, CAMERA, HEADSTAGE, AMPLIFIER) Its gain"""
+  gain: RangeInput = null
+
+  """
+  (HEADSTAGE, AMPLIFIER) What is slower than this it took out of the signal, e.g. '300 Hz'
+  """
+  highPass: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """
+  (HEADSTAGE, AMPLIFIER) What is faster than this it took out of the signal, e.g. '10 kHz'
+  """
+  lowPass: RangeInput = null
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """
+  (HEADSTAGE, AMPLIFIER) The share of the series resistance it made up for, 0-1
+  """
+  seriesCompensation: RangeInput = null
+
+  """
+  (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
+  """
+  voltage: RangeInput = null
+}
+
+"""
 The fields AMPLIFIER reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input AmplifierInput {
@@ -1547,6 +1596,28 @@ input ApertureElementInput {
 }
 
 """
+The fields APERTURE reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input ApertureFilterInput {
+  """
+  (APERTURE, CORRECTOR, ELECTRON_LENS) Where in an electron column it acts, or for an aperture: which lens it belongs to. Any of these
+  """
+  column: [String!] = null
+
+  """(PINHOLE, APERTURE) Its diameter"""
+  diameter: RangeInput = null
+
+  """(PINHOLE, APERTURE) Up to where a ring blocks the light"""
+  innerDiameter: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+}
+
+"""
 The fields APERTURE reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input ApertureInput {
@@ -2059,6 +2130,11 @@ input ArrayDatasetFilter {
   Filter to datasets placeable into this coordinate system: those with a lens whose space reaches it across steps that compose into one affine map, walking the transformation edges. A route crossing a FIELD is not one -- it relates the two spaces by the values of an array, which no renderer can draw with, so such a dataset is not offered and `createLayer` would refuse it. Takes a *space*, not a scene, because that is all the answer depends on -- every scene over one world offers the same candidates. Pass `scene.worldCoordinateSystem.id` to ask it of a scene. What could be staged there -- for what already is, use `scene`
   """
   placeableIn: ID
+
+  """
+  Only what was recorded like this, by its `recording`: some read of it for which all of this is true. `read: {parts: [{kind: LASER, wavelength: {min: "556 nm", max: "566 nm"}}, {kind: OBJECTIVE, numericalAperture: {min: 1.3}}]}` for a 561 nm laser through a high aperture. What nobody recorded is not found
+  """
+  read: ReadFilterInput
 
   """
   Filter to the datasets satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every dataset (`@mikro/value_kind` restored whenever a derivation edge leaving it is drawn). A key datasets do not declare is refused rather than ignored
@@ -2885,6 +2961,25 @@ input BarcodedInput {
 }
 
 """
+The fields BATH reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input BathFilterInput {
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """
+  (BATH) The solution that ran through it, as the lab names it. Any of these
+  """
+  solution: [String!] = null
+
+  """(STAGE, BATH) The temperature it kept"""
+  temperature: RangeInput = null
+}
+
+"""
 The fields BATH reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input BathInput {
@@ -3008,6 +3103,20 @@ input BeamSplitterElementInput {
 }
 
 """
+The fields BEAM_SPLITTER reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input BeamSplitterFilterInput {
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """(BEAM_SPLITTER) The fraction a splitter reflects, 0-1"""
+  reflects: RangeInput = null
+}
+
+"""
 The fields BEAM_SPLITTER reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input BeamSplitterInput {
@@ -3068,7 +3177,7 @@ input BeamSplitterSettingsInput {
 }
 
 """
-One thing a kind does: exactly one of fluoresces, stains, binds, bears, expires, relates, storable, orderable, identifiable, barcoded (the same for every one of its entities), or each (different for each)
+One thing a kind does: exactly one of fluoresces, stains, binds, bears, encodes, expires, relates, storable, orderable, identifiable, barcoded (the same for every one of its entities), or each (different for each)
 """
 input BehaviourInput @oneOf {
   """
@@ -3077,7 +3186,7 @@ input BehaviourInput @oneOf {
   barcoded: BarcodedInput
 
   """
-  A kind it bears covalently: a conjugate's dye, the IgG of the species an antibody was raised in
+  A kind it bears covalently: a conjugate's dye, the IgG of the species an antibody was raised in; also the DNA a mouse line, a virus or a plasmid has in it
   """
   bears: ID
 
@@ -3090,6 +3199,11 @@ input BehaviourInput @oneOf {
   Different for each of its entities: a reporter mouse bears its own YFP, each lot expires on its own day, each cell synapses onto cells of its own
   """
   each: EachOwnInput
+
+  """
+  It is a stretch of DNA or RNA, and this is made from it (say it again for a second product)
+  """
+  encodes: EncodesInput
 
   """The day every one of its entities expires"""
   expires: Date
@@ -3116,12 +3230,13 @@ input BehaviourInput @oneOf {
 }
 
 """
-What a kind does, the same for every one of its entities or different for each (then a column holds each one's own): FLUORESCES (its peaks), STAINS (its absorbance, stain vector), BINDS a kind (affinity: antibody to antigen), BEARS a kind (covalent: conjugate to dye, antibody to its IgG; a reporter mouse its YFP), EXPIRES (a day), RELATES, STORABLE (how kept), ORDERABLE (a vendor's offer), QUANTIFIED (each one's starting amount, drawn from by uses), IDENTIFIABLE (a person: named by pseudonym), BARCODED (each carries a code on its label)
+What a kind does, the same for every one of its entities or different for each (then a column holds each one's own): FLUORESCES (its peaks), STAINS (its absorbance, stain vector), BINDS a kind (affinity: antibody to antigen), BEARS a kind (covalent: conjugate to dye, antibody to its IgG; a reporter mouse its YFP, or, where it is known, the DNA encoding it), ENCODES a kind (DNA or RNA: the protein or RNA made from it), EXPIRES (a day), RELATES, STORABLE (how kept), ORDERABLE (a vendor's offer), QUANTIFIED (each one's starting amount, drawn from by uses), IDENTIFIABLE (a person: named by pseudonym), BARCODED (each carries a code on its label)
 """
 enum BehaviourType {
   BARCODED
   BEARS
   BINDS
+  ENCODES
   EXPIRES
   FLUORESCES
   IDENTIFIABLE
@@ -3646,6 +3761,61 @@ input CCDElementInput {
 }
 
 """
+The fields CAMERA reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input CameraFilterInput {
+  """(DETECTOR, CAMERA) Its binning"""
+  binning: RangeInput = null
+
+  """(DETECTOR, CAMERA) How long it is blind after a photon"""
+  deadTime: RangeInput = null
+
+  """
+  (DETECTOR, CAMERA) How a detector or camera turns what hits it into a signal. Any of these
+  """
+  detectorType: [String!] = null
+
+  """(DETECTOR, CAMERA, HEADSTAGE, AMPLIFIER) Its gain"""
+  gain: RangeInput = null
+
+  """(CAMERA) Pixels down"""
+  height: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """
+  (DETECTOR, CAMERA) What made it report: INTEGRATING, COUNTING, CHANGES. One of the `modes` its part has, where those are known; a part that has only one need not say it. Any of these
+  """
+  mode: [String!] = null
+
+  """
+  (DETECTOR, CAMERA) The modes a detector or camera can work in. One: it can only ever work in that. Any of these
+  """
+  modes: [String!] = null
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """(DETECTOR, CAMERA) Its offset"""
+  offset: RangeInput = null
+
+  """(DETECTOR, CAMERA) A camera's or detector's physical pixel, unbinned"""
+  pixelSize: RangeInput = null
+
+  """(DETECTOR, CAMERA) How finely a photon's arrival was timed"""
+  timeResolution: RangeInput = null
+
+  """
+  (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
+  """
+  voltage: RangeInput = null
+
+  """(CAMERA) Pixels across"""
+  width: RangeInput = null
+}
+
+"""
 The fields CAMERA reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input CameraInput {
@@ -3916,6 +4086,20 @@ enum ChangeKind {
   CHANGED
   CREATED
   DELETED
+}
+
+"""
+The fields CHANGER reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input ChangerFilterInput {
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """(CHANGER) The slot it was at, by its name. Any of these"""
+  slot: [String!] = null
 }
 
 """
@@ -4464,6 +4648,26 @@ input ClaimAtlasStructureInput {
 }
 
 """
+Something the machine stated, wherever it stands. With nothing but its `kind`: that it was stated
+"""
+input ClaimFilterInput {
+  """Yes or no"""
+  flag: Boolean = null
+
+  """What it claims"""
+  kind: ClaimKind!
+
+  """(OTHER) What the maker calls it"""
+  name: String = null
+
+  """Its value, with the unit it has: '1000 s/mm**2' for a B_VALUE"""
+  number: RangeInput = null
+
+  """Its text: any of these"""
+  text: [String!] = null
+}
+
+"""
 What the machine says its settings came to, and no part's setting: a flip angle, a magnification, a dose. It stands where it holds: on the HOLD or the READ it came of, or on the whole recording
 """
 input ClaimInput {
@@ -4643,6 +4847,52 @@ type Client {
 
   """The version of the app's release it logged in with"""
   version: String
+}
+
+"""
+The fields COIL reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input CoilFilterInput {
+  """(COIL) How many channels a coil receives with"""
+  channels: RangeInput = null
+
+  """(COIL) How a coil is built. Any of these"""
+  coilType: [String!] = null
+
+  """
+  (COIL) Which of its elements were used, as the scanner names them, e.g. 'HEA;HEP'. Any of these
+  """
+  elements: [String!] = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """(COIL) The nuclei a coil is tuned to. Any of these"""
+  nuclei: [String!] = null
+
+  """(COIL) Whether a coil hears echoes. Null: not stated"""
+  receives: Boolean = null
+
+  """
+  (COIL) What it was calibrated to need for a standard pulse, e.g. '213.4 V'
+  """
+  referenceVoltage: RangeInput = null
+
+  """
+  (LASER, LAMP, GRADIENT, COIL) What it was there for, as a HOLD or an edge says: any of these, e.g. DEPLETION
+  """
+  role: [String!] = null
+
+  """(COIL) Whether a coil sends pulses. Null: not stated"""
+  transmits: Boolean = null
+
+  """
+  (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
+  """
+  voltage: RangeInput = null
 }
 
 """
@@ -5374,6 +5624,28 @@ input CommitImportInput {
 }
 
 """
+The fields CONSOLE reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input ConsoleFilterInput {
+  """(CONSOLE) The resonance frequency it was tuned to"""
+  imagingFrequency: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """
+  (CONSOLE) The nucleus it was tuned to: H1, H2, HE3, LI7, C13, O17, F19, NA23, P31, XE129. Any of these
+  """
+  nucleus: [String!] = null
+
+  """(CONSOLE) The pressure in its chamber"""
+  pressure: RangeInput = null
+}
+
+"""
 The fields CONSOLE reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input ConsoleInput {
@@ -5866,6 +6138,25 @@ type CoordinateSystemStats {
 """Datetime fields of CoordinateSystem for bucketing"""
 enum CoordinateSystemTimestampField {
   CREATED_AT
+}
+
+"""
+The fields CORRECTOR reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input CorrectorFilterInput {
+  """
+  (APERTURE, CORRECTOR, ELECTRON_LENS) Where in an electron column it acts, or for an aperture: which lens it belongs to. Any of these
+  """
+  column: [String!] = null
+
+  """(CORRECTOR) What a corrector takes away. Any of these"""
+  corrects: [String!] = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
 }
 
 """
@@ -7356,6 +7647,17 @@ input CustomElementInput {
 }
 
 """
+The fields CUSTOM reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input CustomFilterInput {
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+}
+
+"""
 The fields CUSTOM reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input CustomInput {
@@ -8451,6 +8753,66 @@ input DetectorElementInput {
   serialNumber: String = null
 }
 
+"""
+The fields DETECTOR reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input DetectorFilterInput {
+  """(DETECTOR, CAMERA) Its binning"""
+  binning: RangeInput = null
+
+  """(DETECTOR, CAMERA) How long it is blind after a photon"""
+  deadTime: RangeInput = null
+
+  """
+  (DETECTOR, CAMERA) How a detector or camera turns what hits it into a signal. Any of these
+  """
+  detectorType: [String!] = null
+
+  """(DETECTOR) How many detectors are read as this one: 32 for an Airyscan"""
+  elementCount: RangeInput = null
+
+  """(DETECTOR, CAMERA, HEADSTAGE, AMPLIFIER) Its gain"""
+  gain: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """
+  (DETECTOR, CAMERA) What made it report: INTEGRATING, COUNTING, CHANGES. One of the `modes` its part has, where those are known; a part that has only one need not say it. Any of these
+  """
+  mode: [String!] = null
+
+  """
+  (DETECTOR, CAMERA) The modes a detector or camera can work in. One: it can only ever work in that. Any of these
+  """
+  modes: [String!] = null
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """(DETECTOR, CAMERA) Its offset"""
+  offset: RangeInput = null
+
+  """(DETECTOR, CAMERA) A camera's or detector's physical pixel, unbinned"""
+  pixelSize: RangeInput = null
+
+  """(DETECTOR) How many rows of pixels a CT scanner's detector has"""
+  rows: RangeInput = null
+
+  """
+  (DETECTOR) What it heard: TRANSMITTED, BRIGHT_FIELD, DARK_FIELD, HIGH_ANGLE_DARK_FIELD, DIFFRACTION, ENERGY_LOSS, SECONDARY, BACKSCATTERED, XRAY, CATHODOLUMINESCENCE, SPECIMEN_CURRENT. Any of these
+  """
+  signal: [String!] = null
+
+  """(DETECTOR, CAMERA) How finely a photon's arrival was timed"""
+  timeResolution: RangeInput = null
+
+  """
+  (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
+  """
+  voltage: RangeInput = null
+}
+
 """When a detector counted, within each laser period"""
 type DetectorGate {
   """When it opens"""
@@ -8728,6 +9090,20 @@ input DeviceStateInput {
 }
 
 """
+The fields DIGITIZER reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input DigitizerFilterInput {
+  """(DIGITIZER) How finely a digitizer reads, e.g. 16"""
+  bits: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+}
+
+"""
 The fields DIGITIZER reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input DigitizerInput {
@@ -8807,6 +9183,23 @@ input DimensionPartInput {
   outputAxes: [String!]!
   scale: [Float!] = null
   translation: [Float!] = null
+}
+
+"""
+The fields DISPERSER reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input DisperserFilterInput {
+  """(DISPERSER) After how much an etalon's spectrum repeats"""
+  freeSpectralRange: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """(DISPERSER) From one line of a grating to the next"""
+  lineSpacing: RangeInput = null
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
 }
 
 """
@@ -9102,6 +9495,42 @@ scalar ElectricPotential
 scalar ElectricalResistance
 
 """
+The fields ELECTRODE reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input ElectrodeFilterInput {
+  """(ELECTRODE) How many contacts an electrode has"""
+  contacts: RangeInput = null
+
+  """(ELECTRODE) What sort of electrode it is. Any of these"""
+  electrodeType: [String!] = null
+
+  """
+  (ELECTRODE) What a pipette is filled with, as the lab names it. Any of these
+  """
+  filling: [String!] = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """
+  (ELECTRODE) An electrode's resistance in the bath, before it was sealed, e.g. '5 Mohm'
+  """
+  resistance: RangeInput = null
+
+  """(ELECTRODE, STAGE) Where it was along x, as it reads itself"""
+  x: RangeInput = null
+
+  """(ELECTRODE, STAGE) Where it was along y, as it reads itself"""
+  y: RangeInput = null
+
+  """(ELECTRODE, STAGE) Where it was along z, as it reads itself"""
+  z: RangeInput = null
+}
+
+"""
 The fields ELECTRODE reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input ElectrodeInput {
@@ -9216,6 +9645,38 @@ input ElectronEdgeInput {
 }
 
 """
+The fields ELECTRON_LENS reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input ElectronLensFilterInput {
+  """(ELECTRON_LENS) An electron lens's Cc"""
+  chromaticAberration: RangeInput = null
+
+  """
+  (APERTURE, CORRECTOR, ELECTRON_LENS) Where in an electron column it acts, or for an aperture: which lens it belongs to. Any of these
+  """
+  column: [String!] = null
+
+  """
+  (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA'
+  """
+  current: RangeInput = null
+
+  """
+  (LENS, ELECTRON_LENS) A lens' focal length, of glass or an electron lens
+  """
+  focalLength: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """(ELECTRON_LENS) An electron lens's Cs, e.g. '2.7 mm'"""
+  sphericalAberration: RangeInput = null
+}
+
+"""
 The fields ELECTRON_LENS reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input ElectronLensInput {
@@ -9297,6 +9758,42 @@ input ElectronLensSettingsInput {
 
   """The part's id in `recordedWith`"""
   part: ID!
+}
+
+"""
+The fields ELECTRON_SOURCE reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input ElectronSourceFilterInput {
+  """
+  (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA'
+  """
+  current: RangeInput = null
+
+  """
+  (ELECTRON_SOURCE) How an electron source frees its electrons. Any of these
+  """
+  emitter: [String!] = null
+
+  """
+  (MONOCHROMATOR, ELECTRON_SOURCE) The width of the beam's energies, e.g. '0.7 eV'
+  """
+  energySpread: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """
+  (FILTER, ELECTRON_SOURCE, XRAY_TUBE) What an electron source's tip, an X-ray tube's anode or a filter's sheet is of, e.g. 'W'. Any of these
+  """
+  material: [String!] = null
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """
+  (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
+  """
+  voltage: RangeInput = null
 }
 
 """
@@ -10721,6 +11218,63 @@ enum EmitterType {
 }
 
 """
+What a stretch of DNA or RNA is to encode, at least one of: both are of the same one
+"""
+input EncodedInput {
+  """
+  The kind made from it, or carried by what is made from it: GFP finds a fusion protein's too
+  """
+  product: ID = null
+
+  """The promoter in front of it"""
+  promoter: ID = null
+}
+
+"""
+What is made from a stretch of DNA or RNA, as it was built. Where it is then made is an observation, and not said here
+"""
+input EncodesInput {
+  """
+  The kinds it was built to need, all of them, before anything is made: Cre for a floxed one, tamoxifen
+  """
+  needs: [ID!] = null
+
+  """
+  The kind made from it: GCaMP6f, Cre, a guide RNA; for a fusion protein a kind that BEARS both of its parts
+  """
+  product: ID!
+
+  """
+  The kind of promoter in front of it: hSyn, CAG. Left out: not known, or that of the gene it was put into
+  """
+  promoter: ID = null
+}
+
+"""
+The fields ENERGY_FILTER reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input EnergyFilterFilterInput {
+  """
+  (ENERGY_FILTER) The energy loss at the centre of its window, e.g. '20 eV'. '0 eV' keeps the zero-loss peak
+  """
+  energyLoss: RangeInput = null
+
+  """(ENERGY_FILTER) How wide its window was"""
+  energyWidth: RangeInput = null
+
+  """
+  (ENERGY_FILTER) Whether an energy filter is in the column, and not behind it
+  """
+  inColumn: Boolean = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+}
+
+"""
 The fields ENERGY_FILTER reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input EnergyFilterInput {
@@ -11083,6 +11637,11 @@ input EntityFilter {
   Only what was made from these entities (their ids), event after event: the slices of a mouse's brain, the slides they went onto, a pair's grandchildren. Not the entities themselves
   """
   descendedFrom: [ID!]
+
+  """
+  Only entities that are, or bear, DNA or RNA encoding this, as their kind does or each its own: the mice with a Cre under CamKII. What it needs is not looked at. A column you are blind to counts for nothing
+  """
+  encodes: EncodedInput
 
   """
   Only entities expiring on or before this date (their kind EXPIRES, on one day or each its own): the lots to use up or reorder
@@ -11461,6 +12020,11 @@ type EntityKind {
   """
   descriptors: JSON!
 
+  """
+  What is made from it, a stretch of DNA or RNA (its ENCODES behaviours): its proteins, its RNAs
+  """
+  encodes: [EntityKind!]!
+
   """How many entities of it there are (trashed ones not counted)"""
   entityCount: Int!
 
@@ -11542,6 +12106,11 @@ input EntityKindFilter {
 
   """Filter for items created before this datetime"""
   createdBefore: DateTime
+
+  """
+  Only kinds that are, or bear, DNA or RNA encoding this: every Cre line, all that CamKII drives
+  """
+  encodes: EncodedInput
 
   """
   Only kinds that fluoresce (or, false, that do not): what a channel can detect
@@ -12756,6 +13325,37 @@ input FilterElementInput {
 }
 
 """
+The fields FILTER reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input FilterFilterInput {
+  """(FILTER) Where the band it let through ends"""
+  bandMax: RangeInput = null
+
+  """(FILTER) Where the band it let through begins"""
+  bandMin: RangeInput = null
+
+  """(FILTER) What a filter lets through"""
+  bands: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """
+  (FILTER, ELECTRON_SOURCE, XRAY_TUBE) What an electron source's tip, an X-ray tube's anode or a filter's sheet is of, e.g. 'W'. Any of these
+  """
+  material: [String!] = null
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """(FILTER) How thick a filter's sheet is"""
+  thickness: RangeInput = null
+
+  """(FILTER, MODULATOR) The fraction let through, 0-1"""
+  transmission: RangeInput = null
+}
+
+"""
 The fields FILTER reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input FilterInput {
@@ -13515,6 +14115,36 @@ input FromFileLike {
 }
 
 """
+The fields GANTRY reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input GantryFilterInput {
+  """
+  (POLARIZER, WAVEPLATE, MODULATOR, GRADIENT, GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan
+  """
+  angle: RangeInput = null
+
+  """(MAGNET, GANTRY) How wide a magnet's or a gantry's opening is"""
+  bore: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """(GANTRY) From the X-ray source to the detector"""
+  sourceToDetector: RangeInput = null
+
+  """(GANTRY) From the X-ray source to the rotation axis"""
+  sourceToIsocenter: RangeInput = null
+
+  """
+  (MIRROR, STAGE, GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at, which is `stated`
+  """
+  tilt: RangeInput = null
+}
+
+"""
 The fields GANTRY reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input GantryInput {
@@ -13703,6 +14333,57 @@ it is a string; validating it against an expected dimension (e.g. a declared
 mechanism parameter) is the caller's job.
 """
 scalar GenericQuantity
+
+"""
+The fields GRADIENT reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input GradientFilterInput {
+  """
+  (POLARIZER, WAVEPLATE, MODULATOR, GRADIENT, GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan
+  """
+  angle: RangeInput = null
+
+  """
+  (GRADIENT) The x of the unit gradient direction, in SCANNER space and not the image's
+  """
+  directionX: RangeInput = null
+
+  """
+  (GRADIENT) The y of the unit gradient direction, in SCANNER space and not the image's
+  """
+  directionY: RangeInput = null
+
+  """
+  (GRADIENT) The z of the unit gradient direction, in SCANNER space and not the image's
+  """
+  directionZ: RangeInput = null
+
+  """(GRADIENT) How long each gradient lobe lasted (delta)"""
+  gradientDuration: RangeInput = null
+
+  """(GRADIENT) The time between the lobes' leading edges (big delta)"""
+  gradientSeparation: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """(GRADIENT) The strongest gradient per axis, e.g. '45 mT/m'"""
+  maxAmplitude: RangeInput = null
+
+  """(GRADIENT) How fast a gradient rises, e.g. '200 T/m/s'"""
+  maxSlewRate: RangeInput = null
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """
+  (LASER, LAMP, GRADIENT, COIL) What it was there for, as a HOLD or an edge says: any of these, e.g. DEPLETION
+  """
+  role: [String!] = null
+
+  """(GRADIENT) How strong a gradient it made, e.g. '40 mT/m'"""
+  strength: RangeInput = null
+}
 
 """
 The fields GRADIENT reads. Published for codegen; the wire type is the flat InstrumentElementInput
@@ -14094,6 +14775,55 @@ type GroupPreview {
 input HasAttributeInput {
   attribute: String!
   equals: JSON!
+}
+
+"""
+The fields HEADSTAGE reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input HeadstageFilterInput {
+  """
+  (HEADSTAGE, AMPLIFIER) The capacitance of the cell it was set to make up for, e.g. '25 pF'
+  """
+  capacitanceCompensation: RangeInput = null
+
+  """
+  (HEADSTAGE, AMPLIFIER) What it held, and so what it left to the cell: VOLTAGE_CLAMP, CURRENT_CLAMP, ZERO_CURRENT. Any of these
+  """
+  clamp: [String!] = null
+
+  """
+  (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA'
+  """
+  current: RangeInput = null
+
+  """(DETECTOR, CAMERA, HEADSTAGE, AMPLIFIER) Its gain"""
+  gain: RangeInput = null
+
+  """
+  (HEADSTAGE, AMPLIFIER) What is slower than this it took out of the signal, e.g. '300 Hz'
+  """
+  highPass: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """
+  (HEADSTAGE, AMPLIFIER) What is faster than this it took out of the signal, e.g. '10 kHz'
+  """
+  lowPass: RangeInput = null
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """
+  (HEADSTAGE, AMPLIFIER) The share of the series resistance it made up for, 0-1
+  """
+  seriesCompensation: RangeInput = null
+
+  """
+  (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
+  """
+  voltage: RangeInput = null
 }
 
 """
@@ -15548,6 +16278,30 @@ type IntensityLayer implements Layer {
 }
 
 """
+The fields ION_COLUMN reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input IonColumnFilterInput {
+  """
+  (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA'
+  """
+  current: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """(ION_COLUMN) The ions a column sends, e.g. 'Ga'. Any of these"""
+  species: [String!] = null
+
+  """
+  (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
+  """
+  voltage: RangeInput = null
+}
+
+"""
 The fields ION_COLUMN reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input IonColumnInput {
@@ -15693,7 +16447,7 @@ type KeyMap {
 }
 
 """
-One thing a kind does: FLUORESCES (its peaks), STAINS (its absorbance, stain vector), BINDS or BEARS a `target` kind, EXPIRES (on a day), STORABLE (how kept), ORDERABLE (an `offer`); the same for every one of its entities, or different for each, when `attribute` names the column holding each one's own
+One thing a kind does: FLUORESCES (its peaks), STAINS (its absorbance, stain vector), BINDS, BEARS or ENCODES a `target` kind, EXPIRES (on a day), STORABLE (how kept), ORDERABLE (an `offer`); the same for every one of its entities, or different for each, when `attribute` names the column holding each one's own
 """
 type KindBehaviour {
   """STAINS: its absorbance peak"""
@@ -15719,6 +16473,11 @@ type KindBehaviour {
   expiresOn: Date
   id: ID!
 
+  """
+  ENCODES: the kinds it was built to need, all of them, before anything is made (Cre, tamoxifen)
+  """
+  needs: [EntityKind!]!
+
   """ORDERABLE: the vendor's offer"""
   offer: Offer
 
@@ -15726,6 +16485,11 @@ type KindBehaviour {
   Whether it is different for each of the kind's entities: `attribute` names the column, or (RELATES) each one has relations of its own
   """
   perEntity: Boolean!
+
+  """
+  ENCODES: the promoter built in front of it; null, not known or that of the gene it was put into
+  """
+  promoter: EntityKind
 
   """
   IDENTIFIABLE: how the server names its entities (`sub-{n:03}`, `{codename}`)
@@ -15743,7 +16507,7 @@ type KindBehaviour {
   """STORABLE: how every one is kept; where each one is, is its `placement`"""
   storageConditions: StorageConditions
 
-  """BINDS, BEARS: the kind it binds or bears"""
+  """BINDS, BEARS, ENCODES: the kind it binds, bears or encodes"""
   target: EntityKind
   type: BehaviourType!
 }
@@ -16519,6 +17283,50 @@ input LampElementInput {
 }
 
 """
+The fields LAMP reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input LampFilterInput {
+  """(LASER, LAMP) How broad a source is: the full width at half maximum"""
+  bandwidth: RangeInput = null
+
+  """(LASER, LAMP) Its share of full power, 0-1. At zero it gave no light"""
+  intensity: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """(LASER, LAMP) e.g. 'halogen', 'led'. Any of these"""
+  lampType: [String!] = null
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """(LASER, LAMP) Its power. At zero it gave no light"""
+  power: RangeInput = null
+
+  """
+  (LASER, LAMP) How long a pulse is, of a laser that knows only one length, e.g. '650 ps'
+  """
+  pulseWidth: RangeInput = null
+
+  """
+  (LASER, LAMP) How often a laser pulses that knows only one rate, e.g. '80 MHz'
+  """
+  repetitionRate: RangeInput = null
+
+  """
+  (LASER, LAMP, GRADIENT, COIL) What it was there for, as a HOLD or an edge says: any of these, e.g. DEPLETION
+  """
+  role: [String!] = null
+
+  """(LASER, LAMP) The range a source can be tuned over"""
+  tunable: RangeInput = null
+
+  """(LASER, LAMP) The wavelength it was tuned to"""
+  wavelength: RangeInput = null
+}
+
+"""
 The fields LAMP reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input LampInput {
@@ -16652,6 +17460,50 @@ input LaserElementInput {
   pulseKind: PulseKind = null
   repetitionRate: Frequency = null
   serialNumber: String = null
+}
+
+"""
+The fields LASER reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input LaserFilterInput {
+  """(LASER, LAMP) How broad a source is: the full width at half maximum"""
+  bandwidth: RangeInput = null
+
+  """(LASER, LAMP) Its share of full power, 0-1. At zero it gave no light"""
+  intensity: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """(LASER, LAMP) e.g. 'halogen', 'led'. Any of these"""
+  lampType: [String!] = null
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """(LASER, LAMP) Its power. At zero it gave no light"""
+  power: RangeInput = null
+
+  """
+  (LASER, LAMP) How long a pulse is, of a laser that knows only one length, e.g. '650 ps'
+  """
+  pulseWidth: RangeInput = null
+
+  """
+  (LASER, LAMP) How often a laser pulses that knows only one rate, e.g. '80 MHz'
+  """
+  repetitionRate: RangeInput = null
+
+  """
+  (LASER, LAMP, GRADIENT, COIL) What it was there for, as a HOLD or an edge says: any of these, e.g. DEPLETION
+  """
+  role: [String!] = null
+
+  """(LASER, LAMP) The range a source can be tuned over"""
+  tunable: RangeInput = null
+
+  """(LASER, LAMP) The wavelength it was tuned to"""
+  wavelength: RangeInput = null
 }
 
 """
@@ -17299,6 +18151,30 @@ input LensFilter {
   Filter to the table lenses whose selection satisfies every one of these specs, e.g. [POINTS_2D, TRACKED]. The spec is the selection's: a coordinate column a window pins to one value (min == max) does not count, so one frame of a tracking table does not match [TIMED]
   """
   tableSpec: [TableDatasetSpec!]
+}
+
+"""
+The fields LENS reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input LensFilterInput {
+  """
+  (LENS, ELECTRON_LENS) A lens' focal length, of glass or an electron lens
+  """
+  focalLength: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """
+  (LENS, OBJECTIVE) An objective's engraved magnification, or a camera adapter's
+  """
+  magnification: RangeInput = null
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """(LENS, OBJECTIVE) Numerical aperture"""
+  numericalAperture: RangeInput = null
 }
 
 """
@@ -18675,6 +19551,23 @@ input LoopInput {
 }
 
 """
+The fields MAGNET reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input MagnetFilterInput {
+  """(MAGNET, GANTRY) How wide a magnet's or a gantry's opening is"""
+  bore: RangeInput = null
+
+  """(MAGNET) A magnet's field, e.g. '3 T'"""
+  fieldStrength: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+}
+
+"""
 The fields MAGNET reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input MagnetInput {
@@ -19050,6 +19943,11 @@ input MeasuredArrayDatasetFilter {
   Filter to datasets placeable into this coordinate system: those with a lens whose space reaches it across steps that compose into one affine map, walking the transformation edges. A route crossing a FIELD is not one -- it relates the two spaces by the values of an array, which no renderer can draw with, so such a dataset is not offered and `createLayer` would refuse it. Takes a *space*, not a scene, because that is all the answer depends on -- every scene over one world offers the same candidates. Pass `scene.worldCoordinateSystem.id` to ask it of a scene. What could be staged there -- for what already is, use `scene`
   """
   placeableIn: ID
+
+  """
+  Only what was recorded like this, by its `recording`: some read of it for which all of this is true. `read: {parts: [{kind: LASER, wavelength: {min: "556 nm", max: "566 nm"}}, {kind: OBJECTIVE, numericalAperture: {min: 1.3}}]}` for a 561 nm laser through a high aperture. What nobody recorded is not found
+  """
+  read: ReadFilterInput
 
   """
   Filter to the datasets satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every dataset (`@mikro/value_kind` restored whenever a derivation edge leaving it is drawn). A key datasets do not declare is refused rather than ignored
@@ -19987,6 +20885,22 @@ input MirrorElementInput {
 }
 
 """
+The fields MIRROR reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input MirrorFilterInput {
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """
+  (MIRROR, STAGE, GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at, which is `stated`
+  """
+  tilt: RangeInput = null
+}
+
+"""
 The fields MIRROR reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input MirrorInput {
@@ -20085,6 +20999,35 @@ input ModulatorConfigInput {
 }
 
 """
+The fields MODULATOR reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input ModulatorFilterInput {
+  """
+  (POLARIZER, WAVEPLATE, MODULATOR, GRADIENT, GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan
+  """
+  angle: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """
+  (MODULATOR) Whether it let light through: a shutter, or a modulator used as one
+  """
+  open: Boolean = null
+
+  """
+  (MODULATOR) How far its stripes were shifted; 360 deg is from one to the next
+  """
+  phase: RangeInput = null
+
+  """(FILTER, MODULATOR) The fraction let through, 0-1"""
+  transmission: RangeInput = null
+}
+
+"""
 The fields MODULATOR reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input ModulatorInput {
@@ -20158,6 +21101,22 @@ input ModulatorSettingsInput {
 
   """(FILTER, MODULATOR) The fraction let through, 0-1"""
   transmission: AxisValueInput = null
+}
+
+"""
+The fields MONOCHROMATOR reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input MonochromatorFilterInput {
+  """
+  (MONOCHROMATOR, ELECTRON_SOURCE) The width of the beam's energies, e.g. '0.7 eV'
+  """
+  energySpread: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
 }
 
 """
@@ -22385,6 +23344,23 @@ type Mutation {
   updateVectorLayer(input: UpdateVectorLayerInput!): VectorLayer!
 }
 
+"""
+A setting only the maker has a name for. With nothing but its `name`: that it was said
+"""
+input NamedFilterInput {
+  """Yes or no"""
+  flag: Boolean = null
+
+  """What the maker calls it, exactly"""
+  name: String!
+
+  """Its number. With a unit, only values measuring the same are found"""
+  number: RangeInput = null
+
+  """Its text: any of these"""
+  text: [String!] = null
+}
+
 """A setting only the vendor has a name for"""
 input NamedSettingInput {
   """What the vendor calls it"""
@@ -23397,6 +24373,47 @@ input ObjectiveElementInput {
   serialNumber: String = null
   surfaces: [OpticalSurfaceInput!] = []
   workingDistance: Length = null
+}
+
+"""
+The fields OBJECTIVE reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input ObjectiveFilterInput {
+  """(OBJECTIVE) The correction collar, as the coverslip's thickness"""
+  correctionCollar: RangeInput = null
+
+  """
+  (OBJECTIVE) The tube lens an objective's magnification is engraved for, e.g. '200 mm'
+  """
+  designTubeLength: RangeInput = null
+
+  """
+  (OBJECTIVE) The focus drive, when the objective moves and not the stage
+  """
+  focus: RangeInput = null
+
+  """(OBJECTIVE) The medium an objective is made for. Any of these"""
+  immersion: [String!] = null
+
+  """(OBJECTIVE) The diameter of its iris"""
+  iris: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """
+  (LENS, OBJECTIVE) An objective's engraved magnification, or a camera adapter's
+  """
+  magnification: RangeInput = null
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """(LENS, OBJECTIVE) Numerical aperture"""
+  numericalAperture: RangeInput = null
+
+  """(OBJECTIVE) Working distance"""
+  workingDistance: RangeInput = null
 }
 
 enum ObjectiveImmersion {
@@ -25145,6 +26162,27 @@ A person's name, as written. Personal data: only where the server stores identit
 scalar PersonalName
 
 """
+The fields PHASE_PLATE reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input PhasePlateFilterInput {
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """
+  (WAVEPLATE, PHASE_PLATE) Retardance in waves: a waveplate's, or a phase ring's
+  """
+  retardance: RangeInput = null
+
+  """
+  (PHASE_PLATE) Turns of phase a vortex plate adds around the axis: 1 makes a doughnut beam
+  """
+  vortexCharge: RangeInput = null
+}
+
+"""
 The fields PHASE_PLATE reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input PhasePlateInput {
@@ -25688,6 +26726,23 @@ input PinholeElementInput {
   ports: [LightPortInput!] = []
   pose: Pose3DInput = null
   serialNumber: String = null
+}
+
+"""
+The fields PINHOLE reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input PinholeFilterInput {
+  """(PINHOLE, APERTURE) Its diameter"""
+  diameter: RangeInput = null
+
+  """(PINHOLE, APERTURE) Up to where a ring blocks the light"""
+  innerDiameter: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
 }
 
 """
@@ -26414,6 +27469,22 @@ input PolarizerElementInput {
 }
 
 """
+The fields POLARIZER reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input PolarizerFilterInput {
+  """
+  (POLARIZER, WAVEPLATE, MODULATOR, GRADIENT, GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan
+  """
+  angle: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+}
+
+"""
 The fields POLARIZER reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input PolarizerInput {
@@ -27059,6 +28130,11 @@ enum PulseKind {
   REPETITIVE
   SINGLE
 }
+
+"""
+A number to look for: with its unit, as in '556 nm', or without for what has none, as in 1.3.
+"""
+scalar QuantityOrNumber
 
 type Query {
   _entities(representations: [_Any!]!): [_Entity]!
@@ -27867,6 +28943,19 @@ input RadioEdgeInput {
 }
 
 """
+From one value to another, both included. What varied, a power that rose with depth, is found when some of it is in the range
+"""
+input RangeInput {
+  """The highest. Left out: no upper end"""
+  max: QuantityOrNumber = null
+
+  """
+  The lowest, with its unit where it has one: '556 nm', or 1.3. Left out: no lower end
+  """
+  min: QuantityOrNumber = null
+}
+
+"""
 An axis of what was read, of which the dataset only has what was calculated from it
 """
 type RawAxis {
@@ -27946,6 +29035,25 @@ input RawAxisInput {
   How many were really read. Left out: nobody said; loops can run over it, but values cannot follow it
   """
   size: Int = null
+}
+
+"""
+What was so during one read: everything said here is true of the same one, so a laser and a filter of two different channels do not match together. For several reads, join filters with `AND`
+"""
+input ReadFilterInput {
+  """How long one readout took: an exposure, e.g. '100 ms'"""
+  duration: RangeInput = null
+
+  """Every one of these was used"""
+  parts: [RecordedPartFilterInput!] = null
+
+  """The machine stated every one of these"""
+  stated: [ClaimFilterInput!] = null
+
+  """
+  None of these was, as far as anybody said: a recording that does not mention a pinhole is one without
+  """
+  without: [RecordedPartFilterInput!] = null
 }
 
 """
@@ -28776,6 +29884,434 @@ type RecordedLoop implements RecordedBlock {
 
   """Only at these positions; empty: at all"""
   where: [Slice!]!
+}
+
+"""
+A part that was used in a read, and what was so of it then: everything said here is true of the same part. Without any value: that it was there. A source at zero power, and what was out of the beam or in another slot, was not. How it was set counts, and where nobody said, what it is sold as. The member inputs annotated `@unionElementOf(union: "RecordedPartFilterInput")` say which values each kind has
+"""
+input RecordedPartFilterInput {
+  """
+  (POLARIZER, WAVEPLATE, MODULATOR, GRADIENT, GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan
+  """
+  angle: RangeInput = null
+
+  """(FILTER) Where the band it let through ends"""
+  bandMax: RangeInput = null
+
+  """(FILTER) Where the band it let through begins"""
+  bandMin: RangeInput = null
+
+  """(FILTER) What a filter lets through"""
+  bands: RangeInput = null
+
+  """(LASER, LAMP) How broad a source is: the full width at half maximum"""
+  bandwidth: RangeInput = null
+
+  """(STAGE) The specimen's own voltage, negative where it slows the beam"""
+  bias: RangeInput = null
+
+  """(SCANNER) Whether it scanned both ways"""
+  bidirectional: Boolean = null
+
+  """(DETECTOR, CAMERA) Its binning"""
+  binning: RangeInput = null
+
+  """(DIGITIZER) How finely a digitizer reads, e.g. 16"""
+  bits: RangeInput = null
+
+  """(MAGNET, GANTRY) How wide a magnet's or a gantry's opening is"""
+  bore: RangeInput = null
+
+  """
+  (HEADSTAGE, AMPLIFIER) The capacitance of the cell it was set to make up for, e.g. '25 pF'
+  """
+  capacitanceCompensation: RangeInput = null
+
+  """(COIL) How many channels a coil receives with"""
+  channels: RangeInput = null
+
+  """(ELECTRON_LENS) An electron lens's Cc"""
+  chromaticAberration: RangeInput = null
+
+  """
+  (HEADSTAGE, AMPLIFIER) What it held, and so what it left to the cell: VOLTAGE_CLAMP, CURRENT_CLAMP, ZERO_CURRENT. Any of these
+  """
+  clamp: [String!] = null
+
+  """(STAGE) The fraction of CO2 it kept"""
+  co2: RangeInput = null
+
+  """(COIL) How a coil is built. Any of these"""
+  coilType: [String!] = null
+
+  """
+  (APERTURE, CORRECTOR, ELECTRON_LENS) Where in an electron column it acts, or for an aperture: which lens it belongs to. Any of these
+  """
+  column: [String!] = null
+
+  """(ELECTRODE) How many contacts an electrode has"""
+  contacts: RangeInput = null
+
+  """(OBJECTIVE) The correction collar, as the coverslip's thickness"""
+  correctionCollar: RangeInput = null
+
+  """(CORRECTOR) What a corrector takes away. Any of these"""
+  corrects: [String!] = null
+
+  """
+  (STAGE) Whether a stage is cooled for frozen specimens. Null: not stated
+  """
+  cryo: Boolean = null
+
+  """
+  (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA'
+  """
+  current: RangeInput = null
+
+  """
+  (XRAY_TUBE) How its current followed the subject, as the scanner names it. Any of these
+  """
+  currentModulation: [String!] = null
+
+  """(DETECTOR, CAMERA) How long it is blind after a photon"""
+  deadTime: RangeInput = null
+
+  """
+  (OBJECTIVE) The tube lens an objective's magnification is engraved for, e.g. '200 mm'
+  """
+  designTubeLength: RangeInput = null
+
+  """
+  (DETECTOR, CAMERA) How a detector or camera turns what hits it into a signal. Any of these
+  """
+  detectorType: [String!] = null
+
+  """(PINHOLE, APERTURE) Its diameter"""
+  diameter: RangeInput = null
+
+  """
+  (GRADIENT) The x of the unit gradient direction, in SCANNER space and not the image's
+  """
+  directionX: RangeInput = null
+
+  """
+  (GRADIENT) The y of the unit gradient direction, in SCANNER space and not the image's
+  """
+  directionY: RangeInput = null
+
+  """
+  (GRADIENT) The z of the unit gradient direction, in SCANNER space and not the image's
+  """
+  directionZ: RangeInput = null
+
+  """(ELECTRODE) What sort of electrode it is. Any of these"""
+  electrodeType: [String!] = null
+
+  """(DETECTOR) How many detectors are read as this one: 32 for an Airyscan"""
+  elementCount: RangeInput = null
+
+  """
+  (COIL) Which of its elements were used, as the scanner names them, e.g. 'HEA;HEP'. Any of these
+  """
+  elements: [String!] = null
+
+  """
+  (ELECTRON_SOURCE) How an electron source frees its electrons. Any of these
+  """
+  emitter: [String!] = null
+
+  """
+  (ENERGY_FILTER) The energy loss at the centre of its window, e.g. '20 eV'. '0 eV' keeps the zero-loss peak
+  """
+  energyLoss: RangeInput = null
+
+  """
+  (MONOCHROMATOR, ELECTRON_SOURCE) The width of the beam's energies, e.g. '0.7 eV'
+  """
+  energySpread: RangeInput = null
+
+  """(ENERGY_FILTER) How wide its window was"""
+  energyWidth: RangeInput = null
+
+  """(MAGNET) A magnet's field, e.g. '3 T'"""
+  fieldStrength: RangeInput = null
+
+  """
+  (ELECTRODE) What a pipette is filled with, as the lab names it. Any of these
+  """
+  filling: [String!] = null
+
+  """
+  (LENS, ELECTRON_LENS) A lens' focal length, of glass or an electron lens
+  """
+  focalLength: RangeInput = null
+
+  """(XRAY_TUBE) The size of its focal spot"""
+  focalSpot: RangeInput = null
+
+  """
+  (OBJECTIVE) The focus drive, when the objective moves and not the stage
+  """
+  focus: RangeInput = null
+
+  """(DISPERSER) After how much an etalon's spectrum repeats"""
+  freeSpectralRange: RangeInput = null
+
+  """(DETECTOR, CAMERA, HEADSTAGE, AMPLIFIER) Its gain"""
+  gain: RangeInput = null
+
+  """(GRADIENT) How long each gradient lobe lasted (delta)"""
+  gradientDuration: RangeInput = null
+
+  """(GRADIENT) The time between the lobes' leading edges (big delta)"""
+  gradientSeparation: RangeInput = null
+
+  """(CAMERA) Pixels down"""
+  height: RangeInput = null
+
+  """
+  (HEADSTAGE, AMPLIFIER) What is slower than this it took out of the signal, e.g. '300 Hz'
+  """
+  highPass: RangeInput = null
+
+  """(STAGE) The relative humidity it kept, 0-1"""
+  humidity: RangeInput = null
+
+  """(CONSOLE) The resonance frequency it was tuned to"""
+  imagingFrequency: RangeInput = null
+
+  """(OBJECTIVE) The medium an objective is made for. Any of these"""
+  immersion: [String!] = null
+
+  """
+  (ENERGY_FILTER) Whether an energy filter is in the column, and not behind it
+  """
+  inColumn: Boolean = null
+
+  """(PINHOLE, APERTURE) Up to where a ring blocks the light"""
+  innerDiameter: RangeInput = null
+
+  """(LASER, LAMP) Its share of full power, 0-1. At zero it gave no light"""
+  intensity: RangeInput = null
+
+  """(OBJECTIVE) The diameter of its iris"""
+  iris: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """(LASER, LAMP) e.g. 'halogen', 'led'. Any of these"""
+  lampType: [String!] = null
+
+  """(DISPERSER) From one line of a grating to the next"""
+  lineSpacing: RangeInput = null
+
+  """
+  (HEADSTAGE, AMPLIFIER) What is faster than this it took out of the signal, e.g. '10 kHz'
+  """
+  lowPass: RangeInput = null
+
+  """
+  (LENS, OBJECTIVE) An objective's engraved magnification, or a camera adapter's
+  """
+  magnification: RangeInput = null
+
+  """
+  (FILTER, ELECTRON_SOURCE, XRAY_TUBE) What an electron source's tip, an X-ray tube's anode or a filter's sheet is of, e.g. 'W'. Any of these
+  """
+  material: [String!] = null
+
+  """(GRADIENT) The strongest gradient per axis, e.g. '45 mT/m'"""
+  maxAmplitude: RangeInput = null
+
+  """(GRADIENT) How fast a gradient rises, e.g. '200 T/m/s'"""
+  maxSlewRate: RangeInput = null
+
+  """(STAGE) How far a stage tilts, e.g. '70 deg'"""
+  maxTilt: RangeInput = null
+
+  """
+  (DETECTOR, CAMERA) What made it report: INTEGRATING, COUNTING, CHANGES. One of the `modes` its part has, where those are known; a part that has only one need not say it. Any of these
+  """
+  mode: [String!] = null
+
+  """
+  (DETECTOR, CAMERA) The modes a detector or camera can work in. One: it can only ever work in that. Any of these
+  """
+  modes: [String!] = null
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """(COIL) The nuclei a coil is tuned to. Any of these"""
+  nuclei: [String!] = null
+
+  """
+  (CONSOLE) The nucleus it was tuned to: H1, H2, HE3, LI7, C13, O17, F19, NA23, P31, XE129. Any of these
+  """
+  nucleus: [String!] = null
+
+  """(LENS, OBJECTIVE) Numerical aperture"""
+  numericalAperture: RangeInput = null
+
+  """(DETECTOR, CAMERA) Its offset"""
+  offset: RangeInput = null
+
+  """
+  (MODULATOR) Whether it let light through: a shutter, or a modulator used as one
+  """
+  open: Boolean = null
+
+  """
+  (STAGE) How the subject lay on it, as DICOM (0018,5100) names it, e.g. 'HFS' for head first, on the back. Any of these
+  """
+  patientPosition: [String!] = null
+
+  """
+  (MODULATOR) How far its stripes were shifted; 360 deg is from one to the next
+  """
+  phase: RangeInput = null
+
+  """(DETECTOR, CAMERA) A camera's or detector's physical pixel, unbinned"""
+  pixelSize: RangeInput = null
+
+  """(LASER, LAMP) Its power. At zero it gave no light"""
+  power: RangeInput = null
+
+  """(CONSOLE) The pressure in its chamber"""
+  pressure: RangeInput = null
+
+  """
+  (LASER, LAMP) How long a pulse is, of a laser that knows only one length, e.g. '650 ps'
+  """
+  pulseWidth: RangeInput = null
+
+  """(COIL) Whether a coil hears echoes. Null: not stated"""
+  receives: Boolean = null
+
+  """
+  (COIL) What it was calibrated to need for a standard pulse, e.g. '213.4 V'
+  """
+  referenceVoltage: RangeInput = null
+
+  """(BEAM_SPLITTER) The fraction a splitter reflects, 0-1"""
+  reflects: RangeInput = null
+
+  """
+  (LASER, LAMP) How often a laser pulses that knows only one rate, e.g. '80 MHz'
+  """
+  repetitionRate: RangeInput = null
+
+  """
+  (ELECTRODE) An electrode's resistance in the bath, before it was sealed, e.g. '5 Mohm'
+  """
+  resistance: RangeInput = null
+
+  """
+  (WAVEPLATE, PHASE_PLATE) Retardance in waves: a waveplate's, or a phase ring's
+  """
+  retardance: RangeInput = null
+
+  """
+  (LASER, LAMP, GRADIENT, COIL) What it was there for, as a HOLD or an edge says: any of these, e.g. DEPLETION
+  """
+  role: [String!] = null
+
+  """(STAGE) How it was turned in its plane"""
+  rotation: RangeInput = null
+
+  """(DETECTOR) How many rows of pixels a CT scanner's detector has"""
+  rows: RangeInput = null
+
+  """(STAGE) Its second tilt (beta)"""
+  secondTilt: RangeInput = null
+
+  """
+  (HEADSTAGE, AMPLIFIER) The share of the series resistance it made up for, 0-1
+  """
+  seriesCompensation: RangeInput = null
+
+  """
+  (DETECTOR) What it heard: TRANSMITTED, BRIGHT_FIELD, DARK_FIELD, HIGH_ANGLE_DARK_FIELD, DIFFRACTION, ENERGY_LOSS, SECONDARY, BACKSCATTERED, XRAY, CATHODOLUMINESCENCE, SPECIMEN_CURRENT. Any of these
+  """
+  signal: [String!] = null
+
+  """(CHANGER) The slot it was at, by its name. Any of these"""
+  slot: [String!] = null
+
+  """
+  (BATH) The solution that ran through it, as the lab names it. Any of these
+  """
+  solution: [String!] = null
+
+  """(GANTRY) From the X-ray source to the detector"""
+  sourceToDetector: RangeInput = null
+
+  """(GANTRY) From the X-ray source to the rotation axis"""
+  sourceToIsocenter: RangeInput = null
+
+  """(ION_COLUMN) The ions a column sends, e.g. 'Ga'. Any of these"""
+  species: [String!] = null
+
+  """(ELECTRON_LENS) An electron lens's Cs, e.g. '2.7 mm'"""
+  sphericalAberration: RangeInput = null
+
+  """(GRADIENT) How strong a gradient it made, e.g. '40 mT/m'"""
+  strength: RangeInput = null
+
+  """(STAGE, BATH) The temperature it kept"""
+  temperature: RangeInput = null
+
+  """(FILTER) How thick a filter's sheet is"""
+  thickness: RangeInput = null
+
+  """
+  (MIRROR, STAGE, GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at, which is `stated`
+  """
+  tilt: RangeInput = null
+
+  """(DETECTOR, CAMERA) How finely a photon's arrival was timed"""
+  timeResolution: RangeInput = null
+
+  """(FILTER, MODULATOR) The fraction let through, 0-1"""
+  transmission: RangeInput = null
+
+  """(COIL) Whether a coil sends pulses. Null: not stated"""
+  transmits: Boolean = null
+
+  """(LASER, LAMP) The range a source can be tuned over"""
+  tunable: RangeInput = null
+
+  """
+  (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
+  """
+  voltage: RangeInput = null
+
+  """
+  (PHASE_PLATE) Turns of phase a vortex plate adds around the axis: 1 makes a doughnut beam
+  """
+  vortexCharge: RangeInput = null
+
+  """(LASER, LAMP) The wavelength it was tuned to"""
+  wavelength: RangeInput = null
+
+  """(CAMERA) Pixels across"""
+  width: RangeInput = null
+
+  """(OBJECTIVE) Working distance"""
+  workingDistance: RangeInput = null
+
+  """(ELECTRODE, STAGE) Where it was along x, as it reads itself"""
+  x: RangeInput = null
+
+  """(ELECTRODE, STAGE) Where it was along y, as it reads itself"""
+  y: RangeInput = null
+
+  """(ELECTRODE, STAGE) Where it was along z, as it reads itself"""
+  z: RangeInput = null
+
+  """(SCANNER) The scan zoom"""
+  zoom: RangeInput = null
 }
 
 """A detector making data"""
@@ -30391,6 +31927,23 @@ input ScannerConfigInput {
 }
 
 """
+The fields SCANNER reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input ScannerFilterInput {
+  """(SCANNER) Whether it scanned both ways"""
+  bidirectional: Boolean = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """(SCANNER) The scan zoom"""
+  zoom: RangeInput = null
+}
+
+"""
 The fields SCANNER reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input ScannerInput {
@@ -31766,6 +33319,17 @@ type SharedObject {
 }
 
 """
+The fields SHIM reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input ShimFilterInput {
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+}
+
+"""
 The fields SHIM reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input ShimInput {
@@ -32729,6 +34293,62 @@ input StageConfigInput {
 }
 
 """
+The fields STAGE reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input StageFilterInput {
+  """(STAGE) The specimen's own voltage, negative where it slows the beam"""
+  bias: RangeInput = null
+
+  """(STAGE) The fraction of CO2 it kept"""
+  co2: RangeInput = null
+
+  """
+  (STAGE) Whether a stage is cooled for frozen specimens. Null: not stated
+  """
+  cryo: Boolean = null
+
+  """(STAGE) The relative humidity it kept, 0-1"""
+  humidity: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """(STAGE) How far a stage tilts, e.g. '70 deg'"""
+  maxTilt: RangeInput = null
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """
+  (STAGE) How the subject lay on it, as DICOM (0018,5100) names it, e.g. 'HFS' for head first, on the back. Any of these
+  """
+  patientPosition: [String!] = null
+
+  """(STAGE) How it was turned in its plane"""
+  rotation: RangeInput = null
+
+  """(STAGE) Its second tilt (beta)"""
+  secondTilt: RangeInput = null
+
+  """(STAGE, BATH) The temperature it kept"""
+  temperature: RangeInput = null
+
+  """
+  (MIRROR, STAGE, GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at, which is `stated`
+  """
+  tilt: RangeInput = null
+
+  """(ELECTRODE, STAGE) Where it was along x, as it reads itself"""
+  x: RangeInput = null
+
+  """(ELECTRODE, STAGE) Where it was along y, as it reads itself"""
+  y: RangeInput = null
+
+  """(ELECTRODE, STAGE) Where it was along z, as it reads itself"""
+  z: RangeInput = null
+}
+
+"""
 The fields STAGE reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input StageInput {
@@ -33064,6 +34684,27 @@ input StatedValueInput {
 
   """The pixel along y; null when square"""
   y: Length = null
+}
+
+"""
+The fields STIMULATOR reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input StimulatorFilterInput {
+  """
+  (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA'
+  """
+  current: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """
+  (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
+  """
+  voltage: RangeInput = null
 }
 
 """
@@ -33791,6 +35432,11 @@ input TableDatasetFilter {
   Filter to table datasets placeable into this coordinate system: those whose own coordinate system reaches it across steps that compose into one affine map, walking the transformation edges. Takes a *space*, not a scene -- pass `scene.worldCoordinateSystem.id` to ask it of a scene
   """
   placeableIn: ID
+
+  """
+  Only what was recorded like this, by its `recording`: some read of it for which all of this is true. `read: {parts: [{kind: LASER, wavelength: {min: "556 nm", max: "566 nm"}}, {kind: OBJECTIVE, numericalAperture: {min: 1.3}}]}` for a 561 nm laser through a high aperture. What nobody recorded is not found
+  """
+  read: ReadFilterInput
 
   """
   Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored
@@ -36270,6 +37916,27 @@ input WaveplateElementInput {
 }
 
 """
+The fields WAVEPLATE reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input WaveplateFilterInput {
+  """
+  (POLARIZER, WAVEPLATE, MODULATOR, GRADIENT, GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan
+  """
+  angle: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """
+  (WAVEPLATE, PHASE_PLATE) Retardance in waves: a waveplate's, or a phase ring's
+  """
+  retardance: RangeInput = null
+}
+
+"""
 The fields WAVEPLATE reads. Published for codegen; the wire type is the flat InstrumentElementInput
 """
 input WaveplateInput {
@@ -36431,6 +38098,40 @@ input XrayEdgeInput {
 
   """Where it goes"""
   target: ID!
+}
+
+"""
+The fields XRAY_TUBE reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
+"""
+input XrayTubeFilterInput {
+  """
+  (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA'
+  """
+  current: RangeInput = null
+
+  """
+  (XRAY_TUBE) How its current followed the subject, as the scanner names it. Any of these
+  """
+  currentModulation: [String!] = null
+
+  """(XRAY_TUBE) The size of its focal spot"""
+  focalSpot: RangeInput = null
+
+  """What kind of part"""
+  kind: InstrumentElementKind!
+
+  """
+  (FILTER, ELECTRON_SOURCE, XRAY_TUBE) What an electron source's tip, an X-ray tube's anode or a filter's sheet is of, e.g. 'W'. Any of these
+  """
+  material: [String!] = null
+
+  """Settings under the maker's own names"""
+  named: [NamedFilterInput!] = null
+
+  """
+  (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV'
+  """
+  voltage: RangeInput = null
 }
 
 """

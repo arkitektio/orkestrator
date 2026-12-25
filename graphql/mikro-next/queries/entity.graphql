@@ -247,6 +247,42 @@ query FluorophoreOptions($search: String, $values: [ID!]) {
   }
 }
 
+# Kinds with the DNA in them, and what is made from it.
+query KindsDna($ids: [ID!]!) {
+  entityKinds(filters: { ids: $ids }, pagination: { limit: 200 }) {
+    ...DnaCarrier
+  }
+}
+
+# The DNA on record, to pick one: mikro has no filter for "encodes anything", so the rest is
+# left out here.
+query DnaOptions($search: String, $values: [ID!]) {
+  options: entityKinds(filters: { search: $search, ids: $values }, pagination: { limit: 500 }) {
+    value: id
+    label
+    encodes {
+      id
+    }
+  }
+}
+
+# The DNA a protein is made from, itself or as part of a fusion protein.
+query DnaEncoding($product: ID!) {
+  entityKinds(filters: { encodes: { product: $product } }, pagination: { limit: 200 }) {
+    ...CodingKind
+  }
+}
+
+# What has this DNA in it: lines and viruses (kinds), and single animals.
+query DnaCarriedBy($dna: ID!) {
+  kinds: entityKinds(filters: { carries: $dna }, pagination: { limit: 200 }) {
+    ...ListEntityKind
+  }
+  entities(filters: { bears: $dna }, pagination: { limit: 100 }) {
+    ...ListEntity
+  }
+}
+
 # What each channel shows, computed from stains: nothing stored.
 query ChannelLabelling($dataset: ID!) {
   channelLabelling(dataset: $dataset) {
@@ -375,10 +411,23 @@ fragment SampleSteps on Entity {
   }
 }
 
-# A kind with what it bears, and what that bears.
+# A kind with what it bears, and what that bears; what is made from it, where it is DNA.
 fragment FluorophoreCarrier on EntityKind {
-  ...FluorophoreKind
+  ...FluorophoreCoding
   bears {
+    ...FluorophoreCoding
+    bears {
+      ...FluorophoreCoding
+      bears {
+        ...FluorophoreKind
+      }
+    }
+  }
+}
+
+fragment FluorophoreCoding on EntityKind {
+  ...FluorophoreKind
+  encodes {
     ...FluorophoreKind
     bears {
       ...FluorophoreKind
@@ -403,6 +452,13 @@ fragment FluorophoreKind on EntityKind {
     emission
     perEntity
     attribute
+    # ENCODES: which one it is made as, and what that was built to need.
+    target {
+      id
+    }
+    needs {
+      ...KindRef
+    }
   }
 }
 

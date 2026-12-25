@@ -28,6 +28,7 @@ import { entityAtlasLink } from "../components/atlas/links";
 import { EntityCard } from "../components/cards/KnowledgeCards";
 import { CATEGORY_LABEL } from "../components/entity/categories";
 import { EntityAttributes } from "../components/entity/EntityAttributes";
+import { EntityDna } from "../components/entity/dna/DnaPanels";
 import { EntityProjects } from "../components/entity/EntityKnowledge";
 import { RelationsPanel } from "../components/entity/RelationsPanel";
 import { ancestorsOf } from "../components/entity/entityFacts";
@@ -261,6 +262,8 @@ export const EntityPage = asDetailQueryRoute(useGetEntityQuery, ({ data }) => {
         />
 
         <EntityAttributes entity={entity} history={entity.attributeHistory} onlySet />
+
+        <EntityDna entity={entity} />
 
         {/* The middle of the page: what happened to it, read as a story (oldest first) unless flipped, and where to add the next.
             A structure's is where it was seen: each shape marking it, and the measurement under it. */}

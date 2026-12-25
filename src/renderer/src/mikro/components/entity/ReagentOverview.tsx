@@ -3,7 +3,7 @@ import { MikroEntityKind } from "@/core/linkers";
 import { CopyButton } from "@/core/ui/copy-button";
 import { ArrowDown, ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
-import type { DetailEntityKindFragment, KindRefFragment } from "../../api/graphql";
+import { BehaviourType, type DetailEntityKindFragment, type KindRefFragment } from "../../api/graphql";
 import { InfoBlock } from "../knowledge/InfoRail";
 import { StructureView } from "./KindStructure";
 import { MoleculeView3D } from "./molecule3d/MoleculeView3D";
@@ -76,7 +76,8 @@ const Joint = ({ label }: { label: string }) => (
 export const ReagentOverview = ({ kind, type }: { kind: DetailEntityKindFragment; type: ReagentType }) => {
   const story = reagentStory<KindRefFragment>(kind);
   const fluorescences = fluorescencesOf(kind);
-  const bonded = story.binds.length > 0 || story.carries.length > 0 || !!story.host;
+  const encoded = kind.behaviours.filter((b) => b.type === BehaviourType.Encodes && b.target);
+  const bonded = encoded.length > 0 || story.binds.length > 0 || story.carries.length > 0 || !!story.host;
   if (!bonded && fluorescences.length === 0) return null;
   const Icon = REAGENT_ICON[type];
 
@@ -107,6 +108,17 @@ export const ReagentOverview = ({ kind, type }: { kind: DetailEntityKindFragment
                 )}
               </span>
             </div>
+            {encoded.length > 0 && (
+              <>
+                <Joint label="encodes" />
+                {encoded.map((b) => (
+                  <KindNode key={b.id} kind={b.target!} icon={REAGENT_ICON.protein}>
+                    {b.target!.label}
+                    {b.promoter && <span className="block text-xs font-normal text-muted-foreground">under {b.promoter.label}</span>}
+                  </KindNode>
+                ))}
+              </>
+            )}
             {story.binds.length > 0 && (
               <>
                 <Joint label="binds" />

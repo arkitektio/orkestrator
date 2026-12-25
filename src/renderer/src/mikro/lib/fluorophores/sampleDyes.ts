@@ -8,7 +8,10 @@ import { aroundPeaks, type Spectrum } from "./spectra";
  * The fluorophores that are in a sample on record: those a step of a protocol
  * put on it before it was imaged (a dye, an antibody or a virus with one), and
  * those it carries itself, or what it was made from does (the slice of a
- * reporter mouse). Any other is not among them, however well it would fit.
+ * reporter mouse). What carries DNA has what is made from that: which cells
+ * make it is what the picture shows, so neither a promoter nor a Cre that is
+ * not on record rules one out. Any other is not among them, however well it
+ * would fit.
  */
 
 export type CarrierLike = {
@@ -23,8 +26,12 @@ export type CarrierLike = {
     emission?: string | null;
     /** The column each one says its own in, where it is not the same for all of them. */
     attribute?: string | null;
+    /** ENCODES: which one of `encodes`, and what must be there for it. */
+    target?: { id: string } | null;
+    needs?: readonly { id: string; label: string }[];
   }[];
   bears?: readonly CarrierLike[];
+  encodes?: readonly CarrierLike[];
 };
 
 type ThingLike = { id: string; name: string; kind: CarrierLike; attributes?: unknown };
@@ -39,14 +46,17 @@ export type StepLike = {
 
 export type SampleLike = ThingLike & { history: readonly { event: StepLike }[] };
 
+/** From which DNA it is made, as (part of) which protein, and what that needs that is not on record. */
+export type MadeFrom = { dna: string; protein: string; missing: string[] };
+
 export type SampleDye = DyeLike & {
   category: string | null;
   /** Its entry in FPbase, where mikro has it. */
   accession: string | null;
   /** What was put on that has it, in which step. */
-  putOn: { event: StepLike; with: string }[];
+  putOn: { event: StepLike; with: string; made: MadeFrom | null }[];
   /** What has it by itself: the sample, or what it was made from. */
-  carriedBy: { id: string; name: string }[];
+  carriedBy: { id: string; name: string; made: MadeFrom | null }[];
 };
 
 /** Kinds that only a column names, by id. */
@@ -92,27 +102,47 @@ const broughtBy = (samples: readonly SampleLike[], acquiredAt: string | null | u
 export const namedInColumns = (samples: readonly SampleLike[], acquiredAt: string | null | undefined): string[] =>
   [...new Set(broughtBy(samples, acquiredAt).flatMap(({ thing }) => bearsItself(thing)))].sort();
 
-/** The fluorophores of a kind: itself, and what it bears, and what that bears. */
-const glowing = (kind: CarrierLike): CarrierLike[] => [
-  // One that is each its own glows where it says so.
-  ...(kind.behaviours?.some(({ type, attribute }) => type === "FLUORESCES" && !attribute) ? [kind] : []),
-  ...(kind.bears ?? []).flatMap(glowing),
+/** A kind and all that is in it, through what it bears and what is made from it. */
+const within = (kind: CarrierLike): string[] => [
+  kind.id,
+  ...[...(kind.bears ?? []), ...(kind.encodes ?? [])].flatMap(within),
 ];
 
-type Glow = { kind: CarrierLike; peaks: Spectrum | null };
+const kindsOf = (thing: ThingLike, named: NamedKinds): CarrierLike[] => [
+  thing.kind,
+  ...bearsItself(thing).flatMap((id) => named.get(id) ?? []),
+];
+
+type Glowing = { kind: CarrierLike; made: MadeFrom | null };
+
+/** The fluorophores of a kind: itself, what it bears or makes, and what that bears. */
+const glowing = (kind: CarrierLike, onRecord: ReadonlySet<string>, made: MadeFrom | null = null): Glowing[] => [
+  // One that is each its own glows where it says so.
+  ...(kind.behaviours?.some(({ type, attribute }) => type === "FLUORESCES" && !attribute) ? [{ kind, made }] : []),
+  ...(kind.bears ?? []).flatMap((one) => glowing(one, onRecord, made)),
+  ...(kind.behaviours ?? []).flatMap(({ type, target, needs }) => {
+    const protein = type === "ENCODES" ? kind.encodes?.find(({ id }) => id === target?.id) : undefined;
+    if (!protein) return [];
+    const missing = (needs ?? []).filter(({ id }) => !onRecord.has(id)).map(({ label }) => label);
+    return glowing(protein, onRecord, { dna: kind.label, protein: protein.label, missing });
+  }),
+];
+
+type Glow = Glowing & { peaks: Spectrum | null };
 
 const peaksOf = (kind: CarrierLike): Spectrum | null => {
   const said = kind.behaviours?.find(({ type, emission }) => type === "FLUORESCES" && emission != null);
   return aroundPeaks(nanometres(said?.excitation), nanometres(said?.emission));
 };
 
-const glowsOf = (thing: ThingLike, named: NamedKinds): Glow[] => {
-  const kinds = [thing.kind, ...bearsItself(thing).flatMap((id) => named.get(id) ?? [])];
+const glowsOf = (thing: ThingLike, named: NamedKinds, onRecord: ReadonlySet<string>): Glow[] => {
   return [
-    ...kinds.flatMap(glowing).map((kind) => ({ kind, peaks: peaksOf(kind) })),
+    ...kindsOf(thing, named)
+      .flatMap((kind) => glowing(kind, onRecord))
+      .map((glow) => ({ ...glow, peaks: peaksOf(glow.kind) })),
     // In nanometres, as mikro keeps a column of peaks.
     ...(own(thing, "FLUORESCES") as { excitation?: number | null; emission?: number | null }[]).map(
-      ({ excitation, emission }) => ({ kind: thing.kind, peaks: aroundPeaks(excitation ?? null, emission ?? null) }),
+      ({ excitation, emission }) => ({ kind: thing.kind, made: null, peaks: aroundPeaks(excitation ?? null, emission ?? null) }),
     ),
   ];
 };
@@ -124,14 +154,20 @@ export const sampleDyes = (
   named: NamedKinds = new Map(),
 ): SampleDye[] => {
   const dyes = new Map<string, SampleDye>();
-  for (const { thing, event } of broughtBy(samples, acquiredAt)) {
-    for (const glow of glowsOf(thing, named)) {
+  const brought = broughtBy(samples, acquiredAt);
+  const onRecord = new Set(brought.flatMap(({ thing }) => kindsOf(thing, named).flatMap(within)));
+  for (const { thing, event } of brought) {
+    for (const glow of glowsOf(thing, named, onRecord)) {
+      const { made } = glow;
       const dye = dyes.get(glow.kind.id) ?? dyeOf(glow, kept);
       const { putOn, carriedBy } = dye;
       if (!event) {
-        if (!carriedBy.some(({ id }) => id === thing.id)) carriedBy.push({ id: thing.id, name: thing.name });
-      } else if (!putOn.some((one) => one.event.id === event.id && one.with === thing.kind.label)) {
-        putOn.push({ event, with: thing.kind.label });
+        if (!carriedBy.some((one) => one.id === thing.id && one.made?.dna === made?.dna))
+          carriedBy.push({ id: thing.id, name: thing.name, made });
+      } else if (
+        !putOn.some((one) => one.event.id === event.id && one.with === thing.kind.label && one.made?.dna === made?.dna)
+      ) {
+        putOn.push({ event, with: thing.kind.label, made });
       }
       dyes.set(dye.id, dye);
     }

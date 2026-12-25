@@ -14,6 +14,7 @@ import { MentionSource } from "../components/entity/MentionSource";
 import { KindStructureInfo, ListedIn, ReagentOverview } from "../components/entity/ReagentOverview";
 import { GlyphTile, REAGENT_ICON } from "../components/entity/reagentIcons";
 import { REAGENT_LABEL, reagentTypeOf } from "../components/entity/reagentTypes";
+import { KindDna } from "../components/entity/dna/DnaPanels";
 import { KindEntityTable } from "../components/entity/KindEntityTable";
 import { KindFeaturesPanel } from "../components/entity/KindFeaturesPanel";
 import { KindContainsList } from "../components/entity/KindContainsPanel";
@@ -77,10 +78,11 @@ const EACH_WORD: Record<BehaviourType, string> = {
   [BehaviourType.Quantified]: "Counted",
   [BehaviourType.Identifiable]: "Identifiable",
   [BehaviourType.Barcoded]: "Barcoded",
+  [BehaviourType.Encodes]: "Encodes",
 };
 
 /** The `reagentRows` the "What it does" drawing (`ReagentOverview`) already shows. */
-export const DRAWN_ROWS: ReadonlySet<string> = new Set(["Binds", "Carries", "Fluoresces"]);
+export const DRAWN_ROWS: ReadonlySet<string> = new Set(["Binds", "Carries", "Fluoresces", "Encodes"]);
 
 /** What it does as a reagent or dye: the facts channels derive what they show from. */
 export const reagentRows = (kind: DetailEntityKindFragment): [string, React.ReactNode][] => {
@@ -94,6 +96,9 @@ export const reagentRows = (kind: DetailEntityKindFragment): [string, React.Reac
   );
   if (kind.binds.length) rows.push(["Binds", links(kind.binds)]);
   if (kind.bears.length) rows.push(["Carries", links(kind.bears)]);
+  for (const b of kind.behaviours)
+    if (b.type === BehaviourType.Encodes && b.target)
+      rows.push(["Encodes", links([b.target])]);
   for (const fluorescence of fluorescencesOf(kind))
     rows.push(["Fluoresces", `${fluorescence.excitation ?? "?"} → ${fluorescence.emission} (excitation → emission)`]);
   for (const staining of stainingsOf(kind))
@@ -229,6 +234,7 @@ export const EntityKindPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data 
         />
         {/* What a shape can mark on one: its features, by the tools that may draw them. */}
         {kind.category === KindCategory.Structure && <KindFeaturesPanel kind={kind} quiet />}
+        <KindDna kind={kind} />
         <KindEntityTable kind={kind} />
       </PageBody>
     </MikroEntityKind.ModelPage>

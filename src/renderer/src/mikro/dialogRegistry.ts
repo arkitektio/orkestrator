@@ -30,6 +30,7 @@ import { DuplicateUploadForm } from "./forms/DuplicateUploadForm";
 import { AddToProjectForm } from "./forms/entity/AddToProjectForm";
 import { ClassifyForm } from "./forms/entity/ClassifyForm";
 import { AddParticipantForm } from "./forms/entity/AddParticipantForm";
+import { AddDnaForm } from "./forms/entity/AddDnaForm";
 import { AddBehaviourForm } from "./forms/entity/AddBehaviourForm";
 import { AddRelationForm } from "./forms/entity/AddRelationForm";
 import { CreateProjectForm } from "./forms/entity/CreateProjectForm";
@@ -116,6 +117,8 @@ export const MIKRO_DIALOGS = {
   editprojectreadout: prefersSize("large", EditReadoutForm),
   // one more thing a kind does: binds, carries or fluoresces (from its page or its menu)
   addbehaviour: AddBehaviourForm,
+  // the DNA one animal, or every one of a kind, has in it, and what is made from that
+  adddna: AddDnaForm,
   // one entity related to another, by a relation type its kind takes up (from its Relations panel)
   addrelation: AddRelationForm,
   editentityattributes: EditEntityAttributesForm,

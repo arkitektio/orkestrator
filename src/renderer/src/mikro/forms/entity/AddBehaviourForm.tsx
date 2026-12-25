@@ -1,3 +1,4 @@
+import { useDialog } from "@/core/dialogs/registry";
 import { useDialogSubmit } from "@/core/dialogs/useDialogSubmit";
 import { Button } from "@/core/ui/button";
 import { ErrorNote } from "@/core/ui/error-note";
@@ -10,8 +11,9 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { BarcodeSymbology, type BehaviourInput, BehaviourType, type DetailEntityKindFragment, KindCategory, type RelationTypeRefFragment, useCreateRelationTypeMutation, useGetEntityKindQuery, useUpdateEntityKindMutation } from "../../api/graphql";
 import { blankRelationType, type NewRelationTypeValues, RelationTypePicker } from "../../components/entity/RelationTypePicker";
-import { COLUMN_TYPE, type ColumnBehaviour, DEFAULT_COLUMN, withBehaviour } from "../../components/entity/behaviours";
+import { COLUMN_TYPE, type ColumnBehaviour, DEFAULT_COLUMN, encodesInputOf, withBehaviour } from "../../components/entity/behaviours";
 import { type BehaviourSuggestion, BehaviourSuggestions } from "../../components/entity/BehaviourSuggestions";
+import { NeedsField, ProductField, PromoterField } from "../../components/entity/dna/DnaFields";
 import { keyLabel } from "../../components/entity/parameterKeys";
 import { vectorOf } from "./parameterFields";
 import { IconChoices, REAGENT_ICON } from "../../components/entity/reagentIcons";
@@ -24,6 +26,7 @@ type Scope = "kind" | "each";
 export const BEHAVIOUR_CHOICES = [
   { value: BehaviourType.Binds, label: "Binds", hint: "By affinity", icon: Link2 },
   { value: BehaviourType.Bears, label: "Carries", hint: "Covalently", icon: REAGENT_ICON.secondary },
+  { value: BehaviourType.Encodes, label: "Encodes", hint: "DNA or RNA: what is made from it", icon: REAGENT_ICON.dna },
   { value: BehaviourType.Fluoresces, label: "Fluoresces", hint: "Its peaks", icon: Sparkles },
   { value: BehaviourType.Stains, label: "Stains", hint: "Absorbs: seen in brightfield", icon: Droplet },
   { value: BehaviourType.Expires, label: "Expires", hint: "On a day", icon: CalendarClock },
@@ -60,9 +63,12 @@ type Values = {
   catalogNumber: string;
   packSize: string;
   url: string;
+  promoter: string | null;
+  needs: string[];
 };
 
 const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
+  const { openDialog } = useDialog();
   const [chosenScope, setScope] = useState<Scope>("kind");
   const [type, setType] = useState<BehaviourType>(BehaviourType.Binds);
   // "" is a new column, named for the behaviour.
@@ -71,9 +77,9 @@ const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
   const [creating, setCreating] = useState(false);
   const [symbology, setSymbology] = useState(BarcodeSymbology.DataMatrix);
   const form = useForm<Values>({
-    defaultValues: { target: null, excitationPeak: "", emissionPeak: "", absorbance: "", stainVector: "", expiresOn: "", relationType: blankRelationType(), storedAt: "", storageNote: "", vendor: "", catalogNumber: "", packSize: "", url: "" },
+    defaultValues: { target: null, excitationPeak: "", emissionPeak: "", absorbance: "", stainVector: "", expiresOn: "", relationType: blankRelationType(), storedAt: "", storageNote: "", vendor: "", catalogNumber: "", packSize: "", url: "", promoter: null, needs: [] },
   });
-  const [update] = useUpdateEntityKindMutation({ refetchQueries: ["GetEntityKind", "GetEntityKinds", "GetKindEntities", "ChannelLabelling", "EntityRelations"] });
+  const [update] = useUpdateEntityKindMutation({ refetchQueries: ["GetEntityKind", "GetEntityKinds", "GetKindEntities", "ChannelLabelling", "EntityRelations", "KindsDna", "DnaEncoding"] });
   const [createType] = useCreateRelationTypeMutation({ refetchQueries: ["RelationTypes"] });
 
   const relates = type === BehaviourType.Relates;
@@ -83,7 +89,10 @@ const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
   const orderable = type === BehaviourType.Orderable;
   // Each one's code is its tag, given as it is made: the kind says only how it is drawn.
   const barcoded = type === BehaviourType.Barcoded;
-  const kindOnly = storable || orderable || barcoded;
+  // All of one DNA encodes the same; an animal does not encode, it carries the DNA that does.
+  const encodes = type === BehaviourType.Encodes;
+  const carrier = encodes && kind.category === KindCategory.Specimen;
+  const kindOnly = storable || orderable || barcoded || encodes;
   const scope: Scope = kindOnly ? "kind" : chosenScope;
   const columnType = relates || kindOnly ? undefined : COLUMN_TYPE[type as ColumnType];
   const columns = kind.attributes.filter((spec) => spec.type === columnType);
@@ -128,12 +137,15 @@ const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
   };
 
   const { submit, submitting } = useDialogSubmit(
-    async ({ target, excitationPeak, emissionPeak, absorbance, stainVector, expiresOn, relationType, storedAt, storageNote, vendor, catalogNumber, packSize, url }: Values) => {
+    async ({ target, excitationPeak, emissionPeak, absorbance, stainVector, expiresOn, relationType, storedAt, storageNote, vendor, catalogNumber, packSize, url, promoter, needs }: Values) => {
       let added: BehaviourInput;
       if (orderable) {
         if (!vendor.trim()) throw new Error(`Say who sells ${kind.label}: its vendor.`);
         const or = (text: string) => text.trim() || undefined;
         added = { orderable: { vendor: vendor.trim(), catalogNumber: or(catalogNumber), packSize: or(packSize), url: or(url) } };
+      } else if (encodes) {
+        if (!target) throw new Error(`Say what is made from ${kind.label}: GFP, Cre, GCaMP6f.`);
+        added = encodesInputOf({ product: target, promoter, needs });
       } else if (barcoded) {
         added = { barcoded: { symbology } };
       } else if (storable) {
@@ -170,7 +182,7 @@ const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
       <DialogForm onSubmit={form.handleSubmit((values) => submit(values))}>
         <DialogHeader>
           <DialogTitle>Add a behaviour to {kind.label}</DialogTitle>
-          <DialogDescription>What it does or how it relates: channel labelling reads what it binds, carries, where it fluoresces and whether it stains.</DialogDescription>
+          <DialogDescription>What it does or how it relates: channel labelling reads what it binds, carries, encodes, where it fluoresces and whether it stains.</DialogDescription>
         </DialogHeader>
         <DialogBody className="gap-4">
           {!kindOnly && (
@@ -190,6 +202,23 @@ const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
           )}
           {scope === "kind" && type === BehaviourType.Bears && (
             <KindRefField key="bears" name="target" label="Carries" placeholder="AF488, Rabbit IgG, biotin…" description={BEARS_HINT} category={KindCategory.Reagent} />
+          )}
+          {carrier && (
+            <div className="grid justify-items-start gap-2 text-sm text-muted-foreground">
+              Every {kind.label} carries the DNA; the DNA encodes the protein. So say which DNA it has in it.
+              <Button type="button" variant="outline" size="sm" onClick={() => openDialog("adddna", { kind }, { size: "medium" })}>
+                <REAGENT_ICON.dna className="mr-1 h-3 w-3" /> Add its DNA
+              </Button>
+            </div>
+          )}
+          {encodes && !carrier && (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <PromoterField name="promoter" />
+                <ProductField key="encodes" name="target" />
+              </div>
+              <NeedsField name="needs" />
+            </>
           )}
           {relates && <RelationTypePicker value={relation} onChange={setRelation} creating={creating} onCreating={setCreating} />}
           {relates && scope === "kind" && (
@@ -290,7 +319,7 @@ const AddBehaviour = ({ kind }: { kind: DetailEntityKindFragment }) => {
           )}
         </DialogBody>
         <DialogFooter>
-          <Button type="submit" disabled={submitting}>
+          <Button type="submit" disabled={submitting || carrier}>
             Add
           </Button>
         </DialogFooter>

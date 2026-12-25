@@ -1,4 +1,5 @@
 import { behavioursOf } from '../../components/entity/behaviours'
+import { useDialogSubmit } from '@/core/dialogs/useDialogSubmit'
 import { useGraphQLDialog } from '@/core/dialogs/useGraphQLDialog'
 import { reportError } from '@/core/notify/reportError'
 import { StringField } from '@arkitektio/bsx/ports/forms/StringField'
@@ -19,6 +20,8 @@ import {
   useEnsureEntityKindMutation,
   useEntityKindOptionsQuery
 } from '../../api/graphql'
+import { dnaName } from '../../components/entity/dna/dna'
+import { blankConstruct, type Construct, DnaFields, useConstructs, useMakeDna } from '../../components/entity/dna/DnaFields'
 import { NameFields, blank, listOf } from '../../components/entity/KindFormParts'
 import {
   FluorophoreField,
@@ -45,6 +48,8 @@ type ReagentValues = {
   excitationPeak: string
   emissionPeak: string
   smiles: string
+  /** What is made from it, where it is DNA. */
+  constructs: Construct[]
 }
 
 /** "Goat anti-Chicken Alexa Fluor 488", from what is picked; the user's own name wins once typed. */
@@ -70,10 +75,19 @@ const useAntibodyLabel = (form: ReturnType<typeof useForm<ReagentValues>>, activ
   }, [suggestion, typed, form])
 }
 
+/** "Camk2a-Cre", from what it makes; a name typed wins. */
+const useDnaLabel = (form: ReturnType<typeof useForm<ReagentValues>>, active: boolean) => {
+  const suggestion = dnaName(useConstructs(useWatch({ control: form.control, name: 'constructs' })).cassettes)
+  const typed = !!form.formState.dirtyFields.label
+  useEffect(() => {
+    if (active && suggestion && !typed) form.setValue('label', suggestion, { shouldDirty: false })
+  }, [active, suggestion, typed, form])
+}
+
 /**
  * A new reagent, asked for the way it is spoken of at the bench: what it is,
  * then what it was raised in, what it is against and what it carries. Those become its bonds, so channels
- * can say what they show. `type` opens it on one of the six.
+ * can say what they show. `type` opens it on one of them.
  */
 export const CreateReagentForm = ({ type: initial = 'primary' }: { type?: ReagentType }) => {
   const [ensure] = useEnsureEntityKindMutation({
@@ -91,13 +105,17 @@ export const CreateReagentForm = ({ type: initial = 'primary' }: { type?: Reagen
       fluorophore: null,
       excitationPeak: '',
       emissionPeak: '',
-      smiles: ''
+      smiles: '',
+      constructs: [blankConstruct()]
     }
   })
   const [type, setType] = useState<ReagentType>(initial)
   const antibody = type === 'primary' || type === 'secondary'
   const secondary = type === 'secondary'
   useAntibodyLabel(form, antibody)
+  useDnaLabel(form, type === 'dna')
+  const makeDna = useMakeDna()
+  const { submit: submitDna } = useDialogSubmit(makeDna, { errorTitle: "Couldn't make the DNA" })
 
   /** The bonds and peaks the answers amount to, by type. Null when a species' IgG could not be made. */
   const factsOf = async (v: ReagentValues): Promise<ReagentFacts | null> => {
@@ -125,6 +143,8 @@ export const CreateReagentForm = ({ type: initial = 'primary' }: { type?: Reagen
   }
 
   const onSubmit = async (v: ReagentValues) => {
+    if (type === 'dna')
+      return submitDna({ key: v.key, label: v.label, description: blank(v.description), constructs: v.constructs })
     const facts = await factsOf(v)
     if (!facts) return
     const behaviours = behavioursOf(facts)
@@ -178,6 +198,7 @@ export const CreateReagentForm = ({ type: initial = 'primary' }: { type?: Reagen
             </>
           )}
           {type === 'protein' && <PeakFields />}
+          {type === 'dna' && <DnaFields />}
           {type === 'molecule' && (
             <>
               <KindRefField name="targets" label="Acts on" placeholder="Nothing in particular" category={KindCategory.Structure} />
@@ -185,7 +206,7 @@ export const CreateReagentForm = ({ type: initial = 'primary' }: { type?: Reagen
             </>
           )}
 
-          <NameFields placeholder="Goat anti-Chicken Alexa Fluor 488" />
+          <NameFields placeholder={type === 'dna' ? 'Camk2a-Cre' : 'Goat anti-Chicken Alexa Fluor 488'} />
           <StringField name="description" label="Notes" placeholder="Vendor, catalogue number, dilution" />
         </DialogBody>
         <DialogFooter>

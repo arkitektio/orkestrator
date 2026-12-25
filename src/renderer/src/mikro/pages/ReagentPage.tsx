@@ -6,6 +6,7 @@ import { Button } from "@/core/ui/button";
 import { Columns3, Pencil } from "lucide-react";
 import { Link, Navigate } from "react-router-dom";
 import { KindCategory, useGetEntityKindQuery } from "../api/graphql";
+import { KindDna } from "../components/entity/dna/DnaPanels";
 import { KindEntityTable } from "../components/entity/KindEntityTable";
 import { kindSchemaLink } from "../components/entity/links";
 import { KindStructureInfo, ListedIn, ReagentOverview } from "../components/entity/ReagentOverview";
@@ -98,6 +99,7 @@ export const ReagentPage = asDetailQueryRoute(useGetEntityKindQuery, ({ data }) 
             </>
           }
         />
+        <KindDna kind={kind} />
         <KindEntityTable kind={kind} title="Lots and preps" one="lot" />
       </PageBody>
     </MikroEntityKind.ModelPage>

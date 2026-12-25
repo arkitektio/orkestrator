@@ -1,6 +1,6 @@
 import { BarcodeSymbology, type BehaviourInput, BehaviourType, type DetailEntityKindFragment, ParameterType, type RelationTypeRefFragment } from "../../api/graphql";
 import { blankDeclaration, type DeclarationRow } from "../../forms/entity/ParameterDeclarations";
-import { COLUMN_TYPE, type ColumnBehaviour, DEFAULT_COLUMN } from "./behaviours";
+import { COLUMN_TYPE, type ColumnBehaviour, DEFAULT_COLUMN, encodesInputOf } from "./behaviours";
 import { vectorOf } from "../../forms/entity/parameterFields";
 import { keyOf } from "./parameterKeys";
 
@@ -28,6 +28,8 @@ export type BehaviourDraft = {
   packSize: string;
   url: string;
   symbology: BarcodeSymbology;
+  promoter: string | null;
+  needs: string[];
 };
 
 export type SchemaValues = { columns: DeclarationRow[]; behaviours: BehaviourDraft[] };
@@ -50,6 +52,8 @@ export const blankBehaviour = (type: BehaviourType): BehaviourDraft => ({
   packSize: "",
   url: "",
   symbology: BarcodeSymbology.DataMatrix,
+  promoter: null,
+  needs: [],
 });
 
 export const behaviourDraftOf = (b: DetailEntityKindFragment["behaviours"][number]): BehaviourDraft => ({
@@ -70,6 +74,8 @@ export const behaviourDraftOf = (b: DetailEntityKindFragment["behaviours"][numbe
   packSize: b.offer?.packSize ?? "",
   url: b.offer?.url ?? "",
   symbology: b.barcodeSymbology ?? BarcodeSymbology.DataMatrix,
+  promoter: b.promoter?.id ?? null,
+  needs: b.needs.map(({ id }) => id),
 });
 
 /** Whether a behaviour can be different for each one in a column of its own. */
@@ -112,6 +118,7 @@ const WHAT: Record<BehaviourType, string> = {
   [BehaviourType.Quantified]: "is counted",
   [BehaviourType.Identifiable]: "is identifiable",
   [BehaviourType.Barcoded]: "has barcodes",
+  [BehaviourType.Encodes]: "encodes",
 };
 
 /** A draft as the input `updateEntityKind` takes; one missing what its type needs is refused in a sentence. */
@@ -150,6 +157,7 @@ export const behaviourInputOf = (d: BehaviourDraft, label: string): BehaviourInp
     return { expires: d.expiresOn.trim() };
   }
   if (!d.target) throw new Error(`Pick what ${label} ${WHAT[d.type]}.`);
+  if (d.type === BehaviourType.Encodes) return encodesInputOf({ product: d.target, promoter: d.promoter, needs: d.needs });
   return d.type === BehaviourType.Binds ? { binds: d.target } : { bears: d.target };
 };
 

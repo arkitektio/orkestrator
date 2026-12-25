@@ -14,8 +14,8 @@ describe("reagentTypeOf", () => {
   });
 
   it("reads what fluoresces as a dye, or as a protein when UniProt lists it", () => {
-    expect(reagentTypeOf(kind({ emissionPeak: "461 nm", binds: [{ label: "DNA" }] }))).toBe("dye");
-    expect(reagentTypeOf(kind({ emissionPeak: "507 nm", identifiers: [{ source: KindSource.Uniprot }] }))).toBe("protein");
+    expect(reagentTypeOf(kind({ fluoresces: true, binds: [{ label: "DNA" }] }))).toBe("dye");
+    expect(reagentTypeOf(kind({ fluoresces: true, identifiers: [{ source: KindSource.Uniprot }] }))).toBe("protein");
     expect(reagentTypeOf(kind({ binds: [{ label: "F-actin" }], bears: [{ label: "Alexa Fluor 647" }] }))).toBe("dye");
   });
 

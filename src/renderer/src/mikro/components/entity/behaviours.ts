@@ -30,7 +30,7 @@ export const offerText = (offer: Offer) => [[offer.vendor, offer.catalogNumber].
 type Behaviour = Pick<
   DetailEntityKindFragment['behaviours'][number],
   'type' | 'target' | 'excitation' | 'emission' | 'perEntity' | 'attribute' | 'expiresOn'
-> & Partial<Pick<DetailEntityKindFragment['behaviours'][number], 'absorbance' | 'stainVector'>> & { relation?: { id: string; label: string } | null; storageConditions?: { temperature?: number | null; note?: string | null } | null; offer?: Offer | null; barcodeSymbology?: BarcodeSymbology | null }
+> & Partial<Pick<DetailEntityKindFragment['behaviours'][number], 'absorbance' | 'stainVector'>> & { relation?: { id: string; label: string } | null; storageConditions?: { temperature?: number | null; note?: string | null } | null; offer?: Offer | null; barcodeSymbology?: BarcodeSymbology | null; promoter?: { id: string } | null; needs?: readonly { id: string }[] }
 type Offer = { vendor: string; catalogNumber?: string | null; packSize?: string | null; url?: string | null }
 type Behaviours = { behaviours: readonly Behaviour[] }
 
@@ -51,10 +51,10 @@ export const markedColumn = (
   type: BehaviourType
 ): string | undefined => kind.behaviours.find((b) => b.type === type && b.attribute)?.attribute ?? undefined
 
-/** A behaviour that can be different for each entity in a column of its own: not RELATES (each one's relations are its own), not STORABLE (where each one is, is its placement), not ORDERABLE (one offer per vendor), not IDENTIFIABLE (identities are held apart, never a column), not BARCODED (each one's code is its tag). */
+/** A behaviour that can be different for each entity in a column of its own: not RELATES (each one's relations are its own), not STORABLE (where each one is, is its placement), not ORDERABLE (one offer per vendor), not IDENTIFIABLE (identities are held apart, never a column), not BARCODED (each one's code is its tag), not ENCODES (all of one DNA encodes the same; another DNA is another kind). */
 export type ColumnBehaviour = Exclude<
   BehaviourType,
-  BehaviourType.Relates | BehaviourType.Storable | BehaviourType.Orderable | BehaviourType.Identifiable | BehaviourType.Barcoded
+  BehaviourType.Relates | BehaviourType.Storable | BehaviourType.Orderable | BehaviourType.Identifiable | BehaviourType.Barcoded | BehaviourType.Encodes
 >
 
 /** The column type a behaviour different for each entity marks. */
@@ -77,6 +77,11 @@ export const DEFAULT_COLUMN: Record<ColumnBehaviour, string> = {
   [BehaviourType.Quantified]: 'amount'
 }
 
+/** What a stretch of DNA encodes, as its input; what is not known of it is left out. */
+export const encodesInputOf = ({ product, promoter, needs }: { product: string; promoter?: string | null; needs?: readonly string[] | null }): BehaviourInput => ({
+  encodes: { product, promoter: promoter || undefined, needs: needs?.length ? [...needs] : undefined }
+})
+
 const inputOf = (b: Behaviour): BehaviourInput[] => {
   if (b.type === BehaviourType.Relates) {
     if (!b.relation) return []
@@ -97,17 +102,18 @@ const inputOf = (b: Behaviour): BehaviourInput[] => {
       : []
   if (b.type === BehaviourType.Barcoded) return [{ barcoded: { symbology: b.barcodeSymbology ?? BarcodeSymbology.DataMatrix } }]
   if (!b.target) return []
+  if (b.type === BehaviourType.Encodes) return [encodesInputOf({ product: b.target.id, promoter: b.promoter?.id, needs: b.needs?.map(({ id }) => id) })]
   return [b.type === BehaviourType.Binds ? { binds: b.target.id } : { bears: b.target.id }]
 }
 
 /**
  * What the reagent form does not edit (those different for each entity, how it
- * stains, an expiry for every one, how it relates, how it is stored, where it is ordered, its barcodes), as inputs. A form that rewrites what a
+ * stains, an expiry for every one, how it relates, how it is stored, where it is ordered, its barcodes, what it encodes), as inputs. A form that rewrites what a
  * kind binds, bears and fluoresces adds these, or the save would drop them.
  */
 export const keptInputsOf = (kind: Behaviours): BehaviourInput[] =>
   kind.behaviours
-    .filter((b) => b.perEntity || b.type === BehaviourType.Stains || b.type === BehaviourType.Expires || b.type === BehaviourType.Relates || b.type === BehaviourType.Storable || b.type === BehaviourType.Orderable || b.type === BehaviourType.Barcoded)
+    .filter((b) => b.perEntity || b.type === BehaviourType.Stains || b.type === BehaviourType.Expires || b.type === BehaviourType.Relates || b.type === BehaviourType.Storable || b.type === BehaviourType.Orderable || b.type === BehaviourType.Barcoded || b.type === BehaviourType.Encodes)
     .flatMap(inputOf)
 
 /** What a kind does, as the input that says it again: `updateEntityKind` replaces the list, so an edit sends what it keeps. */
@@ -124,7 +130,8 @@ const WORD: Record<BehaviourType, string> = {
   [BehaviourType.Orderable]: 'is ordered',
   [BehaviourType.Quantified]: 'is counted',
   [BehaviourType.Identifiable]: 'is identifiable',
-  [BehaviourType.Barcoded]: 'has barcodes'
+  [BehaviourType.Barcoded]: 'has barcodes',
+  [BehaviourType.Encodes]: 'encodes'
 }
 
 /** Its behaviours with one more; one it already has is refused, saying so. */
@@ -140,6 +147,8 @@ export const withBehaviour = (kind: Behaviours & { label: string }, added: Behav
     : added.expires ? b.type === BehaviourType.Expires
     : added.storable ? b.type === BehaviourType.Storable
     : added.barcoded ? b.type === BehaviourType.Barcoded
+    // Under another promoter it is another one; with other needs it is this one, said differently.
+    : added.encodes ? b.type === BehaviourType.Encodes && b.target?.id === added.encodes.product && (b.promoter?.id ?? null) === (added.encodes.promoter ?? null)
     : added.orderable ? b.type === BehaviourType.Orderable && b.offer?.vendor === added.orderable.vendor.trim() && (b.offer?.catalogNumber ?? '') === (added.orderable.catalogNumber?.trim() ?? '') && (b.offer?.packSize ?? '') === (added.orderable.packSize?.trim() ?? '')
     : added.stains ? b.type === BehaviourType.Stains
     : b.type === BehaviourType.Fluoresces && b.emission === added.fluoresces?.emission && (b.excitation ?? null) === (added.fluoresces?.excitation ?? null)

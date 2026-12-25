@@ -1,4 +1,4 @@
-import { KindSource } from "../../api/graphql";
+import { BehaviourType, KindSource } from "../../api/graphql";
 
 /**
  * What a reagent is, as someone at the bench says it. Nothing of this is
@@ -6,13 +6,14 @@ import { KindSource } from "../../api/graphql";
  * where it is listed. The type picks the questions the new-reagent form asks,
  * and is read back off those facts to pick the icon a kind is shown with.
  */
-export type ReagentType = "primary" | "secondary" | "dye" | "protein" | "molecule" | "other";
+export type ReagentType = "primary" | "secondary" | "dye" | "protein" | "dna" | "molecule" | "other";
 
 export const REAGENT_TYPES: { value: ReagentType; label: string; hint: string }[] = [
   { value: "primary", label: "Primary antibody", hint: "binds a protein" },
   { value: "secondary", label: "Secondary antibody", hint: "binds another antibody" },
   { value: "dye", label: "Dye or stain", hint: "DAPI, phalloidin, a lectin" },
   { value: "protein", label: "Fluorescent protein", hint: "EGFP, mCherry" },
+  { value: "dna", label: "DNA or RNA", hint: "a transgene, a plasmid, an mRNA" },
   { value: "molecule", label: "Compound", hint: "a drug, a fixative" },
   { value: "other", label: "Something else", hint: "a virus prep, a buffer" },
 ];
@@ -40,10 +41,11 @@ export const citeIdentifier = (identifier: { source: KindSource; accession: stri
 type KindFacts = {
   binds: readonly { label: string }[];
   bears: readonly { label: string }[];
-  emissionPeak?: unknown;
+  fluoresces?: boolean;
   stains?: boolean;
   smiles?: string | null;
   identifiers: readonly { source: KindSource }[];
+  behaviours?: readonly { type: BehaviourType }[];
 };
 
 const isIgG = (kind: { label: string }) => /\bIg[GMAYE]\b/i.test(kind.label);
@@ -51,14 +53,15 @@ const isIgG = (kind: { label: string }) => /\bIg[GMAYE]\b/i.test(kind.label);
 /**
  * The type a reagent's facts say it is. An antibody bears its species' IgG (or
  * is listed in the Antibody Registry); a secondary is one that binds an IgG.
- * What fluoresces is a dye, or a fluorescent protein when UniProt lists it; what stains is a dye. What
+ * What something is made from is DNA (or RNA). What fluoresces is a dye, or a fluorescent protein when UniProt lists it; what stains is a dye. What
  * has a structure and does not fluoresce is a compound.
  */
 export const reagentTypeOf = (kind: KindFacts): ReagentType => {
+  if (kind.behaviours?.some(({ type }) => type === BehaviourType.Encodes)) return "dna";
   const listed = (source: KindSource) => kind.identifiers.some((identifier) => identifier.source === source);
   if (listed(KindSource.AntibodyRegistry) || kind.bears.some(isIgG))
     return kind.binds.some(isIgG) ? "secondary" : "primary";
-  if (kind.emissionPeak) return listed(KindSource.Uniprot) ? "protein" : "dye";
+  if (kind.fluoresces) return listed(KindSource.Uniprot) ? "protein" : "dye";
   // A brightfield stain: hematoxylin, eosin.
   if (kind.stains) return "dye";
   // A stain with a borne fluorophore: phalloidin-AF647.

@@ -43,6 +43,7 @@ export const REAGENT_ICON: Record<ReagentType, Glyph> = {
   secondary: ConjugatedAntibodyIcon,
   dye: Droplet,
   protein: Sparkles,
+  dna: Dna,
   // A benzene ring.
   molecule: Hexagon,
   other: FlaskConical,

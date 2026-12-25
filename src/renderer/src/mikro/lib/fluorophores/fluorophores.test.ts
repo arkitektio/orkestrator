@@ -169,6 +169,32 @@ describe("sampleDyes", () => {
       ["GFP", ["Mouse 7"]],
     ]);
   });
+  it("follows DNA to the protein made from it and what that carries, whatever it needs", () => {
+    const dna = (label: string, product: CarrierLike, ...needs: string[]): CarrierLike =>
+      kind(label, {
+        behaviours: [{ type: "ENCODES", target: { id: product.id }, needs: needs.map((id) => ({ id, label: id })) }],
+        encodes: [product],
+      });
+    const fusion = kind("AnkG-GFP", { bears: [glow("GFP"), kind("Ankyrin-G")] });
+    const each = kind("Mouse", { behaviours: [{ type: "BEARS", attribute: "bears" }] });
+    const mouse = (...bears: string[]): SampleLike => ({ id: "m3", name: "Mouse 3", kind: each, attributes: { bears }, history: [] });
+    const named = new Map([
+      ["1", dna("AnkG-GFP DNA", fusion, "Cre")],
+      ["2", dna("Camk2a-Cre", kind("Cre"))],
+    ]);
+    const virus = kind("AAV9", { bears: [dna("hSyn-GCaMP6f", glow("GCaMP6f"))] });
+    const injected = slice(step("1", "2026-01-01T00:00:00Z", virus));
+
+    const [gcamp, gfp] = sampleDyes([mouse("1"), injected], UNTIL, new Map(), named);
+    expect(gfp).toMatchObject({
+      label: "GFP",
+      carriedBy: [{ name: "Mouse 3", made: { dna: "AnkG-GFP DNA", protein: "AnkG-GFP", missing: ["Cre"] } }],
+    });
+    expect(gcamp).toMatchObject({ label: "GCaMP6f", putOn: [{ with: "AAV9", made: { dna: "hSyn-GCaMP6f", missing: [] } }] });
+    // Its other DNA makes the Cre.
+    const [both] = sampleDyes([mouse("1", "2")], UNTIL, new Map(), named);
+    expect(both.carriedBy[0].made?.missing).toEqual([]);
+  });
   it("uses the whole spectrum once it was fetched", () => {
     const dapi = { ...glow("DAPI"), identifiers: [{ source: "FPBASE" as const, accession: "dye/dapi-default" }] };
     const whole = { accession: "dye/dapi-default", name: "DAPI", excitation: [], emission: [] };

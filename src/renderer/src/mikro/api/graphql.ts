@@ -99,6 +99,8 @@ export type Scalars = {
   PersonalName: { input: any; output: any; }
   /** A power (``"5 mW"``, ``"2 W"``). */
   Power: { input: Power; output: Power; }
+  /** A number to look for: with its unit, as in '556 nm', or without for what has none, as in 1.3. */
+  QuantityOrNumber: { input: any; output: any; }
   /** The Color scalar type represents a color as a list of 4 values RGBA */
   RGBAColor: { input: any; output: any; }
   /** A count of rows or values: an integer that may pass 2^31 (GraphQL's `Int` is 32-bit), exact up to 2^53 */
@@ -285,6 +287,30 @@ export type AmountInput = {
   /** µl, mg, count */
   unit: Scalars['String']['input'];
   value: Scalars['Float']['input'];
+};
+
+/** The fields AMPLIFIER reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type AmplifierFilterInput = {
+  /** (HEADSTAGE, AMPLIFIER) The capacitance of the cell it was set to make up for, e.g. '25 pF' */
+  capacitanceCompensation?: InputMaybe<RangeInput>;
+  /** (HEADSTAGE, AMPLIFIER) What it held, and so what it left to the cell: VOLTAGE_CLAMP, CURRENT_CLAMP, ZERO_CURRENT. Any of these */
+  clamp?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
+  current?: InputMaybe<RangeInput>;
+  /** (DETECTOR, CAMERA, HEADSTAGE, AMPLIFIER) Its gain */
+  gain?: InputMaybe<RangeInput>;
+  /** (HEADSTAGE, AMPLIFIER) What is slower than this it took out of the signal, e.g. '300 Hz' */
+  highPass?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** (HEADSTAGE, AMPLIFIER) What is faster than this it took out of the signal, e.g. '10 kHz' */
+  lowPass?: InputMaybe<RangeInput>;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (HEADSTAGE, AMPLIFIER) The share of the series resistance it made up for, 0-1 */
+  seriesCompensation?: InputMaybe<RangeInput>;
+  /** (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
+  voltage?: InputMaybe<RangeInput>;
 };
 
 /** The fields AMPLIFIER reads. Published for codegen; the wire type is the flat InstrumentElementInput */
@@ -1216,6 +1242,20 @@ export type ApertureElementInput = {
   serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** The fields APERTURE reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type ApertureFilterInput = {
+  /** (APERTURE, CORRECTOR, ELECTRON_LENS) Where in an electron column it acts, or for an aperture: which lens it belongs to. Any of these */
+  column?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (PINHOLE, APERTURE) Its diameter */
+  diameter?: InputMaybe<RangeInput>;
+  /** (PINHOLE, APERTURE) Up to where a ring blocks the light */
+  innerDiameter?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+};
+
 /** The fields APERTURE reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type ApertureInput = {
   /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
@@ -1555,6 +1595,8 @@ export type ArrayDatasetFilter = {
   part?: InputMaybe<Scalars['ID']['input']>;
   /** Filter to datasets placeable into this coordinate system: those with a lens whose space reaches it across steps that compose into one affine map, walking the transformation edges. A route crossing a FIELD is not one -- it relates the two spaces by the values of an array, which no renderer can draw with, so such a dataset is not offered and `createLayer` would refuse it. Takes a *space*, not a scene, because that is all the answer depends on -- every scene over one world offers the same candidates. Pass `scene.worldCoordinateSystem.id` to ask it of a scene. What could be staged there -- for what already is, use `scene` */
   placeableIn?: InputMaybe<Scalars['ID']['input']>;
+  /** Only what was recorded like this, by its `recording`: some read of it for which all of this is true. `read: {parts: [{kind: LASER, wavelength: {min: "556 nm", max: "566 nm"}}, {kind: OBJECTIVE, numericalAperture: {min: 1.3}}]}` for a 561 nm laser through a high aperture. What nobody recorded is not found */
+  read?: InputMaybe<ReadFilterInput>;
   /** Filter to the datasets satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every dataset (`@mikro/value_kind` restored whenever a derivation edge leaving it is drawn). A key datasets do not declare is refused rather than ignored */
   requires?: InputMaybe<Array<DescriptorConstraintInput>>;
   /** Filter to datasets rendered in this scene, through their lenses' layers. What is actually staged there -- for what merely could be, use `placeableIn` */
@@ -2130,6 +2172,18 @@ export type BarcodedInput = {
   symbology?: BarcodeSymbology;
 };
 
+/** The fields BATH reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type BathFilterInput = {
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (BATH) The solution that ran through it, as the lab names it. Any of these */
+  solution?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (STAGE, BATH) The temperature it kept */
+  temperature?: InputMaybe<RangeInput>;
+};
+
 /** The fields BATH reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type BathInput = {
   /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
@@ -2215,6 +2269,16 @@ export type BeamSplitterElementInput = {
   tFraction?: InputMaybe<Scalars['Float']['input']>;
 };
 
+/** The fields BEAM_SPLITTER reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type BeamSplitterFilterInput = {
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (BEAM_SPLITTER) The fraction a splitter reflects, 0-1 */
+  reflects?: InputMaybe<RangeInput>;
+};
+
 /** The fields BEAM_SPLITTER reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type BeamSplitterInput = {
   /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
@@ -2251,35 +2315,38 @@ export type BeamSplitterSettingsInput = {
   part: Scalars['ID']['input'];
 };
 
-/** One thing a kind does: exactly one of fluoresces, stains, binds, bears, expires, relates, storable, orderable, identifiable, barcoded (the same for every one of its entities), or each (different for each) */
+/** One thing a kind does: exactly one of fluoresces, stains, binds, bears, encodes, expires, relates, storable, orderable, identifiable, barcoded (the same for every one of its entities), or each (different for each) */
 export type BehaviourInput =
   /** Each one carries a code on its label: a new one gets its own, unless made with a `reference` */
-  { barcoded: BarcodedInput; bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
-  |  /** A kind it bears covalently: a conjugate's dye, the IgG of the species an antibody was raised in */
-  { barcoded?: never; bears: Scalars['ID']['input']; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
+  { barcoded: BarcodedInput; bears?: never; binds?: never; each?: never; encodes?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
+  |  /** A kind it bears covalently: a conjugate's dye, the IgG of the species an antibody was raised in; also the DNA a mouse line, a virus or a plasmid has in it */
+  { barcoded?: never; bears: Scalars['ID']['input']; binds?: never; each?: never; encodes?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
   |  /** A kind it binds by affinity: MAP2 for a primary, MouseIgG for an anti-mouse secondary, DNA for DAPI */
-  { barcoded?: never; bears?: never; binds: Scalars['ID']['input']; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
+  { barcoded?: never; bears?: never; binds: Scalars['ID']['input']; each?: never; encodes?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
   |  /** Different for each of its entities: a reporter mouse bears its own YFP, each lot expires on its own day, each cell synapses onto cells of its own */
-  { barcoded?: never; bears?: never; binds?: never; each: EachOwnInput; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
+  { barcoded?: never; bears?: never; binds?: never; each: EachOwnInput; encodes?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
+  |  /** It is a stretch of DNA or RNA, and this is made from it (say it again for a second product) */
+  { barcoded?: never; bears?: never; binds?: never; each?: never; encodes: EncodesInput; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
   |  /** The day every one of its entities expires */
-  { barcoded?: never; bears?: never; binds?: never; each?: never; expires: Scalars['Date']['input']; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
-  |  { barcoded?: never; bears?: never; binds?: never; each?: never; expires?: never; fluoresces: FluorescesInput; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
+  { barcoded?: never; bears?: never; binds?: never; each?: never; encodes?: never; expires: Scalars['Date']['input']; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
+  |  { barcoded?: never; bears?: never; binds?: never; each?: never; encodes?: never; expires?: never; fluoresces: FluorescesInput; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable?: never; }
   |  /** Each one is a person (a specimen kind, before its first entity): the server names it by this template */
-  { barcoded?: never; bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable: IdentifiableInput; orderable?: never; relates?: never; stains?: never; storable?: never; }
+  { barcoded?: never; bears?: never; binds?: never; each?: never; encodes?: never; expires?: never; fluoresces?: never; identifiable: IdentifiableInput; orderable?: never; relates?: never; stains?: never; storable?: never; }
   |  /** It can be ordered: one vendor's offer (a kind may have several) */
-  { barcoded?: never; bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable: OrderableInput; relates?: never; stains?: never; storable?: never; }
+  { barcoded?: never; bears?: never; binds?: never; each?: never; encodes?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable: OrderableInput; relates?: never; stains?: never; storable?: never; }
   |  /** Every one relates to a kind, by a curated relation type */
-  { barcoded?: never; bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates: RelatesInput; stains?: never; storable?: never; }
+  { barcoded?: never; bears?: never; binds?: never; each?: never; encodes?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates: RelatesInput; stains?: never; storable?: never; }
   |  /** It absorbs light: hematoxylin, eosin, DAB */
-  { barcoded?: never; bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains: StainsInput; storable?: never; }
+  { barcoded?: never; bears?: never; binds?: never; each?: never; encodes?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains: StainsInput; storable?: never; }
   |  /** Every one is stored, kept like this (-20 °C, protected from light); where each one is, is its placement */
-  { barcoded?: never; bears?: never; binds?: never; each?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable: StorableInput; };
+  { barcoded?: never; bears?: never; binds?: never; each?: never; encodes?: never; expires?: never; fluoresces?: never; identifiable?: never; orderable?: never; relates?: never; stains?: never; storable: StorableInput; };
 
-/** What a kind does, the same for every one of its entities or different for each (then a column holds each one's own): FLUORESCES (its peaks), STAINS (its absorbance, stain vector), BINDS a kind (affinity: antibody to antigen), BEARS a kind (covalent: conjugate to dye, antibody to its IgG; a reporter mouse its YFP), EXPIRES (a day), RELATES, STORABLE (how kept), ORDERABLE (a vendor's offer), QUANTIFIED (each one's starting amount, drawn from by uses), IDENTIFIABLE (a person: named by pseudonym), BARCODED (each carries a code on its label) */
+/** What a kind does, the same for every one of its entities or different for each (then a column holds each one's own): FLUORESCES (its peaks), STAINS (its absorbance, stain vector), BINDS a kind (affinity: antibody to antigen), BEARS a kind (covalent: conjugate to dye, antibody to its IgG; a reporter mouse its YFP, or, where it is known, the DNA encoding it), ENCODES a kind (DNA or RNA: the protein or RNA made from it), EXPIRES (a day), RELATES, STORABLE (how kept), ORDERABLE (a vendor's offer), QUANTIFIED (each one's starting amount, drawn from by uses), IDENTIFIABLE (a person: named by pseudonym), BARCODED (each carries a code on its label) */
 export enum BehaviourType {
   Barcoded = 'BARCODED',
   Bears = 'BEARS',
   Binds = 'BINDS',
+  Encodes = 'ENCODES',
   Expires = 'EXPIRES',
   Fluoresces = 'FLUORESCES',
   Identifiable = 'IDENTIFIABLE',
@@ -2643,6 +2710,38 @@ export type CcdElementInput = {
   serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** The fields CAMERA reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type CameraFilterInput = {
+  /** (DETECTOR, CAMERA) Its binning */
+  binning?: InputMaybe<RangeInput>;
+  /** (DETECTOR, CAMERA) How long it is blind after a photon */
+  deadTime?: InputMaybe<RangeInput>;
+  /** (DETECTOR, CAMERA) How a detector or camera turns what hits it into a signal. Any of these */
+  detectorType?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (DETECTOR, CAMERA, HEADSTAGE, AMPLIFIER) Its gain */
+  gain?: InputMaybe<RangeInput>;
+  /** (CAMERA) Pixels down */
+  height?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** (DETECTOR, CAMERA) What made it report: INTEGRATING, COUNTING, CHANGES. One of the `modes` its part has, where those are known; a part that has only one need not say it. Any of these */
+  mode?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (DETECTOR, CAMERA) The modes a detector or camera can work in. One: it can only ever work in that. Any of these */
+  modes?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (DETECTOR, CAMERA) Its offset */
+  offset?: InputMaybe<RangeInput>;
+  /** (DETECTOR, CAMERA) A camera's or detector's physical pixel, unbinned */
+  pixelSize?: InputMaybe<RangeInput>;
+  /** (DETECTOR, CAMERA) How finely a photon's arrival was timed */
+  timeResolution?: InputMaybe<RangeInput>;
+  /** (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
+  voltage?: InputMaybe<RangeInput>;
+  /** (CAMERA) Pixels across */
+  width?: InputMaybe<RangeInput>;
+};
+
 /** The fields CAMERA reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type CameraInput = {
   /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
@@ -2815,6 +2914,16 @@ export enum ChangeKind {
   Created = 'CREATED',
   Deleted = 'DELETED'
 }
+
+/** The fields CHANGER reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type ChangerFilterInput = {
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (CHANGER) The slot it was at, by its name. Any of these */
+  slot?: InputMaybe<Array<Scalars['String']['input']>>;
+};
 
 /** The fields CHANGER reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type ChangerInput = {
@@ -3293,6 +3402,20 @@ export type ClaimAtlasStructureInput = {
   name?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** Something the machine stated, wherever it stands. With nothing but its `kind`: that it was stated */
+export type ClaimFilterInput = {
+  /** Yes or no */
+  flag?: InputMaybe<Scalars['Boolean']['input']>;
+  /** What it claims */
+  kind: ClaimKind;
+  /** (OTHER) What the maker calls it */
+  name?: InputMaybe<Scalars['String']['input']>;
+  /** Its value, with the unit it has: '1000 s/mm**2' for a B_VALUE */
+  number?: InputMaybe<RangeInput>;
+  /** Its text: any of these */
+  text?: InputMaybe<Array<Scalars['String']['input']>>;
+};
+
 /** What the machine says its settings came to, and no part's setting: a flip angle, a magnification, a dose. It stands where it holds: on the HOLD or the READ it came of, or on the whole recording */
 export type ClaimInput = {
   /** What it claims */
@@ -3435,6 +3558,32 @@ export type Client = {
   name: Scalars['String']['output'];
   /** The version of the app's release it logged in with */
   version?: Maybe<Scalars['String']['output']>;
+};
+
+/** The fields COIL reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type CoilFilterInput = {
+  /** (COIL) How many channels a coil receives with */
+  channels?: InputMaybe<RangeInput>;
+  /** (COIL) How a coil is built. Any of these */
+  coilType?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (COIL) Which of its elements were used, as the scanner names them, e.g. 'HEA;HEP'. Any of these */
+  elements?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (COIL) The nuclei a coil is tuned to. Any of these */
+  nuclei?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (COIL) Whether a coil hears echoes. Null: not stated */
+  receives?: InputMaybe<Scalars['Boolean']['input']>;
+  /** (COIL) What it was calibrated to need for a standard pulse, e.g. '213.4 V' */
+  referenceVoltage?: InputMaybe<RangeInput>;
+  /** (LASER, LAMP, GRADIENT, COIL) What it was there for, as a HOLD or an edge says: any of these, e.g. DEPLETION */
+  role?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (COIL) Whether a coil sends pulses. Null: not stated */
+  transmits?: InputMaybe<Scalars['Boolean']['input']>;
+  /** (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
+  voltage?: InputMaybe<RangeInput>;
 };
 
 /** The fields COIL reads. Published for codegen; the wire type is the flat InstrumentElementInput */
@@ -3917,6 +4066,20 @@ export type CommitImportInput = {
   stores?: Array<ImportStoreInput>;
 };
 
+/** The fields CONSOLE reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type ConsoleFilterInput = {
+  /** (CONSOLE) The resonance frequency it was tuned to */
+  imagingFrequency?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (CONSOLE) The nucleus it was tuned to: H1, H2, HE3, LI7, C13, O17, F19, NA23, P31, XE129. Any of these */
+  nucleus?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (CONSOLE) The pressure in its chamber */
+  pressure?: InputMaybe<RangeInput>;
+};
+
 /** The fields CONSOLE reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type ConsoleInput = {
   /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
@@ -4302,6 +4465,18 @@ export type CoordinateSystemStatsSumArgs = {
 export enum CoordinateSystemTimestampField {
   CreatedAt = 'CREATED_AT'
 }
+
+/** The fields CORRECTOR reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type CorrectorFilterInput = {
+  /** (APERTURE, CORRECTOR, ELECTRON_LENS) Where in an electron column it acts, or for an aperture: which lens it belongs to. Any of these */
+  column?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (CORRECTOR) What a corrector takes away. Any of these */
+  corrects?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+};
 
 /** The fields CORRECTOR reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type CorrectorInput = {
@@ -5457,6 +5632,14 @@ export type CustomElementInput = {
   surfaces?: InputMaybe<Array<OpticalSurfaceInput>>;
 };
 
+/** The fields CUSTOM reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type CustomFilterInput = {
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+};
+
 /** The fields CUSTOM reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type CustomInput = {
   /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
@@ -6227,6 +6410,40 @@ export type DetectorElementInput = {
   serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** The fields DETECTOR reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type DetectorFilterInput = {
+  /** (DETECTOR, CAMERA) Its binning */
+  binning?: InputMaybe<RangeInput>;
+  /** (DETECTOR, CAMERA) How long it is blind after a photon */
+  deadTime?: InputMaybe<RangeInput>;
+  /** (DETECTOR, CAMERA) How a detector or camera turns what hits it into a signal. Any of these */
+  detectorType?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (DETECTOR) How many detectors are read as this one: 32 for an Airyscan */
+  elementCount?: InputMaybe<RangeInput>;
+  /** (DETECTOR, CAMERA, HEADSTAGE, AMPLIFIER) Its gain */
+  gain?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** (DETECTOR, CAMERA) What made it report: INTEGRATING, COUNTING, CHANGES. One of the `modes` its part has, where those are known; a part that has only one need not say it. Any of these */
+  mode?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (DETECTOR, CAMERA) The modes a detector or camera can work in. One: it can only ever work in that. Any of these */
+  modes?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (DETECTOR, CAMERA) Its offset */
+  offset?: InputMaybe<RangeInput>;
+  /** (DETECTOR, CAMERA) A camera's or detector's physical pixel, unbinned */
+  pixelSize?: InputMaybe<RangeInput>;
+  /** (DETECTOR) How many rows of pixels a CT scanner's detector has */
+  rows?: InputMaybe<RangeInput>;
+  /** (DETECTOR) What it heard: TRANSMITTED, BRIGHT_FIELD, DARK_FIELD, HIGH_ANGLE_DARK_FIELD, DIFFRACTION, ENERGY_LOSS, SECONDARY, BACKSCATTERED, XRAY, CATHODOLUMINESCENCE, SPECIMEN_CURRENT. Any of these */
+  signal?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (DETECTOR, CAMERA) How finely a photon's arrival was timed */
+  timeResolution?: InputMaybe<RangeInput>;
+  /** (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
+  voltage?: InputMaybe<RangeInput>;
+};
+
 /** When a detector counted, within each laser period */
 export type DetectorGate = {
   __typename?: 'DetectorGate';
@@ -6441,6 +6658,16 @@ export type DeviceStateInput = {
   settings?: Array<SettingInput>;
 };
 
+/** The fields DIGITIZER reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type DigitizerFilterInput = {
+  /** (DIGITIZER) How finely a digitizer reads, e.g. 16 */
+  bits?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+};
+
 /** The fields DIGITIZER reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type DigitizerInput = {
   /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
@@ -6493,6 +6720,18 @@ export type DimensionPartInput = {
   outputAxes: Array<Scalars['String']['input']>;
   scale?: InputMaybe<Array<Scalars['Float']['input']>>;
   translation?: InputMaybe<Array<Scalars['Float']['input']>>;
+};
+
+/** The fields DISPERSER reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type DisperserFilterInput = {
+  /** (DISPERSER) After how much an etalon's spectrum repeats */
+  freeSpectralRange?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** (DISPERSER) From one line of a grating to the next */
+  lineSpacing?: InputMaybe<RangeInput>;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
 };
 
 /** The fields DISPERSER reads. Published for codegen; the wire type is the flat InstrumentElementInput */
@@ -6699,6 +6938,28 @@ export type EdgeRegion = {
   mask?: Maybe<Scalars['ID']['output']>;
 };
 
+/** The fields ELECTRODE reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type ElectrodeFilterInput = {
+  /** (ELECTRODE) How many contacts an electrode has */
+  contacts?: InputMaybe<RangeInput>;
+  /** (ELECTRODE) What sort of electrode it is. Any of these */
+  electrodeType?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (ELECTRODE) What a pipette is filled with, as the lab names it. Any of these */
+  filling?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (ELECTRODE) An electrode's resistance in the bath, before it was sealed, e.g. '5 Mohm' */
+  resistance?: InputMaybe<RangeInput>;
+  /** (ELECTRODE, STAGE) Where it was along x, as it reads itself */
+  x?: InputMaybe<RangeInput>;
+  /** (ELECTRODE, STAGE) Where it was along y, as it reads itself */
+  y?: InputMaybe<RangeInput>;
+  /** (ELECTRODE, STAGE) Where it was along z, as it reads itself */
+  z?: InputMaybe<RangeInput>;
+};
+
 /** The fields ELECTRODE reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type ElectrodeInput = {
   /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
@@ -6773,6 +7034,24 @@ export type ElectronEdgeInput = {
   target: Scalars['ID']['input'];
 };
 
+/** The fields ELECTRON_LENS reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type ElectronLensFilterInput = {
+  /** (ELECTRON_LENS) An electron lens's Cc */
+  chromaticAberration?: InputMaybe<RangeInput>;
+  /** (APERTURE, CORRECTOR, ELECTRON_LENS) Where in an electron column it acts, or for an aperture: which lens it belongs to. Any of these */
+  column?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
+  current?: InputMaybe<RangeInput>;
+  /** (LENS, ELECTRON_LENS) A lens' focal length, of glass or an electron lens */
+  focalLength?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (ELECTRON_LENS) An electron lens's Cs, e.g. '2.7 mm' */
+  sphericalAberration?: InputMaybe<RangeInput>;
+};
+
 /** The fields ELECTRON_LENS reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type ElectronLensInput = {
   /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
@@ -6821,6 +7100,24 @@ export type ElectronLensSettingsInput = {
   named?: InputMaybe<Array<NamedSettingInput>>;
   /** The part's id in `recordedWith` */
   part: Scalars['ID']['input'];
+};
+
+/** The fields ELECTRON_SOURCE reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type ElectronSourceFilterInput = {
+  /** (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
+  current?: InputMaybe<RangeInput>;
+  /** (ELECTRON_SOURCE) How an electron source frees its electrons. Any of these */
+  emitter?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (MONOCHROMATOR, ELECTRON_SOURCE) The width of the beam's energies, e.g. '0.7 eV' */
+  energySpread?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** (FILTER, ELECTRON_SOURCE, XRAY_TUBE) What an electron source's tip, an X-ray tube's anode or a filter's sheet is of, e.g. 'W'. Any of these */
+  material?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
+  voltage?: InputMaybe<RangeInput>;
 };
 
 /** The fields ELECTRON_SOURCE reads. Published for codegen; the wire type is the flat InstrumentElementInput */
@@ -7871,6 +8168,38 @@ export enum EmitterType {
   Thermionic = 'THERMIONIC'
 }
 
+/** What a stretch of DNA or RNA is to encode, at least one of: both are of the same one */
+export type EncodedInput = {
+  /** The kind made from it, or carried by what is made from it: GFP finds a fusion protein's too */
+  product?: InputMaybe<Scalars['ID']['input']>;
+  /** The promoter in front of it */
+  promoter?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/** What is made from a stretch of DNA or RNA, as it was built. Where it is then made is an observation, and not said here */
+export type EncodesInput = {
+  /** The kinds it was built to need, all of them, before anything is made: Cre for a floxed one, tamoxifen */
+  needs?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** The kind made from it: GCaMP6f, Cre, a guide RNA; for a fusion protein a kind that BEARS both of its parts */
+  product: Scalars['ID']['input'];
+  /** The kind of promoter in front of it: hSyn, CAG. Left out: not known, or that of the gene it was put into */
+  promoter?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/** The fields ENERGY_FILTER reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type EnergyFilterFilterInput = {
+  /** (ENERGY_FILTER) The energy loss at the centre of its window, e.g. '20 eV'. '0 eV' keeps the zero-loss peak */
+  energyLoss?: InputMaybe<RangeInput>;
+  /** (ENERGY_FILTER) How wide its window was */
+  energyWidth?: InputMaybe<RangeInput>;
+  /** (ENERGY_FILTER) Whether an energy filter is in the column, and not behind it */
+  inColumn?: InputMaybe<Scalars['Boolean']['input']>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+};
+
 /** The fields ENERGY_FILTER reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type EnergyFilterInput = {
   /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
@@ -8124,6 +8453,8 @@ export type EntityFilter = {
   createdWithApp?: InputMaybe<Scalars['String']['input']>;
   /** Only what was made from these entities (their ids), event after event: the slices of a mouse's brain, the slides they went onto, a pair's grandchildren. Not the entities themselves */
   descendedFrom?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Only entities that are, or bear, DNA or RNA encoding this, as their kind does or each its own: the mice with a Cre under CamKII. What it needs is not looked at. A column you are blind to counts for nothing */
+  encodes?: InputMaybe<EncodedInput>;
   /** Only entities expiring on or before this date (their kind EXPIRES, on one day or each its own): the lots to use up or reorder */
   expiresBefore?: InputMaybe<Scalars['Date']['input']>;
   /** Only entities holding each of these attribute values */
@@ -8357,6 +8688,8 @@ export type EntityKind = {
   description?: Maybe<Scalars['String']['output']>;
   /** This object's descriptors, a flat mapping of key to value: the facts about it that an action's port can `require` and a trigger can test (e.g. `@mikro/n_channels`). The keys are the ones mikro declares for this structure, and the values are the ones a signal about the object carries. Empty for a structure that declares none */
   descriptors: Scalars['JSON']['output'];
+  /** What is made from it, a stretch of DNA or RNA (its ENCODES behaviours): its proteins, its RNAs */
+  encodes: Array<EntityKind>;
   /** How many entities of it there are (trashed ones not counted) */
   entityCount: Scalars['Int']['output'];
   /** Its features, `general` (the whole thing) first: the parts a link names, `soma`, `ais.start` */
@@ -8410,6 +8743,8 @@ export type EntityKindFilter = {
   createdAfter?: InputMaybe<Scalars['DateTime']['input']>;
   /** Filter for items created before this datetime */
   createdBefore?: InputMaybe<Scalars['DateTime']['input']>;
+  /** Only kinds that are, or bear, DNA or RNA encoding this: every Cre line, all that CamKII drives */
+  encodes?: InputMaybe<EncodedInput>;
   /** Only kinds that fluoresce (or, false, that do not): what a channel can detect */
   fluorophore?: InputMaybe<Scalars['Boolean']['input']>;
   /** Only kinds with at least one entity this entity filter admits: kinds measured last month are `{measuredAfter: ...}` */
@@ -9245,6 +9580,26 @@ export type FilterElementInput = {
   transmittance?: InputMaybe<Scalars['Float']['input']>;
 };
 
+/** The fields FILTER reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type FilterFilterInput = {
+  /** (FILTER) Where the band it let through ends */
+  bandMax?: InputMaybe<RangeInput>;
+  /** (FILTER) Where the band it let through begins */
+  bandMin?: InputMaybe<RangeInput>;
+  /** (FILTER) What a filter lets through */
+  bands?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** (FILTER, ELECTRON_SOURCE, XRAY_TUBE) What an electron source's tip, an X-ray tube's anode or a filter's sheet is of, e.g. 'W'. Any of these */
+  material?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (FILTER) How thick a filter's sheet is */
+  thickness?: InputMaybe<RangeInput>;
+  /** (FILTER, MODULATOR) The fraction let through, 0-1 */
+  transmission?: InputMaybe<RangeInput>;
+};
+
 /** The fields FILTER reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type FilterInput = {
   /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
@@ -9855,6 +10210,24 @@ export type FromFileLike = {
   folder?: InputMaybe<Scalars['ID']['input']>;
 };
 
+/** The fields GANTRY reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type GantryFilterInput = {
+  /** (POLARIZER, WAVEPLATE, MODULATOR, GRADIENT, GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan */
+  angle?: InputMaybe<RangeInput>;
+  /** (MAGNET, GANTRY) How wide a magnet's or a gantry's opening is */
+  bore?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (GANTRY) From the X-ray source to the detector */
+  sourceToDetector?: InputMaybe<RangeInput>;
+  /** (GANTRY) From the X-ray source to the rotation axis */
+  sourceToIsocenter?: InputMaybe<RangeInput>;
+  /** (MIRROR, STAGE, GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at, which is `stated` */
+  tilt?: InputMaybe<RangeInput>;
+};
+
 /** The fields GANTRY reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type GantryInput = {
   /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
@@ -9996,6 +10369,34 @@ export type GeneralZarrAccessGrant = {
   secretKey: Scalars['String']['output'];
   sessionToken: Scalars['String']['output'];
   status: Scalars['String']['output'];
+};
+
+/** The fields GRADIENT reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type GradientFilterInput = {
+  /** (POLARIZER, WAVEPLATE, MODULATOR, GRADIENT, GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan */
+  angle?: InputMaybe<RangeInput>;
+  /** (GRADIENT) The x of the unit gradient direction, in SCANNER space and not the image's */
+  directionX?: InputMaybe<RangeInput>;
+  /** (GRADIENT) The y of the unit gradient direction, in SCANNER space and not the image's */
+  directionY?: InputMaybe<RangeInput>;
+  /** (GRADIENT) The z of the unit gradient direction, in SCANNER space and not the image's */
+  directionZ?: InputMaybe<RangeInput>;
+  /** (GRADIENT) How long each gradient lobe lasted (delta) */
+  gradientDuration?: InputMaybe<RangeInput>;
+  /** (GRADIENT) The time between the lobes' leading edges (big delta) */
+  gradientSeparation?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** (GRADIENT) The strongest gradient per axis, e.g. '45 mT/m' */
+  maxAmplitude?: InputMaybe<RangeInput>;
+  /** (GRADIENT) How fast a gradient rises, e.g. '200 T/m/s' */
+  maxSlewRate?: InputMaybe<RangeInput>;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (LASER, LAMP, GRADIENT, COIL) What it was there for, as a HOLD or an edge says: any of these, e.g. DEPLETION */
+  role?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (GRADIENT) How strong a gradient it made, e.g. '40 mT/m' */
+  strength?: InputMaybe<RangeInput>;
 };
 
 /** The fields GRADIENT reads. Published for codegen; the wire type is the flat InstrumentElementInput */
@@ -10316,6 +10717,30 @@ export type GroupPreview = {
 export type HasAttributeInput = {
   attribute: Scalars['String']['input'];
   equals: Scalars['JSON']['input'];
+};
+
+/** The fields HEADSTAGE reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type HeadstageFilterInput = {
+  /** (HEADSTAGE, AMPLIFIER) The capacitance of the cell it was set to make up for, e.g. '25 pF' */
+  capacitanceCompensation?: InputMaybe<RangeInput>;
+  /** (HEADSTAGE, AMPLIFIER) What it held, and so what it left to the cell: VOLTAGE_CLAMP, CURRENT_CLAMP, ZERO_CURRENT. Any of these */
+  clamp?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
+  current?: InputMaybe<RangeInput>;
+  /** (DETECTOR, CAMERA, HEADSTAGE, AMPLIFIER) Its gain */
+  gain?: InputMaybe<RangeInput>;
+  /** (HEADSTAGE, AMPLIFIER) What is slower than this it took out of the signal, e.g. '300 Hz' */
+  highPass?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** (HEADSTAGE, AMPLIFIER) What is faster than this it took out of the signal, e.g. '10 kHz' */
+  lowPass?: InputMaybe<RangeInput>;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (HEADSTAGE, AMPLIFIER) The share of the series resistance it made up for, 0-1 */
+  seriesCompensation?: InputMaybe<RangeInput>;
+  /** (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
+  voltage?: InputMaybe<RangeInput>;
 };
 
 /** The fields HEADSTAGE reads. Published for codegen; the wire type is the flat InstrumentElementInput */
@@ -11363,6 +11788,20 @@ export type IntensityLayerPlacementValidityArgs = {
   within?: InputMaybe<Array<RegionInput>>;
 };
 
+/** The fields ION_COLUMN reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type IonColumnFilterInput = {
+  /** (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
+  current?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (ION_COLUMN) The ions a column sends, e.g. 'Ga'. Any of these */
+  species?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
+  voltage?: InputMaybe<RangeInput>;
+};
+
 /** The fields ION_COLUMN reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type IonColumnInput = {
   /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
@@ -11456,7 +11895,7 @@ export type KeyMap = {
   scale: Scalars['Float']['output'];
 };
 
-/** One thing a kind does: FLUORESCES (its peaks), STAINS (its absorbance, stain vector), BINDS or BEARS a `target` kind, EXPIRES (on a day), STORABLE (how kept), ORDERABLE (an `offer`); the same for every one of its entities, or different for each, when `attribute` names the column holding each one's own */
+/** One thing a kind does: FLUORESCES (its peaks), STAINS (its absorbance, stain vector), BINDS, BEARS or ENCODES a `target` kind, EXPIRES (on a day), STORABLE (how kept), ORDERABLE (an `offer`); the same for every one of its entities, or different for each, when `attribute` names the column holding each one's own */
 export type KindBehaviour = {
   __typename?: 'KindBehaviour';
   /** STAINS: its absorbance peak */
@@ -11472,10 +11911,14 @@ export type KindBehaviour = {
   /** EXPIRES, the same for every one: the day they expire */
   expiresOn?: Maybe<Scalars['Date']['output']>;
   id: Scalars['ID']['output'];
+  /** ENCODES: the kinds it was built to need, all of them, before anything is made (Cre, tamoxifen) */
+  needs: Array<EntityKind>;
   /** ORDERABLE: the vendor's offer */
   offer?: Maybe<Offer>;
   /** Whether it is different for each of the kind's entities: `attribute` names the column, or (RELATES) each one has relations of its own */
   perEntity: Scalars['Boolean']['output'];
+  /** ENCODES: the promoter built in front of it; null, not known or that of the gene it was put into */
+  promoter?: Maybe<EntityKind>;
   /** IDENTIFIABLE: how the server names its entities (`sub-{n:03}`, `{codename}`) */
   pseudonymTemplate?: Maybe<Scalars['String']['output']>;
   /** RELATES: the relation type; with a `target` every one relates to that kind */
@@ -11484,7 +11927,7 @@ export type KindBehaviour = {
   stainVector?: Maybe<Array<Scalars['Float']['output']>>;
   /** STORABLE: how every one is kept; where each one is, is its `placement` */
   storageConditions?: Maybe<StorageConditions>;
-  /** BINDS, BEARS: the kind it binds or bears */
+  /** BINDS, BEARS, ENCODES: the kind it binds, bears or encodes */
   target?: Maybe<EntityKind>;
   type: BehaviourType;
 };
@@ -12071,6 +12514,32 @@ export type LampElementInput = {
   serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** The fields LAMP reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type LampFilterInput = {
+  /** (LASER, LAMP) How broad a source is: the full width at half maximum */
+  bandwidth?: InputMaybe<RangeInput>;
+  /** (LASER, LAMP) Its share of full power, 0-1. At zero it gave no light */
+  intensity?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** (LASER, LAMP) e.g. 'halogen', 'led'. Any of these */
+  lampType?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (LASER, LAMP) Its power. At zero it gave no light */
+  power?: InputMaybe<RangeInput>;
+  /** (LASER, LAMP) How long a pulse is, of a laser that knows only one length, e.g. '650 ps' */
+  pulseWidth?: InputMaybe<RangeInput>;
+  /** (LASER, LAMP) How often a laser pulses that knows only one rate, e.g. '80 MHz' */
+  repetitionRate?: InputMaybe<RangeInput>;
+  /** (LASER, LAMP, GRADIENT, COIL) What it was there for, as a HOLD or an edge says: any of these, e.g. DEPLETION */
+  role?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (LASER, LAMP) The range a source can be tuned over */
+  tunable?: InputMaybe<RangeInput>;
+  /** (LASER, LAMP) The wavelength it was tuned to */
+  wavelength?: InputMaybe<RangeInput>;
+};
+
 /** The fields LAMP reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type LampInput = {
   /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
@@ -12163,6 +12632,32 @@ export type LaserElementInput = {
   pulseKind?: InputMaybe<PulseKind>;
   repetitionRate?: InputMaybe<Scalars['Frequency']['input']>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The fields LASER reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type LaserFilterInput = {
+  /** (LASER, LAMP) How broad a source is: the full width at half maximum */
+  bandwidth?: InputMaybe<RangeInput>;
+  /** (LASER, LAMP) Its share of full power, 0-1. At zero it gave no light */
+  intensity?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** (LASER, LAMP) e.g. 'halogen', 'led'. Any of these */
+  lampType?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (LASER, LAMP) Its power. At zero it gave no light */
+  power?: InputMaybe<RangeInput>;
+  /** (LASER, LAMP) How long a pulse is, of a laser that knows only one length, e.g. '650 ps' */
+  pulseWidth?: InputMaybe<RangeInput>;
+  /** (LASER, LAMP) How often a laser pulses that knows only one rate, e.g. '80 MHz' */
+  repetitionRate?: InputMaybe<RangeInput>;
+  /** (LASER, LAMP, GRADIENT, COIL) What it was there for, as a HOLD or an edge says: any of these, e.g. DEPLETION */
+  role?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (LASER, LAMP) The range a source can be tuned over */
+  tunable?: InputMaybe<RangeInput>;
+  /** (LASER, LAMP) The wavelength it was tuned to */
+  wavelength?: InputMaybe<RangeInput>;
 };
 
 /** The fields LASER reads. Published for codegen; the wire type is the flat InstrumentElementInput */
@@ -12586,6 +13081,20 @@ export type LensFilter = {
   tableDataset?: InputMaybe<Scalars['ID']['input']>;
   /** Filter to the table lenses whose selection satisfies every one of these specs, e.g. [POINTS_2D, TRACKED]. The spec is the selection's: a coordinate column a window pins to one value (min == max) does not count, so one frame of a tracking table does not match [TIMED] */
   tableSpec?: InputMaybe<Array<TableDatasetSpec>>;
+};
+
+/** The fields LENS reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type LensFilterInput = {
+  /** (LENS, ELECTRON_LENS) A lens' focal length, of glass or an electron lens */
+  focalLength?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** (LENS, OBJECTIVE) An objective's engraved magnification, or a camera adapter's */
+  magnification?: InputMaybe<RangeInput>;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (LENS, OBJECTIVE) Numerical aperture */
+  numericalAperture?: InputMaybe<RangeInput>;
 };
 
 /** The fields LENS reads. Published for codegen; the wire type is the flat InstrumentElementInput */
@@ -13522,6 +14031,18 @@ export type LoopInput = {
   where?: InputMaybe<Array<SliceInput>>;
 };
 
+/** The fields MAGNET reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type MagnetFilterInput = {
+  /** (MAGNET, GANTRY) How wide a magnet's or a gantry's opening is */
+  bore?: InputMaybe<RangeInput>;
+  /** (MAGNET) A magnet's field, e.g. '3 T' */
+  fieldStrength?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+};
+
 /** The fields MAGNET reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type MagnetInput = {
   /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
@@ -13730,6 +14251,8 @@ export type MeasuredArrayDatasetFilter = {
   part?: InputMaybe<Scalars['ID']['input']>;
   /** Filter to datasets placeable into this coordinate system: those with a lens whose space reaches it across steps that compose into one affine map, walking the transformation edges. A route crossing a FIELD is not one -- it relates the two spaces by the values of an array, which no renderer can draw with, so such a dataset is not offered and `createLayer` would refuse it. Takes a *space*, not a scene, because that is all the answer depends on -- every scene over one world offers the same candidates. Pass `scene.worldCoordinateSystem.id` to ask it of a scene. What could be staged there -- for what already is, use `scene` */
   placeableIn?: InputMaybe<Scalars['ID']['input']>;
+  /** Only what was recorded like this, by its `recording`: some read of it for which all of this is true. `read: {parts: [{kind: LASER, wavelength: {min: "556 nm", max: "566 nm"}}, {kind: OBJECTIVE, numericalAperture: {min: 1.3}}]}` for a 561 nm laser through a high aperture. What nobody recorded is not found */
+  read?: InputMaybe<ReadFilterInput>;
   /** Filter to the datasets satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every dataset (`@mikro/value_kind` restored whenever a derivation edge leaving it is drawn). A key datasets do not declare is refused rather than ignored */
   requires?: InputMaybe<Array<DescriptorConstraintInput>>;
   /** Filter to datasets rendered in this scene, through their lenses' layers. What is actually staged there -- for what merely could be, use `placeableIn` */
@@ -14377,6 +14900,16 @@ export type MirrorElementInput = {
   surfaces?: InputMaybe<Array<OpticalSurfaceInput>>;
 };
 
+/** The fields MIRROR reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type MirrorFilterInput = {
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (MIRROR, STAGE, GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at, which is `stated` */
+  tilt?: InputMaybe<RangeInput>;
+};
+
 /** The fields MIRROR reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type MirrorInput = {
   /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
@@ -14442,6 +14975,22 @@ export type ModulatorConfigInput = {
   transmission?: InputMaybe<Scalars['Float']['input']>;
 };
 
+/** The fields MODULATOR reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type ModulatorFilterInput = {
+  /** (POLARIZER, WAVEPLATE, MODULATOR, GRADIENT, GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan */
+  angle?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (MODULATOR) Whether it let light through: a shutter, or a modulator used as one */
+  open?: InputMaybe<Scalars['Boolean']['input']>;
+  /** (MODULATOR) How far its stripes were shifted; 360 deg is from one to the next */
+  phase?: InputMaybe<RangeInput>;
+  /** (FILTER, MODULATOR) The fraction let through, 0-1 */
+  transmission?: InputMaybe<RangeInput>;
+};
+
 /** The fields MODULATOR reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type ModulatorInput = {
   /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
@@ -14484,6 +15033,16 @@ export type ModulatorSettingsInput = {
   phase?: InputMaybe<AxisValueInput>;
   /** (FILTER, MODULATOR) The fraction let through, 0-1 */
   transmission?: InputMaybe<AxisValueInput>;
+};
+
+/** The fields MONOCHROMATOR reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type MonochromatorFilterInput = {
+  /** (MONOCHROMATOR, ELECTRON_SOURCE) The width of the beam's energies, e.g. '0.7 eV' */
+  energySpread?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
 };
 
 /** The fields MONOCHROMATOR reads. Published for codegen; the wire type is the flat InstrumentElementInput */
@@ -17330,6 +17889,18 @@ export type MutationUpdateVectorLayerArgs = {
   input: UpdateVectorLayerInput;
 };
 
+/** A setting only the maker has a name for. With nothing but its `name`: that it was said */
+export type NamedFilterInput = {
+  /** Yes or no */
+  flag?: InputMaybe<Scalars['Boolean']['input']>;
+  /** What the maker calls it, exactly */
+  name: Scalars['String']['input'];
+  /** Its number. With a unit, only values measuring the same are found */
+  number?: InputMaybe<RangeInput>;
+  /** Its text: any of these */
+  text?: InputMaybe<Array<Scalars['String']['input']>>;
+};
+
 /** A setting only the vendor has a name for */
 export type NamedSettingInput = {
   /** What the vendor calls it */
@@ -18017,6 +18588,30 @@ export type ObjectiveElementInput = {
   serialNumber?: InputMaybe<Scalars['String']['input']>;
   surfaces?: InputMaybe<Array<OpticalSurfaceInput>>;
   workingDistance?: InputMaybe<Scalars['Length']['input']>;
+};
+
+/** The fields OBJECTIVE reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type ObjectiveFilterInput = {
+  /** (OBJECTIVE) The correction collar, as the coverslip's thickness */
+  correctionCollar?: InputMaybe<RangeInput>;
+  /** (OBJECTIVE) The tube lens an objective's magnification is engraved for, e.g. '200 mm' */
+  designTubeLength?: InputMaybe<RangeInput>;
+  /** (OBJECTIVE) The focus drive, when the objective moves and not the stage */
+  focus?: InputMaybe<RangeInput>;
+  /** (OBJECTIVE) The medium an objective is made for. Any of these */
+  immersion?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (OBJECTIVE) The diameter of its iris */
+  iris?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** (LENS, OBJECTIVE) An objective's engraved magnification, or a camera adapter's */
+  magnification?: InputMaybe<RangeInput>;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (LENS, OBJECTIVE) Numerical aperture */
+  numericalAperture?: InputMaybe<RangeInput>;
+  /** (OBJECTIVE) Working distance */
+  workingDistance?: InputMaybe<RangeInput>;
 };
 
 export enum ObjectiveImmersion {
@@ -19251,6 +19846,18 @@ export type PersonIdentifierInput = {
   value: Scalars['PersonalIdentifier']['input'];
 };
 
+/** The fields PHASE_PLATE reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type PhasePlateFilterInput = {
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (WAVEPLATE, PHASE_PLATE) Retardance in waves: a waveplate's, or a phase ring's */
+  retardance?: InputMaybe<RangeInput>;
+  /** (PHASE_PLATE) Turns of phase a vortex plate adds around the axis: 1 makes a doughnut beam */
+  vortexCharge?: InputMaybe<RangeInput>;
+};
+
 /** The fields PHASE_PLATE reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type PhasePlateInput = {
   /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
@@ -19663,6 +20270,18 @@ export type PinholeElementInput = {
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The fields PINHOLE reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type PinholeFilterInput = {
+  /** (PINHOLE, APERTURE) Its diameter */
+  diameter?: InputMaybe<RangeInput>;
+  /** (PINHOLE, APERTURE) Up to where a ring blocks the light */
+  innerDiameter?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
 };
 
 /** The fields PINHOLE reads. Published for codegen; the wire type is the flat InstrumentElementInput */
@@ -20180,6 +20799,16 @@ export type PolarizerElementInput = {
   ports?: InputMaybe<Array<LightPortInput>>;
   pose?: InputMaybe<Pose3DInput>;
   serialNumber?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The fields POLARIZER reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type PolarizerFilterInput = {
+  /** (POLARIZER, WAVEPLATE, MODULATOR, GRADIENT, GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan */
+  angle?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
 };
 
 /** The fields POLARIZER reads. Published for codegen; the wire type is the flat InstrumentElementInput */
@@ -22080,6 +22709,14 @@ export type RadioEdgeInput = {
   target: Scalars['ID']['input'];
 };
 
+/** From one value to another, both included. What varied, a power that rose with depth, is found when some of it is in the range */
+export type RangeInput = {
+  /** The highest. Left out: no upper end */
+  max?: InputMaybe<Scalars['QuantityOrNumber']['input']>;
+  /** The lowest, with its unit where it has one: '556 nm', or 1.3. Left out: no lower end */
+  min?: InputMaybe<Scalars['QuantityOrNumber']['input']>;
+};
+
 /** An axis of what was read, of which the dataset only has what was calculated from it */
 export type RawAxis = {
   __typename?: 'RawAxis';
@@ -22127,6 +22764,18 @@ export type RawAxisInput = {
   reversed?: InputMaybe<Scalars['Boolean']['input']>;
   /** How many were really read. Left out: nobody said; loops can run over it, but values cannot follow it */
   size?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** What was so during one read: everything said here is true of the same one, so a laser and a filter of two different channels do not match together. For several reads, join filters with `AND` */
+export type ReadFilterInput = {
+  /** How long one readout took: an exposure, e.g. '100 ms' */
+  duration?: InputMaybe<RangeInput>;
+  /** Every one of these was used */
+  parts?: InputMaybe<Array<RecordedPartFilterInput>>;
+  /** The machine stated every one of these */
+  stated?: InputMaybe<Array<ClaimFilterInput>>;
+  /** None of these was, as far as anybody said: a recording that does not mention a pinhole is one without */
+  without?: InputMaybe<Array<RecordedPartFilterInput>>;
 };
 
 /** The fields READ reads. Published for codegen; the wire type is the flat RecordingBlockInput */
@@ -22683,6 +23332,236 @@ export type RecordedLoop = RecordedBlock & {
   triggeredBy?: Maybe<Scalars['ID']['output']>;
   /** Only at these positions; empty: at all */
   where: Array<Slice>;
+};
+
+/** A part that was used in a read, and what was so of it then: everything said here is true of the same part. Without any value: that it was there. A source at zero power, and what was out of the beam or in another slot, was not. How it was set counts, and where nobody said, what it is sold as. The member inputs annotated `@unionElementOf(union: "RecordedPartFilterInput")` say which values each kind has */
+export type RecordedPartFilterInput = {
+  /** (POLARIZER, WAVEPLATE, MODULATOR, GRADIENT, GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan */
+  angle?: InputMaybe<RangeInput>;
+  /** (FILTER) Where the band it let through ends */
+  bandMax?: InputMaybe<RangeInput>;
+  /** (FILTER) Where the band it let through begins */
+  bandMin?: InputMaybe<RangeInput>;
+  /** (FILTER) What a filter lets through */
+  bands?: InputMaybe<RangeInput>;
+  /** (LASER, LAMP) How broad a source is: the full width at half maximum */
+  bandwidth?: InputMaybe<RangeInput>;
+  /** (STAGE) The specimen's own voltage, negative where it slows the beam */
+  bias?: InputMaybe<RangeInput>;
+  /** (SCANNER) Whether it scanned both ways */
+  bidirectional?: InputMaybe<Scalars['Boolean']['input']>;
+  /** (DETECTOR, CAMERA) Its binning */
+  binning?: InputMaybe<RangeInput>;
+  /** (DIGITIZER) How finely a digitizer reads, e.g. 16 */
+  bits?: InputMaybe<RangeInput>;
+  /** (MAGNET, GANTRY) How wide a magnet's or a gantry's opening is */
+  bore?: InputMaybe<RangeInput>;
+  /** (HEADSTAGE, AMPLIFIER) The capacitance of the cell it was set to make up for, e.g. '25 pF' */
+  capacitanceCompensation?: InputMaybe<RangeInput>;
+  /** (COIL) How many channels a coil receives with */
+  channels?: InputMaybe<RangeInput>;
+  /** (ELECTRON_LENS) An electron lens's Cc */
+  chromaticAberration?: InputMaybe<RangeInput>;
+  /** (HEADSTAGE, AMPLIFIER) What it held, and so what it left to the cell: VOLTAGE_CLAMP, CURRENT_CLAMP, ZERO_CURRENT. Any of these */
+  clamp?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (STAGE) The fraction of CO2 it kept */
+  co2?: InputMaybe<RangeInput>;
+  /** (COIL) How a coil is built. Any of these */
+  coilType?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (APERTURE, CORRECTOR, ELECTRON_LENS) Where in an electron column it acts, or for an aperture: which lens it belongs to. Any of these */
+  column?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (ELECTRODE) How many contacts an electrode has */
+  contacts?: InputMaybe<RangeInput>;
+  /** (OBJECTIVE) The correction collar, as the coverslip's thickness */
+  correctionCollar?: InputMaybe<RangeInput>;
+  /** (CORRECTOR) What a corrector takes away. Any of these */
+  corrects?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (STAGE) Whether a stage is cooled for frozen specimens. Null: not stated */
+  cryo?: InputMaybe<Scalars['Boolean']['input']>;
+  /** (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
+  current?: InputMaybe<RangeInput>;
+  /** (XRAY_TUBE) How its current followed the subject, as the scanner names it. Any of these */
+  currentModulation?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (DETECTOR, CAMERA) How long it is blind after a photon */
+  deadTime?: InputMaybe<RangeInput>;
+  /** (OBJECTIVE) The tube lens an objective's magnification is engraved for, e.g. '200 mm' */
+  designTubeLength?: InputMaybe<RangeInput>;
+  /** (DETECTOR, CAMERA) How a detector or camera turns what hits it into a signal. Any of these */
+  detectorType?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (PINHOLE, APERTURE) Its diameter */
+  diameter?: InputMaybe<RangeInput>;
+  /** (GRADIENT) The x of the unit gradient direction, in SCANNER space and not the image's */
+  directionX?: InputMaybe<RangeInput>;
+  /** (GRADIENT) The y of the unit gradient direction, in SCANNER space and not the image's */
+  directionY?: InputMaybe<RangeInput>;
+  /** (GRADIENT) The z of the unit gradient direction, in SCANNER space and not the image's */
+  directionZ?: InputMaybe<RangeInput>;
+  /** (ELECTRODE) What sort of electrode it is. Any of these */
+  electrodeType?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (DETECTOR) How many detectors are read as this one: 32 for an Airyscan */
+  elementCount?: InputMaybe<RangeInput>;
+  /** (COIL) Which of its elements were used, as the scanner names them, e.g. 'HEA;HEP'. Any of these */
+  elements?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (ELECTRON_SOURCE) How an electron source frees its electrons. Any of these */
+  emitter?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (ENERGY_FILTER) The energy loss at the centre of its window, e.g. '20 eV'. '0 eV' keeps the zero-loss peak */
+  energyLoss?: InputMaybe<RangeInput>;
+  /** (MONOCHROMATOR, ELECTRON_SOURCE) The width of the beam's energies, e.g. '0.7 eV' */
+  energySpread?: InputMaybe<RangeInput>;
+  /** (ENERGY_FILTER) How wide its window was */
+  energyWidth?: InputMaybe<RangeInput>;
+  /** (MAGNET) A magnet's field, e.g. '3 T' */
+  fieldStrength?: InputMaybe<RangeInput>;
+  /** (ELECTRODE) What a pipette is filled with, as the lab names it. Any of these */
+  filling?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (LENS, ELECTRON_LENS) A lens' focal length, of glass or an electron lens */
+  focalLength?: InputMaybe<RangeInput>;
+  /** (XRAY_TUBE) The size of its focal spot */
+  focalSpot?: InputMaybe<RangeInput>;
+  /** (OBJECTIVE) The focus drive, when the objective moves and not the stage */
+  focus?: InputMaybe<RangeInput>;
+  /** (DISPERSER) After how much an etalon's spectrum repeats */
+  freeSpectralRange?: InputMaybe<RangeInput>;
+  /** (DETECTOR, CAMERA, HEADSTAGE, AMPLIFIER) Its gain */
+  gain?: InputMaybe<RangeInput>;
+  /** (GRADIENT) How long each gradient lobe lasted (delta) */
+  gradientDuration?: InputMaybe<RangeInput>;
+  /** (GRADIENT) The time between the lobes' leading edges (big delta) */
+  gradientSeparation?: InputMaybe<RangeInput>;
+  /** (CAMERA) Pixels down */
+  height?: InputMaybe<RangeInput>;
+  /** (HEADSTAGE, AMPLIFIER) What is slower than this it took out of the signal, e.g. '300 Hz' */
+  highPass?: InputMaybe<RangeInput>;
+  /** (STAGE) The relative humidity it kept, 0-1 */
+  humidity?: InputMaybe<RangeInput>;
+  /** (CONSOLE) The resonance frequency it was tuned to */
+  imagingFrequency?: InputMaybe<RangeInput>;
+  /** (OBJECTIVE) The medium an objective is made for. Any of these */
+  immersion?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (ENERGY_FILTER) Whether an energy filter is in the column, and not behind it */
+  inColumn?: InputMaybe<Scalars['Boolean']['input']>;
+  /** (PINHOLE, APERTURE) Up to where a ring blocks the light */
+  innerDiameter?: InputMaybe<RangeInput>;
+  /** (LASER, LAMP) Its share of full power, 0-1. At zero it gave no light */
+  intensity?: InputMaybe<RangeInput>;
+  /** (OBJECTIVE) The diameter of its iris */
+  iris?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** (LASER, LAMP) e.g. 'halogen', 'led'. Any of these */
+  lampType?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (DISPERSER) From one line of a grating to the next */
+  lineSpacing?: InputMaybe<RangeInput>;
+  /** (HEADSTAGE, AMPLIFIER) What is faster than this it took out of the signal, e.g. '10 kHz' */
+  lowPass?: InputMaybe<RangeInput>;
+  /** (LENS, OBJECTIVE) An objective's engraved magnification, or a camera adapter's */
+  magnification?: InputMaybe<RangeInput>;
+  /** (FILTER, ELECTRON_SOURCE, XRAY_TUBE) What an electron source's tip, an X-ray tube's anode or a filter's sheet is of, e.g. 'W'. Any of these */
+  material?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (GRADIENT) The strongest gradient per axis, e.g. '45 mT/m' */
+  maxAmplitude?: InputMaybe<RangeInput>;
+  /** (GRADIENT) How fast a gradient rises, e.g. '200 T/m/s' */
+  maxSlewRate?: InputMaybe<RangeInput>;
+  /** (STAGE) How far a stage tilts, e.g. '70 deg' */
+  maxTilt?: InputMaybe<RangeInput>;
+  /** (DETECTOR, CAMERA) What made it report: INTEGRATING, COUNTING, CHANGES. One of the `modes` its part has, where those are known; a part that has only one need not say it. Any of these */
+  mode?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (DETECTOR, CAMERA) The modes a detector or camera can work in. One: it can only ever work in that. Any of these */
+  modes?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (COIL) The nuclei a coil is tuned to. Any of these */
+  nuclei?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (CONSOLE) The nucleus it was tuned to: H1, H2, HE3, LI7, C13, O17, F19, NA23, P31, XE129. Any of these */
+  nucleus?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (LENS, OBJECTIVE) Numerical aperture */
+  numericalAperture?: InputMaybe<RangeInput>;
+  /** (DETECTOR, CAMERA) Its offset */
+  offset?: InputMaybe<RangeInput>;
+  /** (MODULATOR) Whether it let light through: a shutter, or a modulator used as one */
+  open?: InputMaybe<Scalars['Boolean']['input']>;
+  /** (STAGE) How the subject lay on it, as DICOM (0018,5100) names it, e.g. 'HFS' for head first, on the back. Any of these */
+  patientPosition?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (MODULATOR) How far its stripes were shifted; 360 deg is from one to the next */
+  phase?: InputMaybe<RangeInput>;
+  /** (DETECTOR, CAMERA) A camera's or detector's physical pixel, unbinned */
+  pixelSize?: InputMaybe<RangeInput>;
+  /** (LASER, LAMP) Its power. At zero it gave no light */
+  power?: InputMaybe<RangeInput>;
+  /** (CONSOLE) The pressure in its chamber */
+  pressure?: InputMaybe<RangeInput>;
+  /** (LASER, LAMP) How long a pulse is, of a laser that knows only one length, e.g. '650 ps' */
+  pulseWidth?: InputMaybe<RangeInput>;
+  /** (COIL) Whether a coil hears echoes. Null: not stated */
+  receives?: InputMaybe<Scalars['Boolean']['input']>;
+  /** (COIL) What it was calibrated to need for a standard pulse, e.g. '213.4 V' */
+  referenceVoltage?: InputMaybe<RangeInput>;
+  /** (BEAM_SPLITTER) The fraction a splitter reflects, 0-1 */
+  reflects?: InputMaybe<RangeInput>;
+  /** (LASER, LAMP) How often a laser pulses that knows only one rate, e.g. '80 MHz' */
+  repetitionRate?: InputMaybe<RangeInput>;
+  /** (ELECTRODE) An electrode's resistance in the bath, before it was sealed, e.g. '5 Mohm' */
+  resistance?: InputMaybe<RangeInput>;
+  /** (WAVEPLATE, PHASE_PLATE) Retardance in waves: a waveplate's, or a phase ring's */
+  retardance?: InputMaybe<RangeInput>;
+  /** (LASER, LAMP, GRADIENT, COIL) What it was there for, as a HOLD or an edge says: any of these, e.g. DEPLETION */
+  role?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (STAGE) How it was turned in its plane */
+  rotation?: InputMaybe<RangeInput>;
+  /** (DETECTOR) How many rows of pixels a CT scanner's detector has */
+  rows?: InputMaybe<RangeInput>;
+  /** (STAGE) Its second tilt (beta) */
+  secondTilt?: InputMaybe<RangeInput>;
+  /** (HEADSTAGE, AMPLIFIER) The share of the series resistance it made up for, 0-1 */
+  seriesCompensation?: InputMaybe<RangeInput>;
+  /** (DETECTOR) What it heard: TRANSMITTED, BRIGHT_FIELD, DARK_FIELD, HIGH_ANGLE_DARK_FIELD, DIFFRACTION, ENERGY_LOSS, SECONDARY, BACKSCATTERED, XRAY, CATHODOLUMINESCENCE, SPECIMEN_CURRENT. Any of these */
+  signal?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (CHANGER) The slot it was at, by its name. Any of these */
+  slot?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (BATH) The solution that ran through it, as the lab names it. Any of these */
+  solution?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (GANTRY) From the X-ray source to the detector */
+  sourceToDetector?: InputMaybe<RangeInput>;
+  /** (GANTRY) From the X-ray source to the rotation axis */
+  sourceToIsocenter?: InputMaybe<RangeInput>;
+  /** (ION_COLUMN) The ions a column sends, e.g. 'Ga'. Any of these */
+  species?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (ELECTRON_LENS) An electron lens's Cs, e.g. '2.7 mm' */
+  sphericalAberration?: InputMaybe<RangeInput>;
+  /** (GRADIENT) How strong a gradient it made, e.g. '40 mT/m' */
+  strength?: InputMaybe<RangeInput>;
+  /** (STAGE, BATH) The temperature it kept */
+  temperature?: InputMaybe<RangeInput>;
+  /** (FILTER) How thick a filter's sheet is */
+  thickness?: InputMaybe<RangeInput>;
+  /** (MIRROR, STAGE, GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at, which is `stated` */
+  tilt?: InputMaybe<RangeInput>;
+  /** (DETECTOR, CAMERA) How finely a photon's arrival was timed */
+  timeResolution?: InputMaybe<RangeInput>;
+  /** (FILTER, MODULATOR) The fraction let through, 0-1 */
+  transmission?: InputMaybe<RangeInput>;
+  /** (COIL) Whether a coil sends pulses. Null: not stated */
+  transmits?: InputMaybe<Scalars['Boolean']['input']>;
+  /** (LASER, LAMP) The range a source can be tuned over */
+  tunable?: InputMaybe<RangeInput>;
+  /** (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
+  voltage?: InputMaybe<RangeInput>;
+  /** (PHASE_PLATE) Turns of phase a vortex plate adds around the axis: 1 makes a doughnut beam */
+  vortexCharge?: InputMaybe<RangeInput>;
+  /** (LASER, LAMP) The wavelength it was tuned to */
+  wavelength?: InputMaybe<RangeInput>;
+  /** (CAMERA) Pixels across */
+  width?: InputMaybe<RangeInput>;
+  /** (OBJECTIVE) Working distance */
+  workingDistance?: InputMaybe<RangeInput>;
+  /** (ELECTRODE, STAGE) Where it was along x, as it reads itself */
+  x?: InputMaybe<RangeInput>;
+  /** (ELECTRODE, STAGE) Where it was along y, as it reads itself */
+  y?: InputMaybe<RangeInput>;
+  /** (ELECTRODE, STAGE) Where it was along z, as it reads itself */
+  z?: InputMaybe<RangeInput>;
+  /** (SCANNER) The scan zoom */
+  zoom?: InputMaybe<RangeInput>;
 };
 
 /** A detector making data */
@@ -23777,6 +24656,18 @@ export type ScannerConfigInput = {
   zoom?: InputMaybe<Scalars['Float']['input']>;
 };
 
+/** The fields SCANNER reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type ScannerFilterInput = {
+  /** (SCANNER) Whether it scanned both ways */
+  bidirectional?: InputMaybe<Scalars['Boolean']['input']>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (SCANNER) The scan zoom */
+  zoom?: InputMaybe<RangeInput>;
+};
+
 /** The fields SCANNER reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type ScannerInput = {
   /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
@@ -24790,6 +25681,14 @@ export type SharedObject = {
   object: Scalars['ID']['output'];
 };
 
+/** The fields SHIM reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type ShimFilterInput = {
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+};
+
 /** The fields SHIM reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type ShimInput = {
   /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
@@ -25463,6 +26362,40 @@ export type StageConfigInput = {
   position?: InputMaybe<StageStateInput>;
 };
 
+/** The fields STAGE reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type StageFilterInput = {
+  /** (STAGE) The specimen's own voltage, negative where it slows the beam */
+  bias?: InputMaybe<RangeInput>;
+  /** (STAGE) The fraction of CO2 it kept */
+  co2?: InputMaybe<RangeInput>;
+  /** (STAGE) Whether a stage is cooled for frozen specimens. Null: not stated */
+  cryo?: InputMaybe<Scalars['Boolean']['input']>;
+  /** (STAGE) The relative humidity it kept, 0-1 */
+  humidity?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** (STAGE) How far a stage tilts, e.g. '70 deg' */
+  maxTilt?: InputMaybe<RangeInput>;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (STAGE) How the subject lay on it, as DICOM (0018,5100) names it, e.g. 'HFS' for head first, on the back. Any of these */
+  patientPosition?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (STAGE) How it was turned in its plane */
+  rotation?: InputMaybe<RangeInput>;
+  /** (STAGE) Its second tilt (beta) */
+  secondTilt?: InputMaybe<RangeInput>;
+  /** (STAGE, BATH) The temperature it kept */
+  temperature?: InputMaybe<RangeInput>;
+  /** (MIRROR, STAGE, GANTRY) Its own tilt: a mirror's, a gantry's, or a stage's first (alpha). Not the angle the light met the sample at, which is `stated` */
+  tilt?: InputMaybe<RangeInput>;
+  /** (ELECTRODE, STAGE) Where it was along x, as it reads itself */
+  x?: InputMaybe<RangeInput>;
+  /** (ELECTRODE, STAGE) Where it was along y, as it reads itself */
+  y?: InputMaybe<RangeInput>;
+  /** (ELECTRODE, STAGE) Where it was along z, as it reads itself */
+  z?: InputMaybe<RangeInput>;
+};
+
 /** The fields STAGE reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type StageInput = {
   /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
@@ -25697,6 +26630,18 @@ export type StatedValueInput = {
   x?: InputMaybe<Scalars['Length']['input']>;
   /** The pixel along y; null when square */
   y?: InputMaybe<Scalars['Length']['input']>;
+};
+
+/** The fields STIMULATOR reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type StimulatorFilterInput = {
+  /** (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
+  current?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
+  voltage?: InputMaybe<RangeInput>;
 };
 
 /** The fields STIMULATOR reads. Published for codegen; the wire type is the flat InstrumentElementInput */
@@ -26250,6 +27195,8 @@ export type TableDatasetFilter = {
   owner?: InputMaybe<Scalars['ID']['input']>;
   /** Filter to table datasets placeable into this coordinate system: those whose own coordinate system reaches it across steps that compose into one affine map, walking the transformation edges. Takes a *space*, not a scene -- pass `scene.worldCoordinateSystem.id` to ask it of a scene */
   placeableIn?: InputMaybe<Scalars['ID']['input']>;
+  /** Only what was recorded like this, by its `recording`: some read of it for which all of this is true. `read: {parts: [{kind: LASER, wavelength: {min: "556 nm", max: "566 nm"}}, {kind: OBJECTIVE, numericalAperture: {min: 1.3}}]}` for a 561 nm laser through a high aperture. What nobody recorded is not found */
+  read?: InputMaybe<ReadFilterInput>;
   /** Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored */
   requires?: InputMaybe<Array<DescriptorConstraintInput>>;
   /** Search by name (case-insensitive substring) or by the meaning of the query against name and description. Ranked: an exact match, then a prefix, then other textual matches by trigram similarity, then by meaning; an explicit `ordering` replaces that ranking */
@@ -28081,6 +29028,18 @@ export type WaveplateElementInput = {
   serialNumber?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** The fields WAVEPLATE reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type WaveplateFilterInput = {
+  /** (POLARIZER, WAVEPLATE, MODULATOR, GRADIENT, GANTRY) How it was turned, or which way a modulator's stripes run. A gantry's, for projections, runs along their axis, and so does a gradient's for the spokes of a radial scan */
+  angle?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (WAVEPLATE, PHASE_PLATE) Retardance in waves: a waveplate's, or a phase ring's */
+  retardance?: InputMaybe<RangeInput>;
+};
+
 /** The fields WAVEPLATE reads. Published for codegen; the wire type is the flat InstrumentElementInput */
 export type WaveplateInput = {
   /** The vendor's own kind, prefixed: 'nikon/filter-turret' */
@@ -28184,6 +29143,24 @@ export type XrayEdgeInput = {
   source: Scalars['ID']['input'];
   /** Where it goes */
   target: Scalars['ID']['input'];
+};
+
+/** The fields XRAY_TUBE reads. Published for codegen; the wire type is the flat RecordedPartFilterInput */
+export type XrayTubeFilterInput = {
+  /** (ELECTRON_SOURCE, ELECTRON_LENS, ION_COLUMN, XRAY_TUBE, HEADSTAGE, AMPLIFIER, STIMULATOR) The current of its beam, e.g. '50 pA', of its tube, e.g. '250 mA', or through its lens, or what a cell was held at, e.g. '-50 pA' */
+  current?: InputMaybe<RangeInput>;
+  /** (XRAY_TUBE) How its current followed the subject, as the scanner names it. Any of these */
+  currentModulation?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** (XRAY_TUBE) The size of its focal spot */
+  focalSpot?: InputMaybe<RangeInput>;
+  /** What kind of part */
+  kind: InstrumentElementKind;
+  /** (FILTER, ELECTRON_SOURCE, XRAY_TUBE) What an electron source's tip, an X-ray tube's anode or a filter's sheet is of, e.g. 'W'. Any of these */
+  material?: InputMaybe<Array<Scalars['String']['input']>>;
+  /** Settings under the maker's own names */
+  named?: InputMaybe<Array<NamedFilterInput>>;
+  /** (DETECTOR, CAMERA, ELECTRON_SOURCE, ION_COLUMN, XRAY_TUBE, COIL, HEADSTAGE, AMPLIFIER, STIMULATOR) Its voltage: a detector's, or what an MR pulse was sent with, or what a source or a tube accelerated through, e.g. '300 kV', or what a cell was held at, e.g. '-70 mV' */
+  voltage?: InputMaybe<RangeInput>;
 };
 
 /** The fields XRAY_TUBE reads. Published for codegen; the wire type is the flat InstrumentElementInput */
@@ -29464,6 +30441,39 @@ export type KindSymbolRefFragment = { __typename?: 'KindSymbol', hash: string };
 
 export type KindRefFragment = { __typename?: 'EntityKind', id: string, key: string, label: string };
 
+export type MadeKindFragment = (
+  { __typename?: 'EntityKind', category: KindCategory, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, emission?: Length | null, attribute?: string | null }>, bears: Array<(
+    { __typename?: 'EntityKind', behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, emission?: Length | null, attribute?: string | null }> }
+    & KindRefFragment
+  )> }
+  & KindRefFragment
+);
+
+export type CodingKindFragment = (
+  { __typename?: 'EntityKind', category: KindCategory, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, emission?: Length | null, attribute?: string | null, target?: (
+      { __typename?: 'EntityKind' }
+      & MadeKindFragment
+    ) | null, promoter?: (
+      { __typename?: 'EntityKind' }
+      & KindRefFragment
+    ) | null, needs: Array<(
+      { __typename?: 'EntityKind' }
+      & KindRefFragment
+    )> }> }
+  & KindRefFragment
+);
+
+export type DnaCarrierFragment = (
+  { __typename?: 'EntityKind', bears: Array<(
+    { __typename?: 'EntityKind', bears: Array<(
+      { __typename?: 'EntityKind' }
+      & CodingKindFragment
+    )> }
+    & CodingKindFragment
+  )> }
+  & CodingKindFragment
+);
+
 export type KindFeatureFragment = { __typename?: 'KindFeature', key: string, label?: string | null, description?: string | null, cardinality: FeatureCardinality, parent?: string | null, general: boolean, suggested: boolean, symbol?: { __typename?: 'KindSymbol', hash: string, source: string } | null, when?: { __typename?: 'FeatureWhen', mode: RuleMode, conditions: Array<{ __typename?: 'FeatureCondition', protocol?: { __typename?: 'Protocol', id: string, name: string } | null, appliedKinds: Array<(
         { __typename?: 'EntityKind' }
         & KindRefFragment
@@ -29496,7 +30506,13 @@ export type DetailEntityKindFragment = (
     ) | null, storageConditions?: (
       { __typename?: 'StorageConditions' }
       & StorageConditionsFragment
-    ) | null, offer?: { __typename?: 'Offer', vendor: string, catalogNumber?: string | null, packSize?: string | null, url?: string | null } | null }>, attributes: Array<(
+    ) | null, offer?: { __typename?: 'Offer', vendor: string, catalogNumber?: string | null, packSize?: string | null, url?: string | null } | null, promoter?: (
+      { __typename?: 'EntityKind' }
+      & KindRefFragment
+    ) | null, needs: Array<(
+      { __typename?: 'EntityKind' }
+      & KindRefFragment
+    )> }>, attributes: Array<(
     { __typename?: 'Parameter' }
     & ParameterFragment
   )>, archivedAttributes: Array<(
@@ -36582,6 +37598,47 @@ export type FluorophoreOptionsQueryVariables = Exact<{
 
 export type FluorophoreOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'EntityKind', value: string, label: string }> };
 
+export type KindsDnaQueryVariables = Exact<{
+  ids: Array<Scalars['ID']['input']> | Scalars['ID']['input'];
+}>;
+
+
+export type KindsDnaQuery = { __typename?: 'Query', entityKinds: Array<(
+    { __typename?: 'EntityKind' }
+    & DnaCarrierFragment
+  )> };
+
+export type DnaOptionsQueryVariables = Exact<{
+  search?: InputMaybe<Scalars['String']['input']>;
+  values?: InputMaybe<Array<Scalars['ID']['input']> | Scalars['ID']['input']>;
+}>;
+
+
+export type DnaOptionsQuery = { __typename?: 'Query', options: Array<{ __typename?: 'EntityKind', label: string, value: string, encodes: Array<{ __typename?: 'EntityKind', id: string }> }> };
+
+export type DnaEncodingQueryVariables = Exact<{
+  product: Scalars['ID']['input'];
+}>;
+
+
+export type DnaEncodingQuery = { __typename?: 'Query', entityKinds: Array<(
+    { __typename?: 'EntityKind' }
+    & CodingKindFragment
+  )> };
+
+export type DnaCarriedByQueryVariables = Exact<{
+  dna: Scalars['ID']['input'];
+}>;
+
+
+export type DnaCarriedByQuery = { __typename?: 'Query', kinds: Array<(
+    { __typename?: 'EntityKind' }
+    & ListEntityKindFragment
+  )>, entities: Array<(
+    { __typename?: 'Entity' }
+    & ListEntityFragment
+  )> };
+
 export type ChannelLabellingQueryVariables = Exact<{
   dataset: Scalars['ID']['input'];
 }>;
@@ -36642,6 +37699,20 @@ export type FluorophoreCarrierFragment = (
         { __typename?: 'EntityKind' }
         & FluorophoreKindFragment
       )> }
+      & FluorophoreCodingFragment
+    )> }
+    & FluorophoreCodingFragment
+  )> }
+  & FluorophoreCodingFragment
+);
+
+export type FluorophoreCodingFragment = (
+  { __typename?: 'EntityKind', encodes: Array<(
+    { __typename?: 'EntityKind', bears: Array<(
+      { __typename?: 'EntityKind', bears: Array<(
+        { __typename?: 'EntityKind' }
+        & FluorophoreKindFragment
+      )> }
       & FluorophoreKindFragment
     )> }
     & FluorophoreKindFragment
@@ -36650,7 +37721,10 @@ export type FluorophoreCarrierFragment = (
 );
 
 export type FluorophoreKindFragment = (
-  { __typename?: 'EntityKind', category: KindCategory, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: Length | null, emission?: Length | null, perEntity: boolean, attribute?: string | null }> }
+  { __typename?: 'EntityKind', category: KindCategory, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: Length | null, emission?: Length | null, perEntity: boolean, attribute?: string | null, target?: { __typename?: 'EntityKind', id: string } | null, needs: Array<(
+      { __typename?: 'EntityKind' }
+      & KindRefFragment
+    )> }> }
   & KindRefFragment
 );
 
@@ -40958,6 +42032,60 @@ export const DerivedResidentFragmentDoc = gql`
   }
 }
     `;
+export const MadeKindFragmentDoc = gql`
+    fragment MadeKind on EntityKind {
+  ...KindRef
+  category
+  behaviours {
+    id
+    type
+    emission
+    attribute
+  }
+  bears {
+    ...KindRef
+    behaviours {
+      id
+      type
+      emission
+      attribute
+    }
+  }
+}
+    ${KindRefFragmentDoc}`;
+export const CodingKindFragmentDoc = gql`
+    fragment CodingKind on EntityKind {
+  ...KindRef
+  category
+  behaviours {
+    id
+    type
+    emission
+    attribute
+    target {
+      ...MadeKind
+    }
+    promoter {
+      ...KindRef
+    }
+    needs {
+      ...KindRef
+    }
+  }
+}
+    ${KindRefFragmentDoc}
+${MadeKindFragmentDoc}`;
+export const DnaCarrierFragmentDoc = gql`
+    fragment DnaCarrier on EntityKind {
+  ...CodingKind
+  bears {
+    ...CodingKind
+    bears {
+      ...CodingKind
+    }
+  }
+}
+    ${CodingKindFragmentDoc}`;
 export const KindFeatureFragmentDoc = gql`
     fragment KindFeature on KindFeature {
   key
@@ -41145,6 +42273,12 @@ export const DetailEntityKindFragmentDoc = gql`
       url
     }
     barcodeSymbology
+    promoter {
+      ...KindRef
+    }
+    needs {
+      ...KindRef
+    }
   }
   attributes {
     ...Parameter
@@ -44397,13 +45531,19 @@ export const FluorophoreKindFragmentDoc = gql`
     emission
     perEntity
     attribute
+    target {
+      id
+    }
+    needs {
+      ...KindRef
+    }
   }
 }
     ${KindRefFragmentDoc}`;
-export const FluorophoreCarrierFragmentDoc = gql`
-    fragment FluorophoreCarrier on EntityKind {
+export const FluorophoreCodingFragmentDoc = gql`
+    fragment FluorophoreCoding on EntityKind {
   ...FluorophoreKind
-  bears {
+  encodes {
     ...FluorophoreKind
     bears {
       ...FluorophoreKind
@@ -44414,6 +45554,21 @@ export const FluorophoreCarrierFragmentDoc = gql`
   }
 }
     ${FluorophoreKindFragmentDoc}`;
+export const FluorophoreCarrierFragmentDoc = gql`
+    fragment FluorophoreCarrier on EntityKind {
+  ...FluorophoreCoding
+  bears {
+    ...FluorophoreCoding
+    bears {
+      ...FluorophoreCoding
+      bears {
+        ...FluorophoreKind
+      }
+    }
+  }
+}
+    ${FluorophoreCodingFragmentDoc}
+${FluorophoreKindFragmentDoc}`;
 export const SampleStepsFragmentDoc = gql`
     fragment SampleSteps on Entity {
   id
@@ -56405,6 +57560,158 @@ export function useFluorophoreOptionsLazyQuery(baseOptions?: ApolloReactHooks.La
 export type FluorophoreOptionsQueryHookResult = ReturnType<typeof useFluorophoreOptionsQuery>;
 export type FluorophoreOptionsLazyQueryHookResult = ReturnType<typeof useFluorophoreOptionsLazyQuery>;
 export type FluorophoreOptionsQueryResult = Apollo.QueryResult<FluorophoreOptionsQuery, FluorophoreOptionsQueryVariables>;
+export const KindsDnaDocument = gql`
+    query KindsDna($ids: [ID!]!) {
+  entityKinds(filters: {ids: $ids}, pagination: {limit: 200}) {
+    ...DnaCarrier
+  }
+}
+    ${DnaCarrierFragmentDoc}`;
+
+/**
+ * __useKindsDnaQuery__
+ *
+ * To run a query within a React component, call `useKindsDnaQuery` and pass it any options that fit your needs.
+ * When your component renders, `useKindsDnaQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useKindsDnaQuery({
+ *   variables: {
+ *      ids: // value for 'ids'
+ *   },
+ * });
+ */
+export function useKindsDnaQuery(baseOptions: ApolloReactHooks.QueryHookOptions<KindsDnaQuery, KindsDnaQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<KindsDnaQuery, KindsDnaQueryVariables>(KindsDnaDocument, options);
+      }
+export function useKindsDnaLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<KindsDnaQuery, KindsDnaQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<KindsDnaQuery, KindsDnaQueryVariables>(KindsDnaDocument, options);
+        }
+export type KindsDnaQueryHookResult = ReturnType<typeof useKindsDnaQuery>;
+export type KindsDnaLazyQueryHookResult = ReturnType<typeof useKindsDnaLazyQuery>;
+export type KindsDnaQueryResult = Apollo.QueryResult<KindsDnaQuery, KindsDnaQueryVariables>;
+export const DnaOptionsDocument = gql`
+    query DnaOptions($search: String, $values: [ID!]) {
+  options: entityKinds(
+    filters: {search: $search, ids: $values}
+    pagination: {limit: 500}
+  ) {
+    value: id
+    label
+    encodes {
+      id
+    }
+  }
+}
+    `;
+
+/**
+ * __useDnaOptionsQuery__
+ *
+ * To run a query within a React component, call `useDnaOptionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useDnaOptionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useDnaOptionsQuery({
+ *   variables: {
+ *      search: // value for 'search'
+ *      values: // value for 'values'
+ *   },
+ * });
+ */
+export function useDnaOptionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<DnaOptionsQuery, DnaOptionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<DnaOptionsQuery, DnaOptionsQueryVariables>(DnaOptionsDocument, options);
+      }
+export function useDnaOptionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<DnaOptionsQuery, DnaOptionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<DnaOptionsQuery, DnaOptionsQueryVariables>(DnaOptionsDocument, options);
+        }
+export type DnaOptionsQueryHookResult = ReturnType<typeof useDnaOptionsQuery>;
+export type DnaOptionsLazyQueryHookResult = ReturnType<typeof useDnaOptionsLazyQuery>;
+export type DnaOptionsQueryResult = Apollo.QueryResult<DnaOptionsQuery, DnaOptionsQueryVariables>;
+export const DnaEncodingDocument = gql`
+    query DnaEncoding($product: ID!) {
+  entityKinds(filters: {encodes: {product: $product}}, pagination: {limit: 200}) {
+    ...CodingKind
+  }
+}
+    ${CodingKindFragmentDoc}`;
+
+/**
+ * __useDnaEncodingQuery__
+ *
+ * To run a query within a React component, call `useDnaEncodingQuery` and pass it any options that fit your needs.
+ * When your component renders, `useDnaEncodingQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useDnaEncodingQuery({
+ *   variables: {
+ *      product: // value for 'product'
+ *   },
+ * });
+ */
+export function useDnaEncodingQuery(baseOptions: ApolloReactHooks.QueryHookOptions<DnaEncodingQuery, DnaEncodingQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<DnaEncodingQuery, DnaEncodingQueryVariables>(DnaEncodingDocument, options);
+      }
+export function useDnaEncodingLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<DnaEncodingQuery, DnaEncodingQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<DnaEncodingQuery, DnaEncodingQueryVariables>(DnaEncodingDocument, options);
+        }
+export type DnaEncodingQueryHookResult = ReturnType<typeof useDnaEncodingQuery>;
+export type DnaEncodingLazyQueryHookResult = ReturnType<typeof useDnaEncodingLazyQuery>;
+export type DnaEncodingQueryResult = Apollo.QueryResult<DnaEncodingQuery, DnaEncodingQueryVariables>;
+export const DnaCarriedByDocument = gql`
+    query DnaCarriedBy($dna: ID!) {
+  kinds: entityKinds(filters: {carries: $dna}, pagination: {limit: 200}) {
+    ...ListEntityKind
+  }
+  entities(filters: {bears: $dna}, pagination: {limit: 100}) {
+    ...ListEntity
+  }
+}
+    ${ListEntityKindFragmentDoc}
+${ListEntityFragmentDoc}`;
+
+/**
+ * __useDnaCarriedByQuery__
+ *
+ * To run a query within a React component, call `useDnaCarriedByQuery` and pass it any options that fit your needs.
+ * When your component renders, `useDnaCarriedByQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useDnaCarriedByQuery({
+ *   variables: {
+ *      dna: // value for 'dna'
+ *   },
+ * });
+ */
+export function useDnaCarriedByQuery(baseOptions: ApolloReactHooks.QueryHookOptions<DnaCarriedByQuery, DnaCarriedByQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<DnaCarriedByQuery, DnaCarriedByQueryVariables>(DnaCarriedByDocument, options);
+      }
+export function useDnaCarriedByLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<DnaCarriedByQuery, DnaCarriedByQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<DnaCarriedByQuery, DnaCarriedByQueryVariables>(DnaCarriedByDocument, options);
+        }
+export type DnaCarriedByQueryHookResult = ReturnType<typeof useDnaCarriedByQuery>;
+export type DnaCarriedByLazyQueryHookResult = ReturnType<typeof useDnaCarriedByLazyQuery>;
+export type DnaCarriedByQueryResult = Apollo.QueryResult<DnaCarriedByQuery, DnaCarriedByQueryVariables>;
 export const ChannelLabellingDocument = gql`
     query ChannelLabelling($dataset: ID!) {
   channelLabelling(dataset: $dataset) {

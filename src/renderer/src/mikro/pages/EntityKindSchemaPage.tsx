@@ -38,6 +38,7 @@ import {
 import { ObjectHeader, PageBody } from "../components/knowledge/ObjectHeader";
 import { Chip, Panel, When } from "../components/knowledge/parts";
 import { RegistryTable } from "../components/knowledge/RegistryTable";
+import { NeedsField, ProductField, PromoterField } from "../components/entity/dna/DnaFields";
 import { BEHAVIOUR_CHOICES } from "../forms/entity/AddBehaviourForm";
 import { type DeclarationRow, declarationRows, declarationsOf, ParameterDeclarations } from "../forms/entity/ParameterDeclarations";
 import { MIKRO_HELP } from "../help";
@@ -163,8 +164,8 @@ const BehaviourRow = ({ index, kind, onRemove }: { index: number; kind: DetailEn
   };
   const relates = d.type === BehaviourType.Relates;
   // Said once for the kind: where each one is, is its placement; each vendor's offer is its own row;
-  // each one's barcode is its tag.
-  const kindOnly = d.type === BehaviourType.Storable || d.type === BehaviourType.Orderable || d.type === BehaviourType.Barcoded;
+  // each one's barcode is its tag; all of one DNA encodes the same.
+  const kindOnly = d.type === BehaviourType.Storable || d.type === BehaviourType.Orderable || d.type === BehaviourType.Barcoded || d.type === BehaviourType.Encodes;
   return (
     <li className="grid gap-3 rounded-md border p-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -221,6 +222,15 @@ const BehaviourRow = ({ index, kind, onRemove }: { index: number; kind: DetailEn
       {!d.each && d.type === BehaviourType.Bears && (
         <KindRefField name={field("target")} label="Carries" placeholder="AF488, Rabbit IgG, biotin…" description={BEARS_HINT} category={KindCategory.Reagent} />
       )}
+      {d.type === BehaviourType.Encodes && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <PromoterField name={field("promoter")} />
+            <ProductField name={field("target")} />
+          </div>
+          <NeedsField name={field("needs")} />
+        </>
+      )}
       {!d.each && d.type === BehaviourType.Fluoresces && (
         <div className="grid gap-3 sm:grid-cols-2">
           <StringField name={field("excitation")} label="Excited at" placeholder="488 nm" />
@@ -268,7 +278,8 @@ const Behaviours = ({ kind }: { kind: DetailEntityKindFragment }) => {
       )}
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="mr-1 text-xs text-muted-foreground">Add a behaviour:</span>
-        {BEHAVIOUR_CHOICES.map((choice) => (
+        {/* An animal does not encode: it carries the DNA that does. */}
+        {BEHAVIOUR_CHOICES.filter(({ value }) => value !== BehaviourType.Encodes || kind.category !== KindCategory.Specimen).map((choice) => (
           <Button key={choice.value} type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => append(blankBehaviour(choice.value))}>
             <Plus className="mr-1 h-3 w-3" />
             <choice.icon className="mr-1 h-3 w-3" /> {choice.label}

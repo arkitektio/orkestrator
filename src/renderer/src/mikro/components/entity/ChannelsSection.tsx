@@ -14,7 +14,7 @@ import {
   useChannelLabellingQuery,
   useCreateClassMentionMutation
 } from '../../api/graphql'
-import type { SampleDye } from '../../lib/fluorophores/sampleDyes'
+import type { MadeFrom, SampleDye } from '../../lib/fluorophores/sampleDyes'
 import type { Match } from '../../lib/fluorophores/match'
 import { resolveSource } from './mentionTargets'
 import { SpectraPrompt } from './SpectraPrompt'
@@ -133,24 +133,36 @@ const useDetects = (dataset: string, reading: Reading) => {
   }
 }
 
+/** "made from Ai14 as part of AnkG-GFP": the DNA between the one that carries it and what glows. */
+const MadeFromDna = ({ dye, made }: { dye: SampleDye; made: MadeFrom | null }) =>
+  made && (
+    <>
+      , made from {made.dna}
+      {made.protein !== dye.label && made.protein !== made.dna && ` as part of ${made.protein}`}
+      {made.missing.length > 0 && ` (needs ${made.missing.join(' and ')}: not on record)`}
+    </>
+  )
+
 /** How it came to be in the sample: which step put it on, or whose own it is. */
 const CameFrom = ({ dye }: { dye: SampleDye }) => (
   <ul className="grid gap-0.5 text-xs text-muted-foreground">
     {dye.carriedBy.map((carrier) => (
-      <li key={carrier.id}>
+      <li key={`${carrier.id}:${carrier.made?.dna ?? ''}`}>
         carried by{' '}
         <MikroEntity.DetailLink object={carrier} className="text-foreground hover:underline">
           {carrier.name}
         </MikroEntity.DetailLink>
+        <MadeFromDna dye={dye} made={carrier.made} />
       </li>
     ))}
-    {dye.putOn.map(({ event, with: carrier }) => (
-      <li key={`${event.id}:${carrier}`}>
+    {dye.putOn.map(({ event, with: carrier, made }) => (
+      <li key={`${event.id}:${carrier}:${made?.dna ?? ''}`}>
         {carrier === dye.label ? 'put on in ' : `put on with ${carrier}, in `}
         <MikroEvent.DetailLink object={{ id: event.id }} className="text-foreground hover:underline">
           {event.protocol?.name ?? 'an event'}
         </MikroEvent.DetailLink>
         {event.start && ` · ${new Date(event.start).toLocaleDateString('sv-SE')}`}
+        <MadeFromDna dye={dye} made={made} />
       </li>
     ))}
   </ul>
