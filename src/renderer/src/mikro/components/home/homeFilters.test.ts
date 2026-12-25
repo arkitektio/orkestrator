@@ -8,8 +8,9 @@ vi.mock("../../api/graphql", async (original) => ({ ...(await original<object>()
 vi.mock("../../specs", () => ({ ADATASET_SPECS: [{ slug: "image" }], ADATASET_SPEC_BY_SLUG: {} }));
 vi.mock("../filter/SpecimenFilter", () => ({ useSpecimenFilter: () => ({}) }));
 vi.mock("../filter/DerivedFilter", () => ({ useDerivedFilter: () => ({}) }));
+vi.mock("../filter/RecordedFilter", () => ({ useRecordedFilter: () => ({}) }));
 
-import { AxisType } from "../../api/graphql";
+import { AxisType, InstrumentElementKind } from "../../api/graphql";
 import { homeRootFilter } from "./HomeFilters";
 
 const from = new Date("2026-10-01T00:00:00.000Z");
@@ -26,6 +27,12 @@ describe("homeRootFilter", () => {
     expect(
       homeRootFilter({ ...base, shape: [{ type: AxisType.Space, count: { op: "gte", n: 2 }, minSize: 512 }, { type: AxisType.Time, count: { op: "none" } }] }),
     ).toEqual({ axes: [{ type: AxisType.Space, count: { gte: 2 }, size: { gte: 512 } }, { type: AxisType.Time, count: { exact: 0 } }] });
+  });
+
+  it("sends how it was recorded beside the rest", () => {
+    const read = { parts: [{ kind: InstrumentElementKind.Laser }] };
+    const base = { search: "", user: null, collaboration: null, axis: "acquired" as const, from: null, to: null, specs: [], app: "openuc" };
+    expect(homeRootFilter(base, {}, undefined, read)).toEqual({ app: "openuc", read });
   });
 
   it("sends the app it was made with, by identifier", () => {

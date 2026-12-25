@@ -43,6 +43,7 @@ import {
   LineageStepInput,
   HomeRootsDocument,
   MeasuredRootFilter,
+  ReadFilterInput,
   useHomeFilterOptionsQuery,
 } from "../../api/graphql";
 import { AppFilter } from "../filter/AppFilter";
@@ -51,6 +52,7 @@ import { type AxisShape, axisConstraints, decodeShape, encodeShape } from "../fi
 import { HOME_PAGE_SIZE } from "./paging";
 import { useSpecimenFilter } from "../filter/SpecimenFilter";
 import { useDerivedFilter } from "../filter/DerivedFilter";
+import { useRecordedFilter } from "../filter/RecordedFilter";
 import { ADATASET_SPEC_BY_SLUG, ADATASET_SPECS } from "../../specs";
 
 const SPEC_SLUGS = ADATASET_SPECS.map((entry) => entry.slug) as [string, ...string[]];
@@ -82,11 +84,13 @@ export type HomeFilterState = {
  * what the unfiltered page asked. The range goes to the acquisition or the
  * creation fields, never both. `specimen` is what the Specimen pill asks
  * (`specimenFilters`): what the data is about, and what a channel shows.
+ * `read` is how it was recorded, as the Recorded pill asks it.
  */
 export const homeRootFilter = (
   { search, user, collaboration, axis, from, to, specs, app, shape = [] }: HomeFilterState,
   specimen: { about?: EntityFilter; channel?: ChannelInput } = {},
   derived?: LineageStepInput[],
+  read?: ReadFilterInput,
 ): MeasuredRootFilter => {
   const text = search.trim();
   const after = from?.toISOString();
@@ -104,6 +108,7 @@ export const homeRootFilter = (
     ...(specimen.about ? { about: specimen.about } : {}),
     ...(specimen.channel ? { channel: specimen.channel } : {}),
     ...(derived && derived.length > 0 ? { derived } : {}),
+    ...(read ? { read } : {}),
   };
 };
 
@@ -131,6 +136,8 @@ export const useHomeFilters = () => {
   const specimen = useSpecimenFilter();
   // What was made from it, step by step: likewise.
   const path = useDerivedFilter();
+  // Which parts recorded it, and how they were set: likewise.
+  const recorded = useRecordedFilter();
 
   // Unknown slugs (a hand-edited URL) drop out rather than reaching the server.
   const specKey = specSlugs.join(",");
@@ -149,17 +156,18 @@ export const useHomeFilters = () => {
         { search: debouncedSearch, user, collaboration, axis, from, to, specs, app, shape },
         { about: specimen.about, channel: specimen.channel },
         path.derived,
+        recorded.read,
       ),
     // The dates are compared by time: the URL parser hands out a fresh Date.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [debouncedSearch, user, collaboration, axis, fromKey, toKey, specs, app, shape, specimen.about, specimen.channel, path.derived],
+    [debouncedSearch, user, collaboration, axis, fromKey, toKey, specs, app, shape, specimen.about, specimen.channel, path.derived, recorded.read],
   );
 
   return {
     state,
     filters,
     // The typed text counts at once, so Clear shows while the search is still settling.
-    active: Object.keys(filters).length > 0 || search.trim().length > 0,
+    active: Object.keys(filters).length > 0 || search.trim().length > 0 || recorded.active,
     setSearch: (next: string) => setSearch(next || null),
     setUser,
     setCollaboration,
@@ -174,9 +182,11 @@ export const useHomeFilters = () => {
     },
     specimen,
     path,
+    recorded,
     clear: () => {
       specimen.clear();
       path.clear();
+      recorded.clear();
       setSearch(null);
       setUser(null);
       setCollaboration(null);
@@ -377,11 +387,11 @@ const SpecFilter = ({ value, onChange }: { value: string[]; onChange: (slugs: st
  * The home page's filter row: what it is called, who made it, which collaboration holds it,
  * which app it was made with, what kind of image it is, what it is about (the specimen's
  * history, where it is stored, what a channel shows: the picked parts read as chips under
- * the row), and when — acquired (what the microscope recorded) or created (when it came in).
+ * the row), how it was recorded, and when — acquired (what the microscope recorded) or created (when it came in).
  * One quiet line over the grid; a filter that narrows is tinted.
  */
 export const HomeFilterBar = ({ filters }: { filters: HomeFilters }) => {
-  const { state, active, setSearch, setUser, setCollaboration, setApp, specSlugs, setSpecSlugs, setShape, setAxis, setRange, specimen, path, clear } = filters;
+  const { state, active, setSearch, setUser, setCollaboration, setApp, specSlugs, setSpecSlugs, setShape, setAxis, setRange, specimen, path, recorded, clear } = filters;
   const { data } = useHomeFilterOptionsQuery({ fetchPolicy: "cache-first" });
   // The range picker keeps its own range; remount it when the range is reset
   // from outside (Clear), so it does not keep showing the old one.
@@ -403,6 +413,7 @@ export const HomeFilterBar = ({ filters }: { filters: HomeFilters }) => {
         <SpecFilter value={specSlugs} onChange={setSpecSlugs} />
         <AxisFilter value={state.shape ?? []} onChange={setShape} />
         {specimen.pill}
+        {recorded.pill}
         {path.pill}
         <div className="flex items-center gap-1.5">
           <ToggleGroup
@@ -459,6 +470,7 @@ export const HomeFilterBar = ({ filters }: { filters: HomeFilters }) => {
             : "Only images and the files they came from have an acquisition time."}
         </p>
       )}
+      {filters.filters.read && <p className="px-0.5 text-xs text-muted-foreground">Data whose recording nobody described is not listed.</p>}
     </div>
   );
 };
