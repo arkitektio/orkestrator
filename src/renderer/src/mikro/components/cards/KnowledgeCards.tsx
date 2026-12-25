@@ -3,8 +3,7 @@ import { StructureDisplay } from "@/core/smart/display/StructureDisplay";
 import { CARD_FRAME_SIZE, type CardFact, CardFrame } from "@/core/ui/card-frame";
 import { Name } from "@/core/ui/name";
 import Timestamp from "@/core/ui/timestamp";
-import { BsPinFill } from "react-icons/bs";
-import { Boxes, Clock, FlaskConical, GitBranch, Hash, Key, ListChecks, Tag, Users } from "lucide-react";
+import { Boxes, Clock, FlaskConical, GitBranch, Hash, Key, ListChecks, Pin, Tag, Users } from "lucide-react";
 import React from "react";
 import {
   EventCategory,
@@ -171,7 +170,7 @@ export const ProjectCard = React.memo(({ item }: { item: ListProjectFragment }) 
           <Name>{item.name}</Name>
         </MikroProject.DetailLink>
       }
-      badge={item.pinned ? <BsPinFill className="h-3 w-3 text-muted-foreground" aria-label="Pinned" /> : undefined}
+      badge={item.pinned ? <Pin fill="currentColor" className="h-3 w-3 text-muted-foreground" aria-label="Pinned" /> : undefined}
       facts={[
         { icon: FlaskConical, content: `${item.entityCount} ${item.entityCount === 1 ? "entity" : "entities"}`, title: "With their parts" },
         ...(item.description ? [{ content: item.description }] : []),

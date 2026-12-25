@@ -6,7 +6,7 @@ import {
   KraphEntity,
   KraphMetric
 } from "@/core/linkers";
-import { HobbyKnifeIcon } from "@radix-ui/react-icons";
+import { Pencil } from "lucide-react";
 import { useGetMetricQuery } from "../api/graphql";
 import { KRAPH_HELP } from "../help";
 
@@ -25,7 +25,7 @@ export default asDetailQueryRoute(useGetMetricQuery, ({ data }) => {
       }
       pageActions={
         <>
-          <FormSheet trigger={<HobbyKnifeIcon />}>Not implemented</FormSheet>
+          <FormSheet trigger={<Pencil className="size-4" />}>Not implemented</FormSheet>
         </>
       }
     >

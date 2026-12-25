@@ -1,6 +1,6 @@
 import { Toggle } from "@/core/ui/toggle";
 import { cn } from "@/core/util/utils";
-import { BsPinAngle, BsPinFill } from "react-icons/bs";
+import { Pin } from "lucide-react";
 
 export const PinToggle = ({
   className,
@@ -19,7 +19,7 @@ export const PinToggle = ({
       pressed={pinned}
       onPressedChange={onPin}
     >
-      {pinned ? <BsPinFill /> : <BsPinAngle />}
+      {pinned ? <Pin fill="currentColor" /> : <Pin />}
     </Toggle>
   );
 };

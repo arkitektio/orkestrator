@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BiRefresh } from "react-icons/bi";
+import { RefreshCw } from "lucide-react";
 import { Button } from "./button";
 
 export const Refetcher = (props: { refetch: () => Promise<any> }) => {
@@ -14,7 +14,7 @@ export const Refetcher = (props: { refetch: () => Promise<any> }) => {
 
   return (
     <Button onClick={onClick} variant={"ghost"} size={"sm"}>
-      <BiRefresh
+      <RefreshCw
         className={`hover:text-foreground transition-all cursor-pointer ${refetching ? "animate-spin" : ""
           } `}
       />

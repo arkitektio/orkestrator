@@ -1,8 +1,7 @@
 import { HomeSection } from "@/core/layout/ModuleHome";
 import { MikroProject } from "@/core/linkers";
 import { cn } from "@/core/util/utils";
-import { Briefcase } from "lucide-react";
-import { BsPinFill } from "react-icons/bs";
+import { Briefcase, Pin } from "lucide-react";
 import { Ordering, useGetProjectsQuery } from "../../api/graphql";
 
 /**
@@ -21,7 +20,7 @@ export const PinnedProjects = ({ className }: { className?: string }) => {
       className={className}
       title={
         <>
-          <BsPinFill className="h-3 w-3" aria-hidden />
+          <Pin fill="currentColor" className="h-3 w-3" aria-hidden />
           Pinned projects
         </>
       }

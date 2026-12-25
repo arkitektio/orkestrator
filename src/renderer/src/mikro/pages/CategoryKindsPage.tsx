@@ -4,9 +4,8 @@ import { Sidebars } from "@/core/layout/Sidebars";
 import { ModuleHomeHeader } from "@/core/layout/ModuleHome";
 import { PageAction } from "@/core/ui/page-action";
 import { Tabs, TabsList, TabsTrigger } from "@/core/ui/tabs";
-import { type LucideIcon, MessageSquare, PlusIcon } from "lucide-react";
+import { type LucideIcon, MessageSquare, PlusIcon, Waypoints } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
-import { PiGraph } from "react-icons/pi";
 import { Link, useNavigate } from "react-router-dom";
 import { type EntityKindFilter, type EntityKindOrder, KindCategory, useMikroOpenCommentCountQuery } from "../api/graphql";
 import { CATEGORY_HINT } from "../components/entity/categories";
@@ -127,7 +126,7 @@ export const CategoryKindsPage = ({ category }: { category: KindCategory }) => {
       <div className="flex flex-col gap-4 p-3">
         <ModuleHomeHeader
           moduleKey="mikro"
-          icon={<PiGraph />}
+          icon={<Waypoints className="size-4" />}
           title="Knowledge"
           description="What there is: what is measured, what is found in it, and what is applied to it."
         />

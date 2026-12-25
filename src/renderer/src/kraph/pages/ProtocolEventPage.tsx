@@ -6,7 +6,7 @@ import {
   KraphProtocolEvent,
   KraphProtocolEventCategory
 } from "@/core/linkers";
-import { HobbyKnifeIcon } from "@radix-ui/react-icons";
+import { Pencil } from "lucide-react";
 import { useGetProtocolEventQuery } from "../api/graphql";
 import { KRAPH_HELP } from "../help";
 
@@ -32,7 +32,7 @@ const Page = asGraphDetailQueryRoute(
         }
         pageActions={
           <>
-            <FormSheet trigger={<HobbyKnifeIcon />}>
+            <FormSheet trigger={<Pencil className="size-4" />}>
               Not implemented
             </FormSheet>
           </>

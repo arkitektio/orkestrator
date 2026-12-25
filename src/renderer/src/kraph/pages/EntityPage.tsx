@@ -3,8 +3,7 @@ import { Sidebars } from "@/core/layout/Sidebars";
 import { Badge } from "@/core/ui/badge";
 import { Separator } from "@/core/ui/separator";
 import { KraphEntity, KraphEntityCategory } from "@/core/linkers";
-import { ActivityLogIcon } from "@radix-ui/react-icons";
-import { Database } from "lucide-react";
+import { Database, Logs } from "lucide-react";
 import { useGetEntityQuery } from "../api/graphql";
 import { InformingStructures } from "../components/InformingStructures";
 import { EntityStandings } from "../components/EntityStandings";
@@ -209,7 +208,7 @@ const Page = asGraphDetailQueryRoute(useGetEntityQuery, ({ data }) => {
               <Separator />
               <div className="space-y-4">
                 <h3 className="text-lg font-semibold flex items-center gap-2">
-                  <ActivityLogIcon className="h-4 w-4" /> Connections
+                  <Logs className="h-4 w-4" /> Connections
                   {data.entity.connectionCount > data.entity.connections.length && (
                     <span className="text-xs font-normal text-muted-foreground">
                       the first {data.entity.connections.length} of {data.entity.connectionCount}

@@ -2,7 +2,7 @@ import { asDetailQueryRoute } from "@/core/layout/routes/DetailQueryRoute";
 import { FormSheet } from "@/core/dialogs/FormDialog";
 import { Badge } from "@/core/ui/badge";
 import { KraphReagent, KraphRelation } from "@/core/linkers";
-import { HobbyKnifeIcon } from "@radix-ui/react-icons";
+import { Pencil } from "lucide-react";
 import { useGetRelationQuery } from "../api/graphql";
 import { KRAPH_HELP } from "../help";
 
@@ -15,7 +15,7 @@ export default asDetailQueryRoute(useGetRelationQuery, ({ data }) => {
       sidebars={<KraphReagent.Knowledge object={{ id: data.relation.id }} />}
       pageActions={
         <>
-          <FormSheet trigger={<HobbyKnifeIcon />}>Not implemented</FormSheet>
+          <FormSheet trigger={<Pencil className="size-4" />}>Not implemented</FormSheet>
         </>
       }
     >

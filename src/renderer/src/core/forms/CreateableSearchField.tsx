@@ -1,5 +1,4 @@
 import { describeError } from "@/core/notify";
-import { CaretSortIcon, CheckIcon } from "@radix-ui/react-icons";
 
 import { Button } from "@/core/ui/button";
 import {
@@ -25,7 +24,7 @@ import {
 } from "@/core/ui/popover";
 import { cn, notEmpty } from "@/core/util/utils";
 import { useDebounce } from "@uidotdev/usehooks";
-import { PlusIcon } from "lucide-react";
+import { Check, ChevronsUpDown, PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { FieldProps } from "@arkitektio/bsx/ports/forms/types";
@@ -168,7 +167,7 @@ export const CreateableSearchField = ({
                     ) : (
                       <> {error ? error : placeholder}</>
                     )}
-                    <CaretSortIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                   </Button>
                 </FormControl>
               </PopoverTrigger>
@@ -200,7 +199,7 @@ export const CreateableSearchField = ({
                           }}
                         >
                           <Name>{String(option.label)}</Name>
-                          <CheckIcon
+                          <Check
                             className={cn(
                               "ml-auto h-4 w-4",
                               option.value === field.value

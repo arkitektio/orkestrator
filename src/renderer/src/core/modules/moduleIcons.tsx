@@ -1,9 +1,4 @@
-import { ChatBubbleIcon, HomeIcon } from "@radix-ui/react-icons";
-import { Database, FileText, Landmark, Mail, MapPinned, Podcast, ShoppingBasket, Users2, Workflow } from "lucide-react";
-import { BsLightning } from "react-icons/bs";
-import { GoWorkflow } from "react-icons/go";
-import { MdStream } from "react-icons/md";
-import { PiDatabaseLight, PiGraph } from "react-icons/pi";
+import { AudioLines, Database, FileText, Home, Landmark, Mail, MapPinned, MessageCircle, Podcast, Settings, ShoppingBasket, Users2, Waypoints, Workflow, Zap } from "lucide-react";
 
 /**
  * Module key to icon.
@@ -19,23 +14,23 @@ export const matchIcon = (key: string) => {
     case "mikro":
       return <Database className="h-4 w-4" />;
     case "omeroark":
-      return <PiDatabaseLight className="h-4 w-4" />;
+      return <Database strokeWidth={1} className="h-4 w-4" />;
     case "fluss":
       return <Workflow className="h-4 w-4" />;
     case "lok":
       return <Users2 className="h-4 w-4" />;
     case "settings":
-      return <GoWorkflow className="h-4 w-4" />;
+      return <Settings className="h-4 w-4" />;
     case "kabinet":
       return <ShoppingBasket className="h-4 w-4" />;
     case "kraph":
-      return <PiGraph className="h-4 w-4" />;
+      return <Waypoints className="h-4 w-4" />;
     case "alpaka":
-      return <ChatBubbleIcon className="h-4 w-4" />;
+      return <MessageCircle className="h-4 w-4" />;
     case "dokuments":
       return <FileText className="h-4 w-4" />;
     case "lovekit":
-      return <MdStream className="h-4 w-4" />;
+      return <AudioLines className="h-4 w-4" />;
     case "bank":
       return <Landmark className="h-4 w-4" />;
     case "kuvert":
@@ -43,9 +38,9 @@ export const matchIcon = (key: string) => {
     case "lokate":
       return <MapPinned className="h-4 w-4" />;
     case "elektro":
-      return <BsLightning className="h-4 w-4" />;
+      return <Zap className="h-4 w-4" />;
     default:
-      return <HomeIcon className="h-4 w-4" />;
+      return <Home className="h-4 w-4" />;
   }
 };
 

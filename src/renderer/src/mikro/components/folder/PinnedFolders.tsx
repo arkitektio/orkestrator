@@ -1,8 +1,7 @@
 import { HomeSection } from "@/core/layout/ModuleHome";
 import { MikroFolder } from "@/core/linkers";
 import { cn } from "@/core/util/utils";
-import { Folder } from "lucide-react";
-import { BsPinFill } from "react-icons/bs";
+import { Folder, Pin } from "lucide-react";
 import { Ordering, useGetFoldersQuery } from "../../api/graphql";
 
 /**
@@ -27,7 +26,7 @@ export const PinnedFolders = ({ className }: { className?: string }) => {
       className={className}
       title={
         <>
-          <BsPinFill className="h-3 w-3" aria-hidden />
+          <Pin fill="currentColor" className="h-3 w-3" aria-hidden />
           Pinned folders
         </>
       }

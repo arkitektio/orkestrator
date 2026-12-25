@@ -26,8 +26,7 @@ import {
   useListEntitiesQuery,
 } from "@/kraph/api/graphql";
 import { Structure } from "@/core/types";
-import { MagnifyingGlassIcon } from "@radix-ui/react-icons";
-import { Activity, CircleDot } from "lucide-react";
+import { Activity, CircleDot, Search } from "lucide-react";
 import { useState } from "react";
 
 /**
@@ -148,7 +147,7 @@ export const SetAsMeasurement = (props: {
       ) : null}
 
       <div className="relative shrink-0">
-        <MagnifyingGlassIcon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           placeholder={`Search ${targetCategory?.label ?? "entity".toLowerCase()} entities...`}
           value={searchQuery}
@@ -165,7 +164,7 @@ export const SetAsMeasurement = (props: {
             </div>
           ) : !data?.entities.length ? (
             <div className="col-span-full flex flex-col items-center justify-center rounded-lg border border-dashed py-12 space-y-2">
-              <MagnifyingGlassIcon className="h-12 w-12 text-muted-foreground" />
+              <Search className="h-12 w-12 text-muted-foreground" />
               <div className="text-sm text-muted-foreground">No entities found</div>
               {searchQuery && (
                 <div className="text-sm text-muted-foreground">

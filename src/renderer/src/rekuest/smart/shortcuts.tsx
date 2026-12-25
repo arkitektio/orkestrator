@@ -2,7 +2,6 @@ import { toWire } from "@/core/smart/structure";
 import { useDialog } from "@/core/dialogs/registry";
 import { buildAssignInput, canTakeWork, directAssignTarget } from "@/rekuest/assign";
 import { Badge } from "@/core/ui/badge";
-import { LightningBoltIcon } from "@radix-ui/react-icons";
 import React from "react";
 import { assignErrorMessage } from "../lib/assignError";
 import { v4 as uuidv4 } from "uuid";
@@ -260,7 +259,7 @@ export const ShortcutButton = (
       }
       trailing={
         <span className="ml-auto flex items-center gap-2">
-          {props.shortcut.allowQuick ? <LightningBoltIcon className="h-4 w-4 text-muted-foreground" /> : null}
+          {props.shortcut.allowQuick ? <Zap className="h-4 w-4 text-muted-foreground" /> : null}
           {props.shortcut.bindNumber ? (
             <Badge variant="outline" className="h-6 rounded-md px-2 text-[10px]">
               {props.shortcut.bindNumber}

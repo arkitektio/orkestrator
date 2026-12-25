@@ -1,4 +1,4 @@
-import { BsCaretLeft, BsCaretRight } from "react-icons/bs";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "./button";
 
 export const ListOffsetter = ({
@@ -22,7 +22,7 @@ export const ListOffsetter = ({
         onClick={() => setOffset(offset - step > 0 ? offset - step : 0)}
       >
         {" "}
-        <BsCaretLeft />{" "}
+        <ChevronLeft />{" "}
       </Button>
     )}
     {array && array.length == step && (
@@ -33,7 +33,7 @@ export const ListOffsetter = ({
         onClick={() => setOffset(offset + step)}
       >
         {" "}
-        <BsCaretRight />{" "}
+        <ChevronRight />{" "}
       </Button>
     )}
   </>

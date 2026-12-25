@@ -18,9 +18,8 @@ import type { RelatedContext } from "@/core/smart/extensions/types";
 import { Structure } from "@/core/types";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { DialogPortal } from "@radix-ui/react-dialog";
-import { Cross2Icon } from "@radix-ui/react-icons";
 import { useDebounce } from "@uidotdev/usehooks";
-import { Search, Sparkles } from "lucide-react";
+import { Search, Sparkles, X } from "lucide-react";
 import { createElement, Suspense, useMemo, useRef } from "react";
 import { VoicePaletteBadge } from "@/core/voice";
 import { useCommandPalette } from "./CommandPaletteProvider";
@@ -111,7 +110,7 @@ const ContextCard = (props: {
             onClick={props.onRemove}
             className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-border/60 bg-background/75 text-muted-foreground transition-colors hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
           >
-            <Cross2Icon className="h-3 w-3" />
+            <X className="h-3 w-3" />
             <span className="sr-only">Remove context</span>
           </button>
         ) : (
@@ -253,7 +252,7 @@ export const PalettePanel = (props: {
             onClick={props.onDismiss}
             className="shrink-0 cursor-pointer text-muted-foreground transition-colors hover:text-foreground"
           >
-            <Cross2Icon className="h-3 w-3" />
+            <X className="h-3 w-3" />
             <span className="sr-only">Close</span>
           </button>
         </div>

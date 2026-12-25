@@ -3,7 +3,7 @@ import { FormSheet } from "@/core/dialogs/FormDialog";
 import { reportErrorAs } from "@/core/notify";
 import { Sidebars } from "@/core/layout/Sidebars";
 import { KraphGraph } from "@/core/linkers";
-import { HobbyKnifeIcon } from "@radix-ui/react-icons";
+import { Pencil } from "lucide-react";
 import {
   useGetGraphQuery,
   useUpdateGraphMutation,
@@ -49,7 +49,7 @@ export const Page = asGraphScopeQueryRoute(useGetGraphQuery, ({ data }) => {
           <FormSheet
             trigger={
               <PageAction aria-label="Edit graph">
-                <HobbyKnifeIcon />
+                <Pencil className="size-4" />
               </PageAction>
             }
           >

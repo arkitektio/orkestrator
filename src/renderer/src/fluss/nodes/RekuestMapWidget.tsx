@@ -10,7 +10,7 @@ import { FlussArgPortFragment } from "@/fluss/api/graphql";
 import { RekuestMapNodeProps } from "@/fluss/types";
 import { ReturnPortFragment } from "@/rekuest/api/graphql";
 import { useWidgetRegistry } from "@arkitektio/bsx/ports/engine/WidgetsContext";
-import { GearIcon } from "@radix-ui/react-icons";
+import { Settings } from "lucide-react";
 import React, { useMemo } from "react";
 import { EditActions, useFlowAdapter } from "./adapter";
 import { errorClassName, statusClassName } from "./status";
@@ -112,7 +112,7 @@ const RekuestMapWidgetInner: React.FC<RekuestMapNodeProps> = ({
           {edit && (
             <Sheet>
               <SheetTrigger className="nodrag text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100">
-                <GearIcon />
+                <Settings className="size-4" />
               </SheetTrigger>
               <SheetContent>
                 <SheetHeader>

@@ -1,5 +1,5 @@
-import { CubeIcon } from "@radix-ui/react-icons";
-import { FaDocker } from "react-icons/fa";
+import { Box } from "lucide-react";
+import { DockerLogo } from "./DockerLogo";
 
 export const IconForBackendKind = ({
   kind,
@@ -10,8 +10,8 @@ export const IconForBackendKind = ({
 }) => {
   switch (kind) {
     case "docker":
-      return <FaDocker {...props} />;
+      return <DockerLogo {...props} />;
     default:
-      return <CubeIcon {...props} />;
+      return <Box {...props} />;
   }
 };

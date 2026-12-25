@@ -4,7 +4,7 @@ import { FormSheet } from "@/core/dialogs/FormDialog";
 import { Sidebars } from "@/core/layout/Sidebars";
 import { Card } from "@/core/ui/card";
 import { KraphStructure, KraphStructureKind } from "@/core/linkers";
-import { HobbyKnifeIcon } from "@radix-ui/react-icons";
+import { Pencil } from "lucide-react";
 import { useGetStructureQuery } from "../api/graphql";
 import { MetricsForStructure } from "../components/MetricsForStructure";
 import { KRAPH_HELP } from "../help";
@@ -24,7 +24,7 @@ const Page = asDetailQueryRoute(useGetStructureQuery, ({ data }) => {
       }
       pageActions={
         <>
-          <FormSheet trigger={<HobbyKnifeIcon />}>Not implemented</FormSheet>
+          <FormSheet trigger={<Pencil className="size-4" />}>Not implemented</FormSheet>
         </>
       }
     >

@@ -9,7 +9,7 @@ import { useWidgetRegistry } from "@arkitektio/bsx/ports/engine/WidgetsContext";
 import { portHash, submittedDataToRekuestFormat } from "@arkitektio/bsx/ports/engine/utils";
 import { useLatestRef } from "@/core/util/hooks/useLatestRef";
 
-import { ChevronUpIcon, DoubleArrowUpIcon } from "@radix-ui/react-icons";
+import { ChevronUp, ChevronsUp } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useWatch } from "react-hook-form";
 
@@ -71,7 +71,7 @@ export const ArgsContainer = ({
                   className="py-1 px-1"
                   onClick={() => onToArg(port)}
                 >
-                  <ChevronUpIcon />
+                  <ChevronUp />
                 </Button>
               )}
               {onToGlobal && (
@@ -80,7 +80,7 @@ export const ArgsContainer = ({
                   className="py-1 px-1"
                   onClick={() => onToGlobal(port, undefined)}
                 >
-                  <DoubleArrowUpIcon />
+                  <ChevronsUp />
                 </Button>
               )}
             </div>

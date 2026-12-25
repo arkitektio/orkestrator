@@ -6,17 +6,17 @@ import { Button } from "@/core/ui/button";
 import { cn } from "@/core/util/utils";
 import { aliasToHttpPath } from "@/core/connection/arkitekt/alias/helpers";
 import {
+  CalendarDays,
+  CheckCircle,
+  Clock,
   Home,
   RefreshCw,
-  CheckCircle,
-  XCircle,
-  Clock,
   Settings,
-  CalendarDays,
+  Waypoints,
+  XCircle,
 } from "lucide-react";
 import React from "react";
 import { useLocation, useMatch } from "react-router-dom";
-import { PiGraph } from "react-icons/pi";
 import { matchIcon } from "../../../core/modules/moduleIcons";
 import ModuleNavMenu, { NavCardMenu, useModuleHome } from "./ModuleNavMenu";
 import { useModuleNav } from "@/core/modules/hooks/useModuleNav";
@@ -322,7 +322,7 @@ const KnowledgeNavItem = () => {
   const ready = mikro?.status === "ready";
   const shown = React.useMemo(() => (ready ? nav : { home: nav.home, groups: [] }), [ready, nav]);
   if (!mikro || mikro.status === "hidden" || routes.length === 0) return null;
-  const icon = <PiGraph className="h-4 w-4" />;
+  const icon = <Waypoints className="h-4 w-4" />;
   return (
     <NavCardMenu nav={shown} to={KNOWLEDGE_HOME} label="Knowledge" icon={icon}>
       <ModuleTile route={KNOWLEDGE_HOME} home={KNOWLEDGE_HOME} label="Knowledge" under={routes}>

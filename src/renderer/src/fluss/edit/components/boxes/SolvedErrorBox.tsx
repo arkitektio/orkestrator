@@ -1,12 +1,12 @@
 import { Card, CardContent, CardHeader } from "@/core/ui/card";
 import { SolvedError } from "@/fluss/validation/types";
-import { ExclamationTriangleIcon } from "@radix-ui/react-icons";
+import { TriangleAlert } from "lucide-react";
 import { SolvedErrorRender } from "../../ErrorRender";
 
 export const SolvedErrorBox = (props: { errors: readonly SolvedError[] }) => (
   <Card className="w-full">
     <CardHeader className="flex flex-row py-2">
-      <ExclamationTriangleIcon className="text-warning my-auto h-8 w-8" />
+      <TriangleAlert className="text-warning my-auto h-8 w-8" />
       <CardContent className="flex flex-col w-full">
         <div className="font-semibold leading-none tracking-tight mb-2 my-auto">Automatically adjusted</div>
         <div className="gap-1 flex flex-col">

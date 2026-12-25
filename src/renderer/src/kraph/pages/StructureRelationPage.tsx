@@ -3,7 +3,7 @@ import { DisplayWidget } from "@/core/command/Menu";
 import { FormSheet } from "@/core/dialogs/FormDialog";
 import { Badge } from "@/core/ui/badge";
 import { KraphStructureRelation } from "@/core/linkers";
-import { HobbyKnifeIcon } from "@radix-ui/react-icons";
+import { Pencil } from "lucide-react";
 import { useGetStructureRelationQuery } from "../api/graphql";
 import { KRAPH_HELP } from "../help";
 
@@ -16,7 +16,7 @@ const Page = asDetailQueryRoute(useGetStructureRelationQuery, ({ data }) => {
       sidebars={<KraphStructureRelation.Knowledge object={{ id: data.structureRelation.id }} />}
       pageActions={
         <>
-          <FormSheet trigger={<HobbyKnifeIcon />}>Not implemented</FormSheet>
+          <FormSheet trigger={<Pencil className="size-4" />}>Not implemented</FormSheet>
         </>
       }
     >

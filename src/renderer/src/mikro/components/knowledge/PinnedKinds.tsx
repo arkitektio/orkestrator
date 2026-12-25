@@ -1,6 +1,6 @@
 import { HomeSection } from "@/core/layout/ModuleHome";
 import { MikroEntityKind } from "@/core/linkers";
-import { BsPinFill } from "react-icons/bs";
+import { Pin } from "lucide-react";
 import { usePinnedEntityKindsQuery } from "../../api/graphql";
 import { CATEGORY_LABEL } from "../entity/categories";
 import { KindTile } from "../entity/kindIcons";
@@ -19,7 +19,7 @@ export const PinnedKinds = ({ className }: { className?: string }) => {
       className={className}
       title={
         <>
-          <BsPinFill className="h-3 w-3" aria-hidden />
+          <Pin fill="currentColor" className="h-3 w-3" aria-hidden />
           Pinned kinds
         </>
       }

@@ -1,5 +1,4 @@
 import { describeError } from "@/core/notify";
-import { CheckIcon } from "@radix-ui/react-icons";
 
 import {
   Command,
@@ -17,7 +16,7 @@ import {
   FormMessage
 } from "@/core/ui/form";
 import { cn, notEmpty } from "@/core/util/utils";
-import { PlusIcon } from "lucide-react";
+import { Check, PlusIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { Badge } from "../ui/badge";
@@ -283,7 +282,7 @@ export const CreatableListSearchField = ({
                               }}
                             >
                               <Name>{String(option.label)}</Name>
-                              <CheckIcon
+                              <Check
                                 className={cn(
                                   "ml-auto h-4 w-4",
                                   field.value &&

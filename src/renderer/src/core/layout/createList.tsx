@@ -9,11 +9,10 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/core/ui/empty";
-import { FileQuestion, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileQuestion, Plus } from "lucide-react";
 import { Button } from "@/core/ui/button";
 import type { OffsetPaginationInput } from "@/core/layout/pagination";
 import { Smart } from "@/core/smart/builder";
-import { BsCaretLeft, BsCaretRight } from "react-icons/bs";
 import { Refetcher } from "../ui/refetcher";
 import { GroupableListRenderer, GroupByDef } from "./GroupableListRenderer";
 
@@ -89,7 +88,7 @@ export const Offseter = ({
         onClick={() => setOffset(offset - step > 0 ? offset - step : 0)}
       >
         {" "}
-        <BsCaretLeft />{" "}
+        <ChevronLeft />{" "}
       </Button>
     )}
     {array && array.length == step && (
@@ -100,7 +99,7 @@ export const Offseter = ({
         onClick={() => setOffset(offset + step)}
       >
         {" "}
-        <BsCaretRight />{" "}
+        <ChevronRight />{" "}
       </Button>
     )}
     <Refetcher refetch={() => refetch()} />

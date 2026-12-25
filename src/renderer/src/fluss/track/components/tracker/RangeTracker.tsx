@@ -1,8 +1,7 @@
 import { Card } from "@/core/ui/card";
 import { Slider } from "@/core/ui/slider";
 import { useEffect, useState } from "react";
-import { FiPlay } from "react-icons/fi";
-import { RiStopLine } from "react-icons/ri";
+import { Play, Square } from "lucide-react";
 import Timestamp from "@/core/ui/timestamp";
 import {
   DetailRunFragment,
@@ -82,7 +81,7 @@ export const RangeTracker = ({ run }: { run: DetailRunFragment }) => {
         className="flex-initial my-auto mr-4 text-foreground cursor-pointer my-auto"
         onClick={() => setPlay(!play)}
       >
-        {play ? <RiStopLine size={"1em"} /> : <FiPlay size={"1em"} />}
+        {play ? <Square size={"1em"} /> : <Play size={"1em"} />}
       </div>
 
       <div className="flex-grow relative group my-auto">

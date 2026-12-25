@@ -2,7 +2,7 @@ import { ModuleHome, ModuleHomeSidebars } from "@/core/layout/ModuleHome";
 import { PageLayout } from "@/core/layout/PageLayout";
 import { DialogButton } from "@/core/ui/dialog-button";
 import { OmeroArkProject } from "@/core/linkers";
-import { PlusIcon } from "@radix-ui/react-icons";
+import { Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import ProjectList from "../components/lists/ProjectList";
 import { DeleteMeButton } from "../ConnectedGuard";
@@ -35,7 +35,7 @@ const Page = () => {
           },
         }}
       >
-        <PlusIcon className="h-4 w-4 mr-2" />
+        <Plus className="h-4 w-4 mr-2" />
         Create
       </DialogButton>
 

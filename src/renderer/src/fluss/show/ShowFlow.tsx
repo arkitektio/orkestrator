@@ -7,7 +7,7 @@ import { cn } from "@/core/util/utils";
 import { RekuestTask } from "@/core/linkers";
 import { FlowFragment } from "@/fluss/api/graphql";
 import { DetailImplementationFragment } from "@/rekuest/api/graphql";
-import { EyeOpenIcon, LetterCaseToggleIcon } from "@radix-ui/react-icons";
+import { CaseSensitive, Eye } from "lucide-react";
 import { Controls, useNodesState } from "@xyflow/react";
 import { AnimatePresence } from "framer-motion";
 import React, { useEffect, useMemo, useState } from "react";
@@ -109,11 +109,11 @@ export const ShowFlow: React.FC<Props> = ({ flow, template, preview = false }) =
                     onClick={() => setShowEdgeLabels((v) => !v)}
                     className={cn("hover:bg-primary", showEdgeLabels ? "text-muted" : "text-muted-foreground")}
                   >
-                    <LetterCaseToggleIcon />
+                    <CaseSensitive className="size-4" />
                   </button>
                   <Sheet>
                     <SheetTrigger className={cn("hover:bg-primary", "text-muted disabled:text-muted-foreground")}>
-                      <EyeOpenIcon />
+                      <Eye className="size-4" />
                     </SheetTrigger>
                     <SheetContent>
                       <SheetHeader>
