@@ -7,8 +7,8 @@ import type { LayerState } from "../../platform/stores/sceneStore";
 import { useSceneStore } from "../../platform/stores/sceneStore";
 import { useViewerStore } from "../../platform/stores/viewerStore";
 import { useBrickStore } from "../bricks/store/brickSlice";
-import { useLayerDimSelections } from "./AnchorMetadata";
 import { pointCoverage } from "./anchorVisibility";
+import { useLayerDimSelections } from "./layerDimSelections";
 import { onScreen, seenOf } from "./planViews";
 
 /**

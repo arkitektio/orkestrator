@@ -13,19 +13,6 @@ query GetLensPhasor($id: ID!, $axis: String, $harmonic: Int!) {
   }
 }
 
-# Every anchor on a lens with its full metadata payload, for the layer card's
-# Metadata panel. SceneLens already carries a thin projection of these (the
-# histogram the clim comes from, the label the row shows); this is the reference
-# view, fetched only when someone opens the panel.
-query GetLensAnchors($id: ID!) {
-  lens(id: $id) {
-    id
-    activeAnchors {
-      ...FullCoordinateAnchor
-    }
-  }
-}
-
 # What a handful of lenses SELECT, in one round trip: the lenses a scene names
 # by bare id (a render-graph node's channel, a sparse colouring's position).
 # `limit` is the id count, because `lenses` is paginated and a default page

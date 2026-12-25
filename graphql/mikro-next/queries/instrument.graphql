@@ -26,17 +26,17 @@ query GetInstrumentDatasets($id: ID!, $pagination: OffsetPaginationInput) {
   }
 }
 
-# How a dataset was acquired, anchor by anchor: only the anchors that say so
-# (the server picks them by spoke). One page: a dataset pins its acquisition
-# facts to a few of them (the whole dataset, a channel), not to every plane.
-query GetArrayDatasetAcquisition($id: ID!) {
+# What a dataset's channels are called, for telling how each was recorded.
+query GetArrayDatasetChannels($id: ID!) {
   arrayDataset(id: $id) {
     id
-    anchors(
-      filters: { spokes: [ACQUISITION_WINDOW, MICROSCOPE, OME_METADATA, ACQUISITION_METADATA] }
-      pagination: { limit: 200 }
-    ) {
-      ...AcquisitionAnchor
+    anchors(filters: { spokes: [CHANNEL_LABEL] }, pagination: { limit: 200 }) {
+      id
+      coordinates
+      channelLabel {
+        id
+        label
+      }
     }
   }
 }

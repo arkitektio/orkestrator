@@ -74,39 +74,6 @@ query GetSparseDatasetDerived($id: ID!) {
   }
 }
 
-# The coordinate anchors of a sparse matrix, in the same thin/full split the
-# array and table sides use. The thin one is fetched with the page: it is what
-# the collapsed overlay pill needs, and it is small. The full one is fetched
-# only when the overlay unfolds — microscope state and light paths on every
-# page load would be a lot of bytes nobody asked for.
-#
-# Both select `anchors` with no arguments, so they write one cache field, and
-# `CoordinateAnchor.id` normalises the thin and the full entry into one entity.
-# Deliberately NOT on the `SparseDataset` fragment: a colouring, a card and a
-# picker must not carry anchors for every matrix they name.
-query GetSparseDatasetAnchors($id: ID!) {
-  sparseDataset(id: $id) {
-    id
-    anchors {
-      id
-      coordinates
-      channelLabel {
-        id
-        label
-      }
-    }
-  }
-}
-
-query GetSparseDatasetAnchorsFull($id: ID!) {
-  sparseDataset(id: $id) {
-    id
-    anchors {
-      ...FullCoordinateAnchor
-    }
-  }
-}
-
 # One sparse dataset at card depth, for a chip or a display widget.
 query GetListSparseDataset($id: ID!) {
   sparseDataset(id: $id) {

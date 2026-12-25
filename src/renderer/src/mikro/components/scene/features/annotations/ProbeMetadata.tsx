@@ -16,40 +16,22 @@ import { LayerState, useSceneStore } from "../../platform/stores/sceneStore";
 import { useSelectionStore } from "../../platform/stores/selectionStore";
 import { useViewerStore } from "../../platform/stores/viewerStore";
 import { activeMetadataLayerId } from "./activeMetadataLayer";
-import {
-  ActiveAnchor,
-  AnchorMetadata,
-  useLayerAnchors,
-  useLayerDimSelections,
-  type PanelAnchor,
-} from "./AnchorMetadata";
-import { saysMoreThanHow, withoutHow } from "./AnchorSpokes";
-import { matchAnchor, pointCoverage } from "./anchorVisibility";
+import { useLayerDimSelections } from "./layerDimSelections";
 import { ProbedPlan } from "./ProbedPlan";
 import { RecordedReadout } from "./RecordedReadout";
 
 /**
- * The acquisition metadata of what is being PROBED — the last section of the
- * sidebar's "Probe" tab.
+ * How what is being PROBED was recorded, the last section of the sidebar's
+ * "Probe" tab.
  *
- * A dataset's `CoordinateAnchor`s pin metadata to coordinates, and a probe is
- * a coordinate: so for the live probe and every pinned probe point this shows
- * the anchors that apply AT that point — its voxel, and the collapsed dims it
- * was read at (`pointCoverage`). An anchor several points share is one box
- * captioned with their dots, not a box per point; points on different
- * timepoints or channels then differ visibly in which boxes carry their dot.
+ * A dataset's recording is said once and over its axes; `RecordedReadout` works
+ * out what it comes to at the live probe and at every pinned point, and
+ * `ProbedPlan` shows all of it as code beside the sidebar. Points it says the
+ * same about share one box, captioned with their dots.
  *
  * With nothing probed it describes the ACTIVE layer and what that layer is
- * showing (`AnchorMetadata`), as the viewport's metadata overlay used to:
- * the layer selected in the Layers tab, otherwise the probe's own target.
- *
- * A dataset may instead have a RECORDING, said once and over its axes;
- * `RecordedReadout` works out what it comes to at the same places, and
- * `ProbedPlan` shows all of it as code beside the sidebar.
- *
- * `GetLensAnchors` (the heavy microscope state) mounts per probed layer and
- * only while this tab is open; the scene's thin projection draws meanwhile.
- * A layer with neither anchors nor a recording renders nothing.
+ * showing: the layer selected in the Layers tab, otherwise the probe's own
+ * target. A layer without a recording renders nothing.
  */
 
 type Reading = { id: string; name: string; color: string; layerId: string; coords: AxisCoords };
@@ -57,13 +39,9 @@ type Reading = { id: string; name: string; color: string; layerId: string; coord
 const sameLens = (prev: { layer: LayerState }, next: { layer: LayerState }) =>
   prev.layer.lens === next.layer.lens && prev.layer.phasorAxis === next.layer.phasorAxis;
 
-/** What anchors have to add: how the data was made is the recording's to say, where there is one. */
-const besides = (anchors: readonly PanelAnchor[], recorded: boolean): readonly PanelAnchor[] =>
-  recorded ? anchors.filter(saysMoreThanHow).map(withoutHow) : anchors;
-
-/** What the anchors call the channels a layer shows. */
-const channelsOf = (layer: LayerState, anchors: readonly PanelAnchor[]) => {
-  const named = channelNames(anchors);
+/** What a layer's channels are called: the scene carries it. */
+const channelsOf = (layer: LayerState) => {
+  const named = channelNames(layer.lens.activeAnchors);
   return named?.axis === layer.intensityAxis ? named?.names : undefined;
 };
 
@@ -73,14 +51,14 @@ const OpenPlan = createContext<{ layerId: string | null; toggle: (layerId: strin
   toggle: () => {},
 });
 
-const SectionTitle = ({ layer, recorded }: { layer: LayerState; recorded: boolean }) => {
+const SectionTitle = ({ layer, planned }: { layer: LayerState; planned: boolean }) => {
   const { layerId, toggle } = useContext(OpenPlan);
   return (
     <div className="flex min-w-0 items-center gap-1">
       <span className="min-w-0 truncate text-[10px] font-medium text-foreground/60">
-        Metadata · {layerDisplayLabel(layer)}
+        Recorded · {layerDisplayLabel(layer)}
       </span>
-      {recorded && <PlanButton aria-expanded={layerId === layer.id} onClick={() => toggle(layer.id)} />}
+      {planned && <PlanButton aria-expanded={layerId === layer.id} onClick={() => toggle(layer.id)} />}
     </div>
   );
 };
@@ -98,7 +76,7 @@ const ReadingDots = ({ readings }: { readings: readonly Reading[] }) => (
   </span>
 );
 
-/** The anchors of one layer, each captioned with the readings it applies to. */
+/** How one layer was recorded, each box captioned with the readings it is about. */
 const LayerProbeMetadata = ({
   layer,
   readings,
@@ -106,72 +84,24 @@ const LayerProbeMetadata = ({
   layer: LayerState;
   readings: readonly Reading[];
 }) => {
-  const { anchors: all, loading } = useLayerAnchors(layer);
   const recorded = useDatasetRecording(layer.lens.dataset.id);
-  const names = useMemo(() => channelsOf(layer, all), [layer, all]);
-  const anchors = useMemo(() => besides(all, Boolean(recorded)), [all, recorded]);
+  const names = useMemo(() => channelsOf(layer), [layer]);
   const places = useMemo(
     () => readings.map((reading) => ({ reading, coords: reading.coords })),
     [readings],
   );
-  const [showOthers, setShowOthers] = useState(false);
-
-  const { applying, others } = useMemo(() => {
-    const coverages = readings.map((reading) => pointCoverage(layer, reading.coords));
-    const applying: { anchor: PanelAnchor; readings: Reading[] }[] = [];
-    const others: PanelAnchor[] = [];
-    for (const anchor of anchors) {
-      const matched = readings.filter(
-        (_, index) => matchAnchor(anchor.coordinates, coverages[index]).satisfied,
-      );
-      if (matched.length > 0) applying.push({ anchor, readings: matched });
-      else others.push(anchor);
-    }
-    return { applying, others };
-  }, [anchors, layer, readings]);
-
-  if (anchors.length === 0 && !recorded) return null;
+  if (!recorded) return null;
 
   return (
     <div className="flex min-w-0 flex-col gap-1.5 text-[10px] text-foreground/85">
-      <SectionTitle layer={layer} recorded={Boolean(recorded?.recording?.blocks.length)} />
-      {recorded && (
-        <RecordedReadout
-          layer={layer}
-          dataset={recorded}
-          places={places}
-          names={names}
-          caption={captionOf}
-        />
-      )}
-      {applying.length === 0 && !recorded && (
-        <span className="text-foreground/40">Nothing anchored at the probed points.</span>
-      )}
-      {applying.map(({ anchor, readings: matched }) => (
-        <ActiveAnchor key={anchor.id} anchor={anchor} align="start">
-          <ReadingDots readings={matched} />
-        </ActiveAnchor>
-      ))}
-      {others.length > 0 && (
-        <>
-          <button
-            className="self-start text-[9px] uppercase tracking-widest text-foreground/40 transition-colors hover:text-foreground/70"
-            onClick={() => setShowOthers((previous) => !previous)}
-          >
-            {others.length} more anchored elsewhere
-          </button>
-          {showOthers && (
-            <div className="flex flex-wrap gap-1">
-              {others.map((anchor) => (
-                <span key={anchor.id} className="text-[9px] text-foreground/40">
-                  {anchor.channelLabel?.label ?? "unlabelled"}
-                </span>
-              ))}
-            </div>
-          )}
-        </>
-      )}
-      {loading && <span className="text-[9px] text-foreground/30">Loading…</span>}
+      <SectionTitle layer={layer} planned={Boolean(recorded.recording?.blocks.length)} />
+      <RecordedReadout
+        layer={layer}
+        dataset={recorded}
+        places={places}
+        names={names}
+        caption={captionOf}
+      />
     </div>
   );
 };
@@ -180,25 +110,20 @@ const NO_PLACES: readonly never[] = [];
 
 /** Nothing probed: the active layer and what it is showing. */
 const ActiveLayerMetadata = memo(({ layer }: { layer: LayerState }) => {
-  const { anchors: all, loading } = useLayerAnchors(layer);
   const recorded = useDatasetRecording(layer.lens.dataset.id);
-  const names = useMemo(() => channelsOf(layer, all), [layer, all]);
-  const anchors = useMemo(() => besides(all, Boolean(recorded)), [all, recorded]);
+  const names = useMemo(() => channelsOf(layer), [layer]);
   const dimSelections = useLayerDimSelections(layer.id);
-  if (anchors.length === 0 && !recorded) return null;
+  if (!recorded) return null;
   return (
     <div className="flex min-w-0 flex-col gap-1.5 text-foreground/85">
-      <SectionTitle layer={layer} recorded={Boolean(recorded?.recording?.blocks.length)} />
-      {recorded && (
-        <RecordedReadout
-          layer={layer}
-          dataset={recorded}
-          places={NO_PLACES}
-          dimSelections={dimSelections}
-          names={names}
-        />
-      )}
-      <AnchorMetadata layer={layer} anchors={anchors} loading={loading} />
+      <SectionTitle layer={layer} planned={Boolean(recorded.recording?.blocks.length)} />
+      <RecordedReadout
+        layer={layer}
+        dataset={recorded}
+        places={NO_PLACES}
+        dimSelections={dimSelections}
+        names={names}
+      />
     </div>
   );
 }, sameLens);

@@ -164,9 +164,6 @@ fragment SceneLens on ArrayLens {
     channelLabel {
       label
     }
-    lightPath: microscope {
-      ...MicroscopePath
-    }
   }
 }
 

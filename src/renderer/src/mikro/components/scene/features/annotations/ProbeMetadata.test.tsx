@@ -18,7 +18,7 @@ const layer = {
   channels: [{ intensityIndex: 0, visible: true }],
   phasors: [],
   renderAxes: { x: "x", y: "y", z: "z" },
-  lens: { slices: [], dataset: { id: "3", axisNames: CONFOCAL.axisNames, dataArrays: [{ level: 0, shape: CONFOCAL.shape }] } },
+  lens: { slices: [], activeAnchors: [], dataset: { id: "3", axisNames: CONFOCAL.axisNames, dataArrays: [{ level: 0, shape: CONFOCAL.shape }] } },
 };
 const viewer = createStore<Loose>(() => ({}));
 const scene = createStore<Loose>(() => ({ layers: [layer] }));
@@ -34,12 +34,7 @@ vi.mock("../../platform/stores/sceneStore", () => ({ useSceneStore: stores.from(
 vi.mock("../../platform/stores/selectionStore", () => ({ useSelectionStore: () => "1" }));
 vi.mock("../bricks/store/brickSlice", () => ({ useBrickStore: () => null }));
 vi.mock("../../platform/layerui/layerIdentity", () => ({ layerDisplayLabel: () => "Cells" }));
-vi.mock("./AnchorMetadata", () => ({
-  ActiveAnchor: () => null,
-  AnchorMetadata: () => null,
-  useLayerAnchors: () => ({ anchors: [], loading: false }),
-  useLayerDimSelections: () => ({}),
-}));
+vi.mock("./layerDimSelections", () => ({ useLayerDimSelections: () => ({}) }));
 vi.mock("./RecordedReadout", () => ({ RecordedReadout: () => null }));
 vi.mock("../../platform/probe/probeCoords", () => ({
   probeAxisCoords: (_: unknown, [x, y, z]: number[]) => ({ x, y, z }),

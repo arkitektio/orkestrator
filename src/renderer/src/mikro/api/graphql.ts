@@ -29710,22 +29710,6 @@ export type AddLayerSpaceFragment = { __typename?: 'CoordinateSystem', id: strin
     & AddLayerCandidate_TableLens_Fragment
   )> };
 
-export type FullCoordinateAnchorFragment = { __typename?: 'CoordinateAnchor', id: string, coordinates: any, channelLabel?: { __typename?: 'ChannelLabel', id: string, label: string } | null, meaning?: { __typename?: 'ValueMeaning', id: string, quantity: ValueQuantity, unit?: string | null } | null, valueHistogram?: { __typename?: 'ValueHistogram', id: string, bins: Array<number>, histogram: Array<number>, min?: number | null, max?: number | null, p1?: number | null, p99?: number | null } | null, lightPath?: (
-    { __typename?: 'OptikitState' }
-    & MicroscopePathFragment
-  ) | null, microscope?: { __typename?: 'OptikitState', id: string, state: { __typename?: 'OptikitStateGraph', focus?: Length | null, temperature?: Temperature | null, humidity?: number | null, co2?: number | null, stage?: { __typename?: 'StageState', x?: Length | null, y?: Length | null, z?: Length | null } | null, devices: Array<{ __typename?: 'DeviceState', kind?: string | null, label: string, settings: Array<{ __typename?: 'Setting', name: string, text?: string | null, number?: number | null, flag?: boolean | null, quantity?: GenericQuantity | null }> }> } } | null, rig?: { __typename?: 'RigState', id: string, state: { __typename?: 'RigStateGraph', mode?: ClampMode | null, holdingPotential?: ElectricPotential | null, holdingCurrent?: ElectricCurrent | null, seriesResistance?: ElectricalResistance | null, membraneCapacitance?: Capacitance | null, temperature?: Temperature | null, devices: Array<(
-        { __typename?: 'DeviceState' }
-        & AnchorDeviceStateFragment
-      )> } } | null, mr?: { __typename?: 'MrState', id: string, state: { __typename?: 'MrStateGraph', fieldStrength?: MagneticFluxDensity | null, imagingFrequency?: Frequency | null, sequence: Array<MrScanningSequence>, sequenceName?: string | null, acquisition?: MrAcquisitionKind | null, repetitionTime?: Duration | null, echoTime?: Duration | null, inversionTime?: Duration | null, flipAngle?: Angle | null, totalReadoutTime?: Duration | null, inPlaneAcceleration?: number | null, multibandFactor?: number | null, phaseEncoding?: { __typename?: 'MrEncodingAxis', axis: string, reversed: boolean } | null, sliceEncoding?: { __typename?: 'MrEncodingAxis', axis: string, reversed: boolean } | null, diffusion?: { __typename?: 'MrDiffusion', bValue: GenericQuantity, direction?: Array<number> | null } | null, devices: Array<(
-        { __typename?: 'DeviceState' }
-        & AnchorDeviceStateFragment
-      )> } } | null, ct?: { __typename?: 'CtState', id: string, state: { __typename?: 'CtStateGraph', tubeVoltage?: ElectricPotential | null, tubeCurrent?: ElectricCurrent | null, exposureTime?: Duration | null, exposure?: ElectricCharge | null, acquisition?: CtAcquisitionKind | null, pitch?: number | null, gantryTilt?: Angle | null, sliceThickness?: Length | null, convolutionKernel?: string | null, focalSpot?: Length | null, sourceToDetector?: Length | null, sourceToIsocenter?: Length | null, projections?: number | null, doseIndex?: GenericQuantity | null, contrastAgent?: string | null, devices: Array<(
-        { __typename?: 'DeviceState' }
-        & AnchorDeviceStateFragment
-      )> } } | null, omeMetadata?: { __typename?: 'OmeMetadata', id: string, metadata: any } | null, phasorCalibrations: Array<{ __typename?: 'PhasorCalibration', id: string, axis: string, harmonic: number, phaseOffset?: number | null, modulationFactor?: number | null, reference?: string | null }>, phasorHistograms: Array<{ __typename?: 'PhasorHistogram', id: string, axis: string, harmonic: number, bins: number, calibrated: boolean, total?: number | null, gMin: number, gMax: number, sMin: number, sMax: number }> };
-
-export type AnchorDeviceStateFragment = { __typename?: 'DeviceState', kind?: string | null, label: string, settings: Array<{ __typename?: 'Setting', name: string, text?: string | null, number?: number | null, flag?: boolean | null, quantity?: GenericQuantity | null }> };
-
 export type CameraStateFragment = { __typename?: 'CameraState', position: any, crossSectionOrientation?: Array<number> | null, crossSectionScale?: number | null, projectionOrientation?: Array<number> | null, projectionScale?: number | null };
 
 export type AnimationWaypointFragment = { __typename?: 'AnimationWaypoint', id: string, order: number, name: string, durationMs: number, easing: Easing, camera: (
@@ -30877,11 +30861,6 @@ export type DetailInstrumentFragment = { __typename?: 'Instrument', id: string, 
     & KulisseStoreFragment
   )> };
 
-export type AcquisitionAnchorFragment = { __typename?: 'CoordinateAnchor', id: string, coordinates: any, channelLabel?: { __typename?: 'ChannelLabel', id: string, label: string } | null, acquisitionWindow?: { __typename?: 'AcquisitionWindow', id: string, start: any, end: any } | null, lightPath?: (
-    { __typename?: 'OptikitState' }
-    & MicroscopePathFragment
-  ) | null, microscope?: { __typename?: 'OptikitState', id: string, state: { __typename?: 'OptikitStateGraph', focus?: Length | null, temperature?: Temperature | null, humidity?: number | null, co2?: number | null, stage?: { __typename?: 'StageState', x?: Length | null, y?: Length | null, z?: Length | null } | null } } | null, omeMetadata?: { __typename?: 'OmeMetadata', id: string, metadata: any } | null, acquisitionMetadata?: { __typename?: 'AcquisitionMetadata', id: string, metadata: any } | null };
-
 export type TransferFunctionFragment = { __typename?: 'TransferFunction', climMin?: number | null, climMax?: number | null, colormap?: ColorMap | null, color?: Array<number> | null, gamma?: number | null, opacity?: number | null, invert?: boolean | null, stops?: Array<{ __typename?: 'LookupStop', position: number, value: number }> | null, colorStops?: Array<{ __typename?: 'ColorStop', position: number, color: Array<number> }> | null };
 
 export type LabelColorByFragment = { __typename?: 'LabelColorBy', table?: string | null, column?: string | null, colormap?: ColorMap | null, min?: number | null, max?: number | null, hideBelowMin: boolean, label?: string | null, kind: ColorSourceKind, lens?: string | null, joinPath: Array<{ __typename?: 'JoinStep', table: string, column: string }> };
@@ -31281,10 +31260,7 @@ export type SceneLensFragment = { __typename: 'ArrayLens', descriptors: any, id:
       ) | null, relativeScale?: Array<{ __typename?: 'AxisScaleFactor', axis: string, factor: number }> | null, store: (
         { __typename?: 'ZarrStore' }
         & ZarrStoreFragment
-      ) }> }, activeAnchors: Array<{ __typename?: 'CoordinateAnchor', id: string, coordinates: any, valueHistogram?: { __typename?: 'ValueHistogram', id: string, bins: Array<number>, histogram: Array<number>, min?: number | null, max?: number | null, p1?: number | null, p99?: number | null } | null, channelLabel?: { __typename?: 'ChannelLabel', label: string } | null, lightPath?: (
-      { __typename?: 'OptikitState' }
-      & MicroscopePathFragment
-    ) | null }> };
+      ) }> }, activeAnchors: Array<{ __typename?: 'CoordinateAnchor', id: string, coordinates: any, valueHistogram?: { __typename?: 'ValueHistogram', id: string, bins: Array<number>, histogram: Array<number>, min?: number | null, max?: number | null, p1?: number | null, p99?: number | null } | null, channelLabel?: { __typename?: 'ChannelLabel', label: string } | null }> };
 
 export type LensWindowFragment = { __typename?: 'Window', axis: string, min?: number | null, max?: number | null };
 
@@ -31890,20 +31866,6 @@ export type LightpathGraphFragment = { __typename?: 'LightpathGraph', groups: Ar
 export type ElementStateFragment = { __typename?: 'ElementState', element: string, kind?: ElementKind | null, engaged?: boolean | null, on?: boolean | null, power?: Power | null, wavelength?: Length | null, repetitionRate?: Frequency | null, intensity?: number | null, open?: boolean | null, transmission?: number | null, exposure?: Duration | null, gain?: number | null, offset?: number | null, voltage?: ElectricPotential | null, binning?: number | null, correctionCollar?: Length | null, iris?: Length | null, focalLength?: Length | null, transmittance?: number | null, tiltX?: Angle | null, tiltY?: Angle | null, rFraction?: number | null, diameter?: Length | null, angle?: Angle | null, retardance?: number | null, settings: Array<{ __typename?: 'Setting', name: string, quantity?: GenericQuantity | null, number?: number | null, text?: string | null, flag?: boolean | null }> };
 
 export type EdgeBeamFragment = { __typename?: 'EdgeBeam', edge: string, wavelength?: Length | null, power?: Power | null, polarization?: string | null };
-
-export type MicroscopePathFragment = { __typename?: 'OptikitState', id: string, path?: (
-    { __typename?: 'LightpathGraph' }
-    & LightpathGraphFragment
-  ) | null, instrument?: { __typename?: 'Instrument', id: string, ref: string, name?: string | null, assets: Array<(
-      { __typename?: 'KulisseStore' }
-      & KulisseStoreFragment
-    )> } | null, state: { __typename?: 'OptikitStateGraph', elements: Array<(
-      { __typename?: 'ElementState' }
-      & ElementStateFragment
-    )>, beams: Array<(
-      { __typename?: 'EdgeBeam' }
-      & EdgeBeamFragment
-    )> } };
 
 export type MeshCollectionFragment = { __typename?: 'MeshCollection', id: string, name?: string | null, label: string, specVersion?: string | null, grid: any, encoding: any, coordinateSystem: (
     { __typename?: 'CoordinateSystem' }
@@ -38323,15 +38285,12 @@ export type GetInstrumentDatasetsQueryVariables = Exact<{
 
 export type GetInstrumentDatasetsQuery = { __typename?: 'Query', instrument: { __typename?: 'Instrument', id: string, datasetCount: number, datasets: Array<{ __typename?: 'ArrayDataset', id: string, name: string, shape: Array<number>, axisNames: Array<string>, acquisitionStart?: any | null, createdAt: any }> } };
 
-export type GetArrayDatasetAcquisitionQueryVariables = Exact<{
+export type GetArrayDatasetChannelsQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
 
 
-export type GetArrayDatasetAcquisitionQuery = { __typename?: 'Query', arrayDataset: { __typename?: 'ArrayDataset', id: string, anchors: Array<(
-      { __typename?: 'CoordinateAnchor' }
-      & AcquisitionAnchorFragment
-    )> } };
+export type GetArrayDatasetChannelsQuery = { __typename?: 'Query', arrayDataset: { __typename?: 'ArrayDataset', id: string, anchors: Array<{ __typename?: 'CoordinateAnchor', id: string, coordinates: any, channelLabel?: { __typename?: 'ChannelLabel', id: string, label: string } | null }> } };
 
 export type GetInstrumentSummaryQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -38409,34 +38368,6 @@ export type GetLensPhasorQuery = { __typename?: 'Query', lens: { __typename?: 'A
       { __typename?: 'PhasorContext' }
       & PhasorContextFragment
     ) | null } | { __typename?: 'FixtureLens', id: string } | { __typename?: 'MeshLens', id: string } | { __typename?: 'NetworkLens', id: string } | { __typename?: 'SparseLens', id: string } | { __typename?: 'TableLens', id: string } };
-
-export type GetLensAnchorsQueryVariables = Exact<{
-  id: Scalars['ID']['input'];
-}>;
-
-
-export type GetLensAnchorsQuery = { __typename?: 'Query', lens: { __typename?: 'AnnotationLens', id: string, activeAnchors: Array<(
-      { __typename?: 'CoordinateAnchor' }
-      & FullCoordinateAnchorFragment
-    )> } | { __typename?: 'ArrayLens', id: string, activeAnchors: Array<(
-      { __typename?: 'CoordinateAnchor' }
-      & FullCoordinateAnchorFragment
-    )> } | { __typename?: 'FixtureLens', id: string, activeAnchors: Array<(
-      { __typename?: 'CoordinateAnchor' }
-      & FullCoordinateAnchorFragment
-    )> } | { __typename?: 'MeshLens', id: string, activeAnchors: Array<(
-      { __typename?: 'CoordinateAnchor' }
-      & FullCoordinateAnchorFragment
-    )> } | { __typename?: 'NetworkLens', id: string, activeAnchors: Array<(
-      { __typename?: 'CoordinateAnchor' }
-      & FullCoordinateAnchorFragment
-    )> } | { __typename?: 'SparseLens', id: string, activeAnchors: Array<(
-      { __typename?: 'CoordinateAnchor' }
-      & FullCoordinateAnchorFragment
-    )> } | { __typename?: 'TableLens', id: string, activeAnchors: Array<(
-      { __typename?: 'CoordinateAnchor' }
-      & FullCoordinateAnchorFragment
-    )> } };
 
 export type GetLensSelectionsQueryVariables = Exact<{
   ids: Array<Scalars['ID']['input']> | Scalars['ID']['input'];
@@ -39302,23 +39233,6 @@ export type GetSparseDatasetDerivedQuery = { __typename?: 'Query', sparseDataset
       & FileLinkFragment
     )>, derivedFrom: Array<{ __typename?: 'AffineTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, output: { __typename?: 'CoordinateSystem', id: string, name: string, residents: Array<{ __typename: 'AnnotationCollection' } | { __typename: 'AnnotationLens' } | { __typename: 'ArrayDataset', id: string, name: string } | { __typename: 'ArrayLens', id: string, dataset: { __typename?: 'ArrayDataset', id: string, name: string } } | { __typename: 'DataArray' } | { __typename: 'Fixture' } | { __typename: 'FixtureLens' } | { __typename: 'MeshCollection' } | { __typename: 'MeshLens' } | { __typename: 'NetworkCollection' } | { __typename: 'NetworkLens' } | { __typename: 'ScalarDataset' } | { __typename: 'SparseDataset' } | { __typename: 'SparseLens' } | { __typename: 'TableDataset' } | { __typename: 'TableLens' }> } } | { __typename?: 'ByDimensionTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, output: { __typename?: 'CoordinateSystem', id: string, name: string, residents: Array<{ __typename: 'AnnotationCollection' } | { __typename: 'AnnotationLens' } | { __typename: 'ArrayDataset', id: string, name: string } | { __typename: 'ArrayLens', id: string, dataset: { __typename?: 'ArrayDataset', id: string, name: string } } | { __typename: 'DataArray' } | { __typename: 'Fixture' } | { __typename: 'FixtureLens' } | { __typename: 'MeshCollection' } | { __typename: 'MeshLens' } | { __typename: 'NetworkCollection' } | { __typename: 'NetworkLens' } | { __typename: 'ScalarDataset' } | { __typename: 'SparseDataset' } | { __typename: 'SparseLens' } | { __typename: 'TableDataset' } | { __typename: 'TableLens' }> } } | { __typename?: 'IdentityTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, output: { __typename?: 'CoordinateSystem', id: string, name: string, residents: Array<{ __typename: 'AnnotationCollection' } | { __typename: 'AnnotationLens' } | { __typename: 'ArrayDataset', id: string, name: string } | { __typename: 'ArrayLens', id: string, dataset: { __typename?: 'ArrayDataset', id: string, name: string } } | { __typename: 'DataArray' } | { __typename: 'Fixture' } | { __typename: 'FixtureLens' } | { __typename: 'MeshCollection' } | { __typename: 'MeshLens' } | { __typename: 'NetworkCollection' } | { __typename: 'NetworkLens' } | { __typename: 'ScalarDataset' } | { __typename: 'SparseDataset' } | { __typename: 'SparseLens' } | { __typename: 'TableDataset' } | { __typename: 'TableLens' }> } } | { __typename?: 'MapAxisTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, output: { __typename?: 'CoordinateSystem', id: string, name: string, residents: Array<{ __typename: 'AnnotationCollection' } | { __typename: 'AnnotationLens' } | { __typename: 'ArrayDataset', id: string, name: string } | { __typename: 'ArrayLens', id: string, dataset: { __typename?: 'ArrayDataset', id: string, name: string } } | { __typename: 'DataArray' } | { __typename: 'Fixture' } | { __typename: 'FixtureLens' } | { __typename: 'MeshCollection' } | { __typename: 'MeshLens' } | { __typename: 'NetworkCollection' } | { __typename: 'NetworkLens' } | { __typename: 'ScalarDataset' } | { __typename: 'SparseDataset' } | { __typename: 'SparseLens' } | { __typename: 'TableDataset' } | { __typename: 'TableLens' }> } } | { __typename?: 'RotationTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, output: { __typename?: 'CoordinateSystem', id: string, name: string, residents: Array<{ __typename: 'AnnotationCollection' } | { __typename: 'AnnotationLens' } | { __typename: 'ArrayDataset', id: string, name: string } | { __typename: 'ArrayLens', id: string, dataset: { __typename?: 'ArrayDataset', id: string, name: string } } | { __typename: 'DataArray' } | { __typename: 'Fixture' } | { __typename: 'FixtureLens' } | { __typename: 'MeshCollection' } | { __typename: 'MeshLens' } | { __typename: 'NetworkCollection' } | { __typename: 'NetworkLens' } | { __typename: 'ScalarDataset' } | { __typename: 'SparseDataset' } | { __typename: 'SparseLens' } | { __typename: 'TableDataset' } | { __typename: 'TableLens' }> } } | { __typename?: 'ScaleTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, output: { __typename?: 'CoordinateSystem', id: string, name: string, residents: Array<{ __typename: 'AnnotationCollection' } | { __typename: 'AnnotationLens' } | { __typename: 'ArrayDataset', id: string, name: string } | { __typename: 'ArrayLens', id: string, dataset: { __typename?: 'ArrayDataset', id: string, name: string } } | { __typename: 'DataArray' } | { __typename: 'Fixture' } | { __typename: 'FixtureLens' } | { __typename: 'MeshCollection' } | { __typename: 'MeshLens' } | { __typename: 'NetworkCollection' } | { __typename: 'NetworkLens' } | { __typename: 'ScalarDataset' } | { __typename: 'SparseDataset' } | { __typename: 'SparseLens' } | { __typename: 'TableDataset' } | { __typename: 'TableLens' }> } } | { __typename?: 'SequenceTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, output: { __typename?: 'CoordinateSystem', id: string, name: string, residents: Array<{ __typename: 'AnnotationCollection' } | { __typename: 'AnnotationLens' } | { __typename: 'ArrayDataset', id: string, name: string } | { __typename: 'ArrayLens', id: string, dataset: { __typename?: 'ArrayDataset', id: string, name: string } } | { __typename: 'DataArray' } | { __typename: 'Fixture' } | { __typename: 'FixtureLens' } | { __typename: 'MeshCollection' } | { __typename: 'MeshLens' } | { __typename: 'NetworkCollection' } | { __typename: 'NetworkLens' } | { __typename: 'ScalarDataset' } | { __typename: 'SparseDataset' } | { __typename: 'SparseLens' } | { __typename: 'TableDataset' } | { __typename: 'TableLens' }> } } | { __typename?: 'TranslationTransformation', id: string, kind: TransformKind, valueRelation?: ValueRelation | null, output: { __typename?: 'CoordinateSystem', id: string, name: string, residents: Array<{ __typename: 'AnnotationCollection' } | { __typename: 'AnnotationLens' } | { __typename: 'ArrayDataset', id: string, name: string } | { __typename: 'ArrayLens', id: string, dataset: { __typename?: 'ArrayDataset', id: string, name: string } } | { __typename: 'DataArray' } | { __typename: 'Fixture' } | { __typename: 'FixtureLens' } | { __typename: 'MeshCollection' } | { __typename: 'MeshLens' } | { __typename: 'NetworkCollection' } | { __typename: 'NetworkLens' } | { __typename: 'ScalarDataset' } | { __typename: 'SparseDataset' } | { __typename: 'SparseLens' } | { __typename: 'TableDataset' } | { __typename: 'TableLens' }> } } | { __typename?: 'UnmappableTransformation', reason?: string | null, id: string, kind: TransformKind, valueRelation?: ValueRelation | null, output: { __typename?: 'CoordinateSystem', id: string, name: string, residents: Array<{ __typename: 'AnnotationCollection' } | { __typename: 'AnnotationLens' } | { __typename: 'ArrayDataset', id: string, name: string } | { __typename: 'ArrayLens', id: string, dataset: { __typename?: 'ArrayDataset', id: string, name: string } } | { __typename: 'DataArray' } | { __typename: 'Fixture' } | { __typename: 'FixtureLens' } | { __typename: 'MeshCollection' } | { __typename: 'MeshLens' } | { __typename: 'NetworkCollection' } | { __typename: 'NetworkLens' } | { __typename: 'ScalarDataset' } | { __typename: 'SparseDataset' } | { __typename: 'SparseLens' } | { __typename: 'TableDataset' } | { __typename: 'TableLens' }> } }> } };
 
-export type GetSparseDatasetAnchorsQueryVariables = Exact<{
-  id: Scalars['ID']['input'];
-}>;
-
-
-export type GetSparseDatasetAnchorsQuery = { __typename?: 'Query', sparseDataset: { __typename?: 'SparseDataset', id: string, anchors: Array<{ __typename?: 'CoordinateAnchor', id: string, coordinates: any, channelLabel?: { __typename?: 'ChannelLabel', id: string, label: string } | null }> } };
-
-export type GetSparseDatasetAnchorsFullQueryVariables = Exact<{
-  id: Scalars['ID']['input'];
-}>;
-
-
-export type GetSparseDatasetAnchorsFullQuery = { __typename?: 'Query', sparseDataset: { __typename?: 'SparseDataset', id: string, anchors: Array<(
-      { __typename?: 'CoordinateAnchor' }
-      & FullCoordinateAnchorFragment
-    )> } };
-
 export type GetListSparseDatasetQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
@@ -39470,23 +39384,6 @@ export type BrowseTableDatasetsQuery = { __typename?: 'Query', tableDatasets: Ar
     { __typename?: 'TableDataset' }
     & BrowseTableDatasetFragment
   )> };
-
-export type GetTableDatasetAnchorsQueryVariables = Exact<{
-  id: Scalars['ID']['input'];
-}>;
-
-
-export type GetTableDatasetAnchorsQuery = { __typename?: 'Query', tableDataset: { __typename?: 'TableDataset', id: string, anchors: Array<{ __typename?: 'CoordinateAnchor', id: string, coordinates: any, channelLabel?: { __typename?: 'ChannelLabel', id: string, label: string } | null }> } };
-
-export type GetTableDatasetAnchorsFullQueryVariables = Exact<{
-  id: Scalars['ID']['input'];
-}>;
-
-
-export type GetTableDatasetAnchorsFullQuery = { __typename?: 'Query', tableDataset: { __typename?: 'TableDataset', id: string, anchors: Array<(
-      { __typename?: 'CoordinateAnchor' }
-      & FullCoordinateAnchorFragment
-    )> } };
 
 export type GetListTableDatasetQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -40097,524 +39994,6 @@ export const AddLayerSpaceFragmentDoc = gql`
   }
 }
     ${AddLayerCandidateFragmentDoc}`;
-export const SpectrumFragmentDoc = gql`
-    fragment Spectrum on Spectrum {
-  min
-  max
-}
-    `;
-export const OpticalElementFragmentDoc = gql`
-    fragment OpticalElement on OpticalElement {
-  id
-  label
-  kind
-  manufacturer
-  model
-  pose {
-    position {
-      x
-      y
-      z
-    }
-    orientation {
-      rx
-      ry
-      rz
-    }
-  }
-  ports {
-    id
-    name
-    role
-    channel
-    spectrum {
-      ...Spectrum
-    }
-  }
-  asset
-  assetPose {
-    position {
-      x
-      y
-      z
-    }
-    orientation {
-      rx
-      ry
-      rz
-    }
-  }
-}
-    ${SpectrumFragmentDoc}`;
-export const SampleElementFragmentDoc = gql`
-    fragment SampleElement on SampleElement {
-  ...OpticalElement
-  description
-}
-    ${OpticalElementFragmentDoc}`;
-export const OtherSourceElementFragmentDoc = gql`
-    fragment OtherSourceElement on OtherSourceElement {
-  ...OpticalElement
-  channel
-}
-    ${OpticalElementFragmentDoc}`;
-export const DetectorElementFragmentDoc = gql`
-    fragment DetectorElement on DetectorElement {
-  ...OpticalElement
-  nepdWPerSqrtHz
-}
-    ${OpticalElementFragmentDoc}`;
-export const OpticalSurfaceFragmentDoc = gql`
-    fragment OpticalSurface on OpticalSurface {
-  radius
-  thickness
-  material
-  conic
-  semiDiameter
-  isStop
-  reflects
-}
-    `;
-export const MirrorElementFragmentDoc = gql`
-    fragment MirrorElement on MirrorElement {
-  ...OpticalElement
-  angleDeg
-  band {
-    ...Spectrum
-  }
-  surfaces {
-    ...OpticalSurface
-  }
-}
-    ${OpticalElementFragmentDoc}
-${SpectrumFragmentDoc}
-${OpticalSurfaceFragmentDoc}`;
-export const BeamSplitterElementFragmentDoc = gql`
-    fragment BeamSplitterElement on BeamSplitterElement {
-  ...OpticalElement
-  rFraction
-  tFraction
-  band {
-    ...Spectrum
-  }
-  surfaces {
-    ...OpticalSurface
-  }
-}
-    ${OpticalElementFragmentDoc}
-${SpectrumFragmentDoc}
-${OpticalSurfaceFragmentDoc}`;
-export const LensElementFragmentDoc = gql`
-    fragment LensElement on LensElement {
-  ...OpticalElement
-  focalLength
-  surfaces {
-    ...OpticalSurface
-  }
-}
-    ${OpticalElementFragmentDoc}
-${OpticalSurfaceFragmentDoc}`;
-export const ObjectiveElementFragmentDoc = gql`
-    fragment ObjectiveElement on ObjectiveElement {
-  ...OpticalElement
-  magnification
-  numericalAperture
-  workingDistance
-  immersionMedium
-  surfaces {
-    ...OpticalSurface
-  }
-}
-    ${OpticalElementFragmentDoc}
-${OpticalSurfaceFragmentDoc}`;
-export const LaserElementFragmentDoc = gql`
-    fragment LaserElement on LaserElement {
-  ...OpticalElement
-  nominalWavelength
-  pulseKind
-  repetitionRate
-}
-    ${OpticalElementFragmentDoc}`;
-export const FilterElementFragmentDoc = gql`
-    fragment FilterElement on FilterElement {
-  ...OpticalElement
-  description
-  filterKind
-  transmittance
-  surfaces {
-    ...OpticalSurface
-  }
-}
-    ${OpticalElementFragmentDoc}
-${OpticalSurfaceFragmentDoc}`;
-export const OtherElementFragmentDoc = gql`
-    fragment OtherElement on OtherElement {
-  ...OpticalElement
-  description
-}
-    ${OpticalElementFragmentDoc}`;
-export const PinholeElementFragmentDoc = gql`
-    fragment PinholeElement on PinholeElement {
-  ...OpticalElement
-}
-    ${OpticalElementFragmentDoc}`;
-export const CcdElementFragmentDoc = gql`
-    fragment CCDElement on CCDElement {
-  ...OpticalElement
-  pixelSize
-  resolution
-}
-    ${OpticalElementFragmentDoc}`;
-export const LampElementFragmentDoc = gql`
-    fragment LampElement on LampElement {
-  ...OpticalElement
-  lampType
-}
-    ${OpticalElementFragmentDoc}`;
-export const ApertureElementFragmentDoc = gql`
-    fragment ApertureElement on ApertureElement {
-  ...OpticalElement
-}
-    ${OpticalElementFragmentDoc}`;
-export const PolarizerElementFragmentDoc = gql`
-    fragment PolarizerElement on PolarizerElement {
-  ...OpticalElement
-  extinctionRatio
-}
-    ${OpticalElementFragmentDoc}`;
-export const ShutterElementFragmentDoc = gql`
-    fragment ShutterElement on ShutterElement {
-  ...OpticalElement
-  shutterType
-}
-    ${OpticalElementFragmentDoc}`;
-export const WaveplateElementFragmentDoc = gql`
-    fragment WaveplateElement on WaveplateElement {
-  ...OpticalElement
-  retardance
-}
-    ${OpticalElementFragmentDoc}`;
-export const CustomElementFragmentDoc = gql`
-    fragment CustomElement on CustomElement {
-  ...OpticalElement
-  customKind
-  description
-  settings {
-    name
-    quantity
-    number
-    text
-    flag
-  }
-  surfaces {
-    ...OpticalSurface
-  }
-}
-    ${OpticalElementFragmentDoc}
-${OpticalSurfaceFragmentDoc}`;
-export const LightEdgeFragmentDoc = gql`
-    fragment LightEdge on LightEdge {
-  id
-  sourceElementId
-  sourcePortId
-  targetElementId
-  targetPortId
-  medium
-  pathLength
-}
-    `;
-export const LightpathGraphFragmentDoc = gql`
-    fragment LightpathGraph on LightpathGraph {
-  groups {
-    name
-    elements
-  }
-  elements {
-    __typename
-    ...OpticalElement
-    ...SampleElement
-    ...OtherSourceElement
-    ...DetectorElement
-    ...MirrorElement
-    ...BeamSplitterElement
-    ...LensElement
-    ...ObjectiveElement
-    ...LaserElement
-    ...FilterElement
-    ...OtherElement
-    ...PinholeElement
-    ...CCDElement
-    ...LampElement
-    ...ApertureElement
-    ...PolarizerElement
-    ...ShutterElement
-    ...WaveplateElement
-    ...CustomElement
-  }
-  edges {
-    ...LightEdge
-  }
-}
-    ${OpticalElementFragmentDoc}
-${SampleElementFragmentDoc}
-${OtherSourceElementFragmentDoc}
-${DetectorElementFragmentDoc}
-${MirrorElementFragmentDoc}
-${BeamSplitterElementFragmentDoc}
-${LensElementFragmentDoc}
-${ObjectiveElementFragmentDoc}
-${LaserElementFragmentDoc}
-${FilterElementFragmentDoc}
-${OtherElementFragmentDoc}
-${PinholeElementFragmentDoc}
-${CcdElementFragmentDoc}
-${LampElementFragmentDoc}
-${ApertureElementFragmentDoc}
-${PolarizerElementFragmentDoc}
-${ShutterElementFragmentDoc}
-${WaveplateElementFragmentDoc}
-${CustomElementFragmentDoc}
-${LightEdgeFragmentDoc}`;
-export const KulisseStoreFragmentDoc = gql`
-    fragment KulisseStore on KulisseStore {
-  id
-  key
-  bucket
-  originalFileName
-  sizeBytes
-  ref
-}
-    `;
-export const ElementStateFragmentDoc = gql`
-    fragment ElementState on ElementState {
-  element
-  kind
-  engaged
-  on
-  power
-  wavelength
-  repetitionRate
-  intensity
-  open
-  transmission
-  exposure
-  gain
-  offset
-  voltage
-  binning
-  correctionCollar
-  iris
-  focalLength
-  transmittance
-  tiltX
-  tiltY
-  rFraction
-  diameter
-  angle
-  retardance
-  settings {
-    name
-    quantity
-    number
-    text
-    flag
-  }
-}
-    `;
-export const EdgeBeamFragmentDoc = gql`
-    fragment EdgeBeam on EdgeBeam {
-  edge
-  wavelength
-  power
-  polarization
-}
-    `;
-export const MicroscopePathFragmentDoc = gql`
-    fragment MicroscopePath on OptikitState {
-  id
-  path {
-    ...LightpathGraph
-  }
-  instrument {
-    id
-    ref
-    name
-    assets {
-      ...KulisseStore
-    }
-  }
-  state {
-    elements {
-      ...ElementState
-    }
-    beams {
-      ...EdgeBeam
-    }
-  }
-}
-    ${LightpathGraphFragmentDoc}
-${KulisseStoreFragmentDoc}
-${ElementStateFragmentDoc}
-${EdgeBeamFragmentDoc}`;
-export const AnchorDeviceStateFragmentDoc = gql`
-    fragment AnchorDeviceState on DeviceState {
-  kind
-  label
-  settings {
-    name
-    text
-    number
-    flag
-    quantity
-  }
-}
-    `;
-export const FullCoordinateAnchorFragmentDoc = gql`
-    fragment FullCoordinateAnchor on CoordinateAnchor {
-  id
-  coordinates
-  channelLabel {
-    id
-    label
-  }
-  meaning {
-    id
-    quantity
-    unit
-  }
-  valueHistogram {
-    id
-    bins
-    histogram
-    min
-    max
-    p1
-    p99
-  }
-  lightPath: microscope {
-    ...MicroscopePath
-  }
-  microscope {
-    id
-    state {
-      stage {
-        x
-        y
-        z
-      }
-      focus
-      temperature
-      humidity
-      co2
-      devices {
-        kind
-        label
-        settings {
-          name
-          text
-          number
-          flag
-          quantity
-        }
-      }
-    }
-  }
-  rig {
-    id
-    state {
-      mode
-      holdingPotential
-      holdingCurrent
-      seriesResistance
-      membraneCapacitance
-      temperature
-      devices {
-        ...AnchorDeviceState
-      }
-    }
-  }
-  mr {
-    id
-    state {
-      fieldStrength
-      imagingFrequency
-      sequence
-      sequenceName
-      acquisition
-      repetitionTime
-      echoTime
-      inversionTime
-      flipAngle
-      phaseEncoding {
-        axis
-        reversed
-      }
-      sliceEncoding {
-        axis
-        reversed
-      }
-      totalReadoutTime
-      inPlaneAcceleration
-      multibandFactor
-      diffusion {
-        bValue
-        direction
-      }
-      devices {
-        ...AnchorDeviceState
-      }
-    }
-  }
-  ct {
-    id
-    state {
-      tubeVoltage
-      tubeCurrent
-      exposureTime
-      exposure
-      acquisition
-      pitch
-      gantryTilt
-      sliceThickness
-      convolutionKernel
-      focalSpot
-      sourceToDetector
-      sourceToIsocenter
-      projections
-      doseIndex
-      contrastAgent
-      devices {
-        ...AnchorDeviceState
-      }
-    }
-  }
-  omeMetadata {
-    id
-    metadata
-  }
-  phasorCalibrations {
-    id
-    axis
-    harmonic
-    phaseOffset
-    modulationFactor
-    reference
-  }
-  phasorHistograms {
-    id
-    axis
-    harmonic
-    bins
-    calibrated
-    total
-    gMin
-    gMax
-    sMin
-    sMax
-  }
-}
-    ${MicroscopePathFragmentDoc}
-${AnchorDeviceStateFragmentDoc}`;
 export const SceneAnnotationFragmentDoc = gql`
     fragment SceneAnnotation on Annotation {
   id
@@ -43137,6 +42516,16 @@ export const ListFixtureFragmentDoc = gql`
   createdAt
 }
     `;
+export const KulisseStoreFragmentDoc = gql`
+    fragment KulisseStore on KulisseStore {
+  id
+  key
+  bucket
+  originalFileName
+  sizeBytes
+  ref
+}
+    `;
 export const FixtureFragmentDoc = gql`
     fragment Fixture on Fixture {
   id
@@ -43359,6 +42748,284 @@ export const ListInstrumentFragmentDoc = gql`
   }
 }
     `;
+export const SpectrumFragmentDoc = gql`
+    fragment Spectrum on Spectrum {
+  min
+  max
+}
+    `;
+export const OpticalElementFragmentDoc = gql`
+    fragment OpticalElement on OpticalElement {
+  id
+  label
+  kind
+  manufacturer
+  model
+  pose {
+    position {
+      x
+      y
+      z
+    }
+    orientation {
+      rx
+      ry
+      rz
+    }
+  }
+  ports {
+    id
+    name
+    role
+    channel
+    spectrum {
+      ...Spectrum
+    }
+  }
+  asset
+  assetPose {
+    position {
+      x
+      y
+      z
+    }
+    orientation {
+      rx
+      ry
+      rz
+    }
+  }
+}
+    ${SpectrumFragmentDoc}`;
+export const SampleElementFragmentDoc = gql`
+    fragment SampleElement on SampleElement {
+  ...OpticalElement
+  description
+}
+    ${OpticalElementFragmentDoc}`;
+export const OtherSourceElementFragmentDoc = gql`
+    fragment OtherSourceElement on OtherSourceElement {
+  ...OpticalElement
+  channel
+}
+    ${OpticalElementFragmentDoc}`;
+export const DetectorElementFragmentDoc = gql`
+    fragment DetectorElement on DetectorElement {
+  ...OpticalElement
+  nepdWPerSqrtHz
+}
+    ${OpticalElementFragmentDoc}`;
+export const OpticalSurfaceFragmentDoc = gql`
+    fragment OpticalSurface on OpticalSurface {
+  radius
+  thickness
+  material
+  conic
+  semiDiameter
+  isStop
+  reflects
+}
+    `;
+export const MirrorElementFragmentDoc = gql`
+    fragment MirrorElement on MirrorElement {
+  ...OpticalElement
+  angleDeg
+  band {
+    ...Spectrum
+  }
+  surfaces {
+    ...OpticalSurface
+  }
+}
+    ${OpticalElementFragmentDoc}
+${SpectrumFragmentDoc}
+${OpticalSurfaceFragmentDoc}`;
+export const BeamSplitterElementFragmentDoc = gql`
+    fragment BeamSplitterElement on BeamSplitterElement {
+  ...OpticalElement
+  rFraction
+  tFraction
+  band {
+    ...Spectrum
+  }
+  surfaces {
+    ...OpticalSurface
+  }
+}
+    ${OpticalElementFragmentDoc}
+${SpectrumFragmentDoc}
+${OpticalSurfaceFragmentDoc}`;
+export const LensElementFragmentDoc = gql`
+    fragment LensElement on LensElement {
+  ...OpticalElement
+  focalLength
+  surfaces {
+    ...OpticalSurface
+  }
+}
+    ${OpticalElementFragmentDoc}
+${OpticalSurfaceFragmentDoc}`;
+export const ObjectiveElementFragmentDoc = gql`
+    fragment ObjectiveElement on ObjectiveElement {
+  ...OpticalElement
+  magnification
+  numericalAperture
+  workingDistance
+  immersionMedium
+  surfaces {
+    ...OpticalSurface
+  }
+}
+    ${OpticalElementFragmentDoc}
+${OpticalSurfaceFragmentDoc}`;
+export const LaserElementFragmentDoc = gql`
+    fragment LaserElement on LaserElement {
+  ...OpticalElement
+  nominalWavelength
+  pulseKind
+  repetitionRate
+}
+    ${OpticalElementFragmentDoc}`;
+export const FilterElementFragmentDoc = gql`
+    fragment FilterElement on FilterElement {
+  ...OpticalElement
+  description
+  filterKind
+  transmittance
+  surfaces {
+    ...OpticalSurface
+  }
+}
+    ${OpticalElementFragmentDoc}
+${OpticalSurfaceFragmentDoc}`;
+export const OtherElementFragmentDoc = gql`
+    fragment OtherElement on OtherElement {
+  ...OpticalElement
+  description
+}
+    ${OpticalElementFragmentDoc}`;
+export const PinholeElementFragmentDoc = gql`
+    fragment PinholeElement on PinholeElement {
+  ...OpticalElement
+}
+    ${OpticalElementFragmentDoc}`;
+export const CcdElementFragmentDoc = gql`
+    fragment CCDElement on CCDElement {
+  ...OpticalElement
+  pixelSize
+  resolution
+}
+    ${OpticalElementFragmentDoc}`;
+export const LampElementFragmentDoc = gql`
+    fragment LampElement on LampElement {
+  ...OpticalElement
+  lampType
+}
+    ${OpticalElementFragmentDoc}`;
+export const ApertureElementFragmentDoc = gql`
+    fragment ApertureElement on ApertureElement {
+  ...OpticalElement
+}
+    ${OpticalElementFragmentDoc}`;
+export const PolarizerElementFragmentDoc = gql`
+    fragment PolarizerElement on PolarizerElement {
+  ...OpticalElement
+  extinctionRatio
+}
+    ${OpticalElementFragmentDoc}`;
+export const ShutterElementFragmentDoc = gql`
+    fragment ShutterElement on ShutterElement {
+  ...OpticalElement
+  shutterType
+}
+    ${OpticalElementFragmentDoc}`;
+export const WaveplateElementFragmentDoc = gql`
+    fragment WaveplateElement on WaveplateElement {
+  ...OpticalElement
+  retardance
+}
+    ${OpticalElementFragmentDoc}`;
+export const CustomElementFragmentDoc = gql`
+    fragment CustomElement on CustomElement {
+  ...OpticalElement
+  customKind
+  description
+  settings {
+    name
+    quantity
+    number
+    text
+    flag
+  }
+  surfaces {
+    ...OpticalSurface
+  }
+}
+    ${OpticalElementFragmentDoc}
+${OpticalSurfaceFragmentDoc}`;
+export const LightEdgeFragmentDoc = gql`
+    fragment LightEdge on LightEdge {
+  id
+  sourceElementId
+  sourcePortId
+  targetElementId
+  targetPortId
+  medium
+  pathLength
+}
+    `;
+export const LightpathGraphFragmentDoc = gql`
+    fragment LightpathGraph on LightpathGraph {
+  groups {
+    name
+    elements
+  }
+  elements {
+    __typename
+    ...OpticalElement
+    ...SampleElement
+    ...OtherSourceElement
+    ...DetectorElement
+    ...MirrorElement
+    ...BeamSplitterElement
+    ...LensElement
+    ...ObjectiveElement
+    ...LaserElement
+    ...FilterElement
+    ...OtherElement
+    ...PinholeElement
+    ...CCDElement
+    ...LampElement
+    ...ApertureElement
+    ...PolarizerElement
+    ...ShutterElement
+    ...WaveplateElement
+    ...CustomElement
+  }
+  edges {
+    ...LightEdge
+  }
+}
+    ${OpticalElementFragmentDoc}
+${SampleElementFragmentDoc}
+${OtherSourceElementFragmentDoc}
+${DetectorElementFragmentDoc}
+${MirrorElementFragmentDoc}
+${BeamSplitterElementFragmentDoc}
+${LensElementFragmentDoc}
+${ObjectiveElementFragmentDoc}
+${LaserElementFragmentDoc}
+${FilterElementFragmentDoc}
+${OtherElementFragmentDoc}
+${PinholeElementFragmentDoc}
+${CcdElementFragmentDoc}
+${LampElementFragmentDoc}
+${ApertureElementFragmentDoc}
+${PolarizerElementFragmentDoc}
+${ShutterElementFragmentDoc}
+${WaveplateElementFragmentDoc}
+${CustomElementFragmentDoc}
+${LightEdgeFragmentDoc}`;
 export const DetailInstrumentFragmentDoc = gql`
     fragment DetailInstrument on Instrument {
   id
@@ -43375,46 +43042,6 @@ export const DetailInstrumentFragmentDoc = gql`
 }
     ${LightpathGraphFragmentDoc}
 ${KulisseStoreFragmentDoc}`;
-export const AcquisitionAnchorFragmentDoc = gql`
-    fragment AcquisitionAnchor on CoordinateAnchor {
-  id
-  coordinates
-  channelLabel {
-    id
-    label
-  }
-  acquisitionWindow {
-    id
-    start
-    end
-  }
-  lightPath: microscope {
-    ...MicroscopePath
-  }
-  microscope {
-    id
-    state {
-      stage {
-        x
-        y
-        z
-      }
-      focus
-      temperature
-      humidity
-      co2
-    }
-  }
-  omeMetadata {
-    id
-    metadata
-  }
-  acquisitionMetadata {
-    id
-    metadata
-  }
-}
-    ${MicroscopePathFragmentDoc}`;
 export const LayerRenderAxesFragmentDoc = gql`
     fragment LayerRenderAxes on RenderAxes {
   x
@@ -43598,6 +43225,50 @@ export const ListLensFragmentDoc = gql`
 ${LensSubjectFragmentDoc}
 ${LensSpecFragmentDoc}
 ${SceneSnapshotFragmentDoc}`;
+export const ElementStateFragmentDoc = gql`
+    fragment ElementState on ElementState {
+  element
+  kind
+  engaged
+  on
+  power
+  wavelength
+  repetitionRate
+  intensity
+  open
+  transmission
+  exposure
+  gain
+  offset
+  voltage
+  binning
+  correctionCollar
+  iris
+  focalLength
+  transmittance
+  tiltX
+  tiltY
+  rFraction
+  diameter
+  angle
+  retardance
+  settings {
+    name
+    quantity
+    number
+    text
+    flag
+  }
+}
+    `;
+export const EdgeBeamFragmentDoc = gql`
+    fragment EdgeBeam on EdgeBeam {
+  edge
+  wavelength
+  power
+  polarization
+}
+    `;
 export const ListMeshCollectionFragmentDoc = gql`
     fragment ListMeshCollection on MeshCollection {
   id
@@ -44349,17 +44020,13 @@ export const SceneLensFragmentDoc = gql`
     channelLabel {
       label
     }
-    lightPath: microscope {
-      ...MicroscopePath
-    }
   }
 }
     ${AnchorLabelsFragmentDoc}
 ${PhasorContextFragmentDoc}
 ${TransformationFragmentDoc}
 ${DimSliceFragmentDoc}
-${ZarrStoreFragmentDoc}
-${MicroscopePathFragmentDoc}`;
+${ZarrStoreFragmentDoc}`;
 export const TransferFunctionFragmentDoc = gql`
     fragment TransferFunction on TransferFunction {
   climMin
@@ -60282,47 +59949,49 @@ export function useGetInstrumentDatasetsLazyQuery(baseOptions?: ApolloReactHooks
 export type GetInstrumentDatasetsQueryHookResult = ReturnType<typeof useGetInstrumentDatasetsQuery>;
 export type GetInstrumentDatasetsLazyQueryHookResult = ReturnType<typeof useGetInstrumentDatasetsLazyQuery>;
 export type GetInstrumentDatasetsQueryResult = Apollo.QueryResult<GetInstrumentDatasetsQuery, GetInstrumentDatasetsQueryVariables>;
-export const GetArrayDatasetAcquisitionDocument = gql`
-    query GetArrayDatasetAcquisition($id: ID!) {
+export const GetArrayDatasetChannelsDocument = gql`
+    query GetArrayDatasetChannels($id: ID!) {
   arrayDataset(id: $id) {
     id
-    anchors(
-      filters: {spokes: [ACQUISITION_WINDOW, MICROSCOPE, OME_METADATA, ACQUISITION_METADATA]}
-      pagination: {limit: 200}
-    ) {
-      ...AcquisitionAnchor
+    anchors(filters: {spokes: [CHANNEL_LABEL]}, pagination: {limit: 200}) {
+      id
+      coordinates
+      channelLabel {
+        id
+        label
+      }
     }
   }
 }
-    ${AcquisitionAnchorFragmentDoc}`;
+    `;
 
 /**
- * __useGetArrayDatasetAcquisitionQuery__
+ * __useGetArrayDatasetChannelsQuery__
  *
- * To run a query within a React component, call `useGetArrayDatasetAcquisitionQuery` and pass it any options that fit your needs.
- * When your component renders, `useGetArrayDatasetAcquisitionQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * To run a query within a React component, call `useGetArrayDatasetChannelsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetArrayDatasetChannelsQuery` returns an object from Apollo Client that contains loading, error, and data properties
  * you can use to render your UI.
  *
  * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
  *
  * @example
- * const { data, loading, error } = useGetArrayDatasetAcquisitionQuery({
+ * const { data, loading, error } = useGetArrayDatasetChannelsQuery({
  *   variables: {
  *      id: // value for 'id'
  *   },
  * });
  */
-export function useGetArrayDatasetAcquisitionQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetArrayDatasetAcquisitionQuery, GetArrayDatasetAcquisitionQueryVariables>) {
+export function useGetArrayDatasetChannelsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetArrayDatasetChannelsQuery, GetArrayDatasetChannelsQueryVariables>) {
         const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<GetArrayDatasetAcquisitionQuery, GetArrayDatasetAcquisitionQueryVariables>(GetArrayDatasetAcquisitionDocument, options);
+        return ApolloReactHooks.useQuery<GetArrayDatasetChannelsQuery, GetArrayDatasetChannelsQueryVariables>(GetArrayDatasetChannelsDocument, options);
       }
-export function useGetArrayDatasetAcquisitionLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetArrayDatasetAcquisitionQuery, GetArrayDatasetAcquisitionQueryVariables>) {
+export function useGetArrayDatasetChannelsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetArrayDatasetChannelsQuery, GetArrayDatasetChannelsQueryVariables>) {
           const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<GetArrayDatasetAcquisitionQuery, GetArrayDatasetAcquisitionQueryVariables>(GetArrayDatasetAcquisitionDocument, options);
+          return ApolloReactHooks.useLazyQuery<GetArrayDatasetChannelsQuery, GetArrayDatasetChannelsQueryVariables>(GetArrayDatasetChannelsDocument, options);
         }
-export type GetArrayDatasetAcquisitionQueryHookResult = ReturnType<typeof useGetArrayDatasetAcquisitionQuery>;
-export type GetArrayDatasetAcquisitionLazyQueryHookResult = ReturnType<typeof useGetArrayDatasetAcquisitionLazyQuery>;
-export type GetArrayDatasetAcquisitionQueryResult = Apollo.QueryResult<GetArrayDatasetAcquisitionQuery, GetArrayDatasetAcquisitionQueryVariables>;
+export type GetArrayDatasetChannelsQueryHookResult = ReturnType<typeof useGetArrayDatasetChannelsQuery>;
+export type GetArrayDatasetChannelsLazyQueryHookResult = ReturnType<typeof useGetArrayDatasetChannelsLazyQuery>;
+export type GetArrayDatasetChannelsQueryResult = Apollo.QueryResult<GetArrayDatasetChannelsQuery, GetArrayDatasetChannelsQueryVariables>;
 export const GetInstrumentSummaryDocument = gql`
     query GetInstrumentSummary($id: ID!) {
   instrument(id: $id) {
@@ -60437,44 +60106,6 @@ export function useGetLensPhasorLazyQuery(baseOptions?: ApolloReactHooks.LazyQue
 export type GetLensPhasorQueryHookResult = ReturnType<typeof useGetLensPhasorQuery>;
 export type GetLensPhasorLazyQueryHookResult = ReturnType<typeof useGetLensPhasorLazyQuery>;
 export type GetLensPhasorQueryResult = Apollo.QueryResult<GetLensPhasorQuery, GetLensPhasorQueryVariables>;
-export const GetLensAnchorsDocument = gql`
-    query GetLensAnchors($id: ID!) {
-  lens(id: $id) {
-    id
-    activeAnchors {
-      ...FullCoordinateAnchor
-    }
-  }
-}
-    ${FullCoordinateAnchorFragmentDoc}`;
-
-/**
- * __useGetLensAnchorsQuery__
- *
- * To run a query within a React component, call `useGetLensAnchorsQuery` and pass it any options that fit your needs.
- * When your component renders, `useGetLensAnchorsQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useGetLensAnchorsQuery({
- *   variables: {
- *      id: // value for 'id'
- *   },
- * });
- */
-export function useGetLensAnchorsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetLensAnchorsQuery, GetLensAnchorsQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<GetLensAnchorsQuery, GetLensAnchorsQueryVariables>(GetLensAnchorsDocument, options);
-      }
-export function useGetLensAnchorsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetLensAnchorsQuery, GetLensAnchorsQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<GetLensAnchorsQuery, GetLensAnchorsQueryVariables>(GetLensAnchorsDocument, options);
-        }
-export type GetLensAnchorsQueryHookResult = ReturnType<typeof useGetLensAnchorsQuery>;
-export type GetLensAnchorsLazyQueryHookResult = ReturnType<typeof useGetLensAnchorsLazyQuery>;
-export type GetLensAnchorsQueryResult = Apollo.QueryResult<GetLensAnchorsQuery, GetLensAnchorsQueryVariables>;
 export const GetLensSelectionsDocument = gql`
     query GetLensSelections($ids: [ID!]!, $limit: Int!) {
   lenses(filters: {ids: $ids}, pagination: {limit: $limit}) {
@@ -62742,87 +62373,6 @@ export function useGetSparseDatasetDerivedLazyQuery(baseOptions?: ApolloReactHoo
 export type GetSparseDatasetDerivedQueryHookResult = ReturnType<typeof useGetSparseDatasetDerivedQuery>;
 export type GetSparseDatasetDerivedLazyQueryHookResult = ReturnType<typeof useGetSparseDatasetDerivedLazyQuery>;
 export type GetSparseDatasetDerivedQueryResult = Apollo.QueryResult<GetSparseDatasetDerivedQuery, GetSparseDatasetDerivedQueryVariables>;
-export const GetSparseDatasetAnchorsDocument = gql`
-    query GetSparseDatasetAnchors($id: ID!) {
-  sparseDataset(id: $id) {
-    id
-    anchors {
-      id
-      coordinates
-      channelLabel {
-        id
-        label
-      }
-    }
-  }
-}
-    `;
-
-/**
- * __useGetSparseDatasetAnchorsQuery__
- *
- * To run a query within a React component, call `useGetSparseDatasetAnchorsQuery` and pass it any options that fit your needs.
- * When your component renders, `useGetSparseDatasetAnchorsQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useGetSparseDatasetAnchorsQuery({
- *   variables: {
- *      id: // value for 'id'
- *   },
- * });
- */
-export function useGetSparseDatasetAnchorsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetSparseDatasetAnchorsQuery, GetSparseDatasetAnchorsQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<GetSparseDatasetAnchorsQuery, GetSparseDatasetAnchorsQueryVariables>(GetSparseDatasetAnchorsDocument, options);
-      }
-export function useGetSparseDatasetAnchorsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetSparseDatasetAnchorsQuery, GetSparseDatasetAnchorsQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<GetSparseDatasetAnchorsQuery, GetSparseDatasetAnchorsQueryVariables>(GetSparseDatasetAnchorsDocument, options);
-        }
-export type GetSparseDatasetAnchorsQueryHookResult = ReturnType<typeof useGetSparseDatasetAnchorsQuery>;
-export type GetSparseDatasetAnchorsLazyQueryHookResult = ReturnType<typeof useGetSparseDatasetAnchorsLazyQuery>;
-export type GetSparseDatasetAnchorsQueryResult = Apollo.QueryResult<GetSparseDatasetAnchorsQuery, GetSparseDatasetAnchorsQueryVariables>;
-export const GetSparseDatasetAnchorsFullDocument = gql`
-    query GetSparseDatasetAnchorsFull($id: ID!) {
-  sparseDataset(id: $id) {
-    id
-    anchors {
-      ...FullCoordinateAnchor
-    }
-  }
-}
-    ${FullCoordinateAnchorFragmentDoc}`;
-
-/**
- * __useGetSparseDatasetAnchorsFullQuery__
- *
- * To run a query within a React component, call `useGetSparseDatasetAnchorsFullQuery` and pass it any options that fit your needs.
- * When your component renders, `useGetSparseDatasetAnchorsFullQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useGetSparseDatasetAnchorsFullQuery({
- *   variables: {
- *      id: // value for 'id'
- *   },
- * });
- */
-export function useGetSparseDatasetAnchorsFullQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetSparseDatasetAnchorsFullQuery, GetSparseDatasetAnchorsFullQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<GetSparseDatasetAnchorsFullQuery, GetSparseDatasetAnchorsFullQueryVariables>(GetSparseDatasetAnchorsFullDocument, options);
-      }
-export function useGetSparseDatasetAnchorsFullLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetSparseDatasetAnchorsFullQuery, GetSparseDatasetAnchorsFullQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<GetSparseDatasetAnchorsFullQuery, GetSparseDatasetAnchorsFullQueryVariables>(GetSparseDatasetAnchorsFullDocument, options);
-        }
-export type GetSparseDatasetAnchorsFullQueryHookResult = ReturnType<typeof useGetSparseDatasetAnchorsFullQuery>;
-export type GetSparseDatasetAnchorsFullLazyQueryHookResult = ReturnType<typeof useGetSparseDatasetAnchorsFullLazyQuery>;
-export type GetSparseDatasetAnchorsFullQueryResult = Apollo.QueryResult<GetSparseDatasetAnchorsFullQuery, GetSparseDatasetAnchorsFullQueryVariables>;
 export const GetListSparseDatasetDocument = gql`
     query GetListSparseDataset($id: ID!) {
   sparseDataset(id: $id) {
@@ -63233,87 +62783,6 @@ export function useBrowseTableDatasetsLazyQuery(baseOptions?: ApolloReactHooks.L
 export type BrowseTableDatasetsQueryHookResult = ReturnType<typeof useBrowseTableDatasetsQuery>;
 export type BrowseTableDatasetsLazyQueryHookResult = ReturnType<typeof useBrowseTableDatasetsLazyQuery>;
 export type BrowseTableDatasetsQueryResult = Apollo.QueryResult<BrowseTableDatasetsQuery, BrowseTableDatasetsQueryVariables>;
-export const GetTableDatasetAnchorsDocument = gql`
-    query GetTableDatasetAnchors($id: ID!) {
-  tableDataset(id: $id) {
-    id
-    anchors {
-      id
-      coordinates
-      channelLabel {
-        id
-        label
-      }
-    }
-  }
-}
-    `;
-
-/**
- * __useGetTableDatasetAnchorsQuery__
- *
- * To run a query within a React component, call `useGetTableDatasetAnchorsQuery` and pass it any options that fit your needs.
- * When your component renders, `useGetTableDatasetAnchorsQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useGetTableDatasetAnchorsQuery({
- *   variables: {
- *      id: // value for 'id'
- *   },
- * });
- */
-export function useGetTableDatasetAnchorsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetTableDatasetAnchorsQuery, GetTableDatasetAnchorsQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<GetTableDatasetAnchorsQuery, GetTableDatasetAnchorsQueryVariables>(GetTableDatasetAnchorsDocument, options);
-      }
-export function useGetTableDatasetAnchorsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetTableDatasetAnchorsQuery, GetTableDatasetAnchorsQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<GetTableDatasetAnchorsQuery, GetTableDatasetAnchorsQueryVariables>(GetTableDatasetAnchorsDocument, options);
-        }
-export type GetTableDatasetAnchorsQueryHookResult = ReturnType<typeof useGetTableDatasetAnchorsQuery>;
-export type GetTableDatasetAnchorsLazyQueryHookResult = ReturnType<typeof useGetTableDatasetAnchorsLazyQuery>;
-export type GetTableDatasetAnchorsQueryResult = Apollo.QueryResult<GetTableDatasetAnchorsQuery, GetTableDatasetAnchorsQueryVariables>;
-export const GetTableDatasetAnchorsFullDocument = gql`
-    query GetTableDatasetAnchorsFull($id: ID!) {
-  tableDataset(id: $id) {
-    id
-    anchors {
-      ...FullCoordinateAnchor
-    }
-  }
-}
-    ${FullCoordinateAnchorFragmentDoc}`;
-
-/**
- * __useGetTableDatasetAnchorsFullQuery__
- *
- * To run a query within a React component, call `useGetTableDatasetAnchorsFullQuery` and pass it any options that fit your needs.
- * When your component renders, `useGetTableDatasetAnchorsFullQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useGetTableDatasetAnchorsFullQuery({
- *   variables: {
- *      id: // value for 'id'
- *   },
- * });
- */
-export function useGetTableDatasetAnchorsFullQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetTableDatasetAnchorsFullQuery, GetTableDatasetAnchorsFullQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<GetTableDatasetAnchorsFullQuery, GetTableDatasetAnchorsFullQueryVariables>(GetTableDatasetAnchorsFullDocument, options);
-      }
-export function useGetTableDatasetAnchorsFullLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetTableDatasetAnchorsFullQuery, GetTableDatasetAnchorsFullQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<GetTableDatasetAnchorsFullQuery, GetTableDatasetAnchorsFullQueryVariables>(GetTableDatasetAnchorsFullDocument, options);
-        }
-export type GetTableDatasetAnchorsFullQueryHookResult = ReturnType<typeof useGetTableDatasetAnchorsFullQuery>;
-export type GetTableDatasetAnchorsFullLazyQueryHookResult = ReturnType<typeof useGetTableDatasetAnchorsFullLazyQuery>;
-export type GetTableDatasetAnchorsFullQueryResult = Apollo.QueryResult<GetTableDatasetAnchorsFullQuery, GetTableDatasetAnchorsFullQueryVariables>;
 export const GetListTableDatasetDocument = gql`
     query GetListTableDataset($id: ID!) {
   tableDataset(id: $id) {

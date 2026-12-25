@@ -24,7 +24,6 @@ import {
   FilterX,
   ListFilter,
   SquareCheck,
-  Tags,
   X,
 } from "lucide-react";
 import * as React from "react";
@@ -58,7 +57,6 @@ import {
 } from "@/core/ui/table";
 import {
   type TableDatasetFragment,
-  useGetTableDatasetAnchorsQuery,
 } from "@/mikro/api/graphql";
 import { cn } from "@/core/util/utils";
 import { MikroMeshObject } from "@/core/linkers";
@@ -73,13 +71,6 @@ import {
   mergeMeasuredWidths,
   unsizedColumns,
 } from "./columnSizing";
-import { TableAnchorsOverlay, type ThinTableAnchor } from "./TableAnchorsOverlay";
-import {
-  type RowPinningAnchor,
-  anchorLabelsForRow,
-  partitionTableAnchors,
-  rowPinningAnchors,
-} from "./tableAnchors";
 import {
   type RowRange,
   type RowWindow,
@@ -174,9 +165,6 @@ const OVERSCAN_ROWS = 12;
  * says so. Search, filter or sort to reach the rest.
  */
 const MAX_SHEET_ROWS = Math.floor(33_000_000 / ROW_HEIGHT);
-
-/** How long the scroll must rest before the anchors in view are recomputed. */
-const SETTLE_MS = 150;
 
 // A table of numbers is here to be read, so the checkboxes stay out of the way
 // until the pointer (or the keyboard) asks for them: hidden by default, faded
@@ -390,8 +378,6 @@ const SkeletonRows = ({ columnIds, count }: { columnIds: string[]; count: number
   </>
 );
 
-const EMPTY_ANCHORS: readonly ThinTableAnchor[] = [];
-const EMPTY_LABELS: readonly string[] = [];
 const EMPTY_ROWS: Item[] = [];
 
 /**
@@ -497,20 +483,11 @@ const createCellRenderer =
     );
   };
 
-// The row number, plus a marker when a coordinate anchor pins this row —
-// the table's twin of the viewport overlay's in-view rule, at row grain, so
-// the anchored slices are findable while scrolling. The glyph's slot is always
-// reserved: rows with no marker must lay out exactly like rows with one.
-const IndexCell = ({ index, labels }: { index: number; labels: readonly string[] }) => (
-  <div className="flex items-center justify-end gap-0.5 text-xs tabular-nums text-muted-foreground">
+const IndexCell = ({ index }: { index: number }) => (
+  <div className="flex items-center justify-end text-xs tabular-nums text-muted-foreground">
     <span>{index + 1}</span>
-    <span
-      className="inline-flex h-2.5 w-2.5 shrink-0 items-center"
-      title={labels.length ? labels.join(", ") : undefined}
-      aria-hidden={labels.length === 0}
-    >
-      {labels.length > 0 && <Tags className="h-2.5 w-2.5 text-muted-foreground/70" />}
-    </span>
+    {/* Keeps the numbers off the first column, in line with the placeholders. */}
+    <span className="w-3 shrink-0" aria-hidden />
   </div>
 );
 
@@ -526,7 +503,6 @@ const VirtualRow = React.memo(function VirtualRow({
   renderCell,
   selected,
   menuColumn,
-  pinned,
   onToggle,
 }: {
   index: number;
@@ -535,7 +511,6 @@ const VirtualRow = React.memo(function VirtualRow({
   renderCell: CellRenderer;
   selected: boolean;
   menuColumn: string | null;
-  pinned: readonly RowPinningAnchor[];
   onToggle: (entry: TableRowEntry, selected: boolean) => void;
 }) {
   if (!entry) {
@@ -557,8 +532,6 @@ const VirtualRow = React.memo(function VirtualRow({
       </tr>
     );
   }
-
-  const labels = pinned.length ? anchorLabelsForRow(pinned, entry.record) : EMPTY_LABELS;
 
   return (
     <TableRow
@@ -585,7 +558,7 @@ const VirtualRow = React.memo(function VirtualRow({
               className={cn(SELECT_REVEAL_CLASSES, selected && "opacity-100")}
             />
           ) : columnId === "index" ? (
-            <IndexCell index={entry.index} labels={labels} />
+            <IndexCell index={entry.index} />
           ) : (
             renderCell(columnId, entry.record)
           )}
@@ -657,9 +630,7 @@ const VirtualRows = ({
   selectedRows,
   onToggleRow,
   menuCell,
-  pinned,
   rangeStore,
-  settledRangeStore,
   fitting,
   columnSizing,
   onColumnSizingChange,
@@ -675,9 +646,7 @@ const VirtualRows = ({
   selectedRows: Record<string, Item>;
   onToggleRow: (entry: TableRowEntry, selected: boolean) => void;
   menuCell: { column: string; rowKey: string } | null;
-  pinned: readonly RowPinningAnchor[];
   rangeStore: ValueStore<RowRange>;
-  settledRangeStore: ValueStore<RowRange>;
   fitting: boolean;
   columnSizing: ColumnSizingState;
   onColumnSizingChange: (next: ColumnSizingState) => void;
@@ -713,14 +682,10 @@ const VirtualRows = ({
     if (end > start) ensureRange(start, end);
   }, [end, ensureRange, start, startedView, viewKey]);
 
-  // The footer reads the visible rows now; the anchors overlay once the
-  // scroll rests, so a flick does not re-partition on every row.
+  // The footer reads the visible rows.
   React.useEffect(() => {
-    const range = { start: visibleStart, end: visibleEnd };
-    rangeStore.set(range);
-    const timer = setTimeout(() => settledRangeStore.set(range), SETTLE_MS);
-    return () => clearTimeout(timer);
-  }, [rangeStore, settledRangeStore, visibleEnd, visibleStart]);
+    rangeStore.set({ start: visibleStart, end: visibleEnd });
+  }, [rangeStore, visibleEnd, visibleStart]);
 
   const firstLoad = loading && count === 0;
   let drawnLoaded = false;
@@ -737,7 +702,6 @@ const VirtualRows = ({
         renderCell={renderCell}
         selected={entry ? entry.key in selectedRows : false}
         menuColumn={entry && menuCell?.rowKey === entry.key ? menuCell.column : null}
-        pinned={pinned}
         onToggle={onToggleRow}
       />,
     );
@@ -844,38 +808,6 @@ const FetchSweep = ({ store, loading }: { store: TableBlockStore; loading: boole
   );
 };
 
-/**
- * The anchors overlay, partitioned over the rows on screen once the scroll
- * rests (and again when a block fills them in).
- */
-const AnchorsOverlayHost = ({
-  tableId,
-  anchors,
-  store,
-  settledRangeStore,
-}: {
-  tableId: string;
-  anchors: readonly ThinTableAnchor[];
-  store: TableBlockStore;
-  settledRangeStore: ValueStore<RowRange>;
-}) => {
-  "use no memo";
-  const range = React.useSyncExternalStore(settledRangeStore.subscribe, settledRangeStore.get);
-  // Re-render when a block fills in the rows on screen.
-  React.useSyncExternalStore(store.subscribe, store.getVersion);
-  // No memo: this renders only when the scroll rests or a block lands, and
-  // then the rows under it are what changed.
-  const rows = store.rowsIn(range.start, range.end);
-  const keys = new Map(rows.map((row) => [row.record, row.key]));
-  const partition = partitionTableAnchors(
-    anchors,
-    rows.map((row) => row.record),
-    (record) => keys.get(record) ?? "",
-  );
-
-  return <TableAnchorsOverlay tableId={tableId} anchors={anchors} partition={partition} />;
-};
-
 export const TableDatasetTable = (props: {
   table: TableDatasetFragment;
   /**
@@ -908,12 +840,9 @@ export const TableDatasetTable = (props: {
   const [selectedRows, setSelectedRows] = React.useState<Record<string, Item>>(
     {},
   );
-  // What the grid shows, shared with the footer and the anchors overlay
-  // without passing through this component's state.
+  // What the grid shows, shared with the footer without passing through this
+  // component's state.
   const [rangeStore] = React.useState(() =>
-    createValueStore<RowRange>({ start: 0, end: 0 }, sameRowRange),
-  );
-  const [settledRangeStore] = React.useState(() =>
     createValueStore<RowRange>({ start: 0, end: 0 }, sameRowRange),
   );
 
@@ -983,19 +912,6 @@ export const TableDatasetTable = (props: {
   const handleHideColumn = React.useCallback((columnName: string) => {
     setColumnVisibility((current) => ({ ...current, [columnName]: false }));
   }, []);
-
-  // The thin projection of the table's coordinate anchors: enough for the
-  // row markers and the overlay's collapsed pill. The full payload is the
-  // overlay's business, fetched when it unfolds. Cache-first: anchors do not
-  // change while the table is on screen.
-  const { data: anchorsData } = useGetTableDatasetAnchorsQuery({
-    variables: { id: props.table.id },
-    fetchPolicy: "cache-first",
-  });
-  const anchors: readonly ThinTableAnchor[] =
-    anchorsData?.tableDataset.anchors ?? EMPTY_ANCHORS;
-  // Read once per anchor list; each drawn row is tested against these.
-  const pinned = React.useMemo(() => rowPinningAnchors(anchors), [anchors]);
 
   const columns = React.useMemo(
     () =>
@@ -1222,11 +1138,8 @@ export const TableDatasetTable = (props: {
         </div>
       </div>
 
-      {/* `relative` so the anchors overlay docks to the visible rows area, not
-          the page. It must sit OUTSIDE the scroll container — inside it would
-          scroll away with the rows and be clipped by the overflow — and
-          outside `Table`'s own `relative overflow-x-auto` box, which is as
-          tall as the whole table rather than the part on screen. */}
+      {/* `relative` for the sweep, which must sit OUTSIDE the scroll container:
+          inside it would scroll away with the rows. */}
       <div className="relative flex min-h-0 flex-grow flex-col">
         {/* The rows are what scrolls — `min-h-0` lets this shrink below its
             content height so the search bar above and the footer below stay
@@ -1339,9 +1252,7 @@ export const TableDatasetTable = (props: {
               selectedRows={selectedRows}
               onToggleRow={handleToggleRow}
               menuCell={menuCell}
-              pinned={pinned}
               rangeStore={rangeStore}
-              settledRangeStore={settledRangeStore}
               fitting={fitting}
               columnSizing={columnSizing}
               onColumnSizingChange={setColumnSizing}
@@ -1374,14 +1285,6 @@ export const TableDatasetTable = (props: {
         )}
         </ContextMenu>
         <FetchSweep store={store} loading={loading && totalRowCount > 0} />
-        {anchors.length > 0 && (
-          <AnchorsOverlayHost
-            tableId={props.table.id}
-            anchors={anchors}
-            store={store}
-            settledRangeStore={settledRangeStore}
-          />
-        )}
       </div>
 
       <div className="flex flex-initial items-center gap-2 pt-3 text-sm text-muted-foreground">

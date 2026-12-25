@@ -38,7 +38,7 @@ import { formatUnit } from "@/core/util/units";
  * it), its values, the rig, the file's acquisition metadata.
  *
  * One place, not several: the timeline's counterpart of mikro's in-view
- * `MetadataOverlay`, but per channel and next to the line it describes. The
+ * `ProbeMetadata`, but per channel and next to the line it describes. The
  * anchors behind it are merged into one record (`anchors.mergeChannelAnchors`):
  * pinned to this channel beats dataset-wide, and only what is in view counts
  * (an anchor pinned to a sample off screen waits for the window to reach it).

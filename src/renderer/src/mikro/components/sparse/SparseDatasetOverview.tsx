@@ -1,7 +1,6 @@
 import { Badge } from "@/core/ui/badge";
 import { MikroSparseDataset, MikroTableDataset } from "@/core/linkers";
 import { GetSparseDatasetQuery } from "../../api/graphql";
-import { SparseAnchorsOverlay } from "./SparseAnchorsOverlay";
 import {
   cellCount,
   density,
@@ -25,8 +24,7 @@ type PageDataset = GetSparseDatasetQuery["sparseDataset"];
  * matrix is mostly the zeros it does not store, and a colouring reads the one
  * slice it needs through the layout that indexes its axis (see
  * `SparseColouringSource`), which is the read this page describes rather than
- * performs. The anchors dock bottom-right, where the array and table pages
- * keep theirs.
+ * performs.
  */
 export const SparseDatasetOverview = ({ dataset }: { dataset: PageDataset }) => {
   const nnz = nonZeroCount(dataset.arrays);
@@ -34,10 +32,9 @@ export const SparseDatasetOverview = ({ dataset }: { dataset: PageDataset }) => 
   const fraction = nnz === null ? null : density(nnz, cells);
 
   return (
-    // `relative` so the anchors overlay docks to this area rather than the
-    // page; `min-h-0` + own scroll so a long layout list scrolls here and the
-    // title stays put.
-    <div className="relative flex h-full w-full min-h-0 flex-col gap-6 overflow-y-auto pr-1">
+    // `min-h-0` + own scroll so a long layout list scrolls here and the title
+    // stays put.
+    <div className="flex h-full w-full min-h-0 flex-col gap-6 overflow-y-auto pr-1">
       {/* The same title treatment the table page keeps in flow. */}
       <div className="flex flex-col gap-0.5">
         <MikroSparseDataset.DetailLink
@@ -176,8 +173,6 @@ export const SparseDatasetOverview = ({ dataset }: { dataset: PageDataset }) => 
           </div>
         )}
       </section>
-
-      <SparseAnchorsOverlay datasetId={dataset.id} />
     </div>
   );
 };
