@@ -1,3 +1,15 @@
+# [8.84.0](https://github.com/arkitektio/orkestrator/compare/v8.83.1...v8.84.0) (2026-12-26)
+
+
+### Features
+
+* **mikro:** a column's counted values are kept on the column ([f4222e9](https://github.com/arkitektio/orkestrator/commit/f4222e915d702320790f0dadbdaaa706773fd10d))
+* **mikro:** a layer says what its channel is by what is on record ([ba6a742](https://github.com/arkitektio/orkestrator/commit/ba6a74224829d48b0e8ae23c2e55cf464286ae65))
+* **mikro:** only the recording says how something was made ([3eb181e](https://github.com/arkitektio/orkestrator/commit/3eb181ea1bb5f4cf4a61e59bc550cf2296a18250))
+* **mikro:** the drawing says how something was recorded, the rest is folded ([85088c5](https://github.com/arkitektio/orkestrator/commit/85088c58f2e77fb609d926403cc60cad8125d640))
+* **rekuest:** a picked agent's arguments can go by other names ([bec7d86](https://github.com/arkitektio/orkestrator/commit/bec7d86325c9fba6a1cea572e601bdb6a44c2d95))
+* **rekuest:** loosen a dependency to other apps when nothing of the named one is there ([788b995](https://github.com/arkitektio/orkestrator/commit/788b99520ba78161e36363da0e6ae531283668f5))
+
 ## [8.83.1](https://github.com/arkitektio/orkestrator/compare/v8.83.0...v8.83.1) (2026-12-25)
 
 
