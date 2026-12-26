@@ -11,57 +11,6 @@ enum Aberration {
 }
 
 """
-The file truth: what the source format said, pinned to a coordinate anchor and kept as it said it
-"""
-type AcquisitionMetadata {
-  """The app that read it"""
-  app: String
-
-  """The format it was read from, e.g. 'leica-lif'"""
-  format: String
-  id: ID!
-
-  """The acquisition metadata, as a JSON object"""
-  metadata: Any!
-
-  """That app's release"""
-  release: String
-}
-
-"""
-Input type for acquisition metadata: what the source format said (a DICOM header, a BIDS sidecar, an ABF header), kept as a JSON object
-"""
-input AcquisitionMetadataInput {
-  format: String = null
-
-  """The acquisition metadata as a JSON string"""
-  metadataString: String!
-}
-
-"""
-The time truth: when the data at a coordinate anchor's coordinates was acquired, from the first of it to the last
-"""
-type AcquisitionWindow {
-  """When the last of it was acquired. Equal to start for one instant"""
-  end: DateTime!
-  id: ID!
-
-  """When the first of the data at these coordinates was acquired"""
-  start: DateTime!
-}
-
-"""
-Input type for an acquisition window: when the data at an anchor's coordinates was acquired, from the first of it to the last
-"""
-input AcquisitionWindowInput {
-  """When the last of it was acquired. Defaults to start: one instant"""
-  end: DateTime = null
-
-  """When the first of the data at these coordinates was acquired"""
-  start: DateTime!
-}
-
-"""
 Add a dataset to an atlas. An ANNOTATION volume must already key the structure table
 """
 input AddAtlasVolumeInput {
@@ -392,20 +341,12 @@ input AmplifierSettingsInput {
 A kind of fact pinned to a coordinate anchor: what `CoordinateAnchorFilter.spokes` asks for
 """
 enum AnchorSpoke {
-  ACQUISITION_METADATA
-  ACQUISITION_WINDOW
   CHANNEL_LABEL
-  CT
   DEFAULT_DISPLAY
-  EM
   MEANING
-  MICROSCOPE
-  MR
-  OME_METADATA
   PHASOR_CALIBRATION
   PHASOR_HISTOGRAM
   POSITION_LABEL
-  RIG
   SEGMENTATION
   VALUE_HISTOGRAM
 }
@@ -492,6 +433,11 @@ input AnimationFilter {
   Only what is in this collaboration (its key): put in, or part of what was
   """
   inCollaboration: ID
+
+  """
+  Filter by what was called to make the item: the action, and the args it ran with
+  """
+  madeBy: TaskCallFilter
   name: StrFilterLookup
 
   """Filter by the creator's subject ID"""
@@ -1530,17 +1476,6 @@ enum AnnotationTimestampField {
 scalar Any
 
 """
-What PINHOLE was set to. Published for codegen; the wire type is the flat ElementConfigInput
-"""
-input ApertureConfigInput {
-  """Pinhole or aperture diameter"""
-  diameter: Length = null
-
-  """Up to where a ring stop blocks the light: dark field, phase contrast"""
-  innerDiameter: Length = null
-}
-
-"""
 A stop: a hole of some diameter. A pinhole with no confocal claim attached
 """
 type ApertureElement implements OpticalElement {
@@ -1762,17 +1697,17 @@ A multi-dimensional array dataset. Its dimensions and their types live on the ax
 """
 type ArrayDataset {
   """
-  Derived from the coordinate anchors by core.logic.acquisition.end: The latest moment its recording or anchors say it was acquired at. Null when no anchor states it, or when they disagree
+  Derived from the recording by core.logic.acquisition.end: When its recording says it was over. Null when nobody said
   """
   acquisitionEnd: DateTime
 
   """
-  Derived from the coordinate anchors by core.logic.acquisition.start: The earliest moment its recording or anchors say it was acquired at. Null when no anchor states it, or when they disagree
+  Derived from the recording by core.logic.acquisition.start: When its recording says it started. Null when nobody said
   """
   acquisitionStart: DateTime
 
   """
-  The coordinate anchors of this dataset, each pinning metadata spokes -- a microscope state, OME metadata, a value histogram, a channel label -- to some of its level-0 coordinates
+  The coordinate anchors of this dataset, each saying what the values at some of its level-0 coordinates are: a label, a meaning, a histogram
   """
   anchors(filters: CoordinateAnchorFilter, pagination: OffsetPaginationInput): [CoordinateAnchor!]!
 
@@ -2106,6 +2041,11 @@ input ArrayDatasetFilter {
   Filter to the label maps whose values are shapes of this kind: a derivation edge of theirs names shapes with the label each became (`DerivedFromInput.labels`), e.g. PATH for an instance map with one id per traced path
   """
   labelledBy: AnnotationKind
+
+  """
+  Filter by what was called to make the item: the action, and the args it ran with
+  """
+  madeBy: TaskCallFilter
 
   """
   Filter by whether the dataset carries a resolution pyramid: true for the multiscale ones, false for those with a single level
@@ -3857,7 +3797,7 @@ input CameraInput {
 }
 
 """
-What CCD is sold as. Published for codegen; the wire type is the flat NominalInput
+What CAMERA is sold as. Published for codegen; the wire type is the flat NominalInput
 """
 input CameraNominalInput {
   """
@@ -3986,9 +3926,6 @@ input CameraStateInput {
   """
   projectionScale: Float = null
 }
-
-"""A capacitance (``"5 pF"``, ``"100 nF"``)."""
-scalar Capacitance
 
 """
 Rows of one kind that go with a delete without being lineage: layers, lenses, axes
@@ -4174,31 +4111,19 @@ type ChangerSlot {
   name: String!
 }
 
-"""One slot of a turret, wheel or slider"""
-input ChangerSlotInput {
-  """What is in it. Leave it out for an empty slot"""
-  holds: LightPathElementInput = null
-
-  """What the machine calls it"""
-  name: String!
-}
-
 """
-Where a channel fact comes from: ASSERTED (a stored mention), NAME (its label), SPECTRUM (its wavelengths against the sample's fluorophores), TRANSMITTED (a transmitted-light channel: the stains on the sample), DERIVED (the reagents that carried its fluorophore)
+Where a channel fact comes from: ASSERTED (a stored mention), NAME (its label), TRANSMITTED (a transmitted-light channel: the stains on the sample), DERIVED (the reagents that carried its fluorophore)
 """
 enum ChannelEvidence {
   ASSERTED
   DERIVED
   NAME
-  SPECTRUM
   TRANSMITTED
 }
 
 """What a channel shows or detects: kinds (their ids), on one channel"""
 input ChannelInput {
-  """
-  Only facts from these: DERIVED from the records, ASSERTED, NAME, SPECTRUM
-  """
+  """Only facts from these: DERIVED from the records, ASSERTED, NAME"""
   evidence: [ChannelEvidence!] = null
 
   """A fluorophore or stain it detects: AF488, hematoxylin"""
@@ -4256,9 +4181,6 @@ type ChannelReading {
   name: String
   shows: [ShownKind!]!
 
-  """What it excited and detected, as recorded"""
-  spectrum: ChannelSpectrum
-
   """
   Transmitted light (named brightfield, DIC, ..., or a component of the dataset's RGB picture): it detects stains, not fluorophores
   """
@@ -4276,20 +4198,6 @@ type ChannelSourceNode implements LayerRenderNode {
   lens: ID
   transfer: TransferFunction!
   visible: Boolean!
-}
-
-"""What one channel excited and detected"""
-type ChannelSpectrum {
-  detection: Spectrum
-  emission: Length
-  excitation: Length
-}
-
-"""What one channel excited and detected, written on its `{c: i}` anchor"""
-input ChannelSpectrumInput {
-  detection: SpectrumInput = null
-  emission: Length = null
-  excitation: Length = null
 }
 
 """
@@ -4732,15 +4640,6 @@ enum ClaimKind {
   TUBE_CHARGE
   VELOCITY_ENCODING
   WORKING_DISTANCE
-}
-
-"""
-Which quantity the amplifier controlled: the potential (voltage clamp), the current (current clamp), or nothing at all (I=0)
-"""
-enum ClampMode {
-  CURRENT_CLAMP
-  VOLTAGE_CLAMP
-  ZERO_CURRENT
 }
 
 """
@@ -5776,14 +5675,6 @@ type Coordinate {
 Describes the values at specific coordinates of an array, table or sparse dataset: what they are called, what they are of, whether they are a segmentation, how they are distributed. How they came to be is said by the dataset's `recording`; the microscope and scanner states and the metadata of older data still hang here. Exactly one of `dataset`, `table` and `sparse` is set
 """
 type CoordinateAnchor {
-  """
-  What the source format said at this coordinate (a DICOM header, a BIDS sidecar, an ABF header), as it said it
-  """
-  acquisitionMetadata: AcquisitionMetadata
-
-  """When the data at these coordinates was acquired"""
-  acquisitionWindow: AcquisitionWindow
-
   """The channel label ingest recorded at this coordinate"""
   channelLabel: ChannelLabel
 
@@ -5797,9 +5688,6 @@ type CoordinateAnchor {
   """
   coordinates: Any!
 
-  """The CT scanner state recorded at this coordinate"""
-  ct: CtState
-
   """The array dataset this anchor pins into, or null otherwise"""
   dataset: ArrayDataset
 
@@ -5807,24 +5695,12 @@ type CoordinateAnchor {
   How the values at this coordinate are drawn unless a layer says otherwise (`setDefaultDisplay`)
   """
   defaultDisplay: DefaultDisplay
-
-  """The electron microscope state recorded at this coordinate"""
-  em: EmState
   id: ID!
 
   """
   What the values at this coordinate are of. Null: nobody said, or simply how much signal there was
   """
   meaning: ValueMeaning
-
-  """The microscope state recorded at this coordinate"""
-  microscope: OptikitState
-
-  """The MRI scanner state recorded at this coordinate"""
-  mr: MrState
-
-  """The OME image metadata recorded at this coordinate"""
-  omeMetadata: OmeMetadata @deprecated(reason: "Read `acquisitionMetadata` for what the source said, and `microscope` for the microscope")
   phasorCalibrations(pagination: OffsetPaginationInput): [PhasorCalibration!]!
   phasorHistograms(pagination: OffsetPaginationInput): [PhasorHistogram!]!
 
@@ -5832,9 +5708,6 @@ type CoordinateAnchor {
   What a person calls the data at this coordinate (`setPositionLabel`): read before `channelLabel` when a lens is named
   """
   positionLabel: PositionLabel
-
-  """The electrophysiology rig state recorded at this coordinate"""
-  rig: RigState
 
   """
   Whether the values at this coordinate are a segmentation, and which kind
@@ -5885,21 +5758,13 @@ input CoordinateAnchorFilter {
 Describes the values at some coordinates: what they are called, what they are of, whether they are a segmentation, how they are distributed. How they came to be is no anchor's: what happened is the dataset's `recording`, what they were computed from its `derivedFrom`
 """
 input CoordinateAnchorInput {
-  acquisitionMetadata: AcquisitionMetadataInput = null
-  acquisitionWindow: AcquisitionWindowInput = null
   axisAnchors: [AxisAnchorInput!]!
   columnSummaries: [ColumnSummaryInput!] = null
-  ct: CtStateInput = null
   defaultDisplay: DefaultDisplayInput = null
-  em: EmStateInput = null
   label: LabelInput = null
   meaning: ValueMeaningInput = null
-  microscope: OptikitStateInput = null
-  mr: MrStateInput = null
-  omeMetadata: OmeMetadataInput = null
   phasorCalibration: PhasorCalibrationInput = null
   phasorHistogram: PhasorHistogramInput = null
-  rig: RigStateInput = null
   segmentation: SegmentationInput = null
   valueHistogram: ValueHistogramInput = null
 }
@@ -6755,7 +6620,7 @@ input CreateInstanceMentionInput {
   feature: String! = "general"
 
   """
-  (MEASURES) The measurement that acquired the data (default: its other data's, else a new one over its acquisition window)
+  (MEASURES) The measurement that acquired the data (default: its other data's, else a new one over the time it was recorded in)
   """
   measurement: ID = null
 
@@ -7475,81 +7340,6 @@ type CreatingApp {
 }
 
 """
-How the gantry and table moved during the scan, as DICOM `AcquisitionType` (0018,9302) names it
-"""
-enum CtAcquisitionKind {
-  CONSTANT_ANGLE
-  FREE
-  SEQUENCED
-  SPIRAL
-  STATIONARY
-}
-
-"""
-The hardware truth: the recorded CT scanner state pinned to a coordinate anchor
-"""
-type CtState {
-  id: ID!
-
-  """The instrument the state names, null when it names none"""
-  instrument: Instrument
-
-  """
-  The recorded scanner state: tube, exposure and reconstruction as quantities, everything else as per-device named settings
-  """
-  state: CtStateGraph!
-}
-
-"""
-The recorded CT scanner state: the hardware truth at the moment of acquisition
-"""
-type CtStateGraph {
-  acquisition: CtAcquisitionKind
-  components: [DeviceComponentState!]!
-  contrastAgent: String
-  convolutionKernel: String
-  devices: [DeviceState!]!
-  doseIndex: GenericQuantity
-  exposure: ElectricCharge
-  exposureTime: Duration
-  focalSpot: Length
-  gantryTilt: Angle
-  instrument: String
-  pitch: Float
-  projections: Int
-  sliceThickness: Length
-  sourceToDetector: Length
-  sourceToIsocenter: Length
-  tubeCurrent: ElectricCurrent
-  tubeVoltage: ElectricPotential
-}
-
-"""
-The recorded CT scanner state: the hardware truth at the moment of acquisition. The common facts are first-class and quantity-typed, named after the DICOM CT Image module; everything else (detector, filter, collimation) is per-device named settings. Voxel spacing is a transformation edge: it does not belong here
-"""
-input CtStateInput {
-  acquisition: CtAcquisitionKind = null
-  components: [DeviceComponentStateInput!]! = []
-  contrastAgent: String = null
-  convolutionKernel: String = null
-  devices: [DeviceStateInput!]! = []
-  doseIndex: GenericQuantity = null
-  exposure: ElectricCharge = null
-  exposureTime: Duration = null
-  focalSpot: Length = null
-  gantryTilt: Angle = null
-  instrument: String = null
-  instrumentGraph: DeviceGraphInput = null
-  pitch: Float = null
-  projections: Int = null
-  sliceThickness: Length = null
-  sourceToDetector: Length = null
-  sourceToIsocenter: Length = null
-  tubeCurrent: ElectricCurrent = null
-  tubeVoltage: ElectricPotential = null
-}
-
-"""
 How a curve is given. BANDS: Everything inside `bands`, nothing outside. LONG_PASS: Everything above `edge`. SHORT_PASS: Everything below `edge`. TABLE: Measured `points`
 """
 enum CurveKind {
@@ -7575,14 +7365,6 @@ input CurvePointInput {
 
   """Where"""
   wavelength: Length!
-}
-
-"""
-What CUSTOM was set to. Published for codegen; the wire type is the flat ElementConfigInput
-"""
-input CustomConfigInput {
-  """Named settings of a CUSTOM element"""
-  settings: [SettingInput!] = null
 }
 
 """An element no other kind fits, named by what it is"""
@@ -8666,38 +8448,6 @@ type DetectedFluorophore {
   source: ChannelEvidence!
 }
 
-"""
-What DETECTOR was set to. Published for codegen; the wire type is the flat ElementConfigInput
-"""
-input DetectorConfigInput {
-  """Binning"""
-  binning: Int = null
-
-  """How long it is blind after a photon"""
-  deadTime: Duration = null
-
-  """Exposure"""
-  exposure: Duration = null
-
-  """Gain"""
-  gain: Float = null
-
-  """When it counted, within each laser period"""
-  gate: DetectorGateInput = null
-
-  """The mode a detector worked in, of those it has"""
-  mode: DetectorMode = null
-
-  """Offset"""
-  offset: Float = null
-
-  """How finely a photon's arrival was timed (FLIM)"""
-  timeResolution: Duration = null
-
-  """Detector voltage"""
-  voltage: ElectricPotential = null
-}
-
 """Detector"""
 type DetectorElement implements OpticalElement {
   """
@@ -8820,15 +8570,6 @@ type DetectorGate {
 
   """How long it stays open"""
   width: Duration
-}
-
-"""When a detector counted, within each laser period"""
-input DetectorGateInput {
-  """When it opens"""
-  delay: Duration = null
-
-  """How long it stays open"""
-  width: Duration = null
 }
 
 """
@@ -9007,20 +8748,6 @@ input DeviceComponentInput {
   settings: [SettingInput!]! = []
 }
 
-"""How one component of the instrument was set"""
-type DeviceComponentState {
-  component: ID!
-  engaged: Boolean
-  settings: [Setting!]!
-}
-
-"""How one component of the instrument was set"""
-input DeviceComponentStateInput {
-  component: ID!
-  engaged: Boolean = null
-  settings: [SettingInput!]! = []
-}
-
 """A wire between two components"""
 type DeviceConnection {
   id: ID!
@@ -9049,15 +8776,6 @@ type DeviceGraph {
 }
 
 """
-An instrument that is not a light path: its components, their wiring and its groups. Stored once by its content
-"""
-input DeviceGraphInput {
-  components: [DeviceComponentInput!]! = []
-  connections: [DeviceConnectionInput!]! = []
-  groups: [DeviceComponentGroupInput!]! = []
-}
-
-"""
 An MR, CT, EM or rig instrument: its components, their wiring and its groups. Stored once by its content; an mr, ct, em or rig state names it and says how it was set
 """
 input DeviceInstrumentInput {
@@ -9065,28 +8783,6 @@ input DeviceInstrumentInput {
   connections: [DeviceConnectionInput!]! = []
   groups: [DeviceComponentGroupInput!]! = []
   modality: InstrumentModality!
-}
-
-"""One hardware device's recorded state"""
-type DeviceState {
-  """A free-form device kind, e.g. 'laser', 'amplifier', 'coil'"""
-  kind: String
-
-  """The device's identity in the setup, e.g. 'filter-wheel-1'"""
-  label: String!
-  settings: [Setting!]!
-}
-
-"""
-One hardware device's recorded state: its identity in the setup plus its settings at this coordinate
-"""
-input DeviceStateInput {
-  """A free-form device kind, e.g. 'laser', 'amplifier', 'coil'"""
-  kind: String = null
-
-  """The device's identity in the setup, e.g. 'filter-wheel-1'"""
-  label: String!
-  settings: [SettingInput!]! = []
 }
 
 """
@@ -9452,24 +9148,6 @@ enum Easing {
   LINEAR
 }
 
-"""The light on one edge of the instrument"""
-type EdgeBeam {
-  edge: ID!
-  modeHint: String
-  polarization: String
-  power: Power
-  wavelength: Length
-}
-
-"""The light on one edge of the instrument"""
-input EdgeBeamInput {
-  edge: ID!
-  modeHint: String = null
-  polarization: String = null
-  power: Power = null
-  wavelength: Length = null
-}
-
 """The boundary an edge holds inside"""
 type EdgeRegion {
   """The area annotation bounding the edge"""
@@ -9481,12 +9159,6 @@ type EdgeRegion {
   """The label mask bounding the edge"""
   mask: ID
 }
-
-"""An electric charge (``"5 pC"``, ``"2 nC"``)."""
-scalar ElectricCharge
-
-"""An electric current (``"5 pA"``, ``"2 nA"``)."""
-scalar ElectricCurrent
 
 """An electric potential / voltage (``"-70 mV"``, ``"5 V"``)."""
 scalar ElectricPotential
@@ -9993,118 +9665,6 @@ type ElementConfig {
 }
 
 """
-How an element was set. Only the fields its kind has: LASER and LAMP wavelength/power/intensity/repetitionRate/pulseWidth/pulseDelay; FILTER band/transmission; DETECTOR and CCD mode/exposure/gain/offset/voltage/binning/gate/deadTime/timeResolution; SCANNER zoom/dwellTime/averaging/bidirectional; OBJECTIVE focus/correctionCollar/iris; PINHOLE and APERTURE diameter/innerDiameter; POLARIZER and WAVEPLATE angle; MODULATOR transmission/period/angle/phase/frequency; STAGE position; SAMPLE temperature/humidity/co2; CUSTOM settings
-"""
-input ElementConfigInput {
-  """Rotation of a polarizer or waveplate, or of a modulator's stripes"""
-  angle: Angle = null
-
-  """Averages per line or frame"""
-  averaging: Int = null
-
-  """What a tunable filter let through"""
-  band: SpectrumInput = null
-
-  """Scanned both ways"""
-  bidirectional: Boolean = null
-
-  """Binning"""
-  binning: Int = null
-
-  """CO2 fraction, 0-1"""
-  co2: Float = null
-
-  """Correction collar, as the coverslip thickness"""
-  correctionCollar: Length = null
-
-  """How long it is blind after a photon"""
-  deadTime: Duration = null
-
-  """Pinhole or aperture diameter"""
-  diameter: Length = null
-
-  """Pixel dwell time"""
-  dwellTime: Duration = null
-
-  """Exposure"""
-  exposure: Duration = null
-
-  """
-  The focus drive, when the objective moves. When the stage does, its `position.z`
-  """
-  focus: Length = null
-
-  """How fast a modulator switches the beam"""
-  frequency: Frequency = null
-
-  """Gain"""
-  gain: Float = null
-
-  """When it counted, within each laser period"""
-  gate: DetectorGateInput = null
-
-  """Relative humidity, 0-1"""
-  humidity: Float = null
-
-  """Up to where a ring stop blocks the light: dark field, phase contrast"""
-  innerDiameter: Length = null
-
-  """Relative intensity, 0-1"""
-  intensity: Float = null
-
-  """Objective iris diameter"""
-  iris: Length = null
-
-  """The mode a detector worked in, of those it has"""
-  mode: DetectorMode = null
-
-  """Offset"""
-  offset: Float = null
-
-  """From one stripe of a modulator to the next, at the sample"""
-  period: Length = null
-
-  """How far a modulator's stripes are shifted; 360 deg is one period"""
-  phase: Angle = null
-
-  """Where the stage was, as it reads"""
-  position: StageStateInput = null
-
-  """Output power, e.g. '20 mW'"""
-  power: Power = null
-
-  """When it fires, on the clock a detector's gate counts from"""
-  pulseDelay: Duration = null
-
-  """How long each pulse is, e.g. '100 ps'"""
-  pulseWidth: Duration = null
-
-  """Pulse repetition rate"""
-  repetitionRate: Frequency = null
-
-  """Named settings of a CUSTOM element"""
-  settings: [SettingInput!] = null
-
-  """Around the sample, e.g. '37 degC'"""
-  temperature: Temperature = null
-
-  """How finely a photon's arrival was timed (FLIM)"""
-  timeResolution: Duration = null
-
-  """Fraction let through, 0-1"""
-  transmission: Float = null
-
-  """Detector voltage"""
-  voltage: ElectricPotential = null
-
-  """The wavelength emitted"""
-  wavelength: Length = null
-
-  """Scan zoom"""
-  zoom: Float = null
-}
-
-"""
 Elements of which at most one is engaged at a time: a turret, a filter wheel, a slider
 """
 type ElementGroup {
@@ -10139,73 +9699,6 @@ enum ElementKind {
   SAMPLE
   SHUTTER
   WAVEPLATE
-}
-
-"""
-How one element of the instrument was set; only the slots its kind reads are ever filled
-"""
-type ElementState {
-  angle: Angle
-  band: Spectrum
-  binning: Int
-  correctionCollar: Length
-  diameter: Length
-  element: ID!
-  engaged: Boolean
-  exposure: Duration
-  focalLength: Length
-  gain: Float
-  intensity: Float
-  iris: Length
-  kind: ElementKind
-  offset: Float
-  on: Boolean
-  open: Boolean
-  pose: Pose3D
-  power: Power
-  rFraction: Float
-  repetitionRate: Frequency
-  retardance: Float
-  settings: [Setting!]!
-  tiltX: Angle
-  tiltY: Angle
-  transmission: Float
-  transmittance: Float
-  voltage: ElectricPotential
-  wavelength: Length
-}
-
-"""
-How one element of the instrument was set. Besides `engaged`, `pose` and `settings`, only the slots its kind reads: LASER on/power/wavelength/repetitionRate; LAMP on/intensity; OTHER_SOURCE on/intensity/power/wavelength; SHUTTER open/transmission; DETECTOR exposure/gain/offset/voltage; CCD exposure/gain/offset/binning; OBJECTIVE correctionCollar/iris; LENS focalLength; FILTER band/transmittance; MIRROR tiltX/tiltY; BEAM_SPLITTER rFraction; PINHOLE and APERTURE diameter; POLARIZER angle; WAVEPLATE angle/retardance
-"""
-input ElementStateInput {
-  angle: Angle = null
-  band: SpectrumInput = null
-  binning: Int = null
-  correctionCollar: Length = null
-  diameter: Length = null
-  element: ID!
-  engaged: Boolean = null
-  exposure: Duration = null
-  focalLength: Length = null
-  gain: Float = null
-  intensity: Float = null
-  iris: Length = null
-  offset: Float = null
-  on: Boolean = null
-  open: Boolean = null
-  pose: Pose3DInput = null
-  power: Power = null
-  rFraction: Float = null
-  repetitionRate: Frequency = null
-  retardance: Float = null
-  settings: [SettingInput!]! = []
-  tiltX: Angle = null
-  tiltY: Angle = null
-  transmission: Float = null
-  transmittance: Float = null
-  voltage: ElectricPotential = null
-  wavelength: Length = null
 }
 
 """What a corrector takes away"""
@@ -10509,24 +10002,6 @@ input EmCustomComponentInput {
   settings: [SettingInput!] = null
 }
 
-"""What was detected, by which detector, between which angles"""
-type EmDetection {
-  component: String
-  counting: Boolean
-  innerAngle: Angle
-  outerAngle: Angle
-  signal: EmSignal
-}
-
-"""What was detected, by which detector, between which angles"""
-input EmDetectionInput {
-  component: String = null
-  counting: Boolean = null
-  innerAngle: Angle = null
-  outerAngle: Angle = null
-  signal: EmSignal = null
-}
-
 """A detector"""
 type EmDetector implements EmComponent {
   detectorType: EmDetectorType
@@ -10648,20 +10123,6 @@ input EmEnergyFilterInput {
 
   """Its serial number"""
   serialNumber: String = null
-}
-
-"""The energy loss an energy filter let through"""
-type EmEnergyWindow {
-  component: String
-  loss: GenericQuantity
-  width: GenericQuantity
-}
-
-"""The energy loss an energy filter let through"""
-input EmEnergyWindowInput {
-  component: String = null
-  loss: GenericQuantity = null
-  width: GenericQuantity = null
 }
 
 """
@@ -10848,15 +10309,6 @@ input EmMicroscopeInput {
   serialNumber: String = null
 }
 
-"""
-How the beam meets the specimen: TEM floods it, STEM scans a probe and reads what passes through, SEM scans a probe and reads what comes back
-"""
-enum EmMode {
-  SEM
-  STEM
-  TEM
-}
-
 """What narrows the beam's energies"""
 type EmMonochromator implements EmComponent {
   energySpread: GenericQuantity
@@ -10951,46 +10403,6 @@ input EmPhasePlateInput {
 
   """Its serial number"""
   serialNumber: String = null
-}
-
-"""What was taken off between one section of a volume and the next"""
-type EmRemoval {
-  component: String
-  method: EmRemovalMethod!
-  thickness: Length
-}
-
-"""What was taken off between one section of a volume and the next"""
-input EmRemovalInput {
-  component: String = null
-  method: EmRemovalMethod!
-  thickness: Length = null
-}
-
-"""
-How a volume's sections were taken: milled or cut off the block face that is imaged, or cut first and imaged as sections
-"""
-enum EmRemovalMethod {
-  BLOCK_FACE
-  ION_BEAM
-  SERIAL_SECTIONS
-}
-
-"""
-What a detector heard. The angles a STEM image was collected between tell bright field from dark field
-"""
-enum EmSignal {
-  BACKSCATTERED
-  BRIGHT_FIELD
-  CATHODOLUMINESCENCE
-  DARK_FIELD
-  DIFFRACTION
-  ENERGY_LOSS
-  HIGH_ANGLE_DARK_FIELD
-  SECONDARY
-  SPECIMEN_CURRENT
-  TRANSMITTED
-  XRAY
 }
 
 """What frees the electrons"""
@@ -11103,106 +10515,6 @@ input EmStageInput {
 
   """Its serial number"""
   serialNumber: String = null
-}
-
-"""Where the stage held the specimen"""
-type EmStagePose {
-  rotation: Angle
-  secondTilt: Angle
-  tilt: Angle
-  x: Length
-  y: Length
-  z: Length
-}
-
-"""Where the stage held the specimen"""
-input EmStagePoseInput {
-  rotation: Angle = null
-  secondTilt: Angle = null
-  tilt: Angle = null
-  x: Length = null
-  y: Length = null
-  z: Length = null
-}
-
-"""
-The hardware truth: the recorded electron microscope state pinned to a coordinate anchor
-"""
-type EmState {
-  id: ID!
-
-  """The instrument the state names, null when it names none"""
-  instrument: Instrument
-
-  """
-  The recorded microscope state: voltage, dose, lenses, detection and stage as quantities, everything else as per-device named settings
-  """
-  state: EmStateGraph!
-
-  """
-  The electrons' wavelength at the specimen, calculated from the voltages. Null when none is stated
-  """
-  wavelength: GenericQuantity
-}
-
-"""
-The recorded electron microscope state: the hardware truth at the moment of acquisition
-"""
-type EmStateGraph {
-  accelerationVoltage: ElectricPotential
-  beamCurrent: ElectricCurrent
-  cameraLength: Length
-  chamberPressure: GenericQuantity
-  components: [DeviceComponentState!]!
-  convergenceAngle: Angle
-  defocus: Length
-  detection: EmDetection
-  devices: [DeviceState!]!
-  dose: GenericQuantity
-  doseRate: GenericQuantity
-  dwellTime: Duration
-  energyWindow: EmEnergyWindow
-  exposureTime: Duration
-  frames: Int
-  instrument: String
-  magnification: Float
-  mode: EmMode
-  removal: EmRemoval
-  stage: EmStagePose
-  stageBias: ElectricPotential
-  temperature: Temperature
-  workingDistance: Length
-}
-
-"""
-The recorded electron microscope state: the hardware truth at the moment of acquisition. The common facts are first-class and quantity-typed, named after OSC-EM and NeXus NXem; everything else is per-device named settings. Pixel size and slice spacing are transformation edges: they do not belong here
-"""
-input EmStateInput {
-  accelerationVoltage: ElectricPotential = null
-  beamCurrent: ElectricCurrent = null
-  cameraLength: Length = null
-  chamberPressure: GenericQuantity = null
-  components: [DeviceComponentStateInput!]! = []
-  convergenceAngle: Angle = null
-  defocus: Length = null
-  detection: EmDetectionInput = null
-  devices: [DeviceStateInput!]! = []
-  dose: GenericQuantity = null
-  doseRate: GenericQuantity = null
-  dwellTime: Duration = null
-  energyWindow: EmEnergyWindowInput = null
-  exposureTime: Duration = null
-  frames: Int = null
-  hardware: EmHardwareInput = null
-  instrument: String = null
-  instrumentGraph: DeviceGraphInput = null
-  magnification: Float = null
-  mode: EmMode = null
-  removal: EmRemovalInput = null
-  stage: EmStagePoseInput = null
-  stageBias: ElectricPotential = null
-  temperature: Temperature = null
-  workingDistance: Length = null
 }
 
 """
@@ -12926,6 +12238,11 @@ input FileFilter {
   linkedTo: FileLinkContainerRef
 
   """
+  Filter by what was called to make the item: the action, and the args it ran with
+  """
+  madeBy: TaskCallFilter
+
+  """
   Filter to the files holding one sort of thing. Derived from the extension at query time and stored nowhere -- see `FileMimeGroup`, which explains why this reads the name rather than `contentType`. A curated list, so treat it as a picker convenience and filter on `name` or `contentType` when you need an exact answer
   """
   mimeGroup: FileMimeGroup
@@ -13138,6 +12455,11 @@ input FileLinkFilter {
   """
   inCollaboration: ID
 
+  """
+  Filter by what was called to make the item: the action, and the args it ran with
+  """
+  madeBy: TaskCallFilter
+
   """Filter by the creator's subject ID"""
   owner: ID
 
@@ -13297,17 +12619,6 @@ type FilterByOption {
   (network collections only) Which row set a rule over this option hides, exactly as on `ColorByOption`: null keeps or drops whole objects, NODE hides nodes and their segments, EDGE hides segments alone. Derived from the table's shape and stamped by the mutation, never sent on a COLUMN rule
   """
   target: GraphTarget
-}
-
-"""
-What FILTER was set to. Published for codegen; the wire type is the flat ElementConfigInput
-"""
-input FilterConfigInput {
-  """What a tunable filter let through"""
-  band: SpectrumInput = null
-
-  """Fraction let through, 0-1"""
-  transmission: Float = null
 }
 
 """A filter"""
@@ -14051,6 +13362,11 @@ input FolderFilter {
   """
   inCollaboration: ID
   isDefault: Boolean
+
+  """
+  Filter by what was called to make the item: the action, and the args it ran with
+  """
+  madeBy: TaskCallFilter
   name: StrFilterLookup
 
   """Filter by the creator's subject ID"""
@@ -15714,7 +15030,7 @@ Data pointing at one thing: MEASURES (an anchor or a scalar is about it) or MARK
 """
 type InstanceMention {
   """
-  When the data was taken: (MEASURES) its measurement, else the anchor's acquisition window, else its dataset's start; (MARKS) the same for the data under it, the latest when several
+  When the data was taken: (MEASURES) its measurement, else when its recording says the anchor was read; (MARKS) the same for the data under it, the latest when several
   """
   acquiredAt: DateTime
   anchor: CoordinateAnchor
@@ -18145,6 +17461,11 @@ input LensFilter {
   kind: LensKind
 
   """
+  Filter by what was called to make the item: the action, and the args it ran with
+  """
+  madeBy: TaskCallFilter
+
+  """
   Filter to the array lenses over data that measured the same specimen in the same session (MEASUREMENT event) as this lens' dataset: the other contrasts of one MRI session. Nothing when that dataset measured nothing
   """
   measuredWith: ID
@@ -18519,48 +17840,6 @@ type LightPathEdge {
   via: PathVia
 }
 
-"""
-Light going from one element of the path to the next. A changer stands for what it had in the beam, a stage for its sample
-"""
-input LightPathEdgeInput {
-  """How far"""
-  distance: Length = null
-
-  """How wide it lights the sample"""
-  field: Length = null
-
-  """
-  As far as focusing put it: an objective and its sample. Instead of a distance
-  """
-  focused: Boolean! = false
-
-  """
-  At what angle to the optical axis it arrived, in `medium`: 90 deg for a light sheet, past the critical angle for TIRF
-  """
-  incidence: Angle = null
-
-  """What it went through: 'air', 'oil'"""
-  medium: String = null
-
-  """How many photons the sample absorbs at once: 2 for two-photon"""
-  photons: Int = null
-
-  """What this light is for; several where beams share the way"""
-  roles: [LightRole!]! = []
-
-  """Where it came from"""
-  source: ID!
-
-  """Where it went"""
-  target: ID!
-
-  """How thick a sheet it lights the sample with"""
-  thickness: Length = null
-
-  """How it left the source"""
-  via: PathVia = null
-}
-
 """One thing the light met"""
 type LightPathElement {
   """(CHANGER) What that slot had in the beam"""
@@ -18609,77 +17888,6 @@ type LightPathElement {
 
   """(MODULATOR) What sort of it; null when not stated"""
   subkind: PathElementSubkind
-}
-
-"""
-One thing the light met. A turret, wheel or slider is a CHANGER, with the element it had in the beam as `active`; the stage is a STAGE that `holds` the sample. Alternatives that were not in the beam are left out. The member inputs annotated `@unionElementOf(union: "LightPathElementInput")` say which fields each kind reads
-"""
-input LightPathElementInput {
-  """(CHANGER) What that slot had in the beam"""
-  active: LightPathElementInput = null
-
-  """The vendor's own kind, prefixed: 'nikon/filter-turret'"""
-  behaviour: String = null
-
-  """How it was set"""
-  config: ElementConfigInput = null
-
-  """(CUSTOM) What it is"""
-  customKind: String = null
-
-  """(CHANGER) The slot was empty. Neither this nor `active`: not known"""
-  empty: Boolean = null
-
-  """(STAGE) The SAMPLE on it"""
-  holds: LightPathElementInput = null
-
-  """Unique within the path"""
-  id: ID!
-
-  """Which part it is, as far as the file says"""
-  identifiers: [PartIdentifierInput!]! = []
-
-  """How it acts on the light"""
-  kind: PathElementKind!
-
-  """Its display name"""
-  label: String = null
-
-  """
-  What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the path otherwise
-  """
-  nominal: NominalInput = null
-
-  """Where it sat, in the microscope's frame"""
-  pose: Pose3DInput = null
-
-  """(CHANGER) The slot it was at"""
-  slot: String = null
-
-  """
-  (CHANGER) Every slot the dataset used, instead of `slot`, `active` and `empty`. Only in `recordedWith`: which slot, when, is a fact
-  """
-  slots: [ChangerSlotInput!] = null
-
-  """(MODULATOR) What sort of it; null when not stated"""
-  subkind: PathElementSubkind = null
-}
-
-"""
-What the light of this image went through, and how each piece was set. Stored once by content: which elements, in which order, tuned to what. Powers, exposures and positions are this image's own
-"""
-input LightPathInput {
-  """Which way it went"""
-  edges: [LightPathEdgeInput!]! = []
-
-  """What the light met"""
-  elements: [LightPathElementInput!]!
-
-  """Which microscope: its serial, its design"""
-  identifiers: [PartIdentifierInput!]! = []
-
-  """What the machine says it comes to"""
-  stated: [StatedValueInput!]! = []
 }
 
 """Optical port on an element"""
@@ -19974,6 +19182,11 @@ input MeasuredArrayDatasetFilter {
   labelledBy: AnnotationKind
 
   """
+  Filter by what was called to make the item: the action, and the args it ran with
+  """
+  madeBy: TaskCallFilter
+
+  """
   Filter by whether the dataset carries a resolution pyramid: true for the multiscale ones, false for those with a single level
   """
   multiscale: Boolean
@@ -21037,26 +20250,6 @@ type ModelChange {
 }
 
 """
-What MODULATOR was set to. Published for codegen; the wire type is the flat ElementConfigInput
-"""
-input ModulatorConfigInput {
-  """Rotation of a polarizer or waveplate, or of a modulator's stripes"""
-  angle: Angle = null
-
-  """How fast a modulator switches the beam"""
-  frequency: Frequency = null
-
-  """From one stripe of a modulator to the next, at the sample"""
-  period: Length = null
-
-  """How far a modulator's stripes are shifted; 360 deg is one period"""
-  phase: Angle = null
-
-  """Fraction let through, 0-1"""
-  transmission: Float = null
-}
-
-"""
 The fields MODULATOR reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
 """
 input ModulatorFilterInput {
@@ -21279,14 +20472,6 @@ input MoveStorageInput {
   slot: SlotInput = null
 }
 
-"""
-Whether the data was encoded slice by slice (TWO_D) or as a volume (THREE_D)
-"""
-enum MrAcquisitionKind {
-  THREE_D
-  TWO_D
-}
-
 """A coil that transmits, receives or both"""
 type MrCoil implements MrComponent {
   channels: Int
@@ -21471,114 +20656,6 @@ input MrCustomComponentInput {
   settings: [SettingInput!]! = []
 }
 
-"""
-The diffusion gradients' timing. How strong and which way is the state's `diffusion`, per volume
-"""
-type MrDiffuseStep implements MrStep {
-  """
-  When its centre was, from the centre of the first excitation. A readout's is its echo
-  """
-  at: Duration
-
-  """The part of the instrument that did it, by id"""
-  component: String
-
-  """How long it took"""
-  duration: Duration
-  gradientDuration: Duration
-  gradientSeparation: Duration
-
-  """True when no header states it and it follows from what one does"""
-  inferred: Boolean!
-
-  """What it does"""
-  kind: MrStepKind!
-}
-
-"""
-The fields a DIFFUSE step reads. Published for codegen; the wire type is the flat MrStepInput
-"""
-input MrDiffuseStepInput {
-  at: Duration = null
-  component: String = null
-  duration: Duration = null
-  gradientDuration: Duration = null
-  gradientSeparation: Duration = null
-  inferred: Boolean! = false
-  kind: MrStepKind! = DIFFUSE
-}
-
-"""The diffusion weighting of one volume"""
-type MrDiffusion {
-  bValue: GenericQuantity!
-
-  """Unit gradient direction (x, y, z) in scanner space"""
-  direction: [Float!]
-}
-
-"""The diffusion weighting of one volume"""
-input MrDiffusionInput {
-  bValue: GenericQuantity!
-
-  """Unit gradient direction (x, y, z) in scanner space"""
-  direction: [Float!] = null
-}
-
-"""
-A dataset axis an encoding ran along, and the sense it was traversed in
-"""
-type MrEncodingAxis {
-  """A dataset axis name, e.g. 'y'"""
-  axis: String!
-  reversed: Boolean!
-}
-
-"""
-A dataset axis an encoding ran along, and the sense it was traversed in
-"""
-input MrEncodingAxisInput {
-  """A dataset axis name, e.g. 'y'"""
-  axis: String!
-  reversed: Boolean! = false
-}
-
-"""Tips the magnetization: the start of the signal"""
-type MrExciteStep implements MrStep {
-  """
-  When its centre was, from the centre of the first excitation. A readout's is its echo
-  """
-  at: Duration
-
-  """The part of the instrument that did it, by id"""
-  component: String
-
-  """How long it took"""
-  duration: Duration
-  flipAngle: Angle
-
-  """True when no header states it and it follows from what one does"""
-  inferred: Boolean!
-
-  """What it does"""
-  kind: MrStepKind!
-  thickness: Length
-  variableFlipAngle: Boolean
-}
-
-"""
-The fields a EXCITE step reads. Published for codegen; the wire type is the flat MrStepInput
-"""
-input MrExciteStepInput {
-  at: Duration = null
-  component: String = null
-  duration: Duration = null
-  flipAngle: Angle = null
-  inferred: Boolean! = false
-  kind: MrStepKind! = EXCITE
-  thickness: Length = null
-  variableFlipAngle: Boolean = null
-}
-
 """The gradient system"""
 type MrGradient implements MrComponent {
   id: ID!
@@ -21682,150 +20759,6 @@ enum MrNucleus {
 }
 
 """
-How the magnetization was prepared before the excitation, as DICOM's MR Pulse Sequence and MR Modifier modules tell them apart
-"""
-enum MrPreparation {
-  FAT_SUPPRESSION
-  INVERSION
-  LABELLING
-  MAGNETIZATION_TRANSFER
-  SATURATION_RECOVERY
-  SPATIAL_SATURATION
-  T2_PREPARATION
-  TAGGING
-  WATER_SUPPRESSION
-}
-
-"""Prepares the magnetization before the excitation"""
-type MrPrepareStep implements MrStep {
-  """
-  When its centre was, from the centre of the first excitation. A readout's is its echo
-  """
-  at: Duration
-
-  """The part of the instrument that did it, by id"""
-  component: String
-
-  """How long it took"""
-  duration: Duration
-  flipAngle: Angle
-
-  """True when no header states it and it follows from what one does"""
-  inferred: Boolean!
-
-  """What it does"""
-  kind: MrStepKind!
-  preparation: MrPreparation!
-}
-
-"""
-The fields a PREPARE step reads. Published for codegen; the wire type is the flat MrStepInput
-"""
-input MrPrepareStepInput {
-  at: Duration = null
-  component: String = null
-  duration: Duration = null
-  flipAngle: Angle = null
-  inferred: Boolean! = false
-  kind: MrStepKind! = PREPARE
-  preparation: MrPreparation!
-}
-
-"""
-What was done to the spins, in order: one repetition, repeated every `repetitionTime`
-"""
-type MrPulseTrain {
-  averages: Float
-  steadyState: MrSteadyState
-  steps: [MrStep!]!
-  without: [MrPreparation!]!
-}
-
-"""
-What was done to the spins, in the order it was played: one repetition, repeated every `repetitionTime`. Its times count from the centre of the first excitation. It may not contradict the state's `echoTime`, `inversionTime` or `flipAngle`
-"""
-input MrPulseTrainInput {
-  averages: Float = null
-  steadyState: MrSteadyState = null
-  steps: [MrStepInput!]!
-  without: [MrPreparation!]! = []
-}
-
-"""Reads the signal: one echo"""
-type MrReadStep implements MrStep {
-  """
-  When its centre was, from the centre of the first excitation. A readout's is its echo
-  """
-  at: Duration
-
-  """The part of the instrument that did it, by id"""
-  component: String
-
-  """How long it took"""
-  duration: Duration
-  echoTrainLength: Int
-
-  """True when no header states it and it follows from what one does"""
-  inferred: Boolean!
-
-  """What it does"""
-  kind: MrStepKind!
-  partialFourier: Boolean
-  partialFourierFraction: Float
-  pixelBandwidth: Frequency
-  trajectory: MrTrajectory
-}
-
-"""
-The fields a READ step reads. Published for codegen; the wire type is the flat MrStepInput
-"""
-input MrReadStepInput {
-  at: Duration = null
-  component: String = null
-  duration: Duration = null
-  echoTrainLength: Int = null
-  inferred: Boolean! = false
-  kind: MrStepKind! = READ
-  partialFourier: Boolean = null
-  partialFourierFraction: Float = null
-  pixelBandwidth: Frequency = null
-  trajectory: MrTrajectory = null
-}
-
-"""Turns the spins back into phase: what makes a spin echo"""
-type MrRefocusStep implements MrStep {
-  """
-  When its centre was, from the centre of the first excitation. A readout's is its echo
-  """
-  at: Duration
-
-  """The part of the instrument that did it, by id"""
-  component: String
-
-  """How long it took"""
-  duration: Duration
-  flipAngle: Angle
-
-  """True when no header states it and it follows from what one does"""
-  inferred: Boolean!
-
-  """What it does"""
-  kind: MrStepKind!
-}
-
-"""
-The fields a REFOCUS step reads. Published for codegen; the wire type is the flat MrStepInput
-"""
-input MrRefocusStepInput {
-  at: Duration = null
-  component: String = null
-  duration: Duration = null
-  flipAngle: Angle = null
-  inferred: Boolean! = false
-  kind: MrStepKind! = REFOCUS
-}
-
-"""
 The system as its maker sells it: where the maker, model and serial number of a header belong
 """
 type MrScanner implements MrComponent {
@@ -21857,241 +20790,6 @@ input MrScannerInput {
   manufacturer: String = null
   model: String = null
   serialNumber: String = null
-}
-
-"""
-The MR sequence family, as DICOM (0018,0020) and BIDS `ScanningSequence` name it
-"""
-enum MrScanningSequence {
-  ECHO_PLANAR
-  GRADIENT_RECALLED
-  INVERSION_RECOVERY
-  RESEARCH
-  SPIN_ECHO
-}
-
-"""Destroys what transverse magnetization is left"""
-type MrSpoilStep implements MrStep {
-  """
-  When its centre was, from the centre of the first excitation. A readout's is its echo
-  """
-  at: Duration
-
-  """The part of the instrument that did it, by id"""
-  component: String
-
-  """How long it took"""
-  duration: Duration
-
-  """True when no header states it and it follows from what one does"""
-  inferred: Boolean!
-
-  """What it does"""
-  kind: MrStepKind!
-  spoiling: MrSpoiling
-}
-
-"""
-The fields a SPOIL step reads. Published for codegen; the wire type is the flat MrStepInput
-"""
-input MrSpoilStepInput {
-  at: Duration = null
-  component: String = null
-  duration: Duration = null
-  inferred: Boolean! = false
-  kind: MrStepKind! = SPOIL
-  spoiling: MrSpoiling = null
-}
-
-"""
-How left-over transverse magnetization was destroyed, as DICOM (0018,9016) names it
-"""
-enum MrSpoiling {
-  GRADIENT
-  RF
-  RF_AND_GRADIENT
-}
-
-"""
-The hardware truth: the recorded MRI scanner state pinned to a coordinate anchor
-"""
-type MrState {
-  id: ID!
-
-  """The instrument the state names, null when it names none"""
-  instrument: Instrument
-
-  """
-  The recorded scanner state: field, sequence timing and encoding as quantities, everything else as per-device named settings
-  """
-  state: MrStateGraph!
-}
-
-"""
-The recorded MRI scanner state: the hardware truth at the moment of acquisition
-"""
-type MrStateGraph {
-  acquisition: MrAcquisitionKind
-  components: [DeviceComponentState!]!
-  devices: [DeviceState!]!
-  diffusion: MrDiffusion
-  echoTime: Duration
-  fieldStrength: MagneticFluxDensity
-  flipAngle: Angle
-  imagingFrequency: Frequency
-  inPlaneAcceleration: Float
-  instrument: String
-  inversionTime: Duration
-  multibandFactor: Int
-  nucleus: MrNucleus
-  phaseEncoding: MrEncodingAxis
-  pulseTrain: MrPulseTrain
-  repetitionTime: Duration
-  sequence: [MrScanningSequence!]!
-  sequenceName: String
-  sliceEncoding: MrEncodingAxis
-  totalReadoutTime: Duration
-}
-
-"""
-The recorded MRI scanner state: the hardware truth at the moment of acquisition. The common facts are first-class and quantity-typed, named after the BIDS sidecar; everything else (scanner, coils, gradients) is per-device named settings. Geometry is a transformation edge and slice timing an acquisition window: neither belongs here
-"""
-input MrStateInput {
-  acquisition: MrAcquisitionKind = null
-  components: [DeviceComponentStateInput!]! = []
-  devices: [DeviceStateInput!]! = []
-  diffusion: MrDiffusionInput = null
-  echoTime: Duration = null
-  fieldStrength: MagneticFluxDensity = null
-  flipAngle: Angle = null
-  hardware: MrHardwareInput = null
-  imagingFrequency: Frequency = null
-  inPlaneAcceleration: Float = null
-  instrument: String = null
-  instrumentGraph: DeviceGraphInput = null
-  inversionTime: Duration = null
-  multibandFactor: Int = null
-  nucleus: MrNucleus = null
-  phaseEncoding: MrEncodingAxisInput = null
-  pulseTrain: MrPulseTrainInput = null
-  repetitionTime: Duration = null
-  sequence: [MrScanningSequence!]! = []
-  sequenceName: String = null
-  sliceEncoding: MrEncodingAxisInput = null
-  totalReadoutTime: Duration = null
-}
-
-"""
-Which magnetization a rapid sequence held in a steady state, as DICOM (0018,9017) names it
-"""
-enum MrSteadyState {
-  FREE_PRECESSION
-  LONGITUDINAL
-  TIME_REVERSED
-  TRANSVERSE
-}
-
-"""One step of a pulse train: something done to the spins"""
-interface MrStep {
-  """
-  When its centre was, from the centre of the first excitation. A readout's is its echo
-  """
-  at: Duration
-
-  """The part of the instrument that did it, by id"""
-  component: String
-
-  """How long it took"""
-  duration: Duration
-
-  """True when no header states it and it follows from what one does"""
-  inferred: Boolean!
-
-  """What it does"""
-  kind: MrStepKind!
-}
-
-"""
-One step of the pulse train, as a discriminated union: `kind` selects a member, and only that member's fields are read -- any other supplied field is rejected. The member inputs annotated `@unionElementOf(union: "MrStepInput")` say which fields each kind reads
-"""
-input MrStepInput {
-  """
-  When its centre was, from the centre of the first excitation, e.g. '-900 ms' for an inversion. A READ step's is its echo: TE
-  """
-  at: Duration = null
-
-  """
-  The part of the instrument that did it, by id: a transmit coil, a gradient, a receive coil
-  """
-  component: String = null
-
-  """How long it took"""
-  duration: Duration = null
-
-  """(READ) How many k-space lines were read per excitation"""
-  echoTrainLength: Int = null
-
-  """(PREPARE, EXCITE, REFOCUS) The pulse's flip angle"""
-  flipAngle: Angle = null
-
-  """(DIFFUSE) How long each gradient lobe lasted (delta)"""
-  gradientDuration: Duration = null
-
-  """(DIFFUSE) The time between the lobes' leading edges (big delta)"""
-  gradientSeparation: Duration = null
-
-  """
-  True when no header states it and it follows from what one does, e.g. a spin echo's refocusing pulse
-  """
-  inferred: Boolean! = false
-
-  """What the step does. It fixes which of the fields below are read"""
-  kind: MrStepKind!
-
-  """
-  (READ) Whether only part of k-space was read and the rest completed by symmetry
-  """
-  partialFourier: Boolean = null
-
-  """(READ) The part that was read, 0.5 to 1, e.g. 0.75 for 6/8"""
-  partialFourierFraction: Float = null
-
-  """(READ) The readout bandwidth per pixel, e.g. '240 Hz'"""
-  pixelBandwidth: Frequency = null
-
-  """(PREPARE) Which preparation"""
-  preparation: MrPreparation = null
-
-  """(SPOIL) How it was done"""
-  spoiling: MrSpoiling = null
-
-  """(EXCITE) The thickness excited: a slice, or a slab"""
-  thickness: Length = null
-
-  """(READ) The path through k-space"""
-  trajectory: MrTrajectory = null
-
-  """(EXCITE) True when the flip angle changed between excitations"""
-  variableFlipAngle: Boolean = null
-}
-
-"""What a step of the pulse train does to the spins"""
-enum MrStepKind {
-  DIFFUSE
-  EXCITE
-  PREPARE
-  READ
-  REFOCUS
-  SPOIL
-}
-
-"""
-The path the readout took through k-space, as DICOM (0018,9032) names it
-"""
-enum MrTrajectory {
-  RADIAL
-  RECTILINEAR
-  SPIRAL
 }
 
 type Mutation {
@@ -22247,7 +20945,7 @@ type Mutation {
   createComment(input: CreateCommentInput!): Comment!
 
   """
-  Attach metadata spokes to an array, table or sparse dataset after ingest: a microscope, rig, MRI or CT scanner or electron microscope state, OME or acquisition metadata, a value histogram, a channel label or a light path, pinned to some of its coordinates. Get-or-create on (container, coordinates): a second call at the same coordinates adds its spokes to the one anchor, and a spoke stated twice is replaced
+  Say what values are, of an array, table or sparse dataset after ingest: a label, a meaning, a value histogram, pinned to some of its coordinates. Get-or-create on (container, coordinates): a second call at the same coordinates adds its spokes to the one anchor, and a spoke stated twice is replaced
   """
   createCoordinateAnchor(input: CreateCoordinateAnchorInput!): CoordinateAnchor!
 
@@ -24343,22 +23041,6 @@ input NominalInput {
   workingDistance: Length = null
 }
 
-"""
-What OBJECTIVE was set to. Published for codegen; the wire type is the flat ElementConfigInput
-"""
-input ObjectiveConfigInput {
-  """Correction collar, as the coverslip thickness"""
-  correctionCollar: Length = null
-
-  """
-  The focus drive, when the objective moves. When the stage does, its `position.z`
-  """
-  focus: Length = null
-
-  """Objective iris diameter"""
-  iris: Length = null
-}
-
 enum ObjectiveCorrectionKind {
   ACHRO
   ACHROMAT
@@ -24612,20 +23294,6 @@ input OffsetPaginationInput {
   offset: Int! = 0
 }
 
-"""The image truth: OME image metadata pinned to a coordinate anchor"""
-type OmeMetadata {
-  id: ID!
-
-  """The OME image metadata"""
-  metadata: Any!
-}
-
-"""Input type for OME metadata"""
-input OmeMetadataInput {
-  """The OME metadata as a JSON string"""
-  metadataString: String!
-}
-
 """Something over wavelength"""
 type OpticalCurve {
   """(BANDS) Where it is 1"""
@@ -24877,76 +23545,6 @@ input OpticalSurfaceInput {
   reflects: Boolean = null
   semiDiameter: Length = null
   thickness: Length = null
-}
-
-"""
-The hardware truth: the recorded microscope (Optikit) state pinned to a coordinate anchor
-"""
-type OptikitState {
-  """
-  What this changer had in the beam in other images of the same microscope, which its path must name by a UNIT identifier. Seen, not installed
-  """
-  alternatives(changer: ID!): [SeenSlot!]!
-  id: ID!
-
-  """
-  What each detector saw -- magnification, pixel at the sample, resolution -- calculated from the light path, the machine's statements and the image's own scale. Empty without a `lightPath`
-  """
-  imaging: [Imaging!]!
-
-  """The instrument the state names, null when it names none"""
-  instrument: Instrument
-
-  """
-  What the light went through, and how each piece was set, complete with what its parts are sold as. Null for a state on an instrument graph: `path` and `state` hold that one
-  """
-  lightPath: LightPath
-
-  """
-  The light path at this coordinate: the instrument's part this state engaged. An element drops out when disengaged, or when another of its group is engaged
-  """
-  path: LightpathGraph
-
-  """
-  The recorded microscope state: the instrument's ref, how its elements were set, stage, focus and environment
-  """
-  state: OptikitStateGraph!
-}
-
-"""
-The recorded microscope state: the instrument it names and how that was set at the moment of acquisition
-"""
-type OptikitStateGraph {
-  beams: [EdgeBeam!]!
-  channel: ChannelSpectrum
-  co2: Float
-  devices: [DeviceState!]!
-  elements: [ElementState!]!
-  focus: Length
-  humidity: Float
-  instrument: String
-  scan: ScanState
-  stage: StageState
-  temperature: Temperature
-}
-
-"""
-The recorded microscope state: which instrument (by ref, or inline to be stored by its content), how its elements were set, and the facts every microscope has
-"""
-input OptikitStateInput {
-  beams: [EdgeBeamInput!]! = []
-  channel: ChannelSpectrumInput = null
-  co2: Float = null
-  devices: [DeviceStateInput!]! = []
-  elements: [ElementStateInput!]! = []
-  focus: Length = null
-  humidity: Float = null
-  instrument: String = null
-  instrumentGraph: InstrumentInput = null
-  lightPath: LightPathInput = null
-  scan: ScanStateInput = null
-  stage: StageStateInput = null
-  temperature: Temperature = null
 }
 
 """A vendor's offer: who sells it, under which number, in which pack"""
@@ -25549,216 +24147,6 @@ input ParticipantInput {
   role: String!
 }
 
-"""
-The fields APERTURE reads. Published for codegen; the wire type is the flat LightPathElementInput
-"""
-input PathApertureInput {
-  """The vendor's own kind, prefixed: 'nikon/filter-turret'"""
-  behaviour: String = null
-
-  """How it was set"""
-  config: ApertureConfigInput = null
-
-  """Unique within the path"""
-  id: ID!
-
-  """Which part it is, as far as the file says"""
-  identifiers: [PartIdentifierInput!]! = []
-
-  """How it acts on the light"""
-  kind: PathElementKind!
-
-  """Its display name"""
-  label: String = null
-
-  """Where it sat, in the microscope's frame"""
-  pose: Pose3DInput = null
-}
-
-"""
-The fields BEAM_SPLITTER reads. Published for codegen; the wire type is the flat LightPathElementInput
-"""
-input PathBeamSplitterInput {
-  """The vendor's own kind, prefixed: 'nikon/filter-turret'"""
-  behaviour: String = null
-
-  """Unique within the path"""
-  id: ID!
-
-  """Which part it is, as far as the file says"""
-  identifiers: [PartIdentifierInput!]! = []
-
-  """How it acts on the light"""
-  kind: PathElementKind!
-
-  """Its display name"""
-  label: String = null
-
-  """
-  What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the path otherwise
-  """
-  nominal: SplitterNominalInput = null
-
-  """Where it sat, in the microscope's frame"""
-  pose: Pose3DInput = null
-}
-
-"""
-The fields CCD reads. Published for codegen; the wire type is the flat LightPathElementInput
-"""
-input PathCameraInput {
-  """The vendor's own kind, prefixed: 'nikon/filter-turret'"""
-  behaviour: String = null
-
-  """How it was set"""
-  config: DetectorConfigInput = null
-
-  """Unique within the path"""
-  id: ID!
-
-  """Which part it is, as far as the file says"""
-  identifiers: [PartIdentifierInput!]! = []
-
-  """How it acts on the light"""
-  kind: PathElementKind!
-
-  """Its display name"""
-  label: String = null
-
-  """
-  What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the path otherwise
-  """
-  nominal: CameraNominalInput = null
-
-  """Where it sat, in the microscope's frame"""
-  pose: Pose3DInput = null
-}
-
-"""
-The fields CHANGER reads. Published for codegen; the wire type is the flat LightPathElementInput
-"""
-input PathChangerInput {
-  """(CHANGER) What that slot had in the beam"""
-  active: LightPathElementInput = null
-
-  """The vendor's own kind, prefixed: 'nikon/filter-turret'"""
-  behaviour: String = null
-
-  """(CHANGER) The slot was empty. Neither this nor `active`: not known"""
-  empty: Boolean = null
-
-  """Unique within the path"""
-  id: ID!
-
-  """Which part it is, as far as the file says"""
-  identifiers: [PartIdentifierInput!]! = []
-
-  """How it acts on the light"""
-  kind: PathElementKind!
-
-  """Its display name"""
-  label: String = null
-
-  """Where it sat, in the microscope's frame"""
-  pose: Pose3DInput = null
-
-  """(CHANGER) The slot it was at"""
-  slot: String = null
-
-  """
-  (CHANGER) Every slot the dataset used, instead of `slot`, `active` and `empty`. Only in `recordedWith`: which slot, when, is a fact
-  """
-  slots: [ChangerSlotInput!] = null
-}
-
-"""
-The fields CUSTOM reads. Published for codegen; the wire type is the flat LightPathElementInput
-"""
-input PathCustomInput {
-  """The vendor's own kind, prefixed: 'nikon/filter-turret'"""
-  behaviour: String = null
-
-  """How it was set"""
-  config: CustomConfigInput = null
-
-  """(CUSTOM) What it is"""
-  customKind: String!
-
-  """Unique within the path"""
-  id: ID!
-
-  """Which part it is, as far as the file says"""
-  identifiers: [PartIdentifierInput!]! = []
-
-  """How it acts on the light"""
-  kind: PathElementKind!
-
-  """Its display name"""
-  label: String = null
-
-  """Where it sat, in the microscope's frame"""
-  pose: Pose3DInput = null
-}
-
-"""
-The fields DETECTOR reads. Published for codegen; the wire type is the flat LightPathElementInput
-"""
-input PathDetectorInput {
-  """The vendor's own kind, prefixed: 'nikon/filter-turret'"""
-  behaviour: String = null
-
-  """How it was set"""
-  config: DetectorConfigInput = null
-
-  """Unique within the path"""
-  id: ID!
-
-  """Which part it is, as far as the file says"""
-  identifiers: [PartIdentifierInput!]! = []
-
-  """How it acts on the light"""
-  kind: PathElementKind!
-
-  """Its display name"""
-  label: String = null
-
-  """
-  What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the path otherwise
-  """
-  nominal: DetectorNominalInput = null
-
-  """Where it sat, in the microscope's frame"""
-  pose: Pose3DInput = null
-}
-
-"""
-The fields DISPERSER reads. Published for codegen; the wire type is the flat LightPathElementInput
-"""
-input PathDisperserInput {
-  """The vendor's own kind, prefixed: 'nikon/filter-turret'"""
-  behaviour: String = null
-
-  """Unique within the path"""
-  id: ID!
-
-  """Which part it is, as far as the file says"""
-  identifiers: [PartIdentifierInput!]! = []
-
-  """How it acts on the light"""
-  kind: PathElementKind!
-
-  """Its display name"""
-  label: String = null
-
-  """
-  What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the path otherwise
-  """
-  nominal: DisperserNominalInput = null
-
-  """Where it sat, in the microscope's frame"""
-  pose: Pose3DInput = null
-}
-
 """How an element acts on the light"""
 enum PathElementKind {
   APERTURE
@@ -25796,406 +24184,10 @@ enum PathElementSubkind {
   SLM
 }
 
-"""
-The fields FILTER reads. Published for codegen; the wire type is the flat LightPathElementInput
-"""
-input PathFilterInput {
-  """The vendor's own kind, prefixed: 'nikon/filter-turret'"""
-  behaviour: String = null
-
-  """How it was set"""
-  config: FilterConfigInput = null
-
-  """Unique within the path"""
-  id: ID!
-
-  """Which part it is, as far as the file says"""
-  identifiers: [PartIdentifierInput!]! = []
-
-  """How it acts on the light"""
-  kind: PathElementKind!
-
-  """Its display name"""
-  label: String = null
-
-  """
-  What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the path otherwise
-  """
-  nominal: FilterNominalInput = null
-
-  """Where it sat, in the microscope's frame"""
-  pose: Pose3DInput = null
-}
-
-"""
-The fields LAMP reads. Published for codegen; the wire type is the flat LightPathElementInput
-"""
-input PathLampInput {
-  """The vendor's own kind, prefixed: 'nikon/filter-turret'"""
-  behaviour: String = null
-
-  """How it was set"""
-  config: SourceConfigInput = null
-
-  """Unique within the path"""
-  id: ID!
-
-  """Which part it is, as far as the file says"""
-  identifiers: [PartIdentifierInput!]! = []
-
-  """How it acts on the light"""
-  kind: PathElementKind!
-
-  """Its display name"""
-  label: String = null
-
-  """
-  What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the path otherwise
-  """
-  nominal: SourceNominalInput = null
-
-  """Where it sat, in the microscope's frame"""
-  pose: Pose3DInput = null
-}
-
-"""
-The fields LASER reads. Published for codegen; the wire type is the flat LightPathElementInput
-"""
-input PathLaserInput {
-  """The vendor's own kind, prefixed: 'nikon/filter-turret'"""
-  behaviour: String = null
-
-  """How it was set"""
-  config: SourceConfigInput = null
-
-  """Unique within the path"""
-  id: ID!
-
-  """Which part it is, as far as the file says"""
-  identifiers: [PartIdentifierInput!]! = []
-
-  """How it acts on the light"""
-  kind: PathElementKind!
-
-  """Its display name"""
-  label: String = null
-
-  """
-  What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the path otherwise
-  """
-  nominal: SourceNominalInput = null
-
-  """Where it sat, in the microscope's frame"""
-  pose: Pose3DInput = null
-}
-
-"""
-The fields LENS reads. Published for codegen; the wire type is the flat LightPathElementInput
-"""
-input PathLensInput {
-  """The vendor's own kind, prefixed: 'nikon/filter-turret'"""
-  behaviour: String = null
-
-  """Unique within the path"""
-  id: ID!
-
-  """Which part it is, as far as the file says"""
-  identifiers: [PartIdentifierInput!]! = []
-
-  """How it acts on the light"""
-  kind: PathElementKind!
-
-  """Its display name"""
-  label: String = null
-
-  """
-  What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the path otherwise
-  """
-  nominal: LensNominalInput = null
-
-  """Where it sat, in the microscope's frame"""
-  pose: Pose3DInput = null
-}
-
-"""
-The fields MIRROR reads. Published for codegen; the wire type is the flat LightPathElementInput
-"""
-input PathMirrorInput {
-  """The vendor's own kind, prefixed: 'nikon/filter-turret'"""
-  behaviour: String = null
-
-  """Unique within the path"""
-  id: ID!
-
-  """Which part it is, as far as the file says"""
-  identifiers: [PartIdentifierInput!]! = []
-
-  """How it acts on the light"""
-  kind: PathElementKind!
-
-  """Its display name"""
-  label: String = null
-
-  """Where it sat, in the microscope's frame"""
-  pose: Pose3DInput = null
-}
-
-"""
-The fields MODULATOR reads. Published for codegen; the wire type is the flat LightPathElementInput
-"""
-input PathModulatorInput {
-  """The vendor's own kind, prefixed: 'nikon/filter-turret'"""
-  behaviour: String = null
-
-  """How it was set"""
-  config: ModulatorConfigInput = null
-
-  """Unique within the path"""
-  id: ID!
-
-  """Which part it is, as far as the file says"""
-  identifiers: [PartIdentifierInput!]! = []
-
-  """How it acts on the light"""
-  kind: PathElementKind!
-
-  """Its display name"""
-  label: String = null
-
-  """Where it sat, in the microscope's frame"""
-  pose: Pose3DInput = null
-
-  """(MODULATOR) What sort of it; null when not stated"""
-  subkind: PathElementSubkind = null
-}
-
-"""
-The fields OBJECTIVE reads. Published for codegen; the wire type is the flat LightPathElementInput
-"""
-input PathObjectiveInput {
-  """The vendor's own kind, prefixed: 'nikon/filter-turret'"""
-  behaviour: String = null
-
-  """How it was set"""
-  config: ObjectiveConfigInput = null
-
-  """Unique within the path"""
-  id: ID!
-
-  """Which part it is, as far as the file says"""
-  identifiers: [PartIdentifierInput!]! = []
-
-  """How it acts on the light"""
-  kind: PathElementKind!
-
-  """Its display name"""
-  label: String = null
-
-  """
-  What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the path otherwise
-  """
-  nominal: ObjectiveNominalInput = null
-
-  """Where it sat, in the microscope's frame"""
-  pose: Pose3DInput = null
-}
-
-"""
-The fields PHASE_PLATE reads. Published for codegen; the wire type is the flat LightPathElementInput
-"""
-input PathPhasePlateInput {
-  """The vendor's own kind, prefixed: 'nikon/filter-turret'"""
-  behaviour: String = null
-
-  """Unique within the path"""
-  id: ID!
-
-  """Which part it is, as far as the file says"""
-  identifiers: [PartIdentifierInput!]! = []
-
-  """How it acts on the light"""
-  kind: PathElementKind!
-
-  """Its display name"""
-  label: String = null
-
-  """
-  What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the path otherwise
-  """
-  nominal: PhasePlateNominalInput = null
-
-  """Where it sat, in the microscope's frame"""
-  pose: Pose3DInput = null
-}
-
-"""
-The fields PINHOLE reads. Published for codegen; the wire type is the flat LightPathElementInput
-"""
-input PathPinholeInput {
-  """The vendor's own kind, prefixed: 'nikon/filter-turret'"""
-  behaviour: String = null
-
-  """How it was set"""
-  config: ApertureConfigInput = null
-
-  """Unique within the path"""
-  id: ID!
-
-  """Which part it is, as far as the file says"""
-  identifiers: [PartIdentifierInput!]! = []
-
-  """How it acts on the light"""
-  kind: PathElementKind!
-
-  """Its display name"""
-  label: String = null
-
-  """Where it sat, in the microscope's frame"""
-  pose: Pose3DInput = null
-}
-
-"""
-The fields POLARIZER reads. Published for codegen; the wire type is the flat LightPathElementInput
-"""
-input PathPolarizerInput {
-  """The vendor's own kind, prefixed: 'nikon/filter-turret'"""
-  behaviour: String = null
-
-  """How it was set"""
-  config: RotationConfigInput = null
-
-  """Unique within the path"""
-  id: ID!
-
-  """Which part it is, as far as the file says"""
-  identifiers: [PartIdentifierInput!]! = []
-
-  """How it acts on the light"""
-  kind: PathElementKind!
-
-  """Its display name"""
-  label: String = null
-
-  """Where it sat, in the microscope's frame"""
-  pose: Pose3DInput = null
-}
-
-"""
-The fields SAMPLE reads. Published for codegen; the wire type is the flat LightPathElementInput
-"""
-input PathSampleInput {
-  """The vendor's own kind, prefixed: 'nikon/filter-turret'"""
-  behaviour: String = null
-
-  """How it was set"""
-  config: SampleConfigInput = null
-
-  """Unique within the path"""
-  id: ID!
-
-  """Which part it is, as far as the file says"""
-  identifiers: [PartIdentifierInput!]! = []
-
-  """How it acts on the light"""
-  kind: PathElementKind!
-
-  """Its display name"""
-  label: String = null
-
-  """Where it sat, in the microscope's frame"""
-  pose: Pose3DInput = null
-}
-
-"""
-The fields SCANNER reads. Published for codegen; the wire type is the flat LightPathElementInput
-"""
-input PathScannerInput {
-  """The vendor's own kind, prefixed: 'nikon/filter-turret'"""
-  behaviour: String = null
-
-  """How it was set"""
-  config: ScannerConfigInput = null
-
-  """Unique within the path"""
-  id: ID!
-
-  """Which part it is, as far as the file says"""
-  identifiers: [PartIdentifierInput!]! = []
-
-  """How it acts on the light"""
-  kind: PathElementKind!
-
-  """Its display name"""
-  label: String = null
-
-  """Where it sat, in the microscope's frame"""
-  pose: Pose3DInput = null
-}
-
-"""
-The fields STAGE reads. Published for codegen; the wire type is the flat LightPathElementInput
-"""
-input PathStageInput {
-  """The vendor's own kind, prefixed: 'nikon/filter-turret'"""
-  behaviour: String = null
-
-  """How it was set"""
-  config: StageConfigInput = null
-
-  """(STAGE) The SAMPLE on it"""
-  holds: PathSampleInput = null
-
-  """Unique within the path"""
-  id: ID!
-
-  """Which part it is, as far as the file says"""
-  identifiers: [PartIdentifierInput!]! = []
-
-  """How it acts on the light"""
-  kind: PathElementKind!
-
-  """Its display name"""
-  label: String = null
-
-  """Where it sat, in the microscope's frame"""
-  pose: Pose3DInput = null
-}
-
 """How light left an element"""
 enum PathVia {
   REFLECTED
   TRANSMITTED
-}
-
-"""
-The fields WAVEPLATE reads. Published for codegen; the wire type is the flat LightPathElementInput
-"""
-input PathWaveplateInput {
-  """The vendor's own kind, prefixed: 'nikon/filter-turret'"""
-  behaviour: String = null
-
-  """How it was set"""
-  config: RotationConfigInput = null
-
-  """Unique within the path"""
-  id: ID!
-
-  """Which part it is, as far as the file says"""
-  identifiers: [PartIdentifierInput!]! = []
-
-  """How it acts on the light"""
-  kind: PathElementKind!
-
-  """Its display name"""
-  label: String = null
-
-  """
-  What it is sold as. Goes to its part when an identifier names one (PRODUCT before UNIT), and stays on the path otherwise
-  """
-  nominal: WaveplateNominalInput = null
-
-  """Where it sat, in the microscope's frame"""
-  pose: Pose3DInput = null
 }
 
 type PermissionOption {
@@ -29776,7 +27768,7 @@ input RecordEventInput {
   setup: ID = null
 
   """
-  When it began; left out, a measurement spans its data's acquisition windows, anything else is unknown
+  When it began; left out, a measurement spans when its data was recorded, anything else is unknown
   """
   start: DateTime = null
 }
@@ -31125,52 +29117,6 @@ type RgbLayer implements Layer {
 }
 
 """
-The hardware truth: the recorded electrophysiology rig state pinned to a coordinate anchor
-"""
-type RigState {
-  id: ID!
-
-  """The instrument the state names, null when it names none"""
-  instrument: Instrument
-
-  """
-  The recorded rig state: clamp mode, holding level and the amplifier's measurements as quantities, everything else as per-device named settings
-  """
-  state: RigStateGraph!
-}
-
-"""
-The recorded electrophysiology rig state: the hardware truth at the moment of acquisition
-"""
-type RigStateGraph {
-  components: [DeviceComponentState!]!
-  devices: [DeviceState!]!
-  holdingCurrent: ElectricCurrent
-  holdingPotential: ElectricPotential
-  instrument: String
-  membraneCapacitance: Capacitance
-  mode: ClampMode
-  seriesResistance: ElectricalResistance
-  temperature: Temperature
-}
-
-"""
-The recorded electrophysiology rig state: the hardware truth at the moment of acquisition. The common facts (clamp mode, holding level, access and membrane measurements, temperature) are first-class and quantity-typed; everything else is per-device named settings
-"""
-input RigStateInput {
-  components: [DeviceComponentStateInput!]! = []
-  devices: [DeviceStateInput!]! = []
-  holdingCurrent: ElectricCurrent = null
-  holdingPotential: ElectricPotential = null
-  instrument: String = null
-  instrumentGraph: DeviceGraphInput = null
-  membraneCapacitance: Capacitance = null
-  mode: ClampMode = null
-  seriesResistance: ElectricalResistance = null
-  temperature: Temperature = null
-}
-
-"""
 How a role takes part: IN (taken in: the antibody, the fixative, the brains pooled, the egg; a helper when nothing is made from it), THROUGH (the subject, which carries on: the mouse injected, the slice stained, the patient operated on), OUT (made by the event: the slices cut, the pups)
 """
 enum RoleDirection {
@@ -31273,14 +29219,6 @@ type RootNode {
   Its name; a mesh or network collection without one is named by its store's key
   """
   name: String!
-}
-
-"""
-What POLARIZER was set to. Published for codegen; the wire type is the flat ElementConfigInput
-"""
-input RotationConfigInput {
-  """Rotation of a polarizer or waveplate, or of a modulator's stripes"""
-  angle: Angle = null
 }
 
 """
@@ -31483,20 +29421,6 @@ input RuleConditionInput {
 enum RuleMode {
   RULE
   SUGGESTION
-}
-
-"""
-What SAMPLE was set to. Published for codegen; the wire type is the flat ElementConfigInput
-"""
-input SampleConfigInput {
-  """CO2 fraction, 0-1"""
-  co2: Float = null
-
-  """Relative humidity, 0-1"""
-  humidity: Float = null
-
-  """Around the sample, e.g. '37 degC'"""
-  temperature: Temperature = null
 }
 
 """The sample"""
@@ -31723,6 +29647,11 @@ input ScalarDatasetFilter {
   """
   inCollaboration: ID
   key: StrFilterLookup
+
+  """
+  Filter by what was called to make the item: the action, and the args it ran with
+  """
+  madeBy: TaskCallFilter
 
   """
   The scalars measured from this data (its MEASURED derivation edges), and by default from what was made from it
@@ -31966,39 +29895,6 @@ type ScaleTransformation implements Transformation {
   How many times this edge has been written, counting the row that created it -- so a new edge reads 1. Only comparison is meaningful: this and the edge's `id` together are the cache key for anything derived from the edge, and a change means refetch. It counts the same provenance rows `provenanceEntries` lists, so the audit trail and the token cannot disagree; a rename moves it too, which errs towards refetching something that did not change rather than trusting something that did
   """
   version: Int!
-}
-
-"""How a point scanner swept"""
-type ScanState {
-  averaging: Int
-  bidirectional: Boolean
-  dwellTime: Duration
-  zoom: Float
-}
-
-"""How a point scanner swept"""
-input ScanStateInput {
-  averaging: Int = null
-  bidirectional: Boolean = null
-  dwellTime: Duration = null
-  zoom: Float = null
-}
-
-"""
-What SCANNER was set to. Published for codegen; the wire type is the flat ElementConfigInput
-"""
-input ScannerConfigInput {
-  """Averages per line or frame"""
-  averaging: Int = null
-
-  """Scanned both ways"""
-  bidirectional: Boolean = null
-
-  """Pixel dwell time"""
-  dwellTime: Duration = null
-
-  """Scan zoom"""
-  zoom: Float = null
 }
 
 """
@@ -32321,6 +30217,11 @@ input SceneSnapshotFilter {
   Only what is in this collaboration (its key): put in, or part of what was
   """
   inCollaboration: ID
+
+  """
+  Filter by what was called to make the item: the action, and the args it ran with
+  """
+  madeBy: TaskCallFilter
   name: StrFilterLookup
 
   """Filter by the creator's subject ID"""
@@ -32460,20 +30361,6 @@ type ScheduleTemplate {
 
   """Its steps, in order"""
   steps: [ScheduleStep!]!
-}
-
-"""
-What a changer had in the beam in other images of the same microscope. Seen, not installed: slots nobody used are unknown
-"""
-type SeenSlot {
-  """What it had in the beam; null for an empty slot"""
-  active: LightPathElement
-
-  """In how many array datasets"""
-  datasetCount: Int!
-
-  """The slot"""
-  slot: String
 }
 
 """
@@ -33700,29 +31587,6 @@ enum SourceCompression {
 }
 
 """
-What LASER was set to. Published for codegen; the wire type is the flat ElementConfigInput
-"""
-input SourceConfigInput {
-  """Relative intensity, 0-1"""
-  intensity: Float = null
-
-  """Output power, e.g. '20 mW'"""
-  power: Power = null
-
-  """When it fires, on the clock a detector's gate counts from"""
-  pulseDelay: Duration = null
-
-  """How long each pulse is, e.g. '100 ps'"""
-  pulseWidth: Duration = null
-
-  """Pulse repetition rate"""
-  repetitionRate: Frequency = null
-
-  """The wavelength emitted"""
-  wavelength: Length = null
-}
-
-"""
 One file this container was produced from -- the CZI a converter read to write these arrays, the CSV this table was loaded from. Recorded as a link between bytes and data, deliberately not as a coordinate-graph edge: a file has no space, so there is no map to state and `derivedFrom` is the wrong mechanism
 """
 input SourceFileInput {
@@ -33732,7 +31596,7 @@ input SourceFileInput {
 }
 
 """
-What LASER is sold as. Published for codegen; the wire type is the flat NominalInput
+What LASER or LAMP is sold as. Published for codegen; the wire type is the flat NominalInput
 """
 input SourceNominalInput {
   """How broad a source is: the full width at half maximum"""
@@ -34051,6 +31915,11 @@ input SparseDatasetFilter {
   Only what its app called this output (`mask`): the `key` it was created with. Roots carry `root`
   """
   key: DerivationKey
+
+  """
+  Filter by what was called to make the item: the action, and the args it ran with
+  """
+  madeBy: TaskCallFilter
   name: StrFilterLookup
 
   """Filter by the creator's subject ID"""
@@ -34409,14 +32278,6 @@ A reference to an uploaded **sporadik store**: one prefix holding one child per 
 scalar SporadikLike
 
 """
-What STAGE was set to. Published for codegen; the wire type is the flat ElementConfigInput
-"""
-input StageConfigInput {
-  """Where the stage was, as it reads"""
-  position: StageStateInput = null
-}
-
-"""
 The fields STAGE reads. Published for codegen; the wire type is the flat RecordedPartFilterInput
 """
 input StageFilterInput {
@@ -34592,13 +32453,6 @@ type StageState {
   z: Length
 }
 
-"""Where the stage was, per axis, as physical lengths (e.g. '100.5 um')"""
-input StageStateInput {
-  x: Length = null
-  y: Length = null
-  z: Length = null
-}
-
 """How it absorbs, at least one of: a transmitted-light channel shows it"""
 input StainsInput {
   """Its absorbance peak, e.g. '540 nm'"""
@@ -34674,56 +32528,6 @@ enum StatedKind {
   PIXEL_SIZE
 }
 
-"""
-The fields PINHOLE_AIRY reads. Published for codegen; the wire type is the flat StatedValueInput
-"""
-input StatedPinholeInput {
-  """Its diameter in Airy units"""
-  airy: Float!
-
-  """How the machine came by it; null when unknown"""
-  basis: StatedBasis = null
-
-  """
-  What is stated, and which fields are read: PIXEL_SIZE detector/x/y; PINHOLE_AIRY pinhole/airy/wavelength
-  """
-  kind: StatedKind!
-
-  """The pinhole"""
-  pinhole: ID!
-
-  """Whether it wins over the calculated value"""
-  trust: StatedTrust! = SUGGESTION
-
-  """The wavelength those Airy units are for"""
-  wavelength: Length = null
-}
-
-"""
-The fields PIXEL_SIZE reads. Published for codegen; the wire type is the flat StatedValueInput
-"""
-input StatedPixelSizeInput {
-  """How the machine came by it; null when unknown"""
-  basis: StatedBasis = null
-
-  """The detector whose pixel it is"""
-  detector: ID!
-
-  """
-  What is stated, and which fields are read: PIXEL_SIZE detector/x/y; PINHOLE_AIRY pinhole/airy/wavelength
-  """
-  kind: StatedKind!
-
-  """Whether it wins over the calculated value"""
-  trust: StatedTrust! = SUGGESTION
-
-  """The pixel along x, at the sample"""
-  x: Length!
-
-  """The pixel along y; null when square"""
-  y: Length = null
-}
-
 """One setting of a part, as a block held it"""
 type StatedSetting {
   """The axes it changes along; empty when it was the same everywhere"""
@@ -34774,40 +32578,6 @@ type StatedValue {
 
   """The pixel along y; null when square"""
   y: Length
-}
-
-"""
-A value the machine states and the path can be calculated to: kept beside the calculation, never as fact. The member inputs annotated `@unionElementOf(union: "StatedValueInput")` say which fields each kind reads
-"""
-input StatedValueInput {
-  """Its diameter in Airy units"""
-  airy: Float = null
-
-  """How the machine came by it; null when unknown"""
-  basis: StatedBasis = null
-
-  """The detector whose pixel it is"""
-  detector: ID = null
-
-  """
-  What is stated, and which fields are read: PIXEL_SIZE detector/x/y; PINHOLE_AIRY pinhole/airy/wavelength
-  """
-  kind: StatedKind!
-
-  """The pinhole"""
-  pinhole: ID = null
-
-  """Whether it wins over the calculated value"""
-  trust: StatedTrust! = SUGGESTION
-
-  """The wavelength those Airy units are for"""
-  wavelength: Length = null
-
-  """The pixel along x, at the sample"""
-  x: Length = null
-
-  """The pixel along y; null when square"""
-  y: Length = null
 }
 
 """
@@ -35289,7 +33059,7 @@ A parquet-backed table whose rows are scientific records (segmented objects, loc
 """
 type TableDataset {
   """
-  The coordinate anchors of this table, each pinning metadata spokes -- a microscope state, OME metadata, a channel label -- to values of its coordinate columns keyed by column name, or to the whole table when its coordinates are empty. The same hub an array dataset uses, so a measurement table carries the acquisition facts of the image it was segmented out of
+  The coordinate anchors of this table, each saying what is at some values of its coordinate columns -- a label, a histogram -- keyed by column name, or to the whole table when its coordinates are empty. The same hub an array dataset uses
   """
   anchors(filters: CoordinateAnchorFilter, pagination: OffsetPaginationInput): [CoordinateAnchor!]!
 
@@ -35542,6 +33312,11 @@ input TableDatasetFilter {
   Filter to the tables this dataset keys: a label mask whose pixel values are their row ids (a DATASET identification at creation). Not `dataset`, which follows derivation edges
   """
   keyedBy: ID
+
+  """
+  Filter by what was called to make the item: the action, and the args it ran with
+  """
+  madeBy: TaskCallFilter
 
   """
   The tables measured from this data (its MEASURED derivation edges), and by default from what was made from it
@@ -35820,11 +33595,27 @@ type TableLens implements Lens {
 
 """A validated Rekuest task under which objects were created or changed."""
 type Task {
+  """
+  The hash of the action that ran: the same function on any rekuest, if known
+  """
+  actionHash: String
+
+  """The id of the action that ran, on the issuing rekuest, if known"""
+  actionId: String
+
+  """The name of the action that ran, when the task was assigned, if known"""
+  actionName: String
+
   """The executing agent OAuth client id"""
   agentClientId: String!
 
   """The executing agent user sub"""
   agentSub: String!
+
+  """
+  The args the task ran with, as rekuest signed them, by port key: the settings of whatever it made. Null when they are not known: it ran before rekuest sent them, or they were too large to send
+  """
+  args: JSON
 
   """The SHA-256 of the canonicalized args"""
   argsHash: String!
@@ -35874,6 +33665,41 @@ type Task {
   tokenId: String!
 }
 
+"""
+A condition on one arg of a task. Give a value, a range, or both ends of one; everything given must hold.
+"""
+input TaskArgFilter {
+  """
+  The arg is exactly this value. Null asks for tasks that ran with the arg left empty.
+  """
+  equals: JSON
+
+  """The key of the arg's port."""
+  key: String!
+
+  """The arg is a number and at most this."""
+  max: Float = null
+
+  """The arg is a number and at least this."""
+  min: Float = null
+}
+
+"""
+Which task it was: the action that ran and the args it ran with. Args are only known for tasks whose token carried them, so a condition on an arg never matches the others.
+"""
+input TaskCallFilter {
+  """The name of the action that ran."""
+  action: String = null
+
+  """
+  The hash of the action that ran: the same function on any rekuest, whatever it was called.
+  """
+  actionHash: String = null
+
+  """Conditions on its args; all must hold."""
+  args: [TaskArgFilter!] = null
+}
+
 input TaskFilter {
   AND: TaskFilter
   DISTINCT: Boolean
@@ -35886,6 +33712,9 @@ input TaskFilter {
 
   """Filter by the assigner's database user ID"""
   assignerId: ID
+
+  """Filter by what was called: the action, and the args it ran with"""
+  call: TaskCallFilter
 
   """Filter for items created after this datetime"""
   createdAfter: DateTime
@@ -38448,7 +36277,7 @@ type ZarrUploadGrant {
 
 scalar _Any
 
-union _Entity = AcquisitionMetadata | AcquisitionWindow | AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationLayer | AnnotationLens | AnnotationSource | ArrayDataset | ArrayLens | Atlas | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | CtState | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | EmState | Entity | EntityKind | Event | FabriksStore | File | FileLink | FileMetadata | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KindContainsProposal | KonnektionStore | KulisseStore | LabelLayer | LineageExport | LineageImport | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | MrState | NetworkCollection | NetworkLayer | NetworkLens | OmeMetadata | OptikitState | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PlannedEvent | PlannedParticipant | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RigState | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | ScheduleTemplate | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SetupBlock | SetupPart | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | SpecimenFrame | StockCheck | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | TrustedHub | UnmappableTransformation | User | ValueHistogram | ValueMeaning | VectorLayer | ZarrStore
+union _Entity = AffineTransformation | Animation | AnimationWaypoint | Annotation | AnnotationChartLayer | AnnotationCollection | AnnotationLayer | AnnotationLens | AnnotationSource | ArrayDataset | ArrayLens | Atlas | AtlasVolume | Axis | BigFileStore | ByDimensionTransformation | CellsGridLayer | ChannelLabel | Chart | ClassMention | Client | Column | ColumnSummary | CoordinateAnchor | CoordinateSystem | DataArray | DefaultDisplay | DerivationConflict | DistributionChartLayer | Entity | EntityKind | Event | FabriksStore | File | FileLink | FileMetadata | Fixture | FixtureLayer | FixtureLens | Folder | Grid | HeatmapGridLayer | IdentityTransformation | ImageLayer | InstanceMention | Instrument | IntensityLayer | KindContainsProposal | KonnektionStore | KulisseStore | LabelLayer | LineageExport | LineageImport | MapAxisTransformation | MediaStore | Membership | MeshCollection | MeshLayer | MeshLens | NetworkCollection | NetworkLayer | NetworkLens | Organization | ParquetStore | Part | Participant | PhasorCalibration | PhasorHistogram | PhasorLayer | Placement | PlannedEvent | PlannedParticipant | PointLayer | PointsChartLayer | PositionLabel | Project | Protocol | ReadoutExport | Relation | RelationType | RgbLayer | RotationTransformation | ScalarDataset | ScaleTransformation | Scene | SceneSnapshot | ScheduleTemplate | Segmentation | SequenceTransformation | SeriesChartLayer | Setup | SetupBlock | SetupPart | SparseArray | SparseAxisReference | SparseDataset | SparseLens | SparseStore | SpecimenFrame | StockCheck | Storage | StorageType | TableDataset | TableLens | Task | TraceChartLayer | TrackLayer | TranslationTransformation | TrustedHub | UnmappableTransformation | User | ValueHistogram | ValueMeaning | VectorLayer | ZarrStore
 
 type _Service {
   sdl: String!

@@ -98,14 +98,6 @@
       "MrMagnet",
       "MrScanner"
     ],
-    "MrStep": [
-      "MrDiffuseStep",
-      "MrExciteStep",
-      "MrPrepareStep",
-      "MrReadStep",
-      "MrRefocusStep",
-      "MrSpoilStep"
-    ],
     "OpticalElement": [
       "ApertureElement",
       "BeamSplitterElement",
@@ -175,8 +167,6 @@
       "Scene"
     ],
     "_Entity": [
-      "AcquisitionMetadata",
-      "AcquisitionWindow",
       "AffineTransformation",
       "Animation",
       "AnimationWaypoint",
@@ -202,12 +192,10 @@
       "ColumnSummary",
       "CoordinateAnchor",
       "CoordinateSystem",
-      "CtState",
       "DataArray",
       "DefaultDisplay",
       "DerivationConflict",
       "DistributionChartLayer",
-      "EmState",
       "Entity",
       "EntityKind",
       "Event",
@@ -238,12 +226,9 @@
       "MeshCollection",
       "MeshLayer",
       "MeshLens",
-      "MrState",
       "NetworkCollection",
       "NetworkLayer",
       "NetworkLens",
-      "OmeMetadata",
-      "OptikitState",
       "Organization",
       "ParquetStore",
       "Part",
@@ -263,7 +248,6 @@
       "Relation",
       "RelationType",
       "RgbLayer",
-      "RigState",
       "RotationTransformation",
       "ScalarDataset",
       "ScaleTransformation",

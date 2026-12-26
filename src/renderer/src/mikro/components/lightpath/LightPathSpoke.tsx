@@ -1,7 +1,7 @@
 import { useDialog } from "@/core/dialogs/registry";
 import type { KulisseStoreFragment, LightpathGraphFragment } from "@/mikro/api/graphql";
 import { useMemo } from "react";
-import { fromGraph, type DrawnPath, type PathState } from "./lightPathModel";
+import { fromGraph, type DrawnPath } from "./lightPathModel";
 import { LightPathSchematic } from "./LightPathSchematic";
 
 type Around = {
@@ -22,12 +22,8 @@ export const LightPathSpoke = ({ path, assets, title, instrument }: Around & { p
   );
 };
 
-/** The same of an instrument's graph, and how it was set where the path was recorded. */
-export const GraphLightPathSpoke = ({
-  graph,
-  state,
-  ...around
-}: Around & { graph: LightpathGraphFragment; state?: PathState }) => {
-  const path = useMemo(() => fromGraph(graph, state), [graph, state]);
+/** The same of an instrument's graph. */
+export const GraphLightPathSpoke = ({ graph, ...around }: Around & { graph: LightpathGraphFragment }) => {
+  const path = useMemo(() => fromGraph(graph), [graph]);
   return <LightPathSpoke path={path} {...around} />;
 };

@@ -307,14 +307,6 @@ query ChannelLabelling($dataset: ID!) {
       anchor {
         id
       }
-      spectrum {
-        excitation
-        emission
-        detection {
-          min
-          max
-        }
-      }
       fluorophores {
         kind {
           ...KindRef

@@ -21,16 +21,12 @@ export type ChannelLight = {
   /** Null: not known. */
   lit: Lit[] | null;
   seen: Band[] | null;
-  /** False: only peaks somebody wrote on the channel, not how it was recorded. */
-  recorded: boolean;
 };
 
 /** Light for something else than being seen: it empties, switches or bleaches. */
 const NOT_TO_SEE: ReadonlySet<string> = new Set(["DEPLETION", "ACTIVATION", "MANIPULATION", "FOCUS", "REFERENCE"]);
 const SOURCES: ReadonlySet<string> = new Set(["LASER", "LAMP"]);
 const SAMPLES: ReadonlySet<string> = new Set(["SAMPLE", "STAGE"]);
-/** What a file writes as "the emission wavelength" is a peak or the middle of a filter, not an edge. */
-const AROUND_STATED = 25;
 
 type Said = PositionReading["said"];
 
@@ -117,43 +113,12 @@ const lightAt = (dataset: RecordedLike, reading: PositionReading): Pick<ChannelL
   };
 };
 
-/** What was written on a channel before there were recordings. */
-export type StatedSpectrum = {
-  excitation?: string | null;
-  emission?: string | null;
-  detection?: { min: string; max: string } | null;
-} | null | undefined;
-
-const statedLight = (stated: StatedSpectrum): ChannelLight | null => {
-  if (!stated) return null;
-  const [nm, emission] = [soldNm(stated.excitation), soldNm(stated.emission)];
-  const { detection } = stated;
-  const seen = detection
-    ? { min: soldNm(detection.min), max: soldNm(detection.max) }
-    : emission !== null && { min: emission - AROUND_STATED, max: emission + AROUND_STATED };
-  if (nm === null && !seen) return null;
-  return {
-    lit: nm === null ? null : [{ name: `light of ${Math.round(nm)} nm`, nm, bands: [], photons: 1 }],
-    seen: seen ? [seen] : null,
-    recorded: false,
-  };
-};
-
-/** A channel's light, from how it was recorded, else from what was written on it. Null: neither says. */
-export const channelLight = (
-  dataset: RecordedLike | null,
-  channel: number | null,
-  stated?: StatedSpectrum,
-): ChannelLight | null => {
+/** A channel's light, from how it was recorded. Null: the recording does not say. */
+export const channelLight = (dataset: RecordedLike | null, channel: number | null): ChannelLight | null => {
   const reads = dataset ? recordingAt(dataset, channel === null ? {} : { c: channel }) : [];
   const said = reads.flatMap((reading) => lightAt(dataset!, reading) ?? []);
   const lit = [...new Map(said.flatMap((one) => one.lit ?? []).map((one) => [one.name, one])).values()];
   const seen = said.flatMap((one) => one.seen ?? []);
-  const written = statedLight(stated);
-  if (lit.length === 0 && seen.length === 0) return written;
-  return {
-    lit: lit.length > 0 ? lit : (written?.lit ?? null),
-    seen: seen.length > 0 ? seen : (written?.seen ?? null),
-    recorded: true,
-  };
+  if (lit.length === 0 && seen.length === 0) return null;
+  return { lit: lit.length > 0 ? lit : null, seen: seen.length > 0 ? seen : null };
 };

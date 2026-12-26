@@ -20,7 +20,6 @@ const A594 = dye("Alexa Fluor 594", 590, 617);
 const light = (nm: number, min: number, max: number): ChannelLight => ({
   lit: [{ name: `${nm} nm laser`, nm, bands: [], photons: 1 }],
   seen: [{ min, max }],
-  recorded: true,
 });
 const channel = (index: number, lit: ChannelLight | null, name: string | null = null): ChannelLike => ({
   index,
@@ -55,17 +54,11 @@ describe("channelLight", () => {
     expect(channelLight(CONFOCAL, 0)).toEqual({
       lit: [{ name: "405 nm laser", nm: 405, bands: [], photons: 1 }],
       seen: [{ min: 425, max: 475 }],
-      recorded: true,
     });
     expect(channelLight(CONFOCAL, 1)).toMatchObject({ lit: [{ nm: 561 }], seen: [{ min: 575, max: 625 }] });
   });
-  it("falls back to what was written on the channel", () => {
-    expect(channelLight(null, 0, { excitation: "488 nm", emission: "520 nm" })).toMatchObject({
-      lit: [{ nm: 488 }],
-      seen: [{ min: 495, max: 545 }],
-      recorded: false,
-    });
-    expect(channelLight(null, 0, null)).toBeNull();
+  it("says nothing without a recording", () => {
+    expect(channelLight(null, 0)).toBeNull();
   });
 });
 

@@ -53,7 +53,7 @@ export const useChannelMatches = (dataset: string, labelling: Labelling | undefi
       new Map(
         (labelling?.channels ?? []).map((channel) => [
           channel,
-          channelLight(recorded, channel.index ?? null, channel.spectrum)
+          channelLight(recorded, channel.index ?? null)
         ])
       ),
     [labelling, recorded]

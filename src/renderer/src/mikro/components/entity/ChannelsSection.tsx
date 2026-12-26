@@ -25,7 +25,6 @@ type Reading = ChannelLabellingQuery['channelLabelling']['channels'][number]
 const EVIDENCE: Record<ChannelEvidence, string> = {
   [ChannelEvidence.Asserted]: 'said',
   [ChannelEvidence.Name]: 'by name',
-  [ChannelEvidence.Spectrum]: 'by spectrum',
   [ChannelEvidence.Transmitted]: 'in transmitted light',
   [ChannelEvidence.Derived]: 'from stains'
 }
@@ -264,11 +263,6 @@ const ChannelRow = ({
         {reading.index == null ? 'all' : `c${reading.index}`}
       </span>
       {reading.name && <span className="truncate">{reading.name}</span>}
-      {reading.spectrum && (reading.spectrum.excitation || reading.spectrum.emission) && (
-        <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-          {reading.spectrum.excitation ?? '?'} → {reading.spectrum.emission ?? '?'}
-        </span>
-      )}
     </div>
     {reading.fluorophores.length > 0 && (
       <div>
