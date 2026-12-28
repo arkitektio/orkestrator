@@ -1,4 +1,5 @@
 import { useHasRoles } from "@/core/connection/roles";
+import { cn } from "@/core/util/utils";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/core/ui/command";
 import { ErrorNote } from "@/core/ui/error-note";
 import { useMikro } from "@/mikro/api/funcs";
@@ -20,10 +21,12 @@ import {
   useThingOptionsLazyQuery,
 } from "../../api/graphql";
 import { CURATOR_ROLES, featureKeyOf, featureLabel, GENERAL_FEATURE, linkableOf, offeredFeatures, type Place, placeOf } from "./features";
+import { KindTile } from "./kindIcons";
 import { MarkingSearch } from "./MarkingSearch";
 import { instanceVerbOf, type MentionTarget, resolveSource } from "./mentionTargets";
 import { useKindPicker } from "./pickers";
 import { type RecentSample, RecentSampleLine, RecentSampleList, useRecentSamples } from "./RecentSamples";
+import { RecordedTime } from "./RecordedTime";
 
 type Picked = { id: string; label: string };
 /**
@@ -39,9 +42,10 @@ type Match = Row & { entity: string; feature: string };
 
 /**
  * What a link changes, wherever it is shown. DataSubjects: the knowledge sidebar;
- * ChannelLabelling reads the sample; SuggestedAtlases follows the sample's species.
+ * ChannelLabelling reads the sample; SuggestedAtlases follows the sample's species;
+ * GetEvents: data in no measurement yet gets one, over the time it was recorded in.
  */
-const AFTER_LINK = ["GetInstanceMentions", "GetEntity", "GetEntities", "DataSubjects", "ChannelLabelling", "MarkingOptions", "SuggestedAtlases", "StructureMarks"];
+const AFTER_LINK = ["GetInstanceMentions", "GetEntity", "GetEntities", "DataSubjects", "ChannelLabelling", "MarkingOptions", "SuggestedAtlases", "StructureMarks", "GetEvents"];
 
 /**
  * Say what this data or shape is, in place. A shape MARKS a feature of a STRUCTURE inside
@@ -52,15 +56,18 @@ const AFTER_LINK = ["GetInstanceMentions", "GetEntity", "GetEntities", "DataSubj
 export const LinkFeature = ({
   target,
   onLinked,
+  expanded,
 }: {
   target: MentionTarget;
   onLinked?: (linked: Linked) => void;
+  /** Data: the list stays open, as in a dialog, rather than unfolding under the focused search. */
+  expanded?: boolean;
 }) =>
   target.kind === "annotation" ? (
     // The shape itself: mikro finds its sample through the images it OVERLAPS.
     <MarkShape id={target.id} onLinked={onLinked} />
   ) : (
-    <LinkData target={target} onLinked={onLinked} />
+    <LinkData target={target} onLinked={onLinked} expanded={expanded} />
   );
 
 /** A shape: which structure of its sample it is. */
@@ -110,12 +117,25 @@ const MarkShape = ({ id, onLinked }: { id: string; onLinked?: (linked: Linked) =
  * the acquisition. Typed at the start, the search also finds a feature of a thing outright
  * ("sample 12 cortex").
  */
-const LinkData = ({ target, onLinked }: { target: MentionTarget; onLinked?: (linked: Linked) => void }) => {
+const LinkData = ({
+  target,
+  onLinked,
+  expanded,
+}: {
+  target: MentionTarget;
+  onLinked?: (linked: Linked) => void;
+  expanded?: boolean;
+}) => {
   const curator = useHasRoles(CURATOR_ROLES);
   const place = placeOf(target);
   const link = useLinkData(target, onLinked);
   const recent = useRecentSamples(target);
-  return <DrillSearch place={place} id={target.id} link={link} curator={curator} recent={recent} />;
+  return (
+    <div className="grid gap-2">
+      <RecordedTime target={target} />
+      <DrillSearch place={place} id={target.id} link={link} curator={curator} recent={recent} expanded={expanded} />
+    </div>
+  );
 };
 
 /**
@@ -144,6 +164,7 @@ const DrillSearch = ({
   link,
   curator,
   recent = [],
+  expanded = false,
 }: {
   place: Place;
   id: string;
@@ -154,6 +175,7 @@ const DrillSearch = ({
    * search while it is folded.
    */
   recent?: readonly RecentSample[];
+  expanded?: boolean;
 }) => {
   const [kind, setKind] = useState<Picked | null>(null);
   const [thing, setThing] = useState<Picked | null>(null);
@@ -165,7 +187,7 @@ const DrillSearch = ({
   const input = useRef<HTMLInputElement>(null);
   const query = useDebounce(typed.trim(), 200);
   const name = typed.trim();
-  const open = focused || !!typed || !!kind;
+  const open = expanded || focused || !!typed || !!kind;
 
   const [kindRows, setKindRows] = useState<Row[]>([]);
   const [thingRows, setThingRows] = useState<Row[]>([]);
@@ -257,7 +279,7 @@ const DrillSearch = ({
 
   return (
     <div className="grid gap-1">
-      <Command shouldFilter={false} className="h-auto rounded-md border">
+      <Command shouldFilter={false} className={cn("h-auto rounded-lg border", !open && "border-transparent bg-transparent p-0")}>
         {(kind || thing) && (
           <div className="flex flex-wrap items-center gap-1 px-2 pt-2">
             {[kind, thing].filter((chip): chip is Picked => !!chip).map((chip, index) => (
@@ -295,7 +317,7 @@ const DrillSearch = ({
           disabled={busy}
         />
         {open && (
-          <CommandList className="max-h-72">
+          <CommandList className={expanded ? "max-h-96" : "max-h-72"}>
             {!thing && !kind && (
               <>
                 {!name && recent.length > 0 && (
@@ -316,7 +338,7 @@ const DrillSearch = ({
                 )}
                 <CommandGroup heading="Kinds">
                   {kindRows.map((row) => (
-                    <Option key={`kind:${row.value}`} row={row} onSelect={() => step(() => setKind({ id: row.value, label: row.label }))} />
+                    <Option key={`kind:${row.value}`} row={row} tile={row.label} onSelect={() => step(() => setKind({ id: row.value, label: row.label }))} />
                   ))}
                   {name.length > 1 && !kindRows.some((row) => row.label.toLowerCase() === name.toLowerCase()) && (
                     <Create
@@ -335,7 +357,7 @@ const DrillSearch = ({
             {kind && !thing && (
               <CommandGroup>
                 {thingRows.map((row) => (
-                  <Option key={`thing:${row.value}`} row={row} onSelect={() => run(() => pickThing({ id: row.value, label: row.label }))} />
+                  <Option key={`thing:${row.value}`} row={row} tile={kind.label} onSelect={() => run(() => pickThing({ id: row.value, label: row.label }))} />
                 ))}
                 {thingName && (
                   <Create
@@ -383,8 +405,10 @@ const DrillSearch = ({
   );
 };
 
-const Option = ({ row, onSelect }: { row: Row; onSelect: () => void }) => (
+/** A row; `tile`, the kind it is (of) by name, puts that kind's picture before it: data measures specimens. */
+const Option = ({ row, tile, onSelect }: { row: Row; tile?: string; onSelect: () => void }) => (
   <CommandItem value={row.value} onSelect={onSelect}>
+    {tile && <KindTile kind={{ label: tile, category: KindCategory.Specimen }} size="sm" />}
     <span className="grid min-w-0">
       <span className="truncate">{row.label}</span>
       {row.description && <span className="truncate text-xs text-muted-foreground">{row.description}</span>}
@@ -394,6 +418,9 @@ const Option = ({ row, onSelect }: { row: Row; onSelect: () => void }) => (
 
 const Create = ({ label, onSelect }: { label: string; onSelect: () => void }) => (
   <CommandItem value={`create:${label}`} onSelect={onSelect}>
-    <Plus className="mr-2 h-4 w-4" /> {label}
+    <span className="flex size-5 shrink-0 items-center justify-center">
+      <Plus className="size-3.5" />
+    </span>
+    <span className="min-w-0 truncate">{label}</span>
   </CommandItem>
 );

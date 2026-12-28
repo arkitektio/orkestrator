@@ -10,7 +10,7 @@ import { kindIcon } from "../entity/kindIcons";
 import type { Glyph } from "../entity/reagentIcons";
 import { keyOf } from "../entity/parameterKeys";
 import { insertMentionNode, keysMentioned, MentionChip, type MentionHost, removeMentions, renameMentionsOf } from "./mentionChip";
-import { formatParameters, type ParticipantLike } from "../entity/entityFacts";
+import { formatParameters, participantLabel, type ParticipantLike } from "../entity/entityFacts";
 import { ParticipantName } from "../entity/ParticipantName";
 import { parameterSentence } from "./parameterMentions";
 import { participantIcon, participantSentence, roleKeyOf } from "./participants";
@@ -176,7 +176,8 @@ const RoleChip = (props: PlateElementProps<TRoleMention>) => {
             ? role.who.map((participant, index) => (
                 <Fragment key={participant.id}>
                   {index > 0 && ", "}
-                  <ParticipantName participant={participant} />
+                  {/* Filling in, a click changes who it is: no link away from the form. */}
+                  {host.onFill ? participantLabel(participant) : <ParticipantName participant={participant} />}
                 </Fragment>
               ))
             : undefined

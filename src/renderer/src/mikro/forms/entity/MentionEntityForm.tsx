@@ -33,7 +33,7 @@ export const MentionEntityForm = ({ target }: { target: MentionTarget }) => {
       </DialogHeader>
       <DialogBody>
         {/* Only an image lies in an atlas region; anything else is done once linked. */}
-        <LinkFeature target={target} onLinked={target.kind === "dataset" ? setLinked : () => closeDialog()} />
+        <LinkFeature expanded target={target} onLinked={target.kind === "dataset" ? setLinked : () => closeDialog()} />
       </DialogBody>
     </>
   );

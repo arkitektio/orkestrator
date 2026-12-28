@@ -6,7 +6,7 @@ import { Button } from "@/core/ui/button";
 import { Pencil } from "lucide-react";
 import type { Value } from "platejs";
 import type { PlateEditor } from "platejs/react";
-import { type MutableRefObject, type ReactNode, useEffect, useMemo } from "react";
+import { type ComponentType, type MutableRefObject, type ReactNode, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import type { DetailProtocolFragment, MediaStoreFragment } from "../../api/graphql";
 import { editProtocolLink } from "../protocol/links";
@@ -34,6 +34,8 @@ export const ProcedureView = ({
   parameters = NO_PARAMETERS,
   titled,
   className,
+  onFillRole,
+  FillParameter,
 }: {
   value: RichNode[];
   media?: readonly MediaStoreFragment[] | null;
@@ -42,9 +44,13 @@ export const ProcedureView = ({
   /** It opens with its title (`documentOf` with a name): drawn as the page's heading. */
   titled?: boolean;
   className?: string;
+  /** Filling the text in, as an event is recorded: a click on a participant, by its key. */
+  onFillRole?: (key: string) => void;
+  /** Filling in: what a value's chip opens to note it. */
+  FillParameter?: ComponentType<{ itemKey: string }>;
 }) => {
-  const roleHost = useMemo(() => ({ items: roles }), [roles]);
-  const parameterHost = useMemo(() => ({ items: parameters }), [parameters]);
+  const roleHost = useMemo(() => ({ items: roles, onFill: onFillRole, filling: !!onFillRole }), [roles, onFillRole]);
+  const parameterHost = useMemo(() => ({ items: parameters, Edit: FillParameter, filling: !!FillParameter }), [parameters, FillParameter]);
   return (
     <RoleMentionProvider value={roleHost}>
       <ParameterMentionProvider value={parameterHost}>
