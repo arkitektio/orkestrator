@@ -1,3 +1,4 @@
+import { describeCapability } from "./capabilities";
 import type { MandateStatus } from "./mandates";
 
 type UpdateLike = {
@@ -5,6 +6,7 @@ type UpdateLike = {
   scopes: readonly string[];
   requirements: readonly { service: string }[];
   settings: readonly { key: string }[];
+  capabilities: readonly Parameters<typeof describeCapability>[0][];
   release: { settings: readonly unknown[] };
 };
 
@@ -21,6 +23,7 @@ export const additions = (update: UpdateLike): string[] => [
   ...update.scopes,
   ...update.requirements.map((requirement) => requirement.service),
   ...update.settings.map((setting) => `setting ${setting.key}`),
+  ...update.capabilities.map(describeCapability),
 ];
 
 /** An engine that heartbeats does so about once a minute. */

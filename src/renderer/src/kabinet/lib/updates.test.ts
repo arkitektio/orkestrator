@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { isSilent, needsReview } from "./updates";
+import { additions, isSilent, needsReview } from "./updates";
 
-const update = { asksForMore: false, scopes: [], requirements: [], settings: [], release: { settings: [] } };
+const update = { asksForMore: false, scopes: [], requirements: [], settings: [], capabilities: [], release: { settings: [] } };
 const mandate = { live: true, expiresAt: null, revokedAt: null, limited: false };
 
 describe("needsReview", () => {
@@ -15,6 +15,16 @@ describe("needsReview", () => {
     expect(needsReview(update, { ...mandate, limited: true })).toBe(true);
     expect(needsReview(update, { ...mandate, live: false })).toBe(true);
     expect(needsReview(update, undefined)).toBe(true);
+  });
+});
+
+describe("additions", () => {
+  it("names what the machine must grant besides, also of a kind it does not know", () => {
+    const capabilities = [
+      { kind: "internet", name: "models", hosts: ["huggingface.co"] },
+      { kind: "teleporter", name: "beam" },
+    ];
+    expect(additions({ ...update, capabilities })).toEqual(["The internet: huggingface.co", "beam (teleporter)"]);
   });
 });
 

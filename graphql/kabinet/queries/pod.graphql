@@ -78,6 +78,9 @@ query PodUpkeep($id: ID!) {
               key
               secret
             }
+            capabilities {
+              ...Capability
+            }
             asksForMore
           }
         }

@@ -113,6 +113,7 @@ export const KABINET_HELP = {
         <>The header button reads <b>Installed</b> once you have approved the release. Press it again to approve another deployer.</>,
         <>The menu at the right end of the page header offers the same <b>Install…</b> and <b>Deploy…</b> actions.</>,
         <>Every new version needs its own approval.</>,
+        <>Before you approve, <b>Gets from the machine</b> lists what the app is granted where it runs, such as internet access. The app states this itself.</>,
       ]}
     />
   ),

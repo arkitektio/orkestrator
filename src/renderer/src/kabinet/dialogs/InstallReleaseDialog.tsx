@@ -31,6 +31,7 @@ import { useAuthorizeRelease } from "../lib/authorize";
 import { splitByMandate, useMandateStatuses } from "../lib/mandates";
 import { DeployReleaseDialog } from "./DeployReleaseDialog";
 import { NoPluginEngine, Section } from "./parts";
+import { ReleaseCapabilities } from "./ReleaseCapabilities";
 import { ReleaseSecrets, useReleaseSecrets } from "./ReleaseSecrets";
 
 /**
@@ -67,7 +68,8 @@ const DeployerChoice = ({
 
 /**
  * What the approval hands over, for the user to read before saying yes: the
- * scopes the app signs in with, the services it reaches, the images that run.
+ * scopes the app signs in with, the services it reaches, what the machine
+ * grants it, the images that run.
  */
 const Review = ({ release }: { release: ApprovableReleaseFragment }) => {
   const requirements = useMemo(() => releaseRequirements(release.flavours), [release.flavours]);
@@ -109,6 +111,8 @@ const Review = ({ release }: { release: ApprovableReleaseFragment }) => {
           </ul>
         </Section>
       )}
+
+      <ReleaseCapabilities release={release.id} />
 
       {images.length > 0 && (
         <Section title={images.length === 1 ? "Runs the image" : "Runs one of the images"}>

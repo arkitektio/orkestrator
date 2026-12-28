@@ -439,6 +439,7 @@ Input describing a built app image to register (its manifest, image, selectors a
 """
 input AppImageInput {
   appImageId: String!
+  capabilities: [CapabilityInput!] = null
   flavourName: String = null
   image: DockerImageInput!
   inspection: InspectionInput!
@@ -1001,6 +1002,61 @@ type CPUSelector implements Selector {
   Scoring weight of a preferred (non-required) selector; deployers prefer candidates with the highest sum of satisfied weights.
   """
   weight: Int!
+}
+
+"""
+Something a flavour must be granted where it runs: a device, a folder, shared memory, the internet. Which fields are set depends on the kind.
+"""
+type Capability {
+  """linux_capability: which, without `CAP_`."""
+  cap: String
+
+  """Why the app needs it."""
+  description: String
+
+  """device: video, serial, usb, dri or other."""
+  deviceClass: String
+
+  """
+  internet: the hosts it reaches; none is any. Declared by the app, not enforced.
+  """
+  hosts: [String!]!
+
+  """
+  container_engine, device, folder, host_network, internet, linux_capability or shared_memory; a newer release may name another.
+  """
+  kind: String!
+
+  """shared_memory: how much, in MB."""
+  min: Int
+
+  """What it is called within the flavour."""
+  name: String!
+
+  """folder: whether the app only reads it."""
+  readOnly: Boolean
+
+  """Whether the app does not run without it."""
+  required: Boolean!
+
+  """Where a socket, device or folder appears in the container."""
+  target: String
+}
+
+"""
+Something the app must be granted where it runs (a device, shared memory, the internet).
+"""
+input CapabilityInput {
+  cap: String = null
+  description: String = null
+  deviceClass: String = null
+  hosts: [String!]! = []
+  kind: String!
+  min: Int = null
+  name: String!
+  readOnly: Boolean = null
+  required: Boolean! = true
+  target: String = null
 }
 
 """
@@ -2200,6 +2256,11 @@ type Flavour {
   Blok implementation manifests declared by this flavour's inspection (rekuest_core BlokImplementationInput shape): the app's logo, its actions' logos, panels and scenes.
   """
   bloks: UntypedParams!
+
+  """
+  What the deployer must grant it. Null when its release is from before one could say so.
+  """
+  capabilities: [Capability!]
 
   """The action definitions this flavour provides."""
   definitions(filters: DefinitionFilter, ordering: [DefinitionOrder!]! = [], pagination: OffsetPaginationInput): [Definition!]!
@@ -3583,12 +3644,17 @@ type Release {
   app: App!
 
   """
-  The digest an approval of this release is pinned to (identity, scopes, requirements, images). Changes whenever the release is re-published differently.
+  The digest an approval of this release is pinned to (identity, scopes, requirements, settings, capabilities, images). Changes whenever the release is re-published differently.
   """
   approvalDigest: String!
 
   """Standing approvals to run this release, newest first."""
   approvals(filters: ReleaseApprovalFilter, pagination: OffsetPaginationInput): [ReleaseApproval!]!
+
+  """
+  What the release's flavours must be granted where they run. Null when the release is from before one could say so: that it needs none is then not known.
+  """
+  capabilities: [Capability!]
 
   """
   The channel this is the latest build of. Null for a release proper, which never changes.
@@ -3803,6 +3869,9 @@ A newer release of an app, and what it asks for that the one before it did not.
 type ReleaseUpdate {
   """Whether it asks for anything besides: if not, only the images change."""
   asksForMore: Boolean!
+
+  """What it must be granted besides, or on other terms."""
+  capabilities: [Capability!]!
 
   """The newer release."""
   release: Release!
