@@ -1,126 +1,72 @@
-import { Button } from "@/core/ui/button";
-import { Input } from "@/core/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/core/ui/dropdown-menu";
 import { ColorMap } from "@/mikro/api/graphql";
-import { useMemo, useRef, useState } from "react";
-import { Maximize2, RotateCcw, Spline } from "lucide-react";
-import type { TransferCurveStop } from "../../platform/model/renderGraph";
+import { useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { MoreHorizontal } from "lucide-react";
+import type { WindowPreset } from "@/mikro/lib/contrast/windows";
+import type { TransferCurveStop, TransferStop } from "../../platform/model/renderGraph";
+import { sampleStopsRgb } from "../../platform/gpu/colormaps";
 import { sampleColormapCSS } from "../../platform/layerui/colormap-utils";
 import { formatContrastValue } from "../../platform/layerui/contrast-utils";
+import { areaPath, clamp, curveAtRaw, focusRange, GAMMA_MAX, GAMMA_MIN, gammaAt, midFraction, PLOT_HEIGHT, type Range } from "./levelsPlot";
 
 /**
- * Photoshop-Levels-style transfer editor: the histogram is ALWAYS drawn over
- * the layer's full dynamic range (no zoom/pan state to get lost in), with the
- * actual transfer curve overlaid and three draggable stops beneath it —
- * black point (climMin), midtone (gamma) and white point (climMax). The
- * midtone stop sits where the curve crosses 0.5 and dragging it solves the
- * gamma that puts 0.5 there (t^gamma = 0.5 → gamma = ln.5/ln t), exactly the
- * shader's `pow((v - climMin)/(climMax - climMin), gamma)` transfer.
+ * The transfer editor: the values' distribution, lit where the window lies,
+ * with the transfer curve over it and, beneath, the colour each value becomes.
  *
- * Bars use log-scaled counts — microscopy histograms are dominated by the
- * background bin and a linear scale renders as one spike.
+ * The window's two edges are dragged, or the window as a whole by its inside
+ * (a CT's "level"); the dot on the curve is the midtone, and dragging it solves
+ * the gamma that puts 0.5 there, exactly the shader's
+ * `pow((v - climMin)/(climMax - climMin), gamma)`. Pressing outside the window
+ * brings the nearer edge there.
+ *
+ * What is shown follows from the values and the window (`focusRange`): no
+ * zoom to get lost in. It holds still during a drag, which may run past the
+ * plot's side, up to the end of the data.
  *
  * Two opt-in shapes for callers whose layer is not one scalar channel:
  *  - `traces` draws SEVERAL distributions over the one value axis instead of
- *    the single tinted series (the RGB card's three planes). Bars are already
- *    positioned by VALUE rather than by index, so traces with different bin
- *    edges overlay correctly with no resampling.
- *  - `showGamma={false}` drops the midtone stop entirely. For a layer whose
+ *    the single one (the RGB card's three planes).
+ *  - `showGamma={false}` drops the midtone entirely. For a layer whose
  *    transfer has no gamma to give — an RGB layer's shader arm compiles the
  *    `pow` out and its update mutation has no column for it — a midtone the
  *    user can drag is a control that silently does nothing.
  */
 
-const PLOT_HEIGHT = 64;
-const STRIP_HEIGHT = 11;
-const GAMMA_MIN = 0.1;
-const GAMMA_MAX = 9.99;
+const STRIP_HEIGHT = 8;
 const CURVE_SAMPLES = 96;
+const RAMP_SAMPLES = 24;
+/** How near a press takes hold of a handle, in px. */
+const GRAB = 8;
 
 export type LevelsValue = { min: number; max: number; gamma: number };
 
-type DragTarget = "black" | "mid" | "white" | { stop: number; lockValue: boolean };
-
-const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
-
-/** Window fraction where the transfer outputs 0.5 (the midtone stop). */
-const midFraction = (gamma: number) => Math.pow(0.5, 1 / clamp(gamma, GAMMA_MIN, GAMMA_MAX));
-
-/** Piecewise-linear curve value at RAW intensity `v` (sorted stops, clamped ends). */
-const curveAtRaw = (stops: readonly TransferCurveStop[], v: number): number => {
-  if (v <= stops[0].position) return stops[0].value;
-  const last = stops[stops.length - 1];
-  if (v >= last.position) return last.value;
-  for (let i = 1; i < stops.length; i++) {
-    if (v <= stops[i].position) {
-      const a = stops[i - 1];
-      const b = stops[i];
-      const span = b.position - a.position;
-      const f = span > 0 ? (v - a.position) / span : 0;
-      return a.value + (b.value - a.value) * f;
-    }
-  }
-  return last.value;
-};
-
-/** Bin CENTRES for a series: the server's own edges when they line up with the
- *  counts, else the domain divided evenly. */
-const resolveBinValues = (
-  bins: readonly number[],
-  count: number,
-  domainMin: number,
-  domainSpan: number,
-): readonly number[] => {
-  if (bins.length === count && bins.length > 0) return bins;
-  if (count <= 1) return [domainMin];
-  return Array.from({ length: count }, (_, i) => domainMin + (domainSpan * i) / (count - 1));
-};
-
-/** Log-scaled bar heights (see the doc comment). Plain loop for the max — a
- *  spread over a 256-bin array allocates an arguments list per call. */
-const resolveBarHeights = (histogram: readonly number[]): number[] => {
-  let maxCount = 1;
-  for (const count of histogram) if (count > maxCount) maxCount = count;
-  const maxLog = Math.log1p(maxCount);
-  return histogram.map((count) => (Math.log1p(Math.max(count, 0)) / maxLog) * PLOT_HEIGHT);
-};
-
-/** One series' `<rect>`s, positioned by VALUE so series with different bin
- *  edges — and domains wider than the data — land on the same axis. */
-const seriesBars = (
-  histogram: readonly number[],
-  binValues: readonly number[],
-  barHeights: readonly number[],
-  fillOf: (index: number) => string,
-  domainMin: number,
-  domainSpan: number,
-  keyPrefix: string,
-): React.ReactNode[] =>
-  histogram.map((_, i) => {
-    const v = binValues[i] ?? domainMin;
-    const h = barHeights[i];
-    if (h <= 0) return null;
-    // Width spans to the next bin; the last bin mirrors its predecessor's gap.
-    const nextV = binValues[i + 1] ?? v + (v - (binValues[i - 1] ?? v));
-    const x = ((v - domainMin) / domainSpan) * 100;
-    const w = Math.max(((nextV - domainMin) / domainSpan) * 100 - x, 0.15);
-    return (
-      <rect
-        key={`${keyPrefix}${i}`}
-        x={x}
-        y={PLOT_HEIGHT - h}
-        width={w + 0.15}
-        height={h}
-        fill={fillOf(i)}
-      />
-    );
-  });
+type DragTarget = "black" | "mid" | "white" | "window" | { stop: number; lockValue: boolean };
 
 export type LevelsTrace = {
   bins: number[];
   histogram: number[];
-  /** CSS colour for this distribution's bars. */
+  /** CSS colour for this distribution. */
   color: string;
 };
+
+const Chip = ({ active, title, onClick, children }: { active?: boolean; title?: string; onClick: () => void; children: ReactNode }) => (
+  <button
+    type="button"
+    title={title}
+    aria-pressed={active}
+    onClick={onClick}
+    className={`rounded-full px-2 py-1 text-[10px] leading-none transition-colors ${
+      active ? "bg-brand/25 font-medium text-brand-soft" : "bg-foreground/5 text-foreground/70 hover:bg-foreground/10 hover:text-foreground"
+    }`}
+  >
+    {children}
+  </button>
+);
 
 export const LevelsEditor = ({
   bins,
@@ -129,6 +75,8 @@ export const LevelsEditor = ({
   value,
   colormap,
   baseColor,
+  colorStops,
+  invert,
   p1,
   p99,
   histMin,
@@ -139,6 +87,9 @@ export const LevelsEditor = ({
   onChange,
   stops,
   onStopsChange,
+  label,
+  unit,
+  presets = [],
 }: {
   bins: number[];
   histogram: number[];
@@ -149,533 +100,399 @@ export const LevelsEditor = ({
   value: LevelsValue;
   colormap: ColorMap | null | undefined;
   baseColor?: number[] | null;
+  /** A gradient of the user's own, which then stands for the colormap. */
+  colorStops?: readonly TransferStop[] | null;
+  invert?: boolean | null;
   p1: number | null | undefined;
   p99: number | null | undefined;
   histMin: number | null | undefined;
   histMax: number | null | undefined;
   dtypeMin: number;
   dtypeMax: number;
-  /** False hides the midtone stop, its numeric field and the γ readout, and
-   * takes "mid" out of the drag targets. Gamma then rides through every
+  /** False hides the midtone and the γ field. Gamma then rides through every
    * `onChange` unchanged (1 for a layer that has none). */
   showGamma?: boolean;
   onChange: (next: LevelsValue) => void;
   /** The intensity transfer CURVE (server LookupStops). ≥2 stops = curve mode:
-   * the black/mid/white handles yield to draggable curve points and gamma is
+   * the window's handles yield to draggable curve points and gamma is
    * bypassed ("gamma is the fallback"). Editing needs `onStopsChange`. */
   stops?: TransferCurveStop[] | null;
   onStopsChange?: (stops: TransferCurveStop[] | null) => void;
+  /** What the values are of ("Attenuation"), and their unit, where that is known. */
+  label?: string | null;
+  unit?: string | null;
+  /** The windows usual for these values, one press each. */
+  presets?: readonly WindowPreset[];
 }) => {
+  const clipId = useId();
   const curve = stops && stops.length >= 2 && onStopsChange ? stops : null;
-  // The histogram extent (the data-focused view). The Reset / Min/Max buttons
-  // snap back to this, and it's the floor for the draggable domain.
-  const plotMin = histMin ?? dtypeMin;
-  const plotMax = histMax ?? dtypeMax;
-  // The x domain: the histogram extent grown to always contain the current clim
-  // (or the curve's outer stops) so a native/typed value is visible and
-  // reachable instead of snapping back to the histogram edge.
-  const domainMin = Math.min(plotMin, value.min, value.max, curve?.[0]?.position ?? Infinity);
-  const domainMax = Math.max(
-    plotMax,
-    value.min,
-    value.max,
-    curve?.[curve.length - 1]?.position ?? -Infinity,
-  );
-  const domainSpan = Math.max(domainMax - domainMin, Number.EPSILON);
-  const minSpan = domainSpan / 500;
+  const dataMin = histMin ?? dtypeMin;
+  const dataMax = histMax ?? dtypeMax;
+  const windowMin = curve ? curve[0].position : value.min;
+  const windowMax = curve ? curve[curve.length - 1].position : Math.max(value.max, value.min);
+
+  // Held still while dragging: an axis that followed the window would run away under the pointer.
+  const [held, setHeld] = useState<Range | null>(null);
+  const shown = held ?? focusRange({ min: dataMin, max: dataMax }, p1, p99, { min: windowMin, max: windowMax });
+  const shownMin = shown.min;
+  const shownMax = shown.max;
+  const span = Math.max(shownMax - shownMin, Number.EPSILON);
+  const minSpan = span / 500;
+  // As far as a drag may take the window.
+  const reachMin = Math.min(dataMin, shownMin);
+  const reachMax = Math.max(dataMax, shownMax);
 
   const gamma = clamp(value.gamma || 1, GAMMA_MIN, GAMMA_MAX);
-  const black = clamp(value.min, domainMin, domainMax);
-  const white = clamp(Math.max(value.max, black + minSpan), domainMin, domainMax);
-  const mid = black + (white - black) * midFraction(gamma);
+  const mid = windowMin + (windowMax - windowMin) * midFraction(gamma);
+  const xOf = (v: number) => clamp(((v - shownMin) / span) * 100, 0, 100);
 
-  const xOf = (v: number) => ((v - domainMin) / domainSpan) * 100;
-  const valueAt = (ratio: number) => domainMin + clamp(ratio, 0, 1) * domainSpan;
+  // The heaviest part, one point per bin: it must not depend on the window, or
+  // every drag tick would rebuild it. The window is a clip over it instead.
+  const areas = useMemo(() => {
+    const data = { min: dataMin, max: dataMax };
+    const range = { min: shownMin, max: shownMax };
+    const series = traces && traces.length > 0 ? traces : [{ bins, histogram, color: null }];
+    return series.map((one) => ({ color: one.color, path: areaPath(one.bins, one.histogram, data, range) }));
+  }, [traces, bins, histogram, dataMin, dataMax, shownMin, shownMax]);
 
-  const binValues = useMemo(
-    () => resolveBinValues(bins, histogram.length, domainMin, domainSpan),
-    [bins, histogram.length, domainMin, domainSpan],
-  );
-
-  const barHeights = useMemo(() => resolveBarHeights(histogram), [histogram]);
-
-  const barColors = useMemo(
+  const tinted = !traces || traces.length === 0;
+  /** The colour of each value across the window, as evenly spaced samples. */
+  const ramp = useMemo(
     () =>
-      histogram.map((_, i) =>
-        sampleColormapCSS(colormap, histogram.length > 1 ? i / (histogram.length - 1) : 0, baseColor),
-      ),
-    [histogram, colormap, baseColor],
+      Array.from({ length: RAMP_SAMPLES + 1 }, (_, i) => {
+        const at = i / RAMP_SAMPLES;
+        const drawn = curve
+          ? curveAtRaw(curve, curve[0].position + (curve[curve.length - 1].position - curve[0].position) * at)
+          : Math.pow(at, gamma);
+        const t = invert ? 1 - drawn : drawn;
+        if (colorStops && colorStops.length >= 2) return `rgb(${sampleStopsRgb(colorStops, t).map((one) => Math.round(one * 255)).join(",")})`;
+        // Several distributions have no colormap in common: plain light.
+        return tinted ? sampleColormapCSS(colormap, t, baseColor) : `rgb(${Array(3).fill(Math.round(t * 255)).join(",")})`;
+      }),
+    [curve, gamma, invert, colorStops, colormap, baseColor, tinted],
   );
+  const strip = `linear-gradient(to right, ${ramp
+    .map((color, i) => `${color} ${(((windowMin + ((windowMax - windowMin) * i) / RAMP_SAMPLES - shownMin) / span) * 100).toFixed(2)}%`)
+    .join(", ")})`;
 
-  // The bar rects — one per histogram bin, often 256 per channel — are the
-  // heaviest part of this subtree. CRITICALLY, this memo must NOT depend on
-  // the dragged clim (`black`/`white`): it used to color each bar by
-  // in-window-ness, which invalidated the memo and rebuilt + re-diffed all
-  // 256 elements on EVERY drag tick. Bars are now drawn fully colored once
-  // per histogram/domain change, and the out-of-window regions are dimmed by
-  // two overlay rects (below) whose position is a cheap per-render attribute.
-  const singleBars = useMemo(
-    () =>
-      seriesBars(histogram, binValues, barHeights, (i) => barColors[i], domainMin, domainSpan, ""),
-    [histogram, binValues, barHeights, barColors, domainMin, domainSpan],
-  );
-
-  // Multi-series mode: one flat-coloured group per trace, composited with
-  // `screen` so overlapping distributions lighten instead of hiding each
-  // other — three plane histograms read as one picture, and where all three
-  // agree the bar goes white, which is exactly what that region looks like.
-  const traceBars = useMemo(() => {
-    if (!traces || traces.length === 0) return null;
-    return traces.map((trace, t) => {
-      const values = resolveBinValues(trace.bins, trace.histogram.length, domainMin, domainSpan);
-      const heights = resolveBarHeights(trace.histogram);
-      return (
-        <g key={t} style={{ mixBlendMode: "screen" }}>
-          {seriesBars(
-            trace.histogram,
-            values,
-            heights,
-            () => trace.color,
-            domainMin,
-            domainSpan,
-            `${t}:`,
-          )}
-        </g>
-      );
-    });
-  }, [traces, domainMin, domainSpan]);
-
-  const bars = traceBars ?? singleBars;
-
-  // Transfer curve over the full domain, in plot coordinates: the piecewise
-  // stop curve when active, else the clim-window + gamma power law.
   const curvePoints = useMemo(() => {
-    const windowSpan = Math.max(white - black, Number.EPSILON);
-    const points: string[] = [];
-    for (let i = 0; i <= CURVE_SAMPLES; i++) {
-      const v = domainMin + (domainSpan * i) / CURVE_SAMPLES;
-      const norm = curve
-        ? curveAtRaw(curve, v)
-        : Math.pow(clamp((v - black) / windowSpan, 0, 0.999), gamma);
-      points.push(`${(i / CURVE_SAMPLES) * 100},${PLOT_HEIGHT - norm * PLOT_HEIGHT}`);
-    }
-    return points.join(" ");
-  }, [domainMin, domainSpan, black, white, gamma, curve]);
+    const windowSpan = Math.max(windowMax - windowMin, Number.EPSILON);
+    return Array.from({ length: CURVE_SAMPLES + 1 }, (_, i) => {
+      const v = shownMin + (span * i) / CURVE_SAMPLES;
+      const norm = curve ? curveAtRaw(curve, v) : Math.pow(clamp((v - windowMin) / windowSpan, 0, 1), gamma);
+      return `${((i / CURVE_SAMPLES) * 100).toFixed(2)},${(PLOT_HEIGHT - norm * PLOT_HEIGHT).toFixed(1)}`;
+    }).join(" ");
+  }, [shownMin, span, windowMin, windowMax, gamma, curve]);
 
-  // The window the dim overlays and edge lines mark: clim, or the curve's domain.
-  const windowMin = curve ? curve[0].position : black;
-  const windowMax = curve ? curve[curve.length - 1].position : white;
-
-  // --- Handle dragging -------------------------------------------------------
+  // --- Dragging ---------------------------------------------------------------
   const surfaceRef = useRef<HTMLDivElement | null>(null);
-  const dragRef = useRef<{
-    target: DragTarget;
-    black: number;
-    white: number;
-    stops: TransferCurveStop[];
-  } | null>(null);
+  const dragRef = useRef<{ target: DragTarget; from: number; black: number; white: number; stops: TransferCurveStop[] } | null>(null);
 
-  const ratioFromClientX = (clientX: number) => {
+  /** The value under a pointer; past the plot's side it runs on at the same scale. */
+  const valueAt = (clientX: number) => {
     const rect = surfaceRef.current?.getBoundingClientRect();
-    if (!rect || rect.width === 0) return 0;
-    return clamp((clientX - rect.left) / rect.width, 0, 1);
+    if (!rect || rect.width === 0) return shownMin;
+    return clamp(shownMin + ((clientX - rect.left) / rect.width) * span, reachMin, reachMax);
   };
-
-  /** Normalized curve VALUE (1 at the plot top) from a pointer y. The plot
-   * svg sits after the surface's 4px top padding, PLOT_HEIGHT px tall. */
-  const valueFromClientY = (clientY: number) => {
+  /** Normalized curve VALUE (1 at the plot's top) from a pointer y. */
+  const outputAt = (clientY: number) => {
     const rect = surfaceRef.current?.getBoundingClientRect();
-    if (!rect) return 0;
-    return clamp(1 - (clientY - rect.top - 4) / PLOT_HEIGHT, 0, 1);
+    return rect ? clamp(1 - (clientY - rect.top) / PLOT_HEIGHT, 0, 1) : 0;
   };
-
   const inPlot = (clientY: number) => {
     const rect = surfaceRef.current?.getBoundingClientRect();
-    return !!rect && clientY - rect.top - 4 <= PLOT_HEIGHT + 2;
+    return !!rect && clientY - rect.top <= PLOT_HEIGHT;
   };
-
-  /** Nearest curve stop's index (by x), with its pixel distance. */
-  const nearestStop = (clientX: number): { index: number; px: number } | null => {
+  /** How far, in px, a value lies from the pointer. */
+  const distanceTo = (v: number, clientX: number) => {
     const rect = surfaceRef.current?.getBoundingClientRect();
-    if (!curve || !rect || rect.width === 0) return null;
-    const px = clientX - rect.left;
-    let best = -1;
-    let bestDist = Infinity;
-    curve.forEach((stop, index) => {
-      const dist = Math.abs(px - (xOf(stop.position) / 100) * rect.width);
-      if (dist < bestDist) {
-        best = index;
-        bestDist = dist;
-      }
-    });
-    return best === -1 ? null : { index: best, px: bestDist };
+    return rect && rect.width > 0 ? Math.abs(clientX - rect.left - (xOf(v) / 100) * rect.width) : Infinity;
   };
+  const nearestStop = (clientX: number) =>
+    (curve ?? [])
+      .map((stop, index) => ({ index, px: distanceTo(stop.position, clientX) }))
+      .sort((a, b) => a.px - b.px)
+      .at(0);
 
-  /** Drag start resolution. The ADD path publishes the new stop immediately
+  /** What a press takes hold of. The ADD path publishes the new stop at once
    * and returns the POST-add array — the prop hasn't re-rendered yet, and the
    * drag's neighbor clamps must index the array the drag operates on. */
-  const resolveDragStart = (
-    clientX: number,
-    clientY: number,
-  ): { target: DragTarget; stops: TransferCurveStop[] } => {
+  const resolveDragStart = (clientX: number, clientY: number): { target: DragTarget; stops: TransferCurveStop[] } => {
     if (curve) {
       const near = nearestStop(clientX);
-      // Grabbing near a stop drags it; further away, a press in the PLOT adds
-      // a stop at the pointer. Strip presses always grab the nearest stop.
+      // Near a stop drags it; further away, a press in the PLOT adds one
+      // there. Presses on the strip always take the nearest.
       if (near && (near.px <= 10 || !inPlot(clientY))) {
         return { target: { stop: near.index, lockValue: !inPlot(clientY) }, stops: [...curve] };
       }
-      const position = valueAt(ratioFromClientX(clientX));
-      const added = [...curve, { position, value: valueFromClientY(clientY) }].sort(
-        (a, b) => a.position - b.position,
-      );
+      const position = valueAt(clientX);
+      const added = [...curve, { position, value: outputAt(clientY) }].sort((a, b) => a.position - b.position);
       onStopsChange?.(added);
-      return {
-        target: { stop: added.findIndex((s) => s.position === position), lockValue: false },
-        stops: added,
-      };
+      return { target: { stop: added.findIndex((stop) => stop.position === position), lockValue: false }, stops: added };
     }
-    const rect = surfaceRef.current?.getBoundingClientRect();
-    if (!rect || rect.width === 0) return { target: showGamma ? "mid" : "black", stops: [] };
-    const px = clientX - rect.left;
-    const candidates: [DragTarget, number][] = [
-      ["black", (xOf(black) / 100) * rect.width],
-      // A hidden midtone is not a drag target: grabbing an invisible handle
-      // would set a gamma the caller has no use for.
-      ...(showGamma ? ([["mid", (xOf(mid) / 100) * rect.width]] as [DragTarget, number][]) : []),
-      ["white", (xOf(white) / 100) * rect.width],
-    ];
-    candidates.sort((a, b) => Math.abs(px - a[1]) - Math.abs(px - b[1]));
-    return { target: candidates[0][0], stops: [] };
+    const onDot = distanceTo(mid, clientX) <= GRAB && Math.abs(outputAt(clientY) - 0.5) * PLOT_HEIGHT <= GRAB + 4;
+    if (showGamma && onDot) return { target: "mid", stops: [] };
+    const toBlack = distanceTo(windowMin, clientX);
+    const toWhite = distanceTo(windowMax, clientX);
+    const at = valueAt(clientX);
+    // A narrow window keeps an inside to take hold of.
+    const edge = Math.min(GRAB, (toBlack + toWhite) / 4);
+    const movable = windowMin > reachMin || windowMax < reachMax;
+    if (movable && at > windowMin && at < windowMax && toBlack > edge && toWhite > edge) return { target: "window", stops: [] };
+    return { target: toBlack <= toWhite ? "black" : "white", stops: [] };
   };
 
   const applyDrag = (clientX: number, clientY: number) => {
     const drag = dragRef.current;
     if (!drag) return;
-    const v = valueAt(ratioFromClientX(clientX));
+    const v = valueAt(clientX);
     if (typeof drag.target === "object") {
       const { stop, lockValue } = drag.target;
       const reference = drag.stops;
       if (!onStopsChange || stop < 0 || stop >= reference.length) return;
       // Keep the stop between its (drag-start) neighbors so order never flips.
-      const lo = stop > 0 ? reference[stop - 1].position + minSpan : domainMin;
-      const hi =
-        stop < reference.length - 1 ? reference[stop + 1].position - minSpan : domainMax;
-      const next = reference.map((entry, index) =>
-        index === stop
-          ? {
-              position: clamp(v, Math.min(lo, hi), Math.max(lo, hi)),
-              value: lockValue ? entry.value : valueFromClientY(clientY),
-            }
-          : entry,
+      const lo = stop > 0 ? reference[stop - 1].position + minSpan : reachMin;
+      const hi = stop < reference.length - 1 ? reference[stop + 1].position - minSpan : reachMax;
+      onStopsChange(
+        reference.map((entry, index) =>
+          index === stop
+            ? { position: clamp(v, Math.min(lo, hi), Math.max(lo, hi)), value: lockValue ? entry.value : outputAt(clientY) }
+            : entry,
+        ),
       );
-      onStopsChange(next);
-      return;
-    }
-    if (drag.target === "black") {
-      onChange({ min: clamp(v, domainMin, drag.white - minSpan), max: drag.white, gamma });
+    } else if (drag.target === "black") {
+      onChange({ min: Math.min(v, drag.white - minSpan), max: drag.white, gamma });
     } else if (drag.target === "white") {
-      onChange({ min: drag.black, max: clamp(v, drag.black + minSpan, domainMax), gamma });
+      onChange({ min: drag.black, max: Math.max(v, drag.black + minSpan), gamma });
+    } else if (drag.target === "window") {
+      const by = clamp(v - drag.from, Math.min(0, reachMin - drag.black), Math.max(0, reachMax - drag.white));
+      onChange({ min: drag.black + by, max: drag.white + by, gamma });
     } else {
-      const t = clamp((v - drag.black) / Math.max(drag.white - drag.black, Number.EPSILON), 0.02, 0.98);
-      const nextGamma = clamp(Math.log(0.5) / Math.log(t), GAMMA_MIN, GAMMA_MAX);
-      onChange({ min: drag.black, max: drag.white, gamma: nextGamma });
+      onChange({ min: drag.black, max: drag.white, gamma: gammaAt((v - drag.black) / Math.max(drag.white - drag.black, Number.EPSILON)) });
     }
   };
 
   // rAF-coalesced drag: pointermove fires 60–120×/s and every `onChange` used
   // to commit the whole chain synchronously — layer store write → full card
   // editor re-render → GPU uniform rebuild — PER EVENT. One rAF slot holds
-  // the latest clientX and applies it once per frame; pointerup flushes.
+  // the latest pointer and applies it once per frame; pointerup flushes.
   const dragRafRef = useRef<number | null>(null);
   const pendingClientRef = useRef({ x: 0, y: 0 });
 
-  const flushDrag = () => {
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    const start = resolveDragStart(event.clientX, event.clientY);
+    dragRef.current = { target: start.target, from: valueAt(event.clientX), black: windowMin, white: windowMax, stops: start.stops };
+    pendingClientRef.current = { x: event.clientX, y: event.clientY };
+    setHeld({ min: shownMin, max: shownMax });
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.preventDefault();
+    // Taking hold of the window or the dot changes nothing yet; an edge or a point comes to the pointer.
+    if (start.target !== "window" && start.target !== "mid") applyDrag(event.clientX, event.clientY);
+  };
+
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current) return;
+    pendingClientRef.current = { x: event.clientX, y: event.clientY };
+    if (dragRafRef.current !== null) return;
+    dragRafRef.current = requestAnimationFrame(() => {
+      dragRafRef.current = null;
+      if (dragRef.current) applyDrag(pendingClientRef.current.x, pendingClientRef.current.y);
+    });
+  };
+
+  const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    // The release position must land even mid-frame.
     if (dragRafRef.current !== null) {
       cancelAnimationFrame(dragRafRef.current);
       dragRafRef.current = null;
+      applyDrag(pendingClientRef.current.x, pendingClientRef.current.y);
     }
-    if (dragRef.current) applyDrag(pendingClientRef.current.x, pendingClientRef.current.y);
-  };
-
-  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    const start = resolveDragStart(event.clientX, event.clientY);
-    dragRef.current = { target: start.target, black, white, stops: start.stops };
-    event.currentTarget.setPointerCapture(event.pointerId);
-    event.preventDefault();
-    applyDrag(event.clientX, event.clientY);
-  };
-
-  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragRef.current) return;
-    pendingClientRef.current = { x: event.clientX, y: event.clientY };
-    if (dragRafRef.current === null) {
-      dragRafRef.current = requestAnimationFrame(() => {
-        dragRafRef.current = null;
-        if (dragRef.current) applyDrag(pendingClientRef.current.x, pendingClientRef.current.y);
-      });
-    }
-  };
-
-  const handlePointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
-    flushDrag(); // the release position must land even mid-frame
     dragRef.current = null;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
+    setHeld(null);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   };
 
   /** Double-click a curve stop removes it (a curve keeps at least two). */
-  const handleDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
+  const handleDoubleClick = (event: MouseEvent<HTMLDivElement>) => {
     if (!curve || !onStopsChange || curve.length <= 2) return;
     const near = nearestStop(event.clientX);
-    if (near && near.px <= 10) {
-      onStopsChange(curve.filter((_, index) => index !== near.index));
-    }
+    if (near && near.px <= 10) onStopsChange(curve.filter((_, index) => index !== near.index));
   };
 
-  // --- Numeric drafts --------------------------------------------------------
+  // --- Numbers ----------------------------------------------------------------
   const [draft, setDraft] = useState<{ min?: string; gamma?: string; max?: string }>({});
   const commitDraft = () => {
-    const parsedMin = draft.min !== undefined ? Number.parseFloat(draft.min) : value.min;
-    const parsedMax = draft.max !== undefined ? Number.parseFloat(draft.max) : value.max;
-    const parsedGamma = draft.gamma !== undefined ? Number.parseFloat(draft.gamma) : gamma;
+    if (Object.keys(draft).length === 0) return;
+    const min = draft.min !== undefined ? Number.parseFloat(draft.min) : value.min;
+    const max = draft.max !== undefined ? Number.parseFloat(draft.max) : value.max;
+    const typedGamma = draft.gamma !== undefined ? Number.parseFloat(draft.gamma) : gamma;
     setDraft({});
-    if (!Number.isFinite(parsedMin) || !Number.isFinite(parsedMax) || !Number.isFinite(parsedGamma))
-      return;
-    onChange({
-      min: parsedMin,
-      max: Math.max(parsedMax, parsedMin + minSpan),
-      gamma: clamp(parsedGamma, GAMMA_MIN, GAMMA_MAX),
-    });
+    if (!Number.isFinite(min) || !Number.isFinite(max) || !Number.isFinite(typedGamma)) return;
+    onChange({ min, max: Math.max(max, min + minSpan), gamma: clamp(typedGamma, GAMMA_MIN, GAMMA_MAX) });
   };
-  const draftProps = (key: "min" | "gamma" | "max", current: string) => ({
-    value: draft[key] ?? current,
-    onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
-      setDraft((d) => ({ ...d, [key]: event.target.value })),
-    onBlur: commitDraft,
-    onKeyDown: (event: React.KeyboardEvent) => {
-      if (event.key === "Enter") {
+  const field = (key: "min" | "gamma" | "max", current: string, name: string, align: string) => (
+    <input
+      aria-label={name}
+      title={name}
+      value={draft[key] ?? current}
+      onChange={(event) => setDraft((typed) => ({ ...typed, [key]: event.target.value }))}
+      onBlur={commitDraft}
+      onKeyDown={(event: KeyboardEvent) => {
+        if (event.key !== "Enter") return;
         event.preventDefault();
         commitDraft();
-      }
-    },
-  });
+      }}
+      className={`h-5 min-w-0 rounded bg-transparent px-1 text-[11px] tabular-nums text-foreground outline-none transition-colors hover:bg-foreground/5 focus:bg-foreground/10 ${align}`}
+    />
+  );
+  const isWindow = (range: Range) => value.min === range.min && value.max === range.max;
 
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center justify-between text-[10px]">
-        <span className="text-muted-foreground">Levels</span>
-        <span className="font-mono">
-          {formatContrastValue(windowMin)} – {formatContrastValue(windowMax)}
-          {curve ? (
-            <span className="text-muted-foreground"> · curve ({curve.length})</span>
-          ) : (
-            showGamma && <span className="text-muted-foreground"> · γ {gamma.toFixed(2)}</span>
-          )}
-        </span>
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-1 text-[11px]">
+        <span className="min-w-0 truncate font-medium text-foreground/80" title={label ?? undefined}>{label ?? "Levels"}</span>
+        {unit && <span className="shrink-0 text-muted-foreground">{unit}</span>}
+        {/* How a CT's window is spoken of. */}
+        {!curve && presets.length > 0 && (
+          <span className="ml-auto shrink-0 tabular-nums text-[10px] text-muted-foreground" title="Level (the window's middle) and width">
+            L {formatContrastValue((value.min + value.max) / 2)} · W {formatContrastValue(value.max - value.min)}
+          </span>
+        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label="More"
+              className={`shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground ${curve || presets.length === 0 ? "ml-auto" : ""}`}
+            >
+              <MoreHorizontal className="size-3.5" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {!curve && (
+              <DropdownMenuItem onSelect={() => onChange({ min: dtypeMin, max: dtypeMax, gamma })}>Everything the data type can hold</DropdownMenuItem>
+            )}
+            {!curve && onStopsChange && (
+              <DropdownMenuItem
+                onSelect={() =>
+                  onStopsChange([
+                    { position: windowMin, value: 0 },
+                    { position: mid, value: 0.5 },
+                    { position: Math.max(windowMax, windowMin + minSpan), value: 1 },
+                  ])
+                }
+              >
+                Draw a curve
+              </DropdownMenuItem>
+            )}
+            {curve && <DropdownMenuItem onSelect={() => onStopsChange?.(null)}>Back to a window (drops the curve)</DropdownMenuItem>}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       <div
         ref={surfaceRef}
-        className={`${curve ? "cursor-crosshair" : "cursor-ew-resize"} dark touch-none select-none rounded border border-foreground/10 bg-background/85 px-0 pt-1`}
+        data-part="surface"
+        className={`dark relative touch-none select-none overflow-hidden rounded-md bg-background/85 ring-1 ring-foreground/10 ${curve ? "cursor-crosshair" : "cursor-ew-resize"}`}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
         onDoubleClick={handleDoubleClick}
       >
-        <svg
-          className="block w-full"
-          viewBox={`0 0 100 ${PLOT_HEIGHT}`}
-          preserveAspectRatio="none"
-          style={{ height: PLOT_HEIGHT }}
-        >
-          <rect x={0} y={0} width={100} height={PLOT_HEIGHT} fill="rgba(0,0,0,0.3)" />
-          {bars}
-          {/* Out-of-window dimming: two overlay rects instead of per-bar
-              recoloring — dragging a stop moves an attribute on TWO elements
-              rather than rebuilding all ~256 bar rects (see the bars memo). */}
-          {xOf(windowMin) > 0 && (
-            <rect x={0} y={0} width={xOf(windowMin)} height={PLOT_HEIGHT} fill="rgba(0,0,0,0.6)" />
-          )}
-          {xOf(windowMax) < 100 && (
-            <rect
-              x={xOf(windowMax)}
-              y={0}
-              width={100 - xOf(windowMax)}
-              height={PLOT_HEIGHT}
-              fill="rgba(0,0,0,0.6)"
-            />
-          )}
-          {/* Transfer curve + its window edges. */}
-          {[windowMin, windowMax].map((v, i) => (
-            <line
-              key={i}
-              x1={xOf(v)}
-              y1={0}
-              x2={xOf(v)}
-              y2={PLOT_HEIGHT}
-              stroke="rgba(255,255,255,0.35)"
-              strokeWidth={0.4}
-              strokeDasharray="2,2"
-            />
+        <svg className="block w-full" viewBox={`0 0 100 ${PLOT_HEIGHT}`} preserveAspectRatio="none" style={{ height: PLOT_HEIGHT }}>
+          <defs>
+            <clipPath id={`${clipId}-window`}>
+              <rect x={xOf(windowMin)} y={0} width={Math.max(0, xOf(windowMax) - xOf(windowMin))} height={PLOT_HEIGHT} />
+            </clipPath>
+          </defs>
+          {/* All of it dim, and again lit inside the window. */}
+          {[false, true].map((lit) => (
+            <g key={String(lit)} clipPath={lit ? `url(#${clipId}-window)` : undefined} fillOpacity={lit ? 0.75 : 0.18}>
+              {areas.map(({ path, color }, i) => (
+                <path key={i} d={path} fill={color ?? "white"} style={color ? { mixBlendMode: "screen" } : undefined} />
+              ))}
+            </g>
           ))}
-          <polyline
-            points={curvePoints}
-            fill="none"
-            stroke="rgba(255,255,255,0.9)"
-            strokeWidth={0.9}
-            vectorEffect="non-scaling-stroke"
-          />
-          {/* Curve control points: drag (both axes in the plot), double-click
-              to remove, press empty plot to add. */}
-          {curve?.map((stop, index) => (
-            <circle
-              key={index}
-              cx={xOf(stop.position)}
-              cy={PLOT_HEIGHT - stop.value * PLOT_HEIGHT}
-              r={2.4}
-              fill="#38bdf8"
-              stroke="rgba(255,255,255,0.9)"
-              strokeWidth={0.4}
-              vectorEffect="non-scaling-stroke"
-            />
-          ))}
+          <polyline points={curvePoints} fill="none" stroke="white" strokeOpacity={0.9} strokeWidth={1.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
         </svg>
 
-        {/* Handle strip: black/mid/white in gamma mode; one triangle per
-            curve stop (shaded by its VALUE) in curve mode. */}
-        <svg
-          className="block w-full"
-          viewBox={`0 0 100 ${STRIP_HEIGHT}`}
-          preserveAspectRatio="none"
-          style={{ height: STRIP_HEIGHT + 3 }}
-        >
-          {(curve
-            ? curve.map((stop): [number, string] => {
-                const shade = Math.round(10 + stop.value * 240);
-                return [stop.position, `rgb(${shade},${shade},${shade})`];
-              })
-            : ([
-                [black, "#0a0a0a"],
-                ...(showGamma ? [[mid, "#9ca3af"] as [number, string]] : []),
-                [white, "#fafafa"],
-              ] as [number, string][])
-          ).map(([v, fill], i) => {
-            const x = xOf(v);
-            return (
-              <polygon
-                key={i}
-                points={`${x},1 ${x + 2.2},${STRIP_HEIGHT} ${x - 2.2},${STRIP_HEIGHT}`}
-                fill={fill}
-                stroke="rgba(255,255,255,0.65)"
-                strokeWidth={0.3}
-                vectorEffect="non-scaling-stroke"
+        <div data-part="strip" style={{ height: STRIP_HEIGHT, background: strip }} />
+
+        {/* The handles are HTML: the plot is stretched to its width, and they would be with it. */}
+        {curve ? (
+          curve.map((stop, index) => (
+            <span
+              key={index}
+              className="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-full bg-brand ring-2 ring-white"
+              style={{ left: `${xOf(stop.position)}%`, top: PLOT_HEIGHT - stop.value * PLOT_HEIGHT }}
+            />
+          ))
+        ) : (
+          <>
+            <span
+              className="absolute inset-y-0 cursor-grab bg-white/5 active:cursor-grabbing"
+              style={{ left: `${xOf(windowMin)}%`, right: `${100 - xOf(windowMax)}%` }}
+            />
+            {[windowMin, windowMax].map((edge, index) => (
+              <span
+                key={index}
+                className="absolute inset-y-0 flex w-3 -translate-x-1/2 cursor-ew-resize items-center justify-center"
+                style={{ left: `${xOf(edge)}%` }}
+              >
+                <span className="absolute inset-y-0 w-px bg-white/60" />
+                <span className="relative h-5 w-1.5 rounded-full bg-white shadow" />
+              </span>
+            ))}
+            {showGamma && (
+              <span
+                className="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize rounded-full bg-background ring-2 ring-white"
+                style={{ left: `${xOf(mid)}%`, top: PLOT_HEIGHT / 2 }}
+                title="Midtone: drag to brighten or darken the middle"
               />
-            );
-          })}
-        </svg>
+            )}
+          </>
+        )}
       </div>
 
-      {!curve && (
-        <div className={`grid gap-1 ${showGamma ? "grid-cols-3" : "grid-cols-2"}`}>
-          <Input
-            {...draftProps("min", String(value.min))}
-            className="h-6 px-2 text-[10px] font-mono"
-            title="Black point"
-          />
-          {showGamma && (
-            <Input
-              {...draftProps("gamma", gamma.toFixed(2))}
-              className="h-6 px-2 text-center text-[10px] font-mono"
-              title="Gamma (midtone)"
-            />
-          )}
-          <Input
-            {...draftProps("max", String(value.max))}
-            className="h-6 px-2 text-right text-[10px] font-mono"
-            title="White point"
-          />
-        </div>
-      )}
-
       {curve ? (
-        <div className="flex items-center gap-0.5">
-          <span className="flex-1 truncate px-1 text-[9px] text-muted-foreground">
-            drag points · press plot to add · double-click to remove
-          </span>
-          <Button
-            variant="ghost"
-            size="xs"
-            className="h-5 px-1.5 text-[10px]"
-            title="Back to the clim + gamma transfer (the curve is discarded on save)"
-            onClick={() => onStopsChange?.(null)}
-          >
-            <RotateCcw className="mr-0.5 h-2.5 w-2.5" />
-            Use gamma
-          </Button>
-        </div>
+        <p className="text-[10px] text-muted-foreground">Drag a point, press to add one, double-click to remove it.</p>
       ) : (
-        <div className="flex gap-0.5">
-          {p1 != null && p99 != null && (
-            <Button
-              variant="ghost"
-              size="xs"
-              className="h-5 flex-1 px-1 text-[10px]"
-              onClick={() => onChange({ min: p1, max: Math.max(p99, p1 + minSpan), gamma })}
+        <>
+          <div className="flex items-center justify-between gap-1">
+            {field("min", String(+value.min.toPrecision(6)), "Darkest value", "w-20 text-left")}
+            {showGamma && (
+              <label className="flex items-center text-[11px] text-muted-foreground">
+                γ {field("gamma", gamma.toFixed(2), "Gamma", "w-10 text-left")}
+              </label>
+            )}
+            {field("max", String(+value.max.toPrecision(6)), "Brightest value", "w-20 text-right")}
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {presets.map((preset) => (
+              <Chip
+                key={preset.label}
+                active={isWindow(preset)}
+                title={`${preset.min} to ${preset.max}${unit ? ` ${unit}` : ""}`}
+                onClick={() => onChange({ min: preset.min, max: preset.max, gamma: 1 })}
+              >
+                {preset.label}
+              </Chip>
+            ))}
+            {p1 != null && p99 != null && p99 > p1 && (
+              <Chip active={isWindow({ min: p1, max: p99 })} title="From the 1st to the 99th percentile" onClick={() => onChange({ min: p1, max: p99, gamma })}>
+                Auto
+              </Chip>
+            )}
+            <Chip
+              active={isWindow({ min: dataMin, max: dataMax })}
+              title="From the lowest to the highest value"
+              onClick={() => onChange({ min: dataMin, max: dataMax, gamma: 1 })}
             >
-              Auto
-            </Button>
-          )}
-          {histMin != null && histMax != null && (
-            <Button
-              variant="ghost"
-              size="xs"
-              className="h-5 flex-1 px-1 text-[10px]"
-              onClick={() => onChange({ min: histMin, max: histMax, gamma })}
-            >
-              Min/Max
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="xs"
-            className="h-5 flex-1 px-1 text-[10px]"
-            onClick={() => onChange({ min: dtypeMin, max: dtypeMax, gamma })}
-            title="Full dtype range"
-          >
-            <Maximize2 className="mr-0.5 h-2.5 w-2.5" />
-            Full
-          </Button>
-          <Button
-            variant="ghost"
-            size="xs"
-            className="h-5 flex-1 px-1 text-[10px]"
-            onClick={() => onChange({ min: plotMin, max: plotMax, gamma: 1 })}
-          >
-            <RotateCcw className="mr-0.5 h-2.5 w-2.5" />
-            Reset
-          </Button>
-          {onStopsChange && (
-            <Button
-              variant="ghost"
-              size="xs"
-              className="h-5 flex-1 px-1 text-[10px]"
-              title="Switch to a multi-point transfer curve (seeded from the current levels; gamma becomes the fallback)"
-              onClick={() =>
-                onStopsChange([
-                  { position: black, value: 0 },
-                  { position: mid, value: 0.5 },
-                  { position: white, value: 1 },
-                ])
-              }
-            >
-              <Spline className="mr-0.5 h-2.5 w-2.5" />
-              Curve
-            </Button>
-          )}
-        </div>
+              All
+            </Chip>
+          </div>
+        </>
       )}
     </div>
   );

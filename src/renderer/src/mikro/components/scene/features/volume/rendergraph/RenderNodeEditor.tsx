@@ -51,6 +51,7 @@ import {
   stopsGradientCSS,
 } from "../../../platform/gpu/colormaps";
 import { LevelsEditor } from "../LevelsEditor";
+import { layerHistogram, layerReads } from "../../../platform/layerui/layerReads";
 import { getLayerDtypeRange } from "../../../platform/layerui/contrast-utils";
 import { LayerState, useSceneStore } from "../../../platform/stores/sceneStore";
 import { useViewStoreApi } from "../../../platform/stores/viewStore";
@@ -301,8 +302,8 @@ const ColormapControl = ({
  * Levels-style contrast editor for a channel's transfer (black point /
  * gamma midtone / white point over the full-range histogram). Transfer clims
  * are normalized [0,1]; the editor works in absolute data values, converted
- * via the layer's dtype range. Histogram data comes from the layer's active
- * anchor (first anchor carrying a value histogram).
+ * via the layer's dtype range. The histogram, and what the values are of, come
+ * from the anchor of the channel edited (`layerReads`).
  */
 /** Stable empty fallback: a fresh `[]` literal per render used to invalidate
  * every downstream LevelsEditor memo on layers without a server histogram. */
@@ -310,17 +311,19 @@ const EMPTY_BINS: number[] = [];
 
 const TransferHistogram = ({
   layer,
+  channel,
   transfer,
   onLevelsChange,
   onStopsChange,
 }: {
   layer: LayerState;
+  channel?: number;
   transfer: TransferFn;
   onLevelsChange: (climMin: number, climMax: number, gamma: number) => void;
   onStopsChange: (stops: TransferFn["stops"]) => void;
 }) => {
-  const anchor = layer.lens.activeAnchors.find((a) => a.valueHistogram);
-  const vh = anchor?.valueHistogram;
+  const vh = layerHistogram(layer, channel);
+  const reads = layerReads(layer, channel);
 
   // Float layers with no server histogram would fall back to the dtype range
   // `[0,1]`, so the sliders would operate on the wrong scale. Prefer the live
@@ -345,6 +348,8 @@ const TransferHistogram = ({
       }}
       colormap={transfer.colormap}
       baseColor={transfer.color}
+      colorStops={transfer.colorStops}
+      invert={transfer.invert}
       p1={vh?.p1 ?? null}
       p99={vh?.p99 ?? null}
       histMin={vh?.min ?? dtypeMin}
@@ -354,6 +359,7 @@ const TransferHistogram = ({
       onChange={(next) => onLevelsChange(next.min, next.max, next.gamma)}
       stops={transfer.stops}
       onStopsChange={onStopsChange}
+      {...reads}
     />
   );
 };
@@ -368,11 +374,14 @@ export const TransferEditor = ({
   transfer,
   onChange,
   layer,
+  channel,
   showColormap = true,
 }: {
   transfer: TransferFn;
   onChange: (t: TransferFn) => void;
   layer?: LayerState;
+  /** The position on the layer's channel axis this transfer draws; left out, the one its lens pins. */
+  channel?: number;
   /**
    * Hide the colormap/tint picker. For an RGB layer the three tints are FIXED
    * basis vectors — that is what the type declares and what lets its material
@@ -387,6 +396,7 @@ export const TransferEditor = ({
       {layer ? (
         <TransferHistogram
           layer={layer}
+          channel={channel}
           transfer={transfer}
           onLevelsChange={(climMin, climMax, gamma) => set({ climMin, climMax, gamma })}
           onStopsChange={(stops) => set({ stops })}
@@ -584,6 +594,7 @@ const ChannelNodeEditor = ({
             transfer={node.transfer}
             onChange={(transfer) => onChange({ ...node, transfer })}
             layer={layer}
+            channel={node.intensityIndex}
           />
 
           {/* Intensity source + opacity/invert are advanced knobs, hidden by

@@ -1,4 +1,4 @@
-import { useMemo, type ReactElement } from "react";
+import { useMemo, type ReactElement, type ReactNode } from "react";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/core/ui/hover-card";
 import { BehaviourType, ChannelEvidence, useChannelLabellingQuery, useKindCurvesQuery, type KindCurvesQuery } from "@/mikro/api/graphql";
 import { ByItsLight, Candidates, Conflict } from "@/mikro/components/entity/ChannelAnswers";
@@ -101,6 +101,17 @@ export const useChannelReading = (dataset: string, channel: number | null): Read
   return data?.channelLabelling.channels.find(({ index }) => (index ?? null) === channel);
 };
 
+/** A legend's line (`children`, one element), unfolding into `card`. */
+export const LegendHover = ({ card, side, children }: { card: ReactNode; side: "left" | "right"; children: ReactElement }) => (
+  <HoverCard openDelay={150} closeDelay={200}>
+    <HoverCardTrigger asChild>{children}</HoverCardTrigger>
+    {/* React hands a click in here on to what the line sits in: a layer's row would fold. */}
+    <HoverCardContent side={side} align="end" sideOffset={12} className="w-80 p-3" onClick={(event) => event.stopPropagation()}>
+      {card}
+    </HoverCardContent>
+  </HoverCard>
+);
+
 /** Unfolds a channel's card over whatever names it (`children`, one element). */
 export const ChannelLegendHover = ({
   entry,
@@ -115,11 +126,7 @@ export const ChannelLegendHover = ({
   side: "left" | "right";
   children: ReactElement;
 }) => (
-  <HoverCard openDelay={150} closeDelay={200}>
-    <HoverCardTrigger asChild>{children}</HoverCardTrigger>
-    {/* React hands a click in here on to what the line sits in: a layer's row would fold. */}
-    <HoverCardContent side={side} align="end" sideOffset={12} className="w-80 p-3" onClick={(event) => event.stopPropagation()}>
-      <ChannelLegendCard entry={entry} reading={reading} title={title} />
-    </HoverCardContent>
-  </HoverCard>
+  <LegendHover side={side} card={<ChannelLegendCard entry={entry} reading={reading} title={title} />}>
+    {children}
+  </LegendHover>
 );

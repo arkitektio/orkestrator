@@ -24,6 +24,7 @@ import {
   parsePhasorTransfer,
   resolveLayerGraph,
   resolveProjectionMode,
+  withDefaultWindow,
   type GraphChannelContext,
 } from "./renderGraph";
 import { resolveIntensityAxis, resolvePhasorAxis } from "./dims";
@@ -561,7 +562,7 @@ export const normalizeIntensityLayer = (
     intensityIndex: common.channelPin ?? 0,
     lens: layer.lens.id,
     visible: true,
-    transfer: {
+    transfer: withDefaultWindow({
       climMin: layer.climMin ?? null,
       climMax: layer.climMax ?? null,
       // Aliased in the fragment: `colormap` is non-null here and nullable on
@@ -580,15 +581,15 @@ export const normalizeIntensityLayer = (
       gamma: layer.gamma ?? null,
       opacity: null,
       invert: null,
-    },
+    }, layer, common.intensityAxis, common.channelPin ?? 0),
   };
   const sources = [channel];
   const blend = layer.blending;
   return {
     ...layer,
     ...common,
-    climMin: layer.climMin ?? baseMin,
-    climMax: layer.climMax ?? baseMax,
+    climMin: channel.transfer.climMin ?? baseMin,
+    climMax: channel.transfer.climMax ?? baseMax,
     colormap: layer.intensityColormap,
     color: layer.color ?? null,
     gamma: layer.gamma ?? null,

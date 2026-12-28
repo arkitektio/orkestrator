@@ -11,7 +11,9 @@ import {
   ProjectionMode,
   TransferFunctionInput,
 } from "@/mikro/api/graphql";
+import { defaultWindow } from "@/mikro/lib/contrast/windows";
 import { ImageLayerFragment } from "./layerGuards";
+import { pinsAt, type Selecting } from "./pinsAt";
 
 /**
  * A layer's `renderGraph` (`ImageLayer.renderGraph`) is a composable render
@@ -441,6 +443,33 @@ type GraphSourceLayer = {
   /** The channel the layer's own lens pins, if it pins one (`LayerState`). A
    *  fresh source starts there: it is the channel a node naming no lens reads. */
   channelPin?: number | null;
+  /** What the values are of, and how they are spread: the window of a CT or MR
+   *  image nobody windowed (`withDefaultWindows`). `sourceSlices` where the lens
+   *  has lost its channel slice (`LayerState`). */
+  lens?: Pick<ImageLayerFragment["lens"], "activeAnchors" | "slices"> & Selecting["lens"];
+  sourceSlices?: ImageLayerFragment["lens"]["slices"];
+};
+
+/** The transfer, windowed as a CT or MR image is usually read where it has neither window nor curve. */
+export const withDefaultWindow = (
+  transfer: TransferFn,
+  layer: Pick<GraphSourceLayer, "lens" | "sourceSlices">,
+  channelAxis: string | null,
+  channel: number,
+): TransferFn => {
+  if (transfer.climMin !== null || transfer.climMax !== null || transfer.stops) return transfer;
+  const pins = pinsAt(layer, channelAxis, channel);
+  const window = defaultWindow(layer.lens?.activeAnchors ?? [], pins);
+  return window ? { ...transfer, climMin: window.min, climMax: window.max } : transfer;
+};
+
+const withDefaultWindows = <T extends RenderNode>(node: T, layer: GraphSourceLayer): T => {
+  if (node.type === "phasor") return node;
+  if (node.type === "channel") {
+    const transfer = withDefaultWindow(node.transfer, layer, node.intensityAxis, node.intensityIndex);
+    return transfer === node.transfer ? node : { ...node, transfer };
+  }
+  return { ...node, children: node.children.map((child) => withDefaultWindows(child, layer)) };
 };
 
 /**
@@ -467,11 +496,15 @@ export const defaultLayerGraph = (layer: GraphSourceLayer): BlendRenderNode => (
   ],
 });
 
-/** The render graph for a layer: its own graph, or the default fallback. */
+/**
+ * The render graph for a layer: its own graph, or the default fallback. The
+ * window of a CT or MR image is filled in here, not where it is drawn: the
+ * picture and the card's editor both start from this graph.
+ */
 export const resolveLayerGraph = (
   layer: GraphSourceLayer,
   context?: GraphChannelContext,
-): BlendRenderNode => parseRenderGraph(layer.renderGraph, context) ?? defaultLayerGraph(layer);
+): BlendRenderNode => withDefaultWindows(parseRenderGraph(layer.renderGraph, context) ?? defaultLayerGraph(layer), layer);
 
 /** A fresh channel source, for the editor's "add node" menu. */
 export const newChannelNode = (layer: GraphSourceLayer): ChannelRenderNode => ({

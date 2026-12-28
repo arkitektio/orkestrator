@@ -2,10 +2,14 @@ import { useMemo } from "react";
 import { channelLight } from "@/mikro/lib/fluorophores/channelLight";
 import { lightText } from "@/mikro/lib/fluorophores/channelName";
 import { useDatasetRecording } from "@/mikro/lib/recording/useRecording";
-import { valuesText } from "@/mikro/lib/valuesText";
+import { anchorSaying } from "@/mikro/lib/anchorSays";
+import { contrastBrief, type ContrastLike, contrastTitle } from "@/mikro/lib/contrast/contrastText";
+import { isHounsfield } from "@/mikro/lib/contrast/hounsfield";
 import type { LayerState } from "../../platform/model/layerModel";
+import { pinsAt } from "../../platform/model/pinsAt";
 import { layerPins } from "../../platform/layerui/LayerNamePopover";
-import { ChannelLegendHover, useChannelReading } from "../chrome/ChannelLegendCard";
+import { ChannelLegendHover, LegendHover, useChannelReading } from "../chrome/ChannelLegendCard";
+import { ContrastCard } from "../chrome/ContrastCard";
 import { cascadesOf, dyesOf, isOpen, legendEntries, type LegendEntry, type Reading } from "../chrome/legendEntries";
 
 const LINE = "block w-fit max-w-full truncate text-[10px] leading-tight text-muted-foreground";
@@ -44,10 +48,39 @@ const Channel = ({ entry, label, light, dotted }: { entry: LegendEntry; label: s
   );
 };
 
+/** Where the layer reads its anchors: of a layer of one channel, at that channel. */
+const pinsOf = (layer: LayerState) =>
+  pinsAt(layer, layer.intensityAxis, layer.channels.length === 1 ? layer.channels[0]!.intensityIndex : undefined);
+
+/** A CT or MR image, or any whose values are of something: "Attenuation, HU · 120 kV", "T1-weighted · TR 500 ms · TE 10 ms". */
+const Contrasted = ({ layer, title, label, contrast }: { layer: LayerState; title: string; label: string; contrast: ContrastLike | null }) => {
+  const pins = pinsOf(layer);
+  const anchors = layer.lens.activeAnchors;
+  const transfer = layer.channels.length === 1 ? layer.channels[0]!.transfer : null;
+  const counts = anchorSaying(anchors, pins, (anchor) => anchor.valueHistogram)?.valueHistogram ?? null;
+  const hounsfield = transfer && isHounsfield(anchorSaying(anchors, pins, (anchor) => anchor.meaning)?.meaning) ? { transfer, counts } : null;
+  const brief = contrast && contrastBrief(contrast);
+  const said = title === label ? null : title;
+  const line = (
+    <span className={LINE} title={contrast || hounsfield ? undefined : title}>
+      {said && (contrast || hounsfield ? <span className="font-medium text-foreground/80">{said}</span> : said)}
+      {said && brief && " · "}
+      {brief ?? (!said && hounsfield && "HU")}
+    </span>
+  );
+  if (!contrast && !hounsfield) return said && line;
+  return (
+    <LegendHover side="left" card={<ContrastCard title={title} contrast={contrast} hounsfield={hounsfield} />}>
+      {line}
+    </LegendHover>
+  );
+};
+
 /**
  * What the layer shows, under whatever somebody called it: what its values are
- * of ("Distance, µm"), else per channel its target and the light it was
- * recorded with, unfolding on hover to the antibodies, the dye and its spectrum.
+ * of or were weighted by ("Distance, µm", "T1-weighted · TE 10 ms"), else per
+ * channel its target and the light it was recorded with. Unfolds on hover: to
+ * the settings and tissues, or the antibodies, the dye and its spectrum.
  * Nothing where nothing is known, or where the name says just that.
  */
 export const LayerLegend = ({ layer, label }: { layer: LayerState; label: string }) => {
@@ -55,13 +88,14 @@ export const LayerLegend = ({ layer, label }: { layer: LayerState; label: string
   // Null: it pins no channel.
   const channel = pins.find(({ axis }) => axis === "c")?.value ?? null;
   const light = useLightText(layer.lens.dataset.id, channel);
-  const values = valuesText(layer.lens.activeAnchors, pins);
+  const anchors = layer.lens.activeAnchors;
+  const picked = pinsOf(layer);
+  const contrast = anchorSaying(anchors, picked, (anchor) => anchor.contrast)?.contrast ?? null;
+  const title = contrastTitle(contrast, anchorSaying(anchors, picked, (anchor) => anchor.meaning)?.meaning ?? null);
+  if (title) return <Contrasted layer={layer} title={title} label={label} contrast={contrast} />;
   // A hidden layer's row still says what it would show.
-  const entries = values ? [] : legendEntries([{ ...layer, visible: true }]);
-  if (entries.length === 0) {
-    const name = values ?? light;
-    return name && name !== label ? <span className={LINE} title={name}>{name}</span> : null;
-  }
+  const entries = legendEntries([{ ...layer, visible: true }]);
+  if (entries.length === 0) return light && light !== label ? <span className={LINE} title={light}>{light}</span> : null;
   const several = entries.length > 1;
   return (
     <div className={several ? "flex flex-wrap gap-x-2" : undefined}>

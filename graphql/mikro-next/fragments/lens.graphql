@@ -155,6 +155,18 @@ fragment SceneLens on ArrayLens {
       quantity
       unit
     }
+    # What a CT or MR image was weighted by, and by which settings.
+    contrast {
+      weighting
+      undecided
+      suppressed
+      tubeVoltage
+      echoTime
+      repetitionTime
+      inversionTime
+      flipAngle
+      bValue
+    }
     # `id` is not optional: the same anchor is reached through
     # `dataset.fullLens` above with a narrower histogram, and without an id the
     # two selections replace each other in the cache instead of merging.

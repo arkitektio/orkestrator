@@ -99,6 +99,31 @@ Alexa Fluor 488". Papers write "αNeuN · AF488". Ask:
 Until then the line says only the target, and the full labels are on hover. The client shortens nothing itself: guessing
 from the text of a label goes wrong for every one not written "X anti-Y".
 
+### How a tissue shows in CT, on its kind (from 2026-12-28)
+
+`CoordinateAnchor.contrast` and `meaning` (ATTENUATION, HU) say what a CT's
+values are, but no kind says where it lies on that scale, so a CT layer's card
+(`ContrastCard.tsx`) lists five textbook values kept in the client
+(`lib/contrast/hounsfield.ts`): air, fat, water, soft tissue, bone. Ask:
+
+- **a behaviour `ATTENUATES`** on `EntityKind`, with `hounsfield: { min, max }`
+  (at the tube voltage it was given for, if known), as FLUORESCES has its
+  peaks: for structures (bone, liver, grey matter) and for reagents (iodine);
+- which of these kinds a dataset's body region may hold, so the card lists the
+  tissues of a head or a chest instead of the same five.
+
+Until then the list is the same for every CT.
+
+### A CT's or MR's window when a scene is made (from 2026-12-28)
+
+A layer with neither `climMin` nor `climMax` is windowed in the client
+(`lib/contrast/windows.ts`): Hounsfield units as soft tissue (level 40, width
+400), any other CT or MR image from its 1st to its 99th percentile. One the
+server made with limits keeps them, so where a default scene is given the whole
+range, the scan still opens flat. Ask: leave both null, or give those, when the
+default display names none and the anchor's `contrast` or `meaning` says so
+(DICOM's own Window Center and Width first, where the file has them).
+
 ### Every dye on the sample, with how it got there (from 2026-12-28)
 
 The client no longer walks a sample's events to work out its dyes; what

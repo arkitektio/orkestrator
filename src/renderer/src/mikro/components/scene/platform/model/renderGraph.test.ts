@@ -2,7 +2,9 @@
 import { describe, expect, it } from "vitest";
 import {
   effectiveScalarTransfer,
+  flattenChannels,
   parseRenderNode,
+  resolveLayerGraph,
   serializeRenderNode,
   toRgba,
   type ChannelRenderNode,
@@ -142,5 +144,25 @@ describe("a source node's channel (a lens id on the wire, an index in the model)
     expect(input.lens).toBe("lens-c0");
     expect("intensityIndex" in input).toBe(false);
     expect("intensityAxis" in input).toBe(false);
+  });
+});
+
+describe("the window of a graph nobody windowed", () => {
+  const hounsfield = { id: "a", coordinates: { c: 1 }, meaning: { id: "m", quantity: "ATTENUATION", unit: "HU" } };
+  const source = (transfer: object) => ({ __typename: "ChannelSourceNode", lens: null, transfer });
+  const windowOf = (transfer: object, channel: number) => {
+    const layer = {
+      renderGraph: { root: { __typename: "BlendNode", children: [source(transfer)] } },
+      lens: { slices: [], activeAnchors: [hounsfield] },
+    } as unknown as Parameters<typeof resolveLayerGraph>[0];
+    const { climMin, climMax } = flattenChannels(resolveLayerGraph(layer, { intensityAxis: "c", indexOf: () => channel }))[0].transfer;
+    return [climMin, climMax];
+  };
+
+  it("is the soft tissue one for the channel in Hounsfield units, and nobody else's", () => {
+    expect(windowOf({}, 1)).toEqual([-160, 240]);
+    expect(windowOf({}, 0)).toEqual([null, null]);
+    expect(windowOf({ climMin: 5, climMax: null }, 1)).toEqual([5, null]);
+    expect(windowOf({ stops: [{ position: 0, value: 0 }, { position: 9, value: 1 }] }, 1)).toEqual([null, null]);
   });
 });

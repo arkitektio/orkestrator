@@ -388,6 +388,7 @@ export const FixedShapeLayerCard = memo(function FixedShapeLayerCard({
             <CardSection title="rendering">
               <TransferEditor
                 layer={layer}
+                channel={layer.channels[0].intensityIndex}
                 transfer={layer.channels[0].transfer}
                 onChange={setIntensityTransfer}
               />

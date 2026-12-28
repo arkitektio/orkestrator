@@ -3,6 +3,7 @@ import { selectionsFor } from "../../platform/model/worldSelections";
 import { ArrowLeftRight } from "lucide-react";
 
 import { LevelsEditor, type LevelsTrace } from "../../features/volume/LevelsEditor";
+import { layerReads } from "../../platform/layerui/layerReads";
 import { layerCoverage } from "../../features/annotations/anchorVisibility";
 import {
   Badge,
@@ -346,6 +347,7 @@ export const RgbChannelEditor = ({
           dtypeMin={dtypeMin}
           dtypeMax={dtypeMax}
           onChange={(next) => onWindow(next.min, next.max)}
+          {...layerReads(layer)}
         />
       </CardSection>
 

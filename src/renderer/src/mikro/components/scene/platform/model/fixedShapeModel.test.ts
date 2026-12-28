@@ -203,6 +203,15 @@ describe("normalizeIntensityLayer", () => {
     expect(state.colormap).toBe(ColorMap.Viridis);
   });
 
+  it("windows Hounsfield units as soft tissue until somebody sets one", () => {
+    const lens = { ...channelLens(2), activeAnchors: [{ id: "a", coordinates: { c: 2 }, meaning: { id: "m", quantity: "ATTENUATION", unit: "HU" } }] };
+    const unset = normalizeIntensityLayer(intensityLayer({ lens, climMin: null, climMax: null } as never), null, SCENE);
+    expect([unset.climMin, unset.climMax]).toEqual([-160, 240]);
+    expect(unset.channels[0].transfer).toMatchObject({ climMin: -160, climMax: 240 });
+    const set = normalizeIntensityLayer(intensityLayer({ lens } as never), null, SCENE);
+    expect([set.climMin, set.climMax]).toEqual([100, 4000]);
+  });
+
   it("resolves a null clim against the base-native data range, not 0..1", () => {
     // null = "full range". Leaving it null on the flat fields would make the
     // single-channel 3D path window a uint16 volume into [0, 1].

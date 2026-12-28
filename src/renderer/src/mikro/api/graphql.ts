@@ -4061,6 +4061,45 @@ export type ConstantValueInput = {
   text?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** What a CT or MR image was weighted by, and the settings that made it so. For MR it is calculated, with how soft tissue relaxes at 1.5 T and 3 T */
+export type Contrast = {
+  __typename?: 'Contrast';
+  /** (MR) How strongly diffusion was weighted, e.g. '1000 s/mm**2' */
+  bValue?: Maybe<Scalars['GenericQuantity']['output']>;
+  /** (MR) From the excitation to the echo: TE */
+  echoTime?: Maybe<Scalars['Duration']['output']>;
+  /** (MR) How far the excitation tipped the magnetization */
+  flipAngle?: Maybe<Scalars['Angle']['output']>;
+  /** (MR) From the inversion to the excitation: TI */
+  inversionTime?: Maybe<Scalars['Duration']['output']>;
+  /** (MR) From one excitation to the next: TR */
+  repetitionTime?: Maybe<Scalars['Duration']['output']>;
+  /** (MR) What was left no signal of. T2 with FLUID suppressed is a FLAIR */
+  suppressed: Array<Suppressed>;
+  /** (CT) The X-ray tube's voltage */
+  tubeVoltage?: Maybe<Scalars['ElectricPotential']['output']>;
+  /** Why `weighting` is not clear, for a person to read */
+  undecided?: Maybe<Scalars['String']['output']>;
+  /** What sets one tissue apart from another. Null: not clear, see `undecided` */
+  weighting?: Maybe<ContrastWeighting>;
+};
+
+/** What sets one tissue apart from another in a CT or MR image */
+export enum ContrastWeighting {
+  /** How much X-ray it absorbed (CT) */
+  Attenuation = 'ATTENUATION',
+  /** How freely water moved */
+  Diffusion = 'DIFFUSION',
+  /** How much hydrogen there is; T1 and T2 matter little */
+  ProtonDensity = 'PROTON_DENSITY',
+  /** How fast the magnetization came back */
+  T1 = 'T1',
+  /** How fast it faded, after a spin echo */
+  T2 = 'T2',
+  /** How fast it faded, after a gradient echo */
+  T2Star = 'T2_STAR'
+}
+
 /** A discrete coordinate an annotation is pinned to, e.g. a timepoint or a channel */
 export type Coordinate = {
   __typename?: 'Coordinate';
@@ -4077,6 +4116,8 @@ export type CoordinateAnchor = {
   channelLabel?: Maybe<ChannelLabel>;
   /** (table) What clients computed over the table's columns at this coordinate: one summary per column summarised */
   columnSummaries: Array<ColumnSummary>;
+  /** What a CT or MR image was weighted by here, worked out from how it was recorded, never from a name. Null: neither, or nobody said how it was recorded */
+  contrast?: Maybe<Contrast>;
   /** The coordinates this anchor is pinned to, e.g. {'c': 0, 't': 5}. For an array dataset these are level-0 pixel indices, i.e. coordinates of its INTRINSIC system; for a table dataset they are values of its coordinate columns, keyed by column name; for a sparse dataset they are positions along its enumerated axes. An anchor that omits an axis is global along it */
   coordinates: Scalars['Any']['output'];
   /** The array dataset this anchor pins into, or null otherwise */
@@ -25402,6 +25443,13 @@ export type SumValueInput = {
   values: Array<AxisValueInput>;
 };
 
+/** What an MR scan left no signal of: by an inversion timed for it, or by a pulse for that */
+export enum Suppressed {
+  Fat = 'FAT',
+  Fluid = 'FLUID',
+  Water = 'WATER'
+}
+
 /** Two stored entities trade places, in one transaction */
 export type SwapPlacementsInput = {
   a: Scalars['ID']['input'];
@@ -29778,7 +29826,7 @@ export type SceneLensFragment = { __typename: 'ArrayLens', descriptors: any, id:
       ) | null, relativeScale?: Array<{ __typename?: 'AxisScaleFactor', axis: string, factor: number }> | null, store: (
         { __typename?: 'ZarrStore' }
         & ZarrStoreFragment
-      ) }> }, activeAnchors: Array<{ __typename?: 'CoordinateAnchor', id: string, coordinates: any, meaning?: { __typename?: 'ValueMeaning', id: string, quantity: ValueQuantity, unit?: any | null } | null, valueHistogram?: { __typename?: 'ValueHistogram', id: string, bins: Array<number>, histogram: Array<number>, min?: number | null, max?: number | null, p1?: number | null, p99?: number | null } | null, channelLabel?: { __typename?: 'ChannelLabel', label: string } | null }> };
+      ) }> }, activeAnchors: Array<{ __typename?: 'CoordinateAnchor', id: string, coordinates: any, meaning?: { __typename?: 'ValueMeaning', id: string, quantity: ValueQuantity, unit?: any | null } | null, contrast?: { __typename?: 'Contrast', weighting?: ContrastWeighting | null, undecided?: string | null, suppressed: Array<Suppressed>, tubeVoltage?: ElectricPotential | null, echoTime?: Duration | null, repetitionTime?: Duration | null, inversionTime?: Duration | null, flipAngle?: Angle | null, bValue?: GenericQuantity | null } | null, valueHistogram?: { __typename?: 'ValueHistogram', id: string, bins: Array<number>, histogram: Array<number>, min?: number | null, max?: number | null, p1?: number | null, p99?: number | null } | null, channelLabel?: { __typename?: 'ChannelLabel', label: string } | null }> };
 
 export type LensWindowFragment = { __typename?: 'Window', axis: string, min?: number | null, max?: number | null };
 
@@ -42719,6 +42767,17 @@ export const SceneLensFragmentDoc = gql`
       id
       quantity
       unit
+    }
+    contrast {
+      weighting
+      undecided
+      suppressed
+      tubeVoltage
+      echoTime
+      repetitionTime
+      inversionTime
+      flipAngle
+      bValue
     }
     valueHistogram {
       id

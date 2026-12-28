@@ -61,6 +61,46 @@ describe("LayerLegend", () => {
     expect(render(<LayerLegend layer={layer([1])} label="Ch 1" />).container.textContent).toBe("");
   });
 
+  const scan = (anchor: object, clim: [number, number] = [-160, 240]) => {
+    const drawn = { ...node(0), transfer: { climMin: clim[0], climMax: clim[1], gamma: 1, colormap: null, color: [255, 255, 255], colorStops: null, stops: null, invert: null } };
+    return layer([], { channels: [drawn], lens: { activeAnchors: [{ id: "a", coordinates: {}, ...anchor }], dataset: { id: "d", name: "scan" } } });
+  };
+  const contrast = (more: object) => ({
+    weighting: null, undecided: null, suppressed: [], tubeVoltage: null, echoTime: null, repetitionTime: null, inversionTime: null, flipAngle: null, bValue: null, ...more,
+  });
+
+  it("says what a CT's values are, and on hover the grey each tissue is drawn in", async () => {
+    const ct = scan({ meaning: { quantity: "ATTENUATION", unit: "HU" }, contrast: contrast({ weighting: "ATTENUATION", tubeVoltage: "120 kV" }) });
+    const { container } = render(<LayerLegend layer={ct} label="scan" />);
+    expect(container.textContent).toBe("Attenuation, HU · 120 kV");
+    fireEvent.pointerEnter(screen.getByText("Attenuation, HU").parentElement!, { pointerType: "mouse" });
+    const greys = [...(await screen.findByText("Soft tissue")).closest("ul")!.querySelectorAll<HTMLElement>("[data-part=swatch]")].map((one) => one.style.background);
+    // The soft tissue window: air black, water 40 %, soft tissue half, bone white.
+    expect(greys).toEqual(["rgb(0, 0, 0)", "rgb(38, 38, 38)", "rgb(102, 102, 102)", "rgb(128, 128, 128)", "rgb(255, 255, 255)"]);
+  });
+
+  it("reads what is said of a scan's only channel or time point, which nobody slices", () => {
+    const ct = scan({ coordinates: { c: 0, t: 0 }, meaning: { quantity: "ATTENUATION", unit: "HU" } });
+    const of = (frames: number) => ({ ...ct, lens: { ...ct.lens, slices: [], dataset: { ...ct.lens.dataset, axisNames: ["t", "c", "y", "x"], shape: [frames, 1, 9, 9] } } }) as LayerState;
+    expect(render(<LayerLegend layer={of(1)} label="scan" />).container.textContent).toBe("Attenuation, HU");
+    cleanup();
+    // Said of one time point of many, it is not said of the scan.
+    expect(render(<LayerLegend layer={of(5)} label="scan" />).container.textContent).not.toContain("HU");
+  });
+
+  it("claims no tissue of a CT not said to be in Hounsfield units", async () => {
+    render(<LayerLegend layer={scan({ contrast: contrast({ weighting: "ATTENUATION", tubeVoltage: "120 kV" }) })} label="scan" />);
+    fireEvent.pointerEnter(screen.getByText("Attenuation").parentElement!, { pointerType: "mouse" });
+    expect(await screen.findByText("Tube voltage")).toBeTruthy();
+    expect(screen.queryByText("Bone")).toBeNull();
+  });
+
+  it("says why an MR image's weighting is not clear", async () => {
+    render(<LayerLegend layer={scan({ contrast: contrast({ undecided: "No echo time on record" }) })} label="scan" />);
+    fireEvent.pointerEnter(screen.getByText("Weighting unclear").parentElement!, { pointerType: "mouse" });
+    expect(await screen.findByText("No echo time on record")).toBeTruthy();
+  });
+
   it("unfolds on hover, and a click in the card does not reach the row", async () => {
     const onRow = vi.fn();
     render(<div onClick={onRow}><LayerLegend layer={layer([0])} label="Ch 0" /></div>);
