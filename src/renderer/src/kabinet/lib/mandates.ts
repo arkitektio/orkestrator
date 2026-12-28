@@ -8,7 +8,13 @@ import { useEffect, useMemo, useState } from "react";
  * approval is offered to deploy under, lok is asked whether its mandate still
  * works (`lok.mandateStatus`).
  */
-export type MandateStatus = { live: boolean; expiresAt: string | null; revokedAt: string | null };
+export type MandateStatus = {
+  live: boolean;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  /** The user put an end, a count or one host on it. */
+  limited?: boolean;
+};
 export type MandateStatuses = Record<string, MandateStatus>;
 
 type Mandated = { mandateId: string };

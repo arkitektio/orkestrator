@@ -3379,6 +3379,18 @@
             "deprecationReason": null
           },
           {
+            "name": "instanceId",
+            "description": "What tells this installation of the deployer from others on its device.",
+            "args": [],
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "kind",
             "description": "The kind of backend (its runtime type).",
             "args": [],
@@ -3387,6 +3399,22 @@
               "name": null,
               "ofType": {
                 "name": "String",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "lastHeartbeat",
+            "description": "When its deployer last declared it. A running one does so about once a minute; when it stops, the statuses of its pods go stale.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "DateTime",
                 "kind": "SCALAR",
                 "ofType": null
               }
@@ -7522,6 +7550,18 @@
         "isOneOf": false,
         "fields": null,
         "inputFields": [
+          {
+            "name": "instanceId",
+            "description": "What tells this installation of the app from others on its device. With it, a new release of the app keeps the backend.",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "defaultValue": "null",
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
           {
             "name": "kind",
             "description": "The kind of backend (its runtime type).",
@@ -13602,7 +13642,7 @@
           },
           {
             "name": "declareBackend",
-            "description": "Declare (register or update) a backend for the current client.",
+            "description": "Declare (register or update) your backend. Declaring it again is its heartbeat.",
             "args": [
               {
                 "name": "input",
@@ -18543,6 +18583,18 @@
             "deprecationReason": null
           },
           {
+            "name": "update",
+            "description": "The newer release an app running this one can be updated to, and what it asks for besides. Null when this is the newest. By version, without pre-releases; on a channel, its latest build.",
+            "args": [],
+            "type": {
+              "kind": "OBJECT",
+              "name": "ReleaseUpdate",
+              "ofType": null
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "version",
             "description": "The semantic version of this release.",
             "args": [],
@@ -19278,6 +19330,122 @@
                 "name": "Boolean",
                 "kind": "SCALAR",
                 "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "inputFields": null,
+        "interfaces": [],
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "OBJECT",
+        "name": "ReleaseUpdate",
+        "description": "A newer release of an app, and what it asks for that the one before it did not.",
+        "isOneOf": null,
+        "fields": [
+          {
+            "name": "asksForMore",
+            "description": "Whether it asks for anything besides: if not, only the images change.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "Boolean",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "release",
+            "description": "The newer release.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "Release",
+                "kind": "OBJECT",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "requirements",
+            "description": "The services it uses besides.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": null,
+                "kind": "LIST",
+                "ofType": {
+                  "name": null,
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "Requirement",
+                    "kind": "OBJECT",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "scopes",
+            "description": "The scopes it asks for besides.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": null,
+                "kind": "LIST",
+                "ofType": {
+                  "name": null,
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "String",
+                    "kind": "SCALAR",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "settings",
+            "description": "The settings it reads besides, or reads as another kind.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": null,
+                "kind": "LIST",
+                "ofType": {
+                  "name": null,
+                  "kind": "NON_NULL",
+                  "ofType": {
+                    "name": "ReleaseSetting",
+                    "kind": "OBJECT",
+                    "ofType": null
+                  }
+                }
               }
             },
             "isDeprecated": false,

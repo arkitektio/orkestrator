@@ -118,8 +118,8 @@ const revokeMandate: OperationHandler = {
  * `lok.mandateStatus`: do these mandates still work? Asked before something
  * is started under one (kabinet, before deploying under a release approval:
  * its own record does not know that the mandate expired or was withdrawn in
- * lok). Args `{ ids }`; answers `{ [id]: { live, expiresAt, revokedAt } }`,
- * read fresh. A mandate lok does not show the caller is left out: unknown,
+ * lok). Args `{ ids }`; answers `{ [id]: { live, expiresAt, revokedAt, limited } }`,
+ * read fresh. `limited`: the user put an end, a count or one host on it. A mandate lok does not show the caller is left out: unknown,
  * not dead.
  */
 const mandateStatus: OperationHandler = {
@@ -150,6 +150,7 @@ const mandateStatus: OperationHandler = {
         live: mandate.isLive,
         expiresAt: mandate.expiresAt ?? null,
         revokedAt: mandate.revokedAt ?? null,
+        limited: Boolean(mandate.expiresAt || mandate.maxClients || mandate.agentDevice),
       };
     }
     return statuses;

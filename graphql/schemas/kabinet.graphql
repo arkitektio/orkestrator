@@ -799,8 +799,18 @@ type Backend {
   clientId: String!
   id: ID!
 
+  """
+  What tells this installation of the deployer from others on its device.
+  """
+  instanceId: String
+
   """The kind of backend (its runtime type)."""
   kind: String!
+
+  """
+  When its deployer last declared it. A running one does so about once a minute; when it stops, the statuses of its pods go stale.
+  """
+  lastHeartbeat: DateTime!
 
   """The human-readable name of this backend."""
   name: String!
@@ -1652,6 +1662,11 @@ scalar DateTime
 
 """Input for declaring (registering or updating) a backend."""
 input DeclareBackendInput {
+  """
+  What tells this installation of the app from others on its device. With it, a new release of the app keeps the backend.
+  """
+  instanceId: String = null
+
   """The kind of backend (its runtime type)."""
   kind: String!
 
@@ -2843,7 +2858,9 @@ type Mutation {
   """Register a running pod for a deployment on a backend."""
   createPod(input: CreatePodInput!): Pod!
 
-  """Declare (register or update) a backend for the current client."""
+  """
+  Declare (register or update) your backend. Declaring it again is its heartbeat.
+  """
   declareBackend(input: DeclareBackendInput!): Backend!
 
   """Declare (register or update) a resource on one of your backends."""
@@ -3637,6 +3654,11 @@ type Release {
   """
   settings: [ReleaseSetting!]!
 
+  """
+  The newer release an app running this one can be updated to, and what it asks for besides. Null when this is the newest. By version, without pre-releases; on a channel, its latest build.
+  """
+  update: ReleaseUpdate
+
   """The semantic version of this release."""
   version: String!
 }
@@ -3773,6 +3795,26 @@ type ReleaseSetting {
 
   """A secret (an API key, a license) the app reads as you."""
   secret: Boolean!
+}
+
+"""
+A newer release of an app, and what it asks for that the one before it did not.
+"""
+type ReleaseUpdate {
+  """Whether it asks for anything besides: if not, only the images change."""
+  asksForMore: Boolean!
+
+  """The newer release."""
+  release: Release!
+
+  """The services it uses besides."""
+  requirements: [Requirement!]!
+
+  """The scopes it asks for besides."""
+  scopes: [String!]!
+
+  """The settings it reads besides, or reads as another kind."""
+  settings: [ReleaseSetting!]!
 }
 
 """

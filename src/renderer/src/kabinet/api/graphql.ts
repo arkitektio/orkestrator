@@ -521,8 +521,12 @@ export type Backend = {
   /** The OAuth2 client ID of this backend. */
   clientId: Scalars['String']['output'];
   id: Scalars['ID']['output'];
+  /** What tells this installation of the deployer from others on its device. */
+  instanceId?: Maybe<Scalars['String']['output']>;
   /** The kind of backend (its runtime type). */
   kind: Scalars['String']['output'];
+  /** When its deployer last declared it. A running one does so about once a minute; when it stops, the statuses of its pods go stale. */
+  lastHeartbeat: Scalars['DateTime']['output'];
   /** The human-readable name of this backend. */
   name: Scalars['String']['output'];
   /** The organization this backend belongs to. */
@@ -1153,6 +1157,8 @@ export type CustomReturnWidgetInput = {
 
 /** Input for declaring (registering or updating) a backend. */
 export type DeclareBackendInput = {
+  /** What tells this installation of the app from others on its device. With it, a new release of the app keeps the backend. */
+  instanceId?: InputMaybe<Scalars['String']['input']>;
   /** The kind of backend (its runtime type). */
   kind: Scalars['String']['input'];
   /** The human-readable name of the backend. */
@@ -2016,7 +2022,7 @@ export type Mutation = {
   createGithubRepo: GithubRepo;
   /** Register a running pod for a deployment on a backend. */
   createPod: Pod;
-  /** Declare (register or update) a backend for the current client. */
+  /** Declare (register or update) your backend. Declaring it again is its heartbeat. */
   declareBackend: Backend;
   /** Declare (register or update) a resource on one of your backends. */
   declareResource: Resource;
@@ -2857,6 +2863,8 @@ export type Release = {
   scopes: Array<Scalars['String']['output']>;
   /** The settings the release's flavours read from Lok, by key: secrets among them are read as whoever installs it. */
   settings: Array<ReleaseSetting>;
+  /** The newer release an app running this one can be updated to, and what it asks for besides. Null when this is the newest. By version, without pre-releases; on a channel, its latest build. */
+  update?: Maybe<ReleaseUpdate>;
   /** The semantic version of this release. */
   version: Scalars['String']['output'];
 };
@@ -2982,6 +2990,21 @@ export type ReleaseSetting = {
   optional: Scalars['Boolean']['output'];
   /** A secret (an API key, a license) the app reads as you. */
   secret: Scalars['Boolean']['output'];
+};
+
+/** A newer release of an app, and what it asks for that the one before it did not. */
+export type ReleaseUpdate = {
+  __typename?: 'ReleaseUpdate';
+  /** Whether it asks for anything besides: if not, only the images change. */
+  asksForMore: Scalars['Boolean']['output'];
+  /** The newer release. */
+  release: Release;
+  /** The services it uses besides. */
+  requirements: Array<Requirement>;
+  /** The scopes it asks for besides. */
+  scopes: Array<Scalars['String']['output']>;
+  /** The settings it reads besides, or reads as another kind. */
+  settings: Array<ReleaseSetting>;
 };
 
 /** A blok a GitHub repository publishes on its own, in its `.arkitekt/bloks.yaml`. Read when its repository is scanned; nothing of it runs here. It is installed by copying it into rekuest as a custom blok (`installInput`), which keeps its `origin`. */
@@ -4607,6 +4630,19 @@ export type PodLatestLogsQueryVariables = Exact<{
 
 
 export type PodLatestLogsQuery = { __typename?: 'Query', pod: { __typename?: 'Pod', id: string, latestLogDump?: { __typename?: 'LogDump', logs: string, createdAt: any } | null } };
+
+export type PodUpkeepQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type PodUpkeepQuery = { __typename?: 'Query', pod: { __typename?: 'Pod', id: string, backend: { __typename?: 'Backend', id: string, instanceId?: string | null, lastHeartbeat: any }, deployment: { __typename?: 'Deployment', id: string, approval?: (
+        { __typename?: 'ReleaseApproval' }
+        & ListReleaseApprovalFragment
+      ) | null, flavour: { __typename?: 'Flavour', id: string, release: { __typename?: 'Release', id: string, update?: { __typename?: 'ReleaseUpdate', scopes: Array<string>, asksForMore: boolean, release: (
+              { __typename?: 'Release' }
+              & ApprovableReleaseFragment
+            ), requirements: Array<{ __typename?: 'Requirement', service: string, optional: boolean }>, settings: Array<{ __typename?: 'ReleaseSetting', key: string, secret: boolean }> } | null } } } } };
 
 export type ListReleasesQueryVariables = Exact<{
   filters?: InputMaybe<ReleaseFilter>;
@@ -7344,6 +7380,74 @@ export function usePodLatestLogsLazyQuery(baseOptions?: ApolloReactHooks.LazyQue
 export type PodLatestLogsQueryHookResult = ReturnType<typeof usePodLatestLogsQuery>;
 export type PodLatestLogsLazyQueryHookResult = ReturnType<typeof usePodLatestLogsLazyQuery>;
 export type PodLatestLogsQueryResult = Apollo.QueryResult<PodLatestLogsQuery, PodLatestLogsQueryVariables>;
+export const PodUpkeepDocument = gql`
+    query PodUpkeep($id: ID!) {
+  pod(id: $id) {
+    id
+    backend {
+      id
+      instanceId
+      lastHeartbeat
+    }
+    deployment {
+      id
+      approval {
+        ...ListReleaseApproval
+      }
+      flavour {
+        id
+        release {
+          id
+          update {
+            release {
+              ...ApprovableRelease
+            }
+            scopes
+            requirements {
+              service
+              optional
+            }
+            settings {
+              key
+              secret
+            }
+            asksForMore
+          }
+        }
+      }
+    }
+  }
+}
+    ${ListReleaseApprovalFragmentDoc}
+${ApprovableReleaseFragmentDoc}`;
+
+/**
+ * __usePodUpkeepQuery__
+ *
+ * To run a query within a React component, call `usePodUpkeepQuery` and pass it any options that fit your needs.
+ * When your component renders, `usePodUpkeepQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = usePodUpkeepQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function usePodUpkeepQuery(baseOptions: ApolloReactHooks.QueryHookOptions<PodUpkeepQuery, PodUpkeepQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<PodUpkeepQuery, PodUpkeepQueryVariables>(PodUpkeepDocument, options);
+      }
+export function usePodUpkeepLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<PodUpkeepQuery, PodUpkeepQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<PodUpkeepQuery, PodUpkeepQueryVariables>(PodUpkeepDocument, options);
+        }
+export type PodUpkeepQueryHookResult = ReturnType<typeof usePodUpkeepQuery>;
+export type PodUpkeepLazyQueryHookResult = ReturnType<typeof usePodUpkeepLazyQuery>;
+export type PodUpkeepQueryResult = Apollo.QueryResult<PodUpkeepQuery, PodUpkeepQueryVariables>;
 export const ListReleasesDocument = gql`
     query ListReleases($filters: ReleaseFilter, $pagination: OffsetPaginationInput) {
   releases(filters: $filters, pagination: $pagination) {

@@ -44,3 +44,44 @@ query PodLatestLogs($id: ID!) {
     }
   }
 }
+
+# What the pod page says about updates and whether its engine still reports:
+# apart from the pod, so an older kabinet only lacks these.
+query PodUpkeep($id: ID!) {
+  pod(id: $id) {
+    id
+    backend {
+      id
+      # Null for an engine from before heartbeats: its silence says nothing.
+      instanceId
+      lastHeartbeat
+    }
+    deployment {
+      id
+      approval {
+        ...ListReleaseApproval
+      }
+      flavour {
+        id
+        release {
+          id
+          update {
+            release {
+              ...ApprovableRelease
+            }
+            scopes
+            requirements {
+              service
+              optional
+            }
+            settings {
+              key
+              secret
+            }
+            asksForMore
+          }
+        }
+      }
+    }
+  }
+}
