@@ -10,6 +10,7 @@ import {
   mergeLineage,
   toFlow,
   walkState,
+  titleOf,
 } from "./lineageGraph";
 import { stepsOf, stepTypeOf } from "./lineageSteps";
 
@@ -313,5 +314,13 @@ describe("judged steps", () => {
       edge("dataset:1", "dataset:2", null, { key, sourceLens, kind: LineageEdgeKind.JudgedOn, origin: Origin.Judged, shapeCount: 3 });
     const state = mergeLineage(null, answer("dataset:1", [node("dataset:1", 0), node("dataset:2", 1)], [judged("J:1", "1"), judged("J:2", "2")]));
     expect(stepsOf(state).map((step) => step.label)).toEqual(["3 shapes judged", "3 shapes judged"]);
+  });
+});
+
+describe("titleOf", () => {
+  it("calls a derived node by its key, a root or a file by its name", () => {
+    expect(titleOf({ name: "scan_003_out", derivationKey: "mask" })).toBe("mask");
+    expect(titleOf({ name: "scan_003", derivationKey: "root" })).toBe("scan_003");
+    expect(titleOf({ name: "scan.czi", derivationKey: null })).toBe("scan.czi");
   });
 });

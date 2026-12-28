@@ -14,6 +14,8 @@ export interface DateRangePickerProps {
   initialDateTo?: Date | string;
   /** Alignment of popover */
   align?: "start" | "center" | "end";
+  /** What happened then, where a page filters by more than one time ("Measured"). */
+  about?: string;
   /** Option for locale */
   locale?: string;
 }
@@ -178,6 +180,7 @@ export const DateTimeRangePicker = ({
   initialDateTo,
   onUpdate,
   align = "end",
+  about,
   locale = "en-US",
 }: DateRangePickerProps): React.JSX.Element => {
   const [isOpen, setIsOpen] = useState(false);
@@ -262,8 +265,11 @@ export const DateTimeRangePicker = ({
       }}
     >
       <PopoverTrigger asChild>
-        <FilterTrigger active={!!range.from} icon={CalendarDays} aria-label="Time range">
-          <span className="max-w-64 truncate">{presetLabel ?? formatRange(range, locale)}</span>
+        <FilterTrigger active={!!range.from} icon={CalendarDays} aria-label={about ? `${about}: time range` : "Time range"}>
+          <span className="max-w-64 truncate">
+            {about && `${about}: `}
+            {presetLabel ?? formatRange(range, locale)}
+          </span>
         </FilterTrigger>
       </PopoverTrigger>
       <PopoverContent align={align} className="w-auto max-w-[calc(100vw-2rem)] rounded-3xl p-0">

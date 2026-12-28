@@ -9,7 +9,7 @@ import {
   type KindRefFragment,
   useChannelLabellingQuery
 } from '../../api/graphql'
-import { ByItsLight, Candidates, Conflict } from './ChannelAnswers'
+import { ByItsLight, Candidates, Conflict, dyeOrigin } from './ChannelAnswers'
 import { SpectraPrompt } from './SpectraPrompt'
 import { ParticipantName } from './ParticipantName'
 
@@ -184,10 +184,12 @@ export const ChannelsSection = ({ object }: { identifier: string; object: Object
     ({ fluorophores, shows, candidates }) => fluorophores.length || shows.length || candidates.length
   )
   const dyes = [
-    ...new Set(
-      labelling.channels.flatMap(({ fluorophores, candidates }) => [...fluorophores.map(({ kind }) => kind.id), ...candidates.map(({ id }) => id)])
-    )
+    ...new Set([
+      ...labelling.dyes.map(({ kind }) => kind.id),
+      ...labelling.channels.flatMap(({ fluorophores, candidates }) => [...fluorophores.map(({ kind }) => kind.id), ...candidates.map(({ id }) => id)])
+    ])
   ]
+  const origins = labelling.dyes.flatMap((dye) => dyeOrigin(dye) ?? [])
   // Measuring nothing, the sidebar is the search to say which sample it is (KnowledgeSection);
   // the channels follow once the sample's stains can be read.
   if (labelling.entities.length === 0 && !said) return null
@@ -210,8 +212,17 @@ export const ChannelsSection = ({ object }: { identifier: string; object: Object
         </ul>
       ) : (
         <p className="text-xs text-muted-foreground">
-          Nothing fluorescent on record for the sample fits the light of these channels.
+          {labelling.dyes.length > 0
+            ? 'Nothing fluorescent on record for the sample fits the light of these channels.'
+            : 'Nothing fluorescent is on record for the sample.'}
         </p>
+      )}
+      {origins.length > 0 && (
+        <ul className="grid gap-0.5 text-xs text-muted-foreground">
+          {origins.map((origin) => (
+            <li key={origin}>{origin}</li>
+          ))}
+        </ul>
       )}
       <SpectraPrompt ids={dyes} />
     </div>

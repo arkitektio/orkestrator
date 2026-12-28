@@ -26,7 +26,7 @@ const STATUS: Record<RequirementStatus, { icon: typeof Check; className: string;
   down: { icon: TriangleAlert, className: "text-warning", label: "There, but the hub reported it unhealthy" },
   absent: { icon: Minus, className: "text-muted-foreground", label: "Not on this hub; optional, so it runs without it" },
   missing: { icon: X, className: "text-destructive", label: "Not on this hub; it cannot run without it" },
-  unknown: { icon: CircleHelp, className: "text-muted-foreground", label: "The hub has not reported what it runs" },
+  unknown: { icon: CircleHelp, className: "text-muted-foreground", label: "What this hub runs is not known to you" },
 };
 
 const VERDICT: Record<FlavourVerdict, { label: string; className: string }> = {
@@ -125,10 +125,10 @@ export const HubCompatibility = ({
     <div className="flex flex-col gap-2">
       {known?.hub && (
         <p className="text-xs text-muted-foreground">
-          Against <span className="font-medium text-foreground">{hubName}</span>, the hub you are signed in to
+          Against the services of <span className="font-medium text-foreground">{hubName}</span>, the hub you are signed in to
           {known.hub.reportedAt
-            ? `, as it reported ${formatDistanceToNow(new Date(known.hub.reportedAt), { addSuffix: true })}`
-            : ", which has not reported what it runs"}
+            ? `, with their health as it reported ${formatDistanceToNow(new Date(known.hub.reportedAt), { addSuffix: true })}`
+            : ", which has not reported their health yet"}
           {!known.hub.online && " · the hub is offline now"}
           {!perFlavour && overallVerdict && (
             <>

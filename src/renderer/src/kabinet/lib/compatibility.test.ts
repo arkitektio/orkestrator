@@ -73,16 +73,21 @@ describe("matchRequirement", () => {
   });
 
   it("is missing when required and absent when optional", () => {
-    expect(matchRequirement(mikro, hub([])).status).toBe("missing");
-    expect(matchRequirement({ ...mikro, optional: true }, hub([])).status).toBe("absent");
+    const other = service({ service: "live.arkitekt.kraph" });
+    expect(matchRequirement(mikro, hub([other])).status).toBe("missing");
+    expect(matchRequirement({ ...mikro, optional: true }, hub([other])).status).toBe("absent");
   });
 
   it("matches the service identifier regardless of case", () => {
     expect(matchRequirement(mikro, hub([service({ service: "Live.Arkitekt.Mikro" })])).status).toBe("meets");
   });
 
-  it("is unknown when the hub never reported", () => {
-    expect(matchRequirement(mikro, hub([], null)).status).toBe("unknown");
+  it("needs no health report", () => {
+    expect(matchRequirement(mikro, hub([service({ healthy: null })], null)).status).toBe("meets");
+  });
+
+  it("is unknown when no service of the hub is named", () => {
+    expect(matchRequirement(mikro, hub([])).status).toBe("unknown");
     expect(matchRequirement(mikro, { hub: null, services: [] }).status).toBe("unknown");
   });
 });

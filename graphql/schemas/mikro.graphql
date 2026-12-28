@@ -4155,6 +4155,11 @@ type ChannelLabelling {
   acquiredAt: DateTime
   channels: [ChannelReading!]!
 
+  """
+  Every fluorophore and stain on the sample then, whether a channel shows it or not. Empty: none is on record
+  """
+  dyes: [SampleDye!]!
+
   """What the dataset measures"""
   entities: [Entity!]!
 }
@@ -5759,7 +5764,7 @@ type CoordinateAnchor {
   id: ID!
 
   """
-  What the values at this coordinate are of. Null: nobody said, or simply how much signal there was
+  What the values at this coordinate are of. Null: how much signal there was, in no known unit
   """
   meaning: ValueMeaning
   phasorCalibrations(pagination: OffsetPaginationInput): [PhasorCalibration!]!
@@ -6672,6 +6677,9 @@ input CreateHeatmapGridLayerInput {
 Acquired data of a SPECIMEN (MEASURES: an anchor or a scalar), or where a thing is (MARKS: a shape or an instance-mask label). The thing is `entity`, or one made with it from `newEntity`
 """
 input CreateInstanceMentionInput {
+  """(MEASURES) Until when, given with `start`"""
+  end: DateTime = null
+
   """The thing; or `newEntity`"""
   entity: ID = null
 
@@ -6693,6 +6701,11 @@ input CreateInstanceMentionInput {
   """
   place: Boolean! = false
   source: MentionSourceInput!
+
+  """
+  (MEASURES) When the data was taken, for data whose recording does not say: the start of the new measurement. Refused when the time is known, or a measurement has the data already
+  """
+  start: DateTime = null
   verb: InstanceVerb!
 }
 
@@ -10760,6 +10773,11 @@ input EnsureEntityKindInput {
   label: String = null
 
   """
+  What it is called where there is no room (`αNeuN`), at most 64 characters; set if it has none yet
+  """
+  shortLabel: String
+
+  """
   Its structure as SMILES, for a small molecule: DAPI is 'C1=CC(=CC=C1C2=CC3=C(N2)C=C(C=C3)C(=N)N)C(=N)N'
   """
   smiles: String
@@ -11455,6 +11473,11 @@ type EntityKind {
   Open proposals that its things hold another kind, newest first: a curator accepts or declines each
   """
   proposedContains: [KindContainsProposal!]!
+
+  """
+  What it is called where there is no room (`αNeuN`, `AF488`), as someone typed it; its label where no one did
+  """
+  shortLabel: String!
 
   """
   Its structure as SMILES, for a small molecule; formula and weight follow from it
@@ -18412,6 +18435,11 @@ type LineageNode {
   """
   depth: Int!
 
+  """
+  What the app that made it calls this output (`mask`); `root` on a root. Null for a file, a shape and what carries none
+  """
+  derivationKey: DerivationKey
+
   """(array dataset) The level-0 array's dtype, where the store reports one"""
   dtype: String
 
@@ -18465,6 +18493,11 @@ type LineageNode {
   restsOnJudged: Boolean!
 
   """
+  The newest picture of the scene its whole lens nominates, as `ArrayDataset.latestSnapshot`. Null without one, and for what has no lens
+  """
+  snapshot: SceneSnapshot
+
+  """
   (`derivedLineage`) The steps of the path it matched, counted from 1: empty for a node a path only passes through, and for every node of `lineage`
   """
   steps: [Int!]!
@@ -18499,6 +18532,11 @@ enum LineageNodeKind {
 
 """A lineage node, named"""
 type LineageRef {
+  """
+  What the app that made it calls this output (`mask`); `root` on a root. Null for a file, a shape and what carries none
+  """
+  derivationKey: DerivationKey
+
   """Its ID, as its own query takes it"""
   id: ID!
 
@@ -19417,6 +19455,11 @@ input MeasuredInput {
 A value measured from data: the child of a MEASURED derivation edge -- a table of per-object intensities, a length, a count, a trace
 """
 type MeasuredNode {
+  """
+  What the app that made it calls this output (`mask`); `root` on a root. Null for a file, a shape and what carries none
+  """
+  derivationKey: DerivationKey
+
   """Its ID, as its own query takes it"""
   id: ID!
 
@@ -24034,6 +24077,11 @@ type Part {
 
   """As first seen"""
   serialNumber: String
+
+  """
+  The setups it, or a part merged into it, was put on (`setSetupParts`), and when. The latest first
+  """
+  setups: [SetupPart!]!
 
   """The part it stands for: the one it was merged into, else itself"""
   standsFor: Part!
@@ -29565,6 +29613,20 @@ enum RuleMode {
   SUGGESTION
 }
 
+"""
+A fluorophore or stain on the sample when it was imaged, and how it got there
+"""
+type SampleDye {
+  """
+  What has it without anyone putting it on: the sample, what it is part of, or what that was made from (a mouse whose cells make YFP)
+  """
+  carriedBy: [Entity!]!
+
+  """The events that put it on, by itself or in a reagent, oldest first"""
+  events: [Event!]!
+  kind: EntityKind!
+}
+
 """The sample"""
 type SampleElement implements OpticalElement {
   """
@@ -31400,6 +31462,9 @@ type SetupPart {
 
   """The part"""
   part: Part!
+
+  """The setup it is or was on"""
+  setup: Setup!
 
   """From when. Null: always"""
   since: DateTime
@@ -35043,6 +35108,11 @@ input UpdateEntityKindInput {
   label: String = null
 
   """
+  What it is called where there is no room (`αNeuN`), at most 64 characters; null clears
+  """
+  shortLabel: String
+
+  """
   Its structure as SMILES, for a small molecule: DAPI is 'C1=CC(=CC=C1C2=CC3=C(N2)C=C(C=C3)C(=N)N)C(=N)N'; null clears
   """
   smiles: String
@@ -35695,7 +35765,7 @@ type ValueMeaning {
 }
 
 """
-What the values at the anchor's coordinates are of, where they are not simply how much signal there was
+What the values at the anchor's coordinates are of. Left out, they are how much signal there was, in no known unit
 """
 input ValueMeaningInput {
   quantity: ValueQuantity!
@@ -35703,7 +35773,7 @@ input ValueMeaningInput {
 }
 
 """
-What the values are of, where they are not simply how much signal there was
+What the values are of. Left out, they are how much signal there was, in no known unit
 """
 enum ValueQuantity {
   """
@@ -35732,6 +35802,11 @@ enum ValueQuantity {
 
   """The real part of a complex signal."""
   REAL
+
+  """
+  How much signal there was, said to tell its unit: photons, electrons, or adu, the steps of a camera's converter.
+  """
+  SIGNAL
 
   """How fast something moved."""
   VELOCITY

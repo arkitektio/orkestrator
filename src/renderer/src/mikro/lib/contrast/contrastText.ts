@@ -22,7 +22,8 @@ const weightingText = ({ weighting, suppressed }: ContrastLike): string => {
 };
 
 /** Values that are something of their own (a phase, a speed) are called that, whatever the scan was weighted by. */
-export const plainSignal = (meaning: Meaning | null) => !meaning || meaning.quantity === ValueQuantity.Magnitude;
+export const plainSignal = (meaning: Meaning | null) =>
+  !meaning || meaning.quantity === ValueQuantity.Magnitude || meaning.quantity === ValueQuantity.Signal;
 
 /** What the image shows: "Attenuation, HU", "T1-weighted", "Phase, rad". */
 export const contrastTitle = (contrast: ContrastLike | null, meaning: Meaning | null): string | null => {

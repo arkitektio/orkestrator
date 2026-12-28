@@ -10,6 +10,7 @@ query GetKindCards($filters: EntityKindFilter, $ordering: [EntityKindOrder!], $p
   entityKinds(filters: $filters, ordering: $ordering, pagination: $pagination) {
     ...ListEntityKind
     entityCount
+    lastMeasured
   }
 }
 
@@ -309,25 +310,25 @@ query ChannelLabelling($dataset: ID!) {
       }
       fluorophores {
         kind {
-          ...KindRef
+          ...ShortKind
         }
         source
         reason
         onSample
       }
       candidates {
-        ...KindRef
+        ...ShortKind
       }
       shows {
         kind {
-          ...KindRef
+          ...ShortKind
         }
         source
         via {
-          ...KindRef
+          ...ShortKind
         }
         path {
-          ...KindRef
+          ...ShortKind
         }
         asserted
         events {
@@ -342,7 +343,7 @@ query ChannelLabelling($dataset: ID!) {
             role
             direction
             kind {
-              ...KindRef
+              ...ShortKind
             }
             entity {
               id
@@ -352,6 +353,24 @@ query ChannelLabelling($dataset: ID!) {
         }
       }
       conflict
+    }
+    # Every dye on the sample then, shown by a channel or not, and how it got there.
+    dyes {
+      kind {
+        ...ShortKind
+      }
+      carriedBy {
+        id
+        name
+      }
+      events {
+        id
+        start
+        protocol {
+          id
+          name
+        }
+      }
     }
   }
 }

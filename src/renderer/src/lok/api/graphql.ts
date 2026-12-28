@@ -624,6 +624,8 @@ export type Hub = {
   id: Scalars['ID']['output'];
   /** The identifier of the hub. This should be a globally unique string that identifies the hub. We encourage you to use the reverse domain name notation. E.g. `com.example.myhub` */
   identifier: Scalars['ServiceIdentifier']['output'];
+  /** The service instances the hub runs, whether or not it ever reported its health. Empty for a guest. */
+  instances: Array<ServiceInstance>;
   /** Whether the hub's last health report said it was healthy. Null if it never reported. */
   lastHealthy?: Maybe<Scalars['Boolean']['output']>;
   /** When the hub last reported its health. Null if it never has. */
@@ -644,6 +646,14 @@ export type Hub = {
   organization: Organization;
   /** The hub software version, as last reported (empty if never reported). */
   version: Scalars['String']['output'];
+};
+
+
+/** A Hub is a specific configuration of a Service. It contains the configuration for a particular version of the service. */
+export type HubInstancesArgs = {
+  filters?: InputMaybe<ServiceInstanceFilter>;
+  ordering?: Array<ServiceInstanceOrdering>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
 /** Hub(id, name, organization, identifier, description, creator, client, token, uid, auth_key, tls_certificate, last_seen_at, last_healthy, version, mesh_connected, mesh_host) */
@@ -3228,7 +3238,7 @@ export type MyHubHealthQuery = { __typename?: 'Query', mycontext: { __typename?:
 export type GrantedHubServicesQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GrantedHubServicesQuery = { __typename?: 'Query', mycontext: { __typename?: 'Context', hub?: { __typename?: 'Hub', id: string, name: string, online: boolean, lastSeenAt?: any | null, latestHealth?: { __typename?: 'HubHealthReport', id: string, createdAt: any, instances: Array<{ __typename?: 'InstanceHealth', healthy: boolean, reason?: string | null, instance: { __typename?: 'ServiceInstance', id: string, instanceId: string, release: { __typename?: 'ServiceRelease', id: string, version: string, service: { __typename?: 'Service', id: string, identifier: any, name: string } } } }> } | null } | null } };
+export type GrantedHubServicesQuery = { __typename?: 'Query', mycontext: { __typename?: 'Context', hub?: { __typename?: 'Hub', id: string, name: string, online: boolean, lastSeenAt?: any | null, instances: Array<{ __typename?: 'ServiceInstance', id: string, instanceId: string, release: { __typename?: 'ServiceRelease', id: string, version: string, service: { __typename?: 'Service', id: string, identifier: any, name: string } } }>, latestHealth?: { __typename?: 'HubHealthReport', id: string, createdAt: any, instances: Array<{ __typename?: 'InstanceHealth', healthy: boolean, reason?: string | null, instance: { __typename?: 'ServiceInstance', id: string } }> } | null } | null } };
 
 export type CollaborationLinksQueryVariables = Exact<{
   collaboration?: InputMaybe<Scalars['ID']['input']>;
@@ -6057,6 +6067,19 @@ export const GrantedHubServicesDocument = gql`
       name
       online
       lastSeenAt
+      instances(pagination: {limit: 100}) {
+        id
+        instanceId
+        release {
+          id
+          version
+          service {
+            id
+            identifier
+            name
+          }
+        }
+      }
       latestHealth {
         id
         createdAt
@@ -6065,16 +6088,6 @@ export const GrantedHubServicesDocument = gql`
           reason
           instance {
             id
-            instanceId
-            release {
-              id
-              version
-              service {
-                id
-                identifier
-                name
-              }
-            }
           }
         }
       }

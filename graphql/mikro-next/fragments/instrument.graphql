@@ -147,6 +147,14 @@ fragment DetailPart on Part {
   instruments {
     ...InstrumentUse
   }
+  setups {
+    id
+    since
+    until
+    setup {
+      ...SetupRef
+    }
+  }
 }
 
 # An instrument where it is listed under a part or a setup: when it was used, and for what setup.

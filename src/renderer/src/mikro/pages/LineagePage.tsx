@@ -3,7 +3,7 @@ import { NotFound } from "@/core/layout/fallbacks/NotFound";
 import { PageLayout } from "@/core/layout/PageLayout";
 import { useParams } from "react-router-dom";
 import { useGetLineageQuery } from "../api/graphql";
-import { kindFromSegment, KIND_LABEL } from "../components/lineage/lineageGraph";
+import { kindFromSegment, KIND_LABEL, titleOf } from "../components/lineage/lineageGraph";
 import { LineageFlow } from "../components/lineage/LineageFlow";
 import { MIKRO_HELP } from "../help";
 
@@ -37,7 +37,7 @@ export const LineagePage = () => {
 
   return (
     <PageLayout
-      title={`Lineage of ${root?.name || KIND_LABEL[kind]}`}
+      title={`Lineage of ${(root && titleOf(root)) || KIND_LABEL[kind]}`}
       help={MIKRO_HELP.lineage}
     >
       <div className="h-full w-full">

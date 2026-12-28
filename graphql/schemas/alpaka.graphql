@@ -1277,6 +1277,9 @@ input RoomFilter {
   """
   inCollaboration: ID
 
+  """true: only rooms you opened; false: only those others did"""
+  mine: Boolean
+
   """
   Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered from the stored descriptors, in one indexed query
   """

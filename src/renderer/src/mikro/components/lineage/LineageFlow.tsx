@@ -28,6 +28,7 @@ import {
   LineageState,
   lineageLink,
   mergeLineage,
+  titleOf,
   toFlow,
   walkState,
 } from "./lineageGraph";
@@ -355,7 +356,7 @@ export const LineageFlow = ({ answer, openAll = false }: { answer: LineageAnswer
           taskId={said.taskId}
           fn={said.fn}
           onSelect={setSelected}
-          nameOf={(key) => state.nodes[key]?.name || "Unnamed"}
+          nameOf={(key) => (state.nodes[key] && titleOf(state.nodes[key])) || "Unnamed"}
           lensOf={(key, lens) => state.nodes[key]?.lenses.find((candidate) => candidate.id === lens && !candidate.whole)?.label}
         />
       );
@@ -484,7 +485,7 @@ export const LineageFlow = ({ answer, openAll = false }: { answer: LineageAnswer
               </span>
             )}
             {exploration.canFoldAll && (
-              <FoldAllButton name={state.nodes[state.root]?.name} onClick={() => exploration.foldAll()} />
+              <FoldAllButton name={state.nodes[state.root] && titleOf(state.nodes[state.root])} onClick={() => exploration.foldAll()} />
             )}
             {state.truncated && (
               <span>Not everything is shown. Click a tile to load what is around it.</span>

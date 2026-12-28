@@ -62,7 +62,6 @@ import {
   LENS_ROWS_PADDING,
   SCHEMATIC_CAPTION_HEIGHT,
   SCHEMATIC_DRAWING_HEIGHT,
-  SCHEMATIC_HEIGHT,
   LABEL_LINE_Y,
   LABEL_SIZE,
   pathThrough,
@@ -77,6 +76,7 @@ import {
   lensHandle,
   LineageNodeData,
   OUT_HANDLE,
+  titleOf,
 } from "./lineageGraph";
 import { type Bundle, describeBundle, type Grouping } from "./lineageBundles";
 import { STEP_TYPES, type LineageStep, type StepTypeId } from "./lineageSteps";
@@ -209,12 +209,14 @@ export const schematicAxesOf = (node: LineageNodeData): SchematicAxis[] | undefi
     : undefined;
 
 /**
- * The band between header and lenses, for an array dataset whose shape is
- * known: one line of facts, and unfolded, its scene's picture above it (or,
- * with no picture, the schematic).
+ * The band between header and lenses: the picture of the scene its data opens
+ * in, where it has one, and for an array dataset whose shape is known a line
+ * of facts below. With no picture, unfolding it draws the schematic instead.
  */
-export const bandOf = (node: LineageNodeData, unfolded = false) =>
-  schematicAxesOf(node) ? (unfolded ? SCHEMATIC_HEIGHT : SCHEMATIC_CAPTION_HEIGHT) : 0;
+export const bandOf = (node: LineageNodeData, unfolded = false) => {
+  const array = !!schematicAxesOf(node);
+  return (node.snapshot || (array && unfolded) ? SCHEMATIC_DRAWING_HEIGHT : 0) + (array ? SCHEMATIC_CAPTION_HEIGHT : 0);
+};
 
 /** How tall a data node draws, for React Flow and the layout alike; `unfolded`, with its details below. */
 export const heightOf = (node: LineageNodeData, unfolded = false) =>
@@ -320,7 +322,7 @@ export const DataNode = memo(({ data }: NodeProps<DataNodeType>) => {
     <div className="flex items-center gap-2 px-3" style={{ height: DATA_NODE_SIZE.height }}>
       <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-sm font-medium">{node.name || "Unnamed"}</span>
+        <span className="truncate text-sm font-medium" title={node.name}>{titleOf(node) || "Unnamed"}</span>
         <span className="truncate text-[10px] uppercase tracking-wide text-muted-foreground">
           {[KIND_LABEL[node.kind], formatDate(node.createdAt)].filter(Boolean).join(" · ")}
         </span>
@@ -352,16 +354,16 @@ export const DataNode = memo(({ data }: NodeProps<DataNodeType>) => {
 
       <JudgedBadge node={node} />
 
-      {axes && (
+      {(axes || node.snapshot) && (
         <div className="relative border-t" style={{ height: bandOf(node, selected) }}>
-          {/* Unfolded: the scene it opens in, where it has a picture, else the schematic. Inside the tile's 1px border. */}
-          {selected && (
-            <>
-              <ArraySchematic axes={axes} width={DATA_NODE_SIZE.width - 2} height={SCHEMATIC_DRAWING_HEIGHT} highlight={highlight} />
-              {node.kind === LineageNodeKind.Dataset && <ScenePicture id={node.id} height={SCHEMATIC_DRAWING_HEIGHT} />}
-            </>
+          {/* The schematic lies under the picture, and shows until that is loaded. Inside the tile's 1px border. */}
+          {(node.snapshot || selected) && (
+            <div style={{ height: SCHEMATIC_DRAWING_HEIGHT }}>
+              {axes && <ArraySchematic axes={axes} width={DATA_NODE_SIZE.width - 2} height={SCHEMATIC_DRAWING_HEIGHT} highlight={highlight} />}
+              {node.snapshot && <ScenePicture snapshot={node.snapshot} height={SCHEMATIC_DRAWING_HEIGHT} />}
+            </div>
           )}
-          <SchematicFacts node={node} axes={axes} />
+          {axes && <SchematicFacts node={node} axes={axes} />}
         </div>
       )}
 

@@ -5,8 +5,8 @@ import { useEffect, useState } from "react";
  * Can the hub this session was granted into run an app? A flavour names the
  * services it needs (`Requirement`: a service identifier, optional or not, and
  * the versions it was written for as a specifier, `>=12.1,<14`); lok says
- * which services the hub runs, at which release, and whether its last report
- * called each healthy (`lok.hubServices`). This file matches the two: plain
+ * which services the hub runs, at which release, and what its last report
+ * said of each one's health (`lok.hubServices`). This file matches the two: plain
  * data in, a status per requirement and a verdict per flavour out.
  *
  * The version range is advisory (kabinet: "an instance outside it is still
@@ -20,7 +20,8 @@ export type HubService = {
   service: string;
   name: string;
   version: string;
-  healthy: boolean;
+  /** What the hub's last report said; null when it said nothing of it. */
+  healthy: boolean | null;
   reason: string | null;
 };
 
@@ -125,13 +126,13 @@ export const satisfiesSpecifier = (version: string, specifier: string | null | u
 
 /**
  * How one requirement fares on the hub:
- * - `meets`: a healthy instance in the version range (or no range given),
- * - `unchecked`: a healthy instance whose version or range could not be read,
+ * - `meets`: an instance in the version range (or no range given), not reported unhealthy,
+ * - `unchecked`: such an instance whose version or range could not be read,
  * - `outside`: there, but no instance in the range (advisory: still used),
  * - `down`: there, in range, but the hub reported it unhealthy,
  * - `absent`: not there, and the requirement is optional,
  * - `missing`: not there, and the flavour cannot run without it,
- * - `unknown`: the hub never reported, so nothing can be said.
+ * - `unknown`: lok names no service of the hub (a guest is told of none), so nothing can be said.
  */
 export type RequirementStatus = "meets" | "unchecked" | "outside" | "down" | "absent" | "missing" | "unknown";
 
@@ -146,7 +147,7 @@ const RANK: Record<"meets" | "unchecked" | "down" | "outside", number> = { meets
 const sameService = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export const matchRequirement = (requirement: MatchableRequirement, hub: GrantedHub): RequirementMatch => {
-  if (!hub.hub || !hub.hub.reportedAt) return { status: "unknown" };
+  if (!hub.hub || hub.services.length === 0) return { status: "unknown" };
   const candidates = hub.services.filter((service) => sameService(service.service, requirement.service));
   if (candidates.length === 0) return { status: requirement.optional ? "absent" : "missing" };
 
@@ -154,7 +155,7 @@ export const matchRequirement = (requirement: MatchableRequirement, hub: Granted
   for (const instance of candidates) {
     const inRange = satisfiesSpecifier(instance.version, requirement.version);
     const status: keyof typeof RANK =
-      inRange === false ? "outside" : !instance.healthy ? "down" : inRange === undefined ? "unchecked" : "meets";
+      inRange === false ? "outside" : instance.healthy === false ? "down" : inRange === undefined ? "unchecked" : "meets";
     if (!best || RANK[status] < RANK[best.status as keyof typeof RANK]) best = { status, instance };
   }
   return best!;
@@ -165,7 +166,7 @@ export const matchRequirement = (requirement: MatchableRequirement, hub: Granted
  * - `runs`: everything it needs is there and in range,
  * - `warns`: it would start, but something is outside its range, down, or unchecked,
  * - `blocked`: a service it cannot run without is not there,
- * - `unknown`: the hub never reported.
+ * - `unknown`: what the hub runs is not known.
  */
 export type FlavourVerdict = "runs" | "warns" | "blocked" | "unknown";
 

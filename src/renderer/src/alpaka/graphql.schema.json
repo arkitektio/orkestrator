@@ -9278,6 +9278,18 @@
             "deprecationReason": null
           },
           {
+            "name": "mine",
+            "description": "true: only rooms you opened; false: only those others did",
+            "type": {
+              "kind": "SCALAR",
+              "name": "Boolean",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "requires",
             "description": "Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered from the stored descriptors, in one indexed query",
             "type": {

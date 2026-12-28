@@ -72,6 +72,20 @@ export const Candidates = ({ dataset, reading }: { dataset: string; reading: Rea
   )
 }
 
+type SampleDye = ChannelLabellingQuery['channelLabelling']['dyes'][number]
+
+/** How a dye came to be on the sample: "YFP: carried by Mouse 7", "Alexa Fluor 488: Staining, 3 Mar 2026". Null: not on record. */
+export const dyeOrigin = ({ kind, carriedBy, events }: SampleDye): string | null => {
+  const ways = [
+    ...(carriedBy.length > 0 ? [`carried by ${carriedBy.map(({ name }) => name).join(', ')}`] : []),
+    ...events.map(({ protocol, start }) => {
+      const day = start && new Date(start).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+      return [protocol?.name ?? 'Put on', day].filter(Boolean).join(', ')
+    })
+  ]
+  return ways.length > 0 ? `${kind.label}: ${ways.join('; ')}` : null
+}
+
 /** What is on record of a channel does not agree. */
 export const Conflict = ({ children }: { children: ReactNode }) => (
   <p className="flex items-start gap-1 text-xs text-amber-600 dark:text-amber-400">

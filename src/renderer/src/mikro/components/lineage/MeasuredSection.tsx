@@ -7,7 +7,7 @@ import {
 } from '../../api/graphql'
 import { Panel } from '../knowledge/parts'
 import { KIND_ICON, SMART_BY_KIND } from './LineageNodes'
-import { KIND_LABEL } from './lineageGraph'
+import { KIND_LABEL, titleOf } from './lineageGraph'
 
 /** A node's name, linked to its page when its kind has one. */
 const NodeName = ({
@@ -52,7 +52,7 @@ export const MeasuredRows = ({
             <NodeName
               kind={row.kind}
               id={row.id}
-              name={row.name}
+              name={titleOf(row)}
               className="break-all text-sm font-medium hover:underline"
             />
             <div className="flex flex-row flex-wrap items-center gap-x-1 text-[0.625rem] uppercase tracking-wide text-muted-foreground">
@@ -63,7 +63,7 @@ export const MeasuredRows = ({
                   <NodeName
                     kind={row.source.kind}
                     id={row.source.id}
-                    name={row.source.name}
+                    name={titleOf(row.source)}
                     className="normal-case tracking-normal hover:text-foreground hover:underline"
                   />
                 </>

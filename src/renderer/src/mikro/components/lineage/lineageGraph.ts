@@ -6,6 +6,10 @@ export type LineageAnswer = GetLineageQuery["lineage"];
 export type LineageNodeData = LineageAnswer["nodes"][number];
 export type LineageEdgeData = LineageAnswer["edges"][number];
 
+/** What a node is called: a derived one by what its app calls this output ("mask"), a root or a file by its name. */
+export const titleOf = ({ name, derivationKey }: { name: string; derivationKey?: string | null }): string =>
+  derivationKey && derivationKey !== "root" ? derivationKey : name;
+
 export type Direction = "up" | "down";
 
 /**

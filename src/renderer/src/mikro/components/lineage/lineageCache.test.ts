@@ -18,6 +18,8 @@ const node = (kind: LineageNodeKind, id: string, depth: number) => ({
   kind,
   id,
   name: `${kind} ${id}`,
+  derivationKey: null,
+  snapshot: null,
   depth,
   createdAt: null,
   taskId: null,
