@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
-import { fireEvent, render } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { brightfield, confocal, graph, widefield } from "./lightPath.fixtures";
 import { fromGraph } from "./lightPathModel";
 import { LightPathSchematic } from "./LightPathSchematic";
+
+vi.stubGlobal("ResizeObserver", class { observe = vi.fn(); unobserve = vi.fn(); disconnect = vi.fn(); });
+afterEach(cleanup);
 
 describe("LightPathSchematic", () => {
   it.each([
@@ -48,6 +52,30 @@ describe("LightPathSchematic", () => {
     getByRole("button", { name: "Open the light path in 3D" }).click();
     (container.querySelector("[data-lightpath]") as HTMLElement).click();
     expect(onExpand).toHaveBeenCalledTimes(2);
+  });
+
+  it("leads from an element's hover card to the part it is, and not to the 3D view", async () => {
+    const onExpand = vi.fn();
+    const path = fromGraph(widefield);
+    const [first] = path.elements;
+    const hover = async (part: string | null) => {
+      const elements = [{ ...first, part }];
+      const { container } = render(
+        <MemoryRouter>
+          <LightPathSchematic path={{ elements, edges: [] }} onExpand={onExpand} />
+        </MemoryRouter>,
+      );
+      fireEvent.pointerMove(container.querySelector("[data-slot=tooltip-trigger]")!, { pointerType: "mouse" });
+      await screen.findByRole("tooltip");
+    };
+    await hover("7");
+    const link = screen.getByRole("link", { name: "Open part" });
+    expect(link.getAttribute("href")).toMatch(/parts\/7$/);
+    fireEvent.click(link);
+    expect(onExpand).not.toHaveBeenCalled();
+    cleanup();
+    await hover(null);
+    expect(screen.queryByRole("link")).toBeNull();
   });
 
   it("offers real placement only where every part has a pose", () => {

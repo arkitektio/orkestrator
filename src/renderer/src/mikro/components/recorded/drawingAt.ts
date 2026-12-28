@@ -46,6 +46,7 @@ import {
 } from "@/mikro/lib/recording/recordingAt";
 import { merged, textOf } from "@/mikro/lib/recording/route";
 import { shortNumber } from "@/mikro/lib/recording/units";
+import { partOf } from "../instrument/partFacts";
 import type { DrawnPath } from "../lightpath/lightPathModel";
 import { claimRows, recordedPathAt, settingRows, wholePath } from "./recordedPath";
 
@@ -661,15 +662,30 @@ const resting = (reading: PositionReading): PositionReading => ({
   lightWasFor: new Map(),
 });
 
+/** Each element with the part it is, so that a drawing can lead to its page. */
+const withParts = (path: DrawnPath, recordedWith: RecordedLike["recordedWith"]): DrawnPath => {
+  const parts = recordedWith?.parts ?? [];
+  if (parts.length === 0) return path;
+  const pieces = new Map(recordedWith?.elements.map((one) => [one.id, one]));
+  return {
+    ...path,
+    elements: path.elements.map((one) => {
+      const piece = pieces.get(one.piece ?? one.id);
+      return { ...one, part: piece && partOf(piece, parts)?.id };
+    }),
+  };
+};
+
 const drawn = (
   machine: Machine,
   { light, components, connections }: Machines,
   reading: PositionReading,
   position: AxisCoords,
+  recordedWith: RecordedLike["recordedWith"],
 ): Drawing | null => {
   if (machine === "light") {
     const path = light && recordedPathAt(light, reading);
-    return path && { kind: "light", path };
+    return path && { kind: "light", path: withParts(path, recordedWith) };
   }
   const own = components.get(machine) ?? [];
   if (machine === "mr") return mrAt(own, reading, position);
@@ -689,7 +705,7 @@ export const drawingsAt = (
 ): Drawing[] => {
   const machines = machinesOf(recordedWith);
   const { all, of } = machines;
-  if (all.length < 2) return all.flatMap((one) => drawn(one, machines, reading, position) ?? []);
+  if (all.length < 2) return all.flatMap((one) => drawn(one, machines, reading, position, recordedWith) ?? []);
   const by = readBy(recordedWith, reading.readout?.part ?? null);
   const isHeld = (machine: Machine) =>
     (reading.readout?.held ?? []).some(({ part }) => {
@@ -697,9 +713,9 @@ export const drawingsAt = (
       return its?.size === 1 && its.has(machine);
     });
   return all.flatMap((one) => {
-    const used = one === by || by === null || isHeld(one) ? drawn(one, machines, reading, position) : null;
+    const used = one === by || by === null || isHeld(one) ? drawn(one, machines, reading, position, recordedWith) : null;
     if (used) return [used];
-    const idle = drawn(one, machines, resting(reading), position);
+    const idle = drawn(one, machines, resting(reading), position, recordedWith);
     return idle ? [{ ...idle, idle: true }] : [];
   });
 };
@@ -728,8 +744,8 @@ const UNUSED: PositionReading = resting({
 export const hardwareDrawings = (instrument: NonNullable<RecordedLike["recordedWith"]>): Drawing[] => {
   const machines = machinesOf(instrument);
   return machines.all.flatMap((one): Drawing[] => {
-    if (one === "light") return machines.light?.elements.length ? [{ kind: "light", path: wholePath(machines.light, UNUSED) }] : [];
-    const drawing = drawn(one, machines, UNUSED, {});
+    if (one === "light") return machines.light?.elements.length ? [{ kind: "light", path: withParts(wholePath(machines.light, UNUSED), instrument) }] : [];
+    const drawing = drawn(one, machines, UNUSED, {}, instrument);
     return drawing ? [drawing] : [];
   });
 };

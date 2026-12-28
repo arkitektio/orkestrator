@@ -3,6 +3,7 @@ import type {
   InstrumentElementKind,
   NominalBasisFragment,
   PartNominalFragment,
+  PartScope,
 } from "@/mikro/api/graphql";
 import { convert, readQuantity } from "./units";
 
@@ -25,7 +26,7 @@ export type PieceLike = {
   customKind?: string | null;
   manufacturer?: string | null;
   model?: string | null;
-  identifiers?: readonly { value: string }[] | null;
+  identifiers?: readonly { app?: string; scope?: `${PartScope}`; value: string }[] | null;
   pose?: {
     position?: { x?: number | null; y?: number | null; z?: number | null } | null;
   } | null;
@@ -48,6 +49,8 @@ export type InstrumentWay = PathEdgeLike & {
 export type RecordedWithLike = {
   elements: readonly InstrumentPart[];
   edges?: readonly InstrumentWay[];
+  /** The parts its elements are keyed as. */
+  parts?: readonly { id: string; key: string; app: string; scope?: `${PartScope}` | null }[];
 };
 
 /** A place light can go through: a stage has its sample, a changer what is in its slots. */

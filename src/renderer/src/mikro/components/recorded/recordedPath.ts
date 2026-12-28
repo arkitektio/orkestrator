@@ -159,6 +159,7 @@ const drawnElement = (
     nm,
     band: bandOf(acting, said),
     pose: acting.pose ?? place.pose,
+    piece: acting.id,
     // How it was set before what it is sold as.
     details: [
       ...around,

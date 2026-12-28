@@ -45,6 +45,10 @@ export type DrawnElement = {
   /** Its uploaded model, by ref, and where that sits on it. */
   asset?: string | null;
   assetPose?: DrawnPose;
+  /** The recorded element it stands for, where that is not itself: what is in a changer's slot. */
+  piece?: string;
+  /** The id of the part it is, when it was keyed as one: its page has all of it. */
+  part?: string | null;
   /** What a hover card says: only what is on record. */
   details: ElementDetail[];
   /** Everything there is, for the inspector. */
@@ -503,8 +507,8 @@ export const elementDetails = (element: LightElement): ElementDetail[] => {
   return details;
 };
 
-/** An instrument's graph, ready to be drawn. */
-export const fromGraph = (graph: LightpathGraphFragment): DrawnPath => {
+/** An instrument's graph, ready to be drawn. `parts`: those its elements are keyed as. */
+export const fromGraph = (graph: LightpathGraphFragment, parts: readonly { id: string; key: string }[] = []): DrawnPath => {
   const byId = new Map(graph.elements.map((element) => [element.id, element]));
   return {
     elements: graph.elements.map((element) => ({
@@ -516,6 +520,7 @@ export const fromGraph = (graph: LightpathGraphFragment): DrawnPath => {
       pose: element.pose,
       asset: element.asset,
       assetPose: element.assetPose,
+      part: element.partKey == null ? null : parts.find(({ key }) => key === element.partKey)?.id,
       details: elementDetails(element),
       rows: [
         ...fieldRows(element, ["id", "label", "kind", "ports"]),
