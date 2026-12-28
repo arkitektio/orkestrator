@@ -1,6 +1,3 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { FpbaseService } from "./FpbaseService";
 
@@ -11,7 +8,6 @@ const DYES = [
 ];
 
 const harness = () => {
-  const dir = mkdtempSync(join(tmpdir(), "orkestrator-fpbase-"));
   const fetch = vi.fn(async (_url: string, init: { body: string }) => {
     const { query, variables } = JSON.parse(init.body);
     if (query.includes("allProteins")) return Response.json({ data: { allProteins: { edges: [] } } });
@@ -22,9 +18,9 @@ const harness = () => {
   const make = () =>
     new FpbaseService(
       { handleChannel: () => undefined },
-      { userData: () => dir, fetch: fetch as unknown as typeof globalThis.fetch },
+      { fetch: fetch as unknown as typeof globalThis.fetch },
     );
-  return { make, fetch };
+  return { make };
 };
 
 describe("FpbaseService", () => {
@@ -33,14 +29,10 @@ describe("FpbaseService", () => {
     expect(found.map(({ name }) => name)).toEqual(["DAPI", "DAPI like"]);
     expect(found[0].accession).toBe("dye/dapi-default");
   });
-  it("fetches a spectrum once, and has it after a restart", async () => {
-    const { make, fetch } = harness();
-    const spectrum = await make().fetched("dye/dapi-default");
+  it("reads a spectrum in order", async () => {
+    const spectrum = await harness().make().fetched("dye/dapi-default");
     // No excitation was measured: its absorption, in order.
     expect(spectrum.excitation).toEqual([[300, 0.5], [310, 1]]);
-    const asked = fetch.mock.calls.length;
-    expect(await make().fetched("dye/dapi-default")).toEqual(spectrum);
-    expect(fetch).toHaveBeenCalledTimes(asked);
   });
   it("says when FPbase does not have it", async () => {
     await expect(harness().make().fetched("dye/nothing-default")).rejects.toThrow("no dye/nothing-default");

@@ -345,6 +345,7 @@ fragment ProtocolRole on ProtocolRole {
   min
   max
   implicit
+  allowUnknown
   parameters {
     ...Parameter
   }
@@ -432,23 +433,31 @@ fragment DetailProtocol on Protocol {
   }
 }
 
+# `entity` is null where no one knows which it was: `kind` always says what.
 fragment EventParticipant on Participant {
   id
   role
   direction
   parameters
+  kind {
+    ...ParticipantKind
+  }
   entity {
     id
     name
     kind {
-      id
-      key
-      label
-      category
-      symbol {
-        ...KindSymbolRef
-      }
+      ...ParticipantKind
     }
+  }
+}
+
+fragment ParticipantKind on EntityKind {
+  id
+  key
+  label
+  category
+  symbol {
+    ...KindSymbolRef
   }
 }
 
@@ -531,6 +540,9 @@ fragment DetailEvent on Event {
       id
       name
     }
+    kind {
+      ...KindRef
+    }
     parameters
   }
   protocol {
@@ -551,6 +563,9 @@ fragment HistoryEntry on Participant {
   id
   role
   parameters
+  kind {
+    ...KindRef
+  }
   entity {
     id
     name

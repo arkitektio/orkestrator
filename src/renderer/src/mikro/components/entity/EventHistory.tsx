@@ -1,5 +1,5 @@
 import { ChangeKind, type EventVersionFragment } from "../../api/graphql";
-import { dayLabel } from "./entityFacts";
+import { dayLabel, participantLabel } from "./entityFacts";
 import { Panel, When, who } from "../knowledge/parts";
 
 type ParticipantChange = {
@@ -8,6 +8,8 @@ type ParticipantChange = {
   role: string;
   user?: { sub: string; preferredUsername?: string | null } | null;
   entity?: { id: string; name: string } | null;
+  /** What an unknown one was. */
+  kind?: { label: string } | null;
 };
 
 const SAVED: Record<ChangeKind, string> = {
@@ -73,7 +75,7 @@ export const EventHistory = ({
                 <span className="text-xs text-muted-foreground">
                   {[
                     ...fields,
-                    ...people.map((p) => `${p.role} ${p.entity?.name ?? "(deleted)"} ${PARTICIPANT[p.change]}`),
+                    ...people.map((p) => `${p.role} ${p.entity?.name ?? (p.kind ? participantLabel({ kind: p.kind }) : "(deleted)")} ${PARTICIPANT[p.change]}`),
                   ].join(" · ")}
                 </span>
               )}

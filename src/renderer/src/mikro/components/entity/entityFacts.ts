@@ -7,6 +7,12 @@ export const dayLabel = (when?: string | null): string =>
 
 type ParameterSpec = { key: string; unit?: string | null };
 
+/** One who took part; no `entity` where nobody knows which it was. */
+export type ParticipantLike = { entity?: { id: string; name: string } | null; kind: { label: string } };
+
+/** "Mouse 7", or "unknown Mouse". */
+export const participantLabel = ({ entity, kind }: ParticipantLike): string => entity?.name ?? `unknown ${kind.label}`;
+
 /** `"lot 2291 · volume 1 µl"`: values in declared order, each with its unit. */
 export const formatParameters = (values: unknown, specs: readonly ParameterSpec[] = []): string => {
   if (!values || typeof values !== "object") return "";

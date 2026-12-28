@@ -3,7 +3,7 @@ import { recordingAt, type Answer, type PositionReading, type RecordedLike } fro
 import { partName, sourceName, type PieceLike } from "../recording/recorded";
 import { routeAt, type RoutedElement } from "../recording/route";
 import { convert, readQuantity } from "../recording/units";
-import { overlapOf, type Band } from "./spectra";
+import { overlapOf, type Band } from "./bands";
 
 /** The light of one channel, as far as it decides which dye was seen: what lit it, and what reached the detector. */
 

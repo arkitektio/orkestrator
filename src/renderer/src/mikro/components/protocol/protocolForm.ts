@@ -16,6 +16,8 @@ export type RoleRow = {
   category: KindCategory | "ANY";
   min: string;
   max: string;
+  /** (what goes in or through) an event may say only the kind, where nobody knows which one it was. */
+  allowUnknown: boolean;
   /** What is noted for each participant filling it: a reagent's volume, its dilution. */
   parameters: DeclarationRow[];
 };
@@ -39,7 +41,7 @@ export type RecordAfter = { entity: string; kind: KindRef & { category: KindCate
 
 export const kindRefOf = ({ id, key, label }: KindRef): KindRef => ({ id, key, label });
 
-export const blankRole = (over: Partial<RoleRow> = {}): RoleRow => ({ key: "", direction: RoleDirection.Through, kinds: [], tags: [], category: "ANY", min: "1", max: "1", parameters: [], ...over });
+export const blankRole = (over: Partial<RoleRow> = {}): RoleRow => ({ key: "", direction: RoleDirection.Through, kinds: [], tags: [], category: "ANY", min: "1", max: "1", allowUnknown: false, parameters: [], ...over });
 
 export const protocolValuesOf = (protocol?: DetailProtocolFragment | null, recordFor?: RecordAfter): ProtocolValues => ({
   name: protocol?.name ?? "",
@@ -55,6 +57,7 @@ export const protocolValuesOf = (protocol?: DetailProtocolFragment | null, recor
           category: role.categories[0] ?? "ANY",
           min: String(role.min),
           max: role.max == null ? "" : String(role.max),
+          allowUnknown: role.allowUnknown,
           parameters: declarationRows(role.parameters),
         }))
     : [blankRole({ key: "subject", kinds: recordFor ? [kindRefOf(recordFor.kind)] : [] })],
@@ -90,6 +93,8 @@ export const rolesOf = (rows: RoleRow[]) =>
       categories: row.category === "ANY" ? [] : [row.category],
       min: Number(row.min || 0),
       max: row.max === "" ? undefined : Number(row.max),
+      // What comes out is new: nothing to be unsure of.
+      allowUnknown: (row.allowUnknown && row.direction !== RoleDirection.Out) || undefined,
       parameters: declarationsOf(row.parameters),
     }));
 

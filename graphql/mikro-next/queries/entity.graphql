@@ -312,6 +312,8 @@ query ChannelLabelling($dataset: ID!) {
           ...KindRef
         }
         source
+        reason
+        onSample
       }
       candidates {
         ...KindRef
@@ -339,6 +341,9 @@ query ChannelLabelling($dataset: ID!) {
             id
             role
             direction
+            kind {
+              ...KindRef
+            }
             entity {
               id
               name
@@ -351,7 +356,7 @@ query ChannelLabelling($dataset: ID!) {
   }
 }
 
-# What was done to a sample, and to what it was made from: which dyes were put on it is read
+# What was done to a sample, and to what it was made from: how each dye came to be in it is read
 # off this (`lib/fluorophores/sampleDyes.ts`), those a reagent carries included, and which
 # it carries itself (a reporter mouse).
 query StepsOnSample($entities: [ID!]!) {
@@ -367,6 +372,26 @@ query StepsOnSample($entities: [ID!]!) {
 query FluorophoreKinds($ids: [ID!]!) {
   entityKinds(filters: { ids: $ids }, pagination: { limit: 200 }) {
     ...FluorophoreCarrier
+  }
+}
+
+# Each dye's peaks, and whether its whole spectrum is on record.
+query KindCurves($ids: [ID!]!) {
+  entityKinds(filters: { ids: $ids }, pagination: { limit: 200 }) {
+    id
+    behaviours {
+      id
+      type
+      attribute
+      excitation
+      emission
+      excitationCurve {
+        wavelength
+      }
+      emissionCurve {
+        wavelength
+      }
+    }
   }
 }
 
@@ -390,13 +415,13 @@ fragment SampleSteps on Entity {
       participants {
         id
         direction
+        kind {
+          ...FluorophoreCarrier
+        }
         entity {
           id
           name
           attributes
-          kind {
-            ...FluorophoreCarrier
-          }
         }
       }
     }

@@ -60,8 +60,9 @@ export const lineMarks = ({
   const before = (start: string) => !born || Date.parse(start) <= Date.parse(born);
   const marks = new Map<string, CalendarMark>();
   for (const entry of history) {
-    const own = entry.entity.id === entityId;
-    if (!own && !(ancestors.has(entry.entity.id) && before(entry.event.start))) continue;
+    const id = entry.entity?.id;
+    const own = id === entityId;
+    if (!own && !(id && ancestors.has(id) && before(entry.event.start))) continue;
     const known = marks.get(entry.event.id);
     marks.set(entry.event.id, {
       id: entry.event.id,

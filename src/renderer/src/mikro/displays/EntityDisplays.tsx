@@ -11,7 +11,7 @@ import {
 } from "@/mikro/api/graphql";
 import { KindSymbol, ProtocolSymbol } from "../components/entity/KindSymbol";
 import { eventName } from "../components/entity/Measurements";
-import { dayLabel } from "@/mikro/components/entity/entityFacts";
+import { dayLabel, participantLabel } from "@/mikro/components/entity/entityFacts";
 import { scalarValue } from "@/mikro/components/entity/scalarFacts";
 
 const Line = ({ leading, title, detail }: { leading?: ReactNode; title: ReactNode; detail?: ReactNode }) => (
@@ -70,7 +70,7 @@ export const EventDisplay = ({ id }: DisplayWidgetProps) => {
   const event = data?.event;
   if (!event) return <Missing what="Event" />;
   // Who took part, or (a measurement) what its data is of.
-  const of = [...event.participants.map((p) => p.entity.name), ...event.measured.map((m) => m.entity.name)];
+  const of = [...event.participants.map(participantLabel), ...event.measured.map((m) => m.entity.name)];
   return (
     <MikroEvent.DetailLink object={event}>
       <Line title={eventName(event)} detail={[dayLabel(event.start), ...of].join(" · ")} />

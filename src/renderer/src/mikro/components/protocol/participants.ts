@@ -52,6 +52,7 @@ export const participantRow = (pick: { sort: ParticipantSort; direction: RoleDir
   category: pick.sort === "KINDS" || pick.kinds.length > 0 || (pick.tags ?? []).length > 0 ? "ANY" : pick.sort,
   min: pick.min,
   max: pick.max,
+  allowUnknown: false,
   parameters: [],
 });
 

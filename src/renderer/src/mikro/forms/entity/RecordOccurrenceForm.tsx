@@ -29,7 +29,7 @@ const valuesOf = (old?: DetailEventFragment | null, entity?: string): Values => 
   end: old?.end ? new Date(old.end) : undefined,
   note: old?.note ?? "",
   // An edit lists everyone as existing: what it brought out exists now.
-  to: old ? old.participants.map((p) => ({ role: p.role, entity: p.entity.id })) : [{ role: "subject", entity }],
+  to: old ? old.participants.map((p) => ({ role: p.role, entity: p.entity?.id })) : [{ role: "subject", entity }],
   out: [],
 });
 

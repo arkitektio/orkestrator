@@ -4112,12 +4112,13 @@ type ChangerSlot {
 }
 
 """
-Where a channel fact comes from: ASSERTED (a stored mention), NAME (its label), TRANSMITTED (a transmitted-light channel: the stains on the sample), DERIVED (the reagents that carried its fluorophore)
+Where a channel fact comes from: ASSERTED (a stored mention), SPECTRUM (its recorded light, and the fluorophores on the sample), NAME (a transmitted-light channel named after a stain), TRANSMITTED (a transmitted-light channel: the stains on the sample), DERIVED (the reagents that carried its fluorophore)
 """
 enum ChannelEvidence {
   ASSERTED
   DERIVED
   NAME
+  SPECTRUM
   TRANSMITTED
 }
 
@@ -4164,7 +4165,7 @@ type ChannelReading {
   anchor: CoordinateAnchor
 
   """
-  Undecided: the fluorophores that could be it. Settle with a DETECTS mention
+  Undecided: the fluorophores on the sample its light could show, the best first. Settle with a DETECTS mention
   """
   candidates: [EntityKind!]!
 
@@ -5672,7 +5673,7 @@ type Coordinate {
 }
 
 """
-Describes the values at specific coordinates of an array, table or sparse dataset: what they are called, what they are of, whether they are a segmentation, how they are distributed. How they came to be is said by the dataset's `recording`; the microscope and scanner states and the metadata of older data still hang here. Exactly one of `dataset`, `table` and `sparse` is set
+Describes the values at specific coordinates of an array, table or sparse dataset: what they are called, what they are of, whether they are a segmentation, how they are distributed. How they came to be is said by the dataset's `recording`, never here. Exactly one of `dataset`, `table` and `sparse` is set
 """
 type CoordinateAnchor {
   """The channel label ingest recorded at this coordinate"""
@@ -5748,7 +5749,7 @@ input CoordinateAnchorFilter {
   sparse: IDFilterLookup
 
   """
-  Only anchors carrying at least one of these spokes, e.g. those that say how the data was acquired
+  Only anchors carrying at least one of these spokes, e.g. those that say what the values mean
   """
   spokes: [AnchorSpoke!]
   table: IDFilterLookup
@@ -8437,14 +8438,17 @@ type DetectedFluorophore {
   kind: EntityKind!
 
   """
-  (NAME) The key or label of it the channel's name spells, on whole words
+  (NAME) The key or label of the stain a transmitted-light channel's name spells, on whole words
   """
   matched: String
 
-  """
-  Whether it is on the sample (applied, or borne by it or by what was). False: matched from the catalogue by name only, so it shows nothing
-  """
+  """Whether it is on the sample (applied, or borne by it or by what was)"""
   onSample: Boolean!
+
+  """
+  (SPECTRUM) How well the channel's light excites it, and how much of its glow is let through
+  """
+  reason: String
   source: ChannelEvidence!
 }
 
@@ -11640,7 +11644,7 @@ input EventFilter {
   ids: [ID!]
 
   """
-  Only events an entity of this kind took part in, in any role (a kind's recent uses: with `ordering: [{start: DESC}]`)
+  Only events an entity of this kind took part in, known or not, in any role (a kind's recent uses: with `ordering: [{start: DESC}]`)
   """
   kind: ID
 
@@ -13184,13 +13188,23 @@ type FixtureLens implements Lens {
   windows: [Window!]!
 }
 
-"""Its peaks: a channel whose wavelengths agree detects it"""
+"""
+Its peaks, and its whole spectrum where that was measured: a channel whose light excites it and lets its glow through detects it
+"""
 input FluorescesInput {
   """Its emission peak, e.g. '519 nm'"""
   emission: Length!
 
+  """How much it gives off at each wavelength, likewise"""
+  emissionCurve: [CurvePointInput!] = null
+
   """Its excitation peak, e.g. '495 nm'"""
   excitation: Length = null
+
+  """
+  How well each wavelength excites it, every point that was measured; stored with its best as 1. Left out, the one it has stays; empty, it has none
+  """
+  excitationCurve: [CurvePointInput!] = null
 }
 
 """
@@ -15829,8 +15843,18 @@ type KindBehaviour {
   """FLUORESCES: its emission peak"""
   emission: Length
 
+  """
+  FLUORESCES: how much it gives off at each wavelength, the most 1; null, only its peak is known
+  """
+  emissionCurve: [CurvePoint!]
+
   """FLUORESCES: its excitation peak"""
   excitation: Length
+
+  """
+  FLUORESCES: how well each wavelength excites it, the best 1; null, only its peak is known
+  """
+  excitationCurve: [CurvePoint!]
 
   """EXPIRES, the same for every one: the day they expire"""
   expiresOn: Date
@@ -24078,9 +24102,14 @@ type Participant {
 
   """How it took part: IN, THROUGH or OUT (made by the event)"""
   direction: RoleDirection
-  entity: Entity!
+
+  """Null when no one knows which it was: its `kind` says what"""
+  entity: Entity
   event: Event!
   id: ID!
+
+  """What it was: its entity's kind, or an unknown one's"""
+  kind: EntityKind!
 
   """
   (OUT, THROUGH) the participants of its event it was made from: a slice's brain, a pup's parents
@@ -24105,8 +24134,11 @@ type ParticipantChange {
   client: Client
   date: DateTime!
 
-  """Null once the entity is deleted"""
+  """Null once the entity is deleted, and where no one knew which it was"""
   entity: Entity
+
+  """What an unknown one was; null with an entity"""
+  kind: EntityKind
   parameters: JSON!
   role: String!
   task: Task
@@ -24114,7 +24146,7 @@ type ParticipantChange {
 }
 
 """
-An entity in a role: an existing one (`entity`), or for an OUT role a new one (`kind` or `kindKey`, `name`)
+An entity in a role: an existing one (`entity`), for an OUT role a new one (`kind` or `kindKey`, `name`), or for a role with `allowUnknown` only the `kind` of one no one knows
 """
 input ParticipantInput {
   """
@@ -24124,11 +24156,18 @@ input ParticipantInput {
   entity: ID = null
 
   """
+  (editing an event) The participant this is: it keeps its place and history while its `entity` is filled in or taken back to a `kind`. Left out, the one of the same role and entity or kind
+  """
+  id: ID = null
+
+  """
   What `madeFrom` of the other participants names it by; unset, its entity's id. Give one to a new (OUT) participant to name it
   """
   key: String = null
 
-  """(OUT) a new entity's kind (its id)"""
+  """
+  (OUT) a new entity's kind (its id); (IN, THROUGH, `allowUnknown`) what the unknown one was
+  """
   kind: ID = null
 
   """
@@ -26101,6 +26140,8 @@ input ProtocolOrder @oneOf {
 
 """A role a protocol's events fill"""
 type ProtocolRole {
+  """Whether a participant may be only a kind, no one knowing which it was"""
+  allowUnknown: Boolean!
   categories: [KindCategory!]!
   direction: RoleDirection!
 
@@ -26272,7 +26313,7 @@ type Query {
   blindingLeaks(project: ID!): [BlindingLeak!]!
 
   """
-  What each channel of a dataset shows, computed from its stains: its fluorophore (asserted, named or matched by spectrum) and where the reagents' bonds lead from it. Nothing is stored; a contradicting LABELS is reported
+  What each channel of a dataset shows, computed from its stains: its fluorophore (asserted, or the one on the sample its recorded light excites and lets through) and where the reagents' bonds lead from it. Nothing is stored; a contradicting LABELS is reported
   """
   channelLabelling(dataset: ID!): ChannelLabelling!
 
@@ -29129,6 +29170,7 @@ enum RoleDirection {
 A role events fill: what goes in (IN), what goes through and carries on (THROUGH) or comes out (OUT), of which kinds, how many, and (OUT, THROUGH) made from which roles
 """
 input RoleInput {
+  allowUnknown: Boolean! = false
   categories: [KindCategory!] = null
   direction: RoleDirection = null
   key: String!

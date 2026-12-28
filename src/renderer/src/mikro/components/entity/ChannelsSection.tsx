@@ -15,15 +15,16 @@ import {
   useCreateClassMentionMutation
 } from '../../api/graphql'
 import type { MadeFrom, SampleDye } from '../../lib/fluorophores/sampleDyes'
-import type { Match } from '../../lib/fluorophores/match'
 import { resolveSource } from './mentionTargets'
 import { SpectraPrompt } from './SpectraPrompt'
-import { saidOf, useChannelMatches } from './useChannelMatches'
+import { ParticipantName } from './ParticipantName'
+import { useSampleDyes } from './useSampleDyes'
 
 type Reading = ChannelLabellingQuery['channelLabelling']['channels'][number]
 
 const EVIDENCE: Record<ChannelEvidence, string> = {
   [ChannelEvidence.Asserted]: 'said',
+  [ChannelEvidence.Spectrum]: 'by its light',
   [ChannelEvidence.Name]: 'by name',
   [ChannelEvidence.Transmitted]: 'in transmitted light',
   [ChannelEvidence.Derived]: 'from stains'
@@ -71,9 +72,7 @@ const StainEvents = ({ shown }: { shown: Shown }) => {
                 {doneTo.map((p, i) => (
                   <Fragment key={p.id}>
                     {i > 0 && ', '}
-                    <MikroEntity.DetailLink object={{ id: p.entity.id }} className="text-foreground hover:underline">
-                      {p.entity.name}
-                    </MikroEntity.DetailLink>
+                    <ParticipantName participant={p} className="text-foreground hover:underline" />
                   </Fragment>
                 ))}
               </span>
@@ -167,95 +166,66 @@ const CameFrom = ({ dye }: { dye: SampleDye }) => (
   </ul>
 )
 
-/** What was worked out here, with why. It is kept only once somebody says so. */
-const Matched = ({
+/** A fluorophore its light says it shows, with why and how it got there. Kept once somebody says so. */
+const ByItsLight = ({
   dataset,
   reading,
-  match
+  shown,
+  dye
 }: {
   dataset: string
   reading: Reading
-  match: Match<SampleDye>
+  shown: Reading['fluorophores'][number]
+  dye: SampleDye | undefined
 }) => {
   const detects = useDetects(dataset, reading)
-  const { shows, candidates } = match
-  if (shows) {
-    const { dye, by, reason } = shows
-    return (
-      <div className="grid gap-0.5">
-        <div className="flex items-baseline gap-1">
-          <span className="text-xs text-muted-foreground">probably </span>
-          <Kind kind={dye} />
-          <span className="text-xs text-muted-foreground">
-            {by === 'name' ? '(by name)' : '(by its light)'}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            className="ml-auto h-6 px-2 text-xs"
-            onClick={() => detects(dye.id)}
-          >
-            Confirm
-          </Button>
-        </div>
-        <p className="text-xs text-muted-foreground">{reason}</p>
-        <CameFrom dye={dye} />
-      </div>
-    )
-  }
-  if (candidates.length === 0) return null
   return (
-    <div className="grid gap-1 text-xs text-muted-foreground">
+    <div className="grid gap-0.5">
+      <div className="flex items-start gap-2">
+        {shown.reason && <p className="text-xs text-muted-foreground">{shown.reason}</p>}
+        <Button
+          variant="outline"
+          size="sm"
+          className="ml-auto h-6 shrink-0 px-2 text-xs"
+          onClick={() => detects(shown.kind.id)}
+        >
+          Confirm
+        </Button>
+      </div>
+      {dye && <CameFrom dye={dye} />}
+    </div>
+  )
+}
+
+/** Those it could be, where its light does not decide. */
+const Candidates = ({ dataset, reading }: { dataset: string; reading: Reading }) => {
+  const detects = useDetects(dataset, reading)
+  return (
+    <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
       <span>Not clear. Which one is it?</span>
-      {candidates.map(({ dye, reason }) => (
-        <div key={dye.id} className="flex items-baseline gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-6 shrink-0 px-2 text-xs"
-            onClick={() => detects(dye.id)}
-          >
-            {dye.label}
-          </Button>
-          <span>{reason}</span>
-        </div>
+      {reading.candidates.map((kind) => (
+        <Button
+          key={kind.id}
+          variant="outline"
+          size="sm"
+          className="h-6 px-2 text-xs"
+          onClick={() => detects(kind.id)}
+        >
+          {kind.label}
+        </Button>
       ))}
     </div>
   )
 }
 
-/**
- * What a reading says as it is shown here: in fluorescence, what a person said,
- * and what follows from that or from what was matched here. What Mikro guesses
- * by itself is left out. A stain in transmitted light has no spectrum to match.
- */
-const shownOf = (reading: Reading, match: Match<SampleDye> | undefined) => {
-  if (!match) return reading
-  const fluorophores = saidOf(reading)
-  const detected = new Set([
-    ...fluorophores.map(({ kind }) => kind.id),
-    ...(match.shows ? [match.shows.dye.id] : [])
-  ])
-  const shows = reading.shows.filter(
-    ({ source, path }) =>
-      source !== ChannelEvidence.Derived || (path[0] !== undefined && detected.has(path[0].id))
-  )
-  return {
-    ...reading,
-    fluorophores,
-    shows,
-    conflict: shows.length === reading.shows.length ? reading.conflict : null
-  }
-}
-
 const ChannelRow = ({
   dataset,
   reading,
-  match
+  dyes
 }: {
   dataset: string
   reading: Reading
-  match: Match<SampleDye> | undefined
+  dyes: readonly SampleDye[]
 }) => (
   <li className="grid gap-1 rounded-md border p-2 text-sm">
     <div className="flex items-baseline gap-1.5">
@@ -274,6 +244,17 @@ const ChannelRow = ({
             <Evidence source={detected.source} />
           </span>
         ))}
+        {reading.fluorophores
+          .filter(({ source }) => source === ChannelEvidence.Spectrum)
+          .map((shown) => (
+            <ByItsLight
+              key={shown.kind.id}
+              dataset={dataset}
+              reading={reading}
+              shown={shown}
+              dye={dyes.find(({ id }) => id === shown.kind.id)}
+            />
+          ))}
       </div>
     )}
     {reading.shows.length > 0 ? (
@@ -313,26 +294,19 @@ const ChannelRow = ({
         {reading.conflict}
       </p>
     )}
-    {match && reading.fluorophores.length === 0 && (
-      <Matched dataset={dataset} reading={reading} match={match} />
-    )}
+    {reading.candidates.length > 0 && <Candidates dataset={dataset} reading={reading} />}
   </li>
 )
 
-/** What each channel shows: what was said, else which fluorophore in the sample fits its light. */
+/** What each channel shows: what was said, else the fluorophore on the sample its light shows. */
 export const ChannelsSection = ({ object }: { identifier: string; object: Object }) => {
   const { data, error } = useChannelLabellingQuery({ variables: { dataset: object.id } })
   const labelling = data?.channelLabelling
-  const { dyes, matches, error: stepsError } = useChannelMatches(object.id, labelling)
+  const { dyes, error: stepsError } = useSampleDyes(labelling)
   if (error) return <p className="p-3 text-xs text-muted-foreground">{error.message}</p>
   if (!labelling) return null
-  const rows = labelling.channels.map((reading) => {
-    const match = matches.get(reading)
-    return { match, reading: shownOf(reading, match) }
-  })
-  const said = rows.some(
-    ({ reading, match }) =>
-      reading.fluorophores.length || reading.shows.length || match?.shows || match?.candidates.length
+  const said = labelling.channels.some(
+    ({ fluorophores, shows, candidates }) => fluorophores.length || shows.length || candidates.length
   )
   // Measuring nothing, the sidebar is the search to say which sample it is (KnowledgeSection);
   // the channels follow once the sample's stains can be read.
@@ -351,12 +325,12 @@ export const ChannelsSection = ({ object }: { identifier: string; object: Object
       )}
       {said ? (
         <ul className="grid gap-1.5">
-          {rows.map(({ reading, match }) => (
+          {labelling.channels.map((reading) => (
             <ChannelRow
               key={reading.index ?? 'all'}
               dataset={object.id}
               reading={reading}
-              match={match}
+              dyes={dyes ?? []}
             />
           ))}
         </ul>

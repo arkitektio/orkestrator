@@ -15,6 +15,7 @@ import {
 import { CATEGORY_LABEL } from '../entity/categories'
 import { DIRECTION_WORD } from '../entity/roles'
 import { formatParameters } from '../entity/entityFacts'
+import { ParticipantName } from '../entity/ParticipantName'
 import { eventName } from '../entity/Measurements'
 import { MentionSource } from '../entity/MentionSource'
 import { Chip, None, When } from './parts'
@@ -91,9 +92,7 @@ export const EventTable = ({
             {row.participants.map((participant) => (
               <span key={participant.id} className="whitespace-nowrap">
                 <span className="text-xs text-muted-foreground">{participant.role} </span>
-                <MikroEntity.DetailLink object={participant.entity} className="hover:underline">
-                  {participant.entity.name}
-                </MikroEntity.DetailLink>
+                <ParticipantName participant={participant} />
               </span>
             ))}
           </div>
@@ -219,7 +218,16 @@ export const RoleTable = ({ roles }: { roles: readonly ProtocolRoleFragment[] })
             <span className="font-medium">{row.key}</span>
           )
       },
-      { key: 'admits', header: 'Takes', cell: (row) => admits(row) },
+      {
+        key: 'admits',
+        header: 'Takes',
+        cell: (row) => (
+          <>
+            {admits(row)}
+            {row.allowUnknown && <span className="text-xs text-muted-foreground"> · may be unknown</span>}
+          </>
+        )
+      },
       {
         key: 'direction',
         header: '',

@@ -228,7 +228,6 @@ const wifiService = new WifiService(transport, {
 });
 // What dyes absorb and emit, looked up when somebody asks for it.
 const fpbaseService = new FpbaseService(transport, {
-  userData: () => app.getPath("userData"),
   fetch: (input, init) => net.fetch(input as string, init),
 });
 const factoryResetService = new FactoryResetService(transport);

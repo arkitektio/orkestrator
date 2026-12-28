@@ -19,7 +19,8 @@ import { type AttributeChange, attributeChanges, valueText } from "./attributeCh
 export type { AttributeChange };
 /** A shape marking it (a structure's way of being seen), with the measurement under it when known. */
 export type Mark = StructureMarksQuery["instanceMentions"][number];
-import { formatParameters } from "./entityFacts";
+import { formatParameters, participantLabel } from "./entityFacts";
+import { ParticipantName } from "./ParticipantName";
 import { ProtocolSymbol } from "./KindSymbol";
 import { featureTag } from "./features";
 import { eventName } from "./Measurements";
@@ -363,25 +364,25 @@ const BecameRow = ({
         />
       </div>
       <div className="group/row relative min-w-0 py-1">
-        <HoverTools>
-          <MikroEntity.ObjectButton object={{ id: to.entity.id }}>
-            <Button variant="ghost" size="icon" className="size-6" title={`What to do with ${to.entity.name}`} aria-label="More">
-              <MoreHorizontal className="size-3.5" />
-            </Button>
-          </MikroEntity.ObjectButton>
-        </HoverTools>
+        {to.entity && (
+          <HoverTools>
+            <MikroEntity.ObjectButton object={{ id: to.entity.id }}>
+              <Button variant="ghost" size="icon" className="size-6" title={`What to do with ${to.entity.name}`} aria-label="More">
+                <MoreHorizontal className="size-3.5" />
+              </Button>
+            </MikroEntity.ObjectButton>
+          </HoverTools>
+        )}
         <span
           className={cn(
             "inline-flex max-w-full items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs",
             self ? "border-primary/40 bg-primary/10" : "border-border/70 bg-muted/40",
           )}
-          title={from.length > 0 ? `Out of ${from.map((entry) => `${entry.role} ${entry.entity.name}`).join(", ")}` : undefined}
+          title={from.length > 0 ? `Out of ${from.map((entry) => `${entry.role} ${participantLabel(entry)}`).join(", ")}` : undefined}
         >
           <span className="text-muted-foreground">became</span>
           <span className="text-muted-foreground">{to.role}</span>
-          <MikroEntity.DetailLink object={to.entity} className={cn("truncate font-medium hover:underline", self ? "text-foreground" : "text-foreground/90")}>
-            {to.entity.name}
-          </MikroEntity.DetailLink>
+          <ParticipantName participant={to} className={cn("truncate font-medium hover:underline", self ? "text-foreground" : "text-foreground/90")} />
           {self && <span className="shrink-0 text-[0.65rem] text-primary">this</span>}
         </span>
       </div>
@@ -414,8 +415,8 @@ const EventItem = ({
   const { event } = entries[0]!;
   const direction = (entry: HistoryEntryFragment) => event.participants.find((p) => p.id === entry.id)?.direction ?? RoleDirection.Through;
   const line = [...entries].sort((a, b) => DIRECTION_ORDER[direction(a)] - DIRECTION_ORDER[direction(b)]);
-  const own = line.some((entry) => entry.entity.id === entityId);
-  const inLine = new Set(line.map((entry) => entry.entity.id));
+  const own = line.some((entry) => entry.entity?.id === entityId);
+  const inLine = new Set(line.map((entry) => entry.id));
   // An occurrence follows no protocol: nothing declares parameters.
   const parameters = [
     formatParameters(event.parameters, event.protocolVersion?.parameters ?? []),
@@ -432,7 +433,7 @@ const EventItem = ({
   // other slices cut, the other sections mounted) is a sibling's story, not its own.
   const lineRoles = new Set(line.map((entry) => entry.role));
   for (const other of event.participants) {
-    if (inLine.has(other.entity.id) || lineRoles.has(other.role)) continue;
+    if (inLine.has(other.id) || lineRoles.has(other.role)) continue;
     others.set(other.role, [...(others.get(other.role) ?? []), other]);
   }
   const details = [
@@ -445,9 +446,7 @@ const EventItem = ({
           {list.map((other, index) => (
             <Fragment key={other.id}>
               {index > 0 && ", "}
-              <MikroEntity.DetailLink object={{ id: other.entity.id }} className="text-foreground hover:underline">
-                {other.entity.name}
-              </MikroEntity.DetailLink>
+              <ParticipantName participant={other} className="text-foreground hover:underline" />
             </Fragment>
           ))}
         </span>
@@ -496,12 +495,10 @@ const EventItem = ({
             </MikroEvent.DetailLink>
           )}
           {!switched && <Chip>{line[0]!.role}</Chip>}
-          {!switched && line[0]!.entity.id !== entityId && (
+          {!switched && line[0]!.entity?.id !== entityId && (
             <span className="text-xs text-muted-foreground">
               via{" "}
-              <MikroEntity.DetailLink object={line[0]!.entity} className="hover:underline">
-                {line[0]!.entity.name}
-              </MikroEntity.DetailLink>
+              <ParticipantName participant={line[0]!} />
             </span>
           )}
           {switched &&
@@ -509,9 +506,7 @@ const EventItem = ({
             froms.map((entry) => (
               <span key={entry.id} className="text-xs text-muted-foreground">
                 {entry.role}{" "}
-                <MikroEntity.DetailLink object={entry.entity} className="text-foreground/80 hover:underline">
-                  {entry.entity.name}
-                </MikroEntity.DetailLink>
+                <ParticipantName participant={entry} className="text-foreground/80 hover:underline" />
               </span>
             ))}
         </div>
@@ -522,7 +517,7 @@ const EventItem = ({
   // Underneath the step reading down the page: after it oldest first, above it newest first.
   const became = outs.map((out) => (
     <ShowDate.Provider key={out.id} value={false}>
-      <BecameRow from={froms} to={out} self={out.entity.id === entityId} compact={compact} order={order} />
+      <BecameRow from={froms} to={out} self={out.entity?.id === entityId} compact={compact} order={order} />
     </ShowDate.Provider>
   ));
   return order === "oldest" ? (
@@ -772,7 +767,7 @@ export const seenInOneMeasurement = (marks: readonly Mark[], measurements: reado
 export const bornAt = (history: readonly HistoryEntryFragment[], entityId: string): string | null => {
   let born: string | null = null;
   for (const entry of history) {
-    if (entry.entity.id !== entityId) continue;
+    if (entry.entity?.id !== entityId) continue;
     const own = entry.event.participants.find((p) => p.id === entry.id);
     if (own?.direction !== RoleDirection.Out) continue;
     if (!born || Date.parse(entry.event.start) < Date.parse(born)) born = entry.event.start;
@@ -885,7 +880,7 @@ export const EntityTimeline = ({
     // One row per event: the mouse's perfusion and its brain's coming out of it are one.
     ...[
       ...history
-        .filter((entry) => entry.entity.id === entityId || (inherited && before(entry.event.start)))
+        .filter((entry) => entry.entity?.id === entityId || (inherited && before(entry.event.start)))
         .reduce((events, entry) => events.set(entry.event.id, [...(events.get(entry.event.id) ?? []), entry]), new Map<string, HistoryEntryFragment[]>())
         .values(),
     ].map((entries): Entry => ({ kind: "event", start: entries[0]!.event.start, key: `e${entries[0]!.event.id}`, entries })),

@@ -1,4 +1,3 @@
-import { MikroEntity } from "@/core/linkers";
 import { createTriggerPlugin, type ComboboxItem, InlineCombobox } from "@/core/richtext/document/DocumentEditor";
 import { useDebounce } from "@uidotdev/usehooks";
 import { CircleHelp, FlaskConical, PackagePlus, Tags, Users } from "lucide-react";
@@ -11,7 +10,8 @@ import { kindIcon } from "../entity/kindIcons";
 import type { Glyph } from "../entity/reagentIcons";
 import { keyOf } from "../entity/parameterKeys";
 import { insertMentionNode, keysMentioned, MentionChip, type MentionHost, removeMentions, renameMentionsOf } from "./mentionChip";
-import { formatParameters } from "../entity/entityFacts";
+import { formatParameters, type ParticipantLike } from "../entity/entityFacts";
+import { ParticipantName } from "../entity/ParticipantName";
 import { parameterSentence } from "./parameterMentions";
 import { participantIcon, participantSentence, roleKeyOf } from "./participants";
 import { type KindRef, kindRefOf, type RoleRow } from "./protocolForm";
@@ -28,7 +28,7 @@ export const ROLE_MENTION = "role";
 export type TRoleMention = TElement & { role: string };
 
 /** What a mention shows of its participant: what it takes, and at an event who it was. */
-/** `who`: at an event, the entities that filled it; the chip then names them instead of the role. */
+/** `who`: at an event, those who filled it; the chip then names them instead of the role. */
 export type MentionedRole = {
   key: string;
   sentence: string;
@@ -38,7 +38,7 @@ export type MentionedRole = {
   /** What is noted of it at each event (a saved protocol's roles only). */
   parameters?: readonly ParameterFragment[];
   /** At an event: who filled it, and what was noted of each. */
-  who?: readonly { id: string; name: string; parameters?: unknown }[];
+  who?: readonly (ParticipantLike & { id: string; parameters?: unknown })[];
 };
 
 /**
@@ -81,7 +81,7 @@ export const mentionedFromRows = (rows: readonly RoleRow[]): Map<string, Mention
 /** The participants of a saved protocol (or the version an event followed), and at an event who filled each. */
 export const mentionedFromProtocol = (
   roles: readonly ProtocolRoleFragment[],
-  participants?: readonly { role: string; parameters?: unknown; entity?: { id: string; name: string } | null }[],
+  participants?: readonly (ParticipantLike & { id: string; role: string; parameters?: unknown })[],
 ): Map<string, MentionedRole> =>
   new Map(
     roles.map((role) => {
@@ -93,7 +93,7 @@ export const mentionedFromProtocol = (
         min: String(role.min),
         max: role.max == null ? "" : String(role.max),
       };
-      const who = participants?.filter((p) => p.role === role.key && p.entity).map((p) => ({ id: p.entity!.id, name: p.entity!.name, parameters: p.parameters }));
+      const who = participants?.filter((p) => p.role === role.key);
       return [role.key, { key: role.key, sentence: participantSentence(row), icon: participantIcon(row), direction: role.direction, parameters: role.parameters, who }];
     }),
   );
@@ -129,13 +129,11 @@ const RolePeek = ({ role }: { role: MentionedRole }) => {
       </div>
       {role.who && role.who.length > 0 && (
         <ul className="grid gap-1 border-t pt-2 text-xs">
-          {role.who.map((entity) => {
-            const noted = formatParameters(entity.parameters, parameters);
+          {role.who.map((participant) => {
+            const noted = formatParameters(participant.parameters, parameters);
             return (
-              <li key={entity.id} className="min-w-0">
-                <MikroEntity.DetailLink object={{ id: entity.id }} className="font-medium hover:underline">
-                  {entity.name}
-                </MikroEntity.DetailLink>
+              <li key={participant.id} className="min-w-0">
+                <ParticipantName participant={participant} className="font-medium hover:underline" />
                 {noted && <span className="text-muted-foreground"> · {noted}</span>}
               </li>
             );
@@ -175,12 +173,10 @@ const RoleChip = (props: PlateElementProps<TRoleMention>) => {
         // At an event the text reads as what happened: "inject Mouse 7", not "inject @subject".
         label={
           role?.who && role.who.length > 0
-            ? role.who.map((entity, index) => (
-                <Fragment key={entity.id}>
+            ? role.who.map((participant, index) => (
+                <Fragment key={participant.id}>
                   {index > 0 && ", "}
-                  <MikroEntity.DetailLink object={{ id: entity.id }} className="hover:underline">
-                    {entity.name}
-                  </MikroEntity.DetailLink>
+                  <ParticipantName participant={participant} />
                 </Fragment>
               ))
             : undefined

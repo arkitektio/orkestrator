@@ -1,4 +1,4 @@
-import { useWorkedOutNames } from "@/mikro/components/entity/useChannelMatches";
+import { useWorkedOutNames } from "@/mikro/components/entity/useSampleDyes";
 import { valuesText } from "@/mikro/lib/valuesText";
 import type { LayerState } from "../model/layerModel";
 import { layerPins } from "./LayerNamePopover";

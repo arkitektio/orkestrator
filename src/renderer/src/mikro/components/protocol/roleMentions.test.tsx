@@ -160,8 +160,8 @@ describe("participants named in the steps", () => {
   it("reads a mention as the entity that filled it at an event, says more on hover, and marks one naming nobody", async () => {
     const weight = { key: "weight", type: ParameterType.Float, label: null, description: "Before the injection", unit: "g", choices: null, min: null, max: null };
     const roles = mentionedFromProtocol(
-      [{ key: "mouse", direction: RoleDirection.Through, kinds: [{ id: "m", key: "Mouse", label: "Mouse" }], categories: [], tags: [], min: 1, max: 1, implicit: false, parameters: [weight] }],
-      [{ role: "mouse", parameters: { weight: 24 }, entity: { id: "7", name: "Mouse 7" } }],
+      [{ key: "mouse", direction: RoleDirection.Through, kinds: [{ id: "m", key: "Mouse", label: "Mouse" }], categories: [], tags: [], min: 1, max: 1, implicit: false, allowUnknown: false, parameters: [weight] }],
+      [{ id: "p", role: "mouse", parameters: { weight: 24 }, kind: { label: "Mouse" }, entity: { id: "7", name: "Mouse 7" } }],
     );
     render(
       <MemoryRouter>

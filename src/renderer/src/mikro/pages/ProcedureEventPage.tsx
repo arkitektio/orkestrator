@@ -11,6 +11,7 @@ import {
   RoleDirection
 } from '../api/graphql'
 import { dayLabel } from '../components/entity/entityFacts'
+import { ParticipantName } from '../components/entity/ParticipantName'
 import { EventHistory } from '../components/entity/EventHistory'
 import { documentOf, hasSteps, ProcedureView, ProtocolSheet } from '../components/entity/ProtocolDocument'
 import { mentionedFromProtocol, PARTICIPATION } from '../components/protocol/roleMentions'
@@ -68,18 +69,17 @@ const ParticipantTable = ({
       {
         key: 'entity',
         header: 'Entity',
-        cell: (row) => (
-          <MikroEntity.Smart object={row.entity}>
+        cell: (row) => {
+          const named = (
             <div className="flex items-center gap-2">
-              <KindTile kind={row.entity.kind} size="sm" />
-              <MikroEntity.DetailLink object={row.entity} className="hover:underline">
-                {row.entity.name}
-              </MikroEntity.DetailLink>
+              <KindTile kind={row.kind} size="sm" />
+              <ParticipantName participant={row} />
             </div>
-          </MikroEntity.Smart>
-        )
+          )
+          return row.entity ? <MikroEntity.Smart object={row.entity}>{named}</MikroEntity.Smart> : named
+        }
       },
-      { key: 'kind', header: 'Kind', cell: (row) => <KindChip kind={row.entity.kind} /> },
+      { key: 'kind', header: 'Kind', cell: (row) => <KindChip kind={row.kind} /> },
       ...specs.map(
         (spec): Column<EventParticipantFragment> => ({
           key: `p:${spec.key}`,
@@ -219,8 +219,8 @@ export const ProcedureEventPage = ({
               onClick={() =>
                 openDialog(
                   'changeeventtime',
-                  // Among the events of the first who took part.
-                  { event: event.id, revision: event.revision, start: event.start, end: event.end, entity: event.participants[0]?.entity.id }
+                  // Among the events of the first who is known.
+                  { event: event.id, revision: event.revision, start: event.start, end: event.end, entity: event.participants.find((p) => p.entity)?.entity?.id }
                 )
               }
             >

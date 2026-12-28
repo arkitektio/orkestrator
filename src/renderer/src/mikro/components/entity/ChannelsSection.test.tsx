@@ -3,7 +3,6 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ChannelEvidence } from '../../api/graphql'
-import { CONFOCAL } from '../recorded/recorded.fixtures'
 import { ChannelsSection } from './ChannelsSection'
 
 const state = vi.hoisted(() => ({ labelling: {} as unknown, steps: {} as unknown, create: vi.fn() }))
@@ -13,10 +12,10 @@ vi.mock('../../api/graphql', async (original) => ({
   useChannelLabellingQuery: () => ({ data: { channelLabelling: state.labelling } }),
   useStepsOnSampleQuery: () => ({ data: state.steps }),
   useFluorophoreKindsQuery: () => ({}),
+  useKindCurvesQuery: () => ({}),
   useCreateClassMentionMutation: () => [state.create],
   useEnsureEntityKindMutation: () => [vi.fn()]
 }))
-vi.mock('../../lib/recording/useRecording', () => ({ useDatasetRecording: () => CONFOCAL }))
 vi.mock('./mentionTargets', () => ({ resolveSource: async () => ({ anchor: 'a' }) }))
 vi.mock('@/mikro/api/funcs', () => ({ useMikro: () => ({}) }))
 vi.mock('@/core/linkers', () => {
@@ -24,27 +23,31 @@ vi.mock('@/core/linkers', () => {
   return { MikroEntity: link, MikroEntityKind: link, MikroEvent: link }
 })
 
-const glow = (label: string, excitation: string, emission: string) => ({
+const glow = (label: string) => ({
   id: label,
   key: label,
   label,
   category: 'REAGENT',
   identifiers: [],
-  behaviours: [{ type: 'FLUORESCES', excitation, emission }]
+  behaviours: [{ type: 'FLUORESCES' }]
 })
-const channel = (index: number) => ({
+const channel = (index: number, more: object) => ({
   index,
   name: `Channel ${index}`,
   transmitted: false,
   candidates: [],
   shows: [],
-  // Mikro's own guess, of a dye nobody put on.
-  fluorophores: [{ kind: glow('GFP', '488 nm', '507 nm'), source: ChannelEvidence.Name }]
+  fluorophores: [],
+  ...more
 })
 
 beforeEach(() => {
   state.create.mockReset()
-  state.labelling = { acquiredAt: null, entities: [{ id: 's', name: 'Slice' }], channels: [channel(0), channel(1)] }
+  state.labelling = { acquiredAt: null, entities: [{ id: 's', name: 'Slice' }], channels: [
+      channel(0, { candidates: [glow('DAPI'), glow('Hoechst')] }),
+      channel(1, { fluorophores: [{ kind: glow('A568'), source: ChannelEvidence.Spectrum, reason: 'The 561 nm laser excites it', onSample: true }] })
+    ]
+  }
   state.steps = {
     origins: [],
     sample: [
@@ -60,14 +63,11 @@ beforeEach(() => {
               start: '2026-01-01T00:00:00Z',
               protocol: { id: 'p', name: 'Staining' },
               participants: [
-                { direction: 'IN', entity: { id: 'd', name: 'Lot', kind: glow('DAPI', '358 nm', '461 nm') } },
+                { direction: 'IN', kind: glow('DAPI'), entity: null },
                 {
                   direction: 'IN',
-                  entity: {
-                    id: 'ab',
-                    name: 'Lot',
-                    kind: { id: 'ab', key: 'ab', label: 'goat anti-rabbit', bears: [glow('A568', '578 nm', '603 nm')] }
-                  }
+                  kind: { id: 'ab', key: 'ab', label: 'goat anti-rabbit', bears: [glow('A568')] },
+                  entity: { id: 'lot', name: 'Lot' }
                 }
               ]
             }
@@ -79,23 +79,23 @@ beforeEach(() => {
 })
 
 describe('ChannelsSection', () => {
-  it('says which dye put on the sample each channel shows, and why, and keeps it when confirmed', async () => {
+  it('says which dye a channel shows, why and how it got there, and keeps it when confirmed', async () => {
     render(<ChannelsSection identifier="@mikro/arraydataset" object={{ id: 'd' }} />)
-    expect(screen.getByText('DAPI')).toBeTruthy()
-    expect(screen.getByText('A568')).toBeTruthy()
-    expect(screen.queryByText('GFP')).toBeNull()
-    expect(screen.getByText(/561 nm laser excites it at \d+% of its best/)).toBeTruthy()
+    expect(screen.getByText('The 561 nm laser excites it')).toBeTruthy()
     expect(screen.getByText(/put on with goat anti-rabbit/)).toBeTruthy()
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Confirm' })[1])
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
     await waitFor(() =>
       expect(state.create).toHaveBeenCalledWith({
         variables: { input: { verb: 'DETECTS', kind: 'A568', source: { anchor: 'a' } } }
       })
     )
+    fireEvent.click(screen.getByRole('button', { name: 'Hoechst' }))
+    await waitFor(() => expect(state.create).toHaveBeenCalledTimes(2))
   })
   it('says so when no step put a dye on', () => {
     state.steps = { origins: [], sample: [] }
+    state.labelling = { ...(state.labelling as object), channels: [channel(0, {})] }
     render(<ChannelsSection identifier="@mikro/arraydataset" object={{ id: 'd' }} />)
     expect(screen.getByText(/Nothing fluorescent is on record/)).toBeTruthy()
   })

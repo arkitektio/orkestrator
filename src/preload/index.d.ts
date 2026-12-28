@@ -71,10 +71,8 @@ export type BluetoothApi = {
 export type FpbaseApi = {
   /** Dyes and fluorescent proteins by name (at least 2 characters): it is sent to fpbase.org. */
   search: (name: string) => Promise<FpbaseEntry[]>;
-  /** One's whole spectrum, kept on this computer from then on. */
+  /** One's whole spectrum. */
   fetch: (accession: string) => Promise<FluorophoreSpectrum>;
-  /** Those fetched before. */
-  kept: () => Promise<FluorophoreSpectrum[]>;
 };
 
 export type WifiApi = {

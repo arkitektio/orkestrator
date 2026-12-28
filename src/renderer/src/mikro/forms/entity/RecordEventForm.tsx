@@ -40,11 +40,16 @@ import { ParameterFields, parameterValues, type RawValue, rawValues } from './pa
 
 type Row = {
   role: string
-  mode: 'existing' | 'new'
+  /** Unknown: nobody knows which one it was, only its kind. */
+  mode: 'existing' | 'new' | 'unknown'
+  /** (editing) The participant it is on the event. */
+  participant?: string
   entity?: string
   name?: string
   /** A new entity's kind (its id). */
   kind?: string
+  /** An unknown one's kind (its id). */
+  unknownKind?: string
   partOf?: string
   parameters: RawValue[]
 }
@@ -56,10 +61,15 @@ type Values = {
   participants: Row[]
 }
 
+/** The one kind a role takes, if it takes just one. */
+const onlyKindOf = (role: ProtocolRoleFragment) =>
+  role.kinds.length === 1 && !role.categories.length && !role.tags.length ? role.kinds[0] : undefined
+
 const blankRow = (role: ProtocolRoleFragment): Row => ({
   role: role.key,
   mode: role.direction === RoleDirection.Out ? 'new' : 'existing',
   kind: role.kinds.length === 1 ? role.kinds[0]!.id : undefined,
+  unknownKind: onlyKindOf(role)?.id,
   parameters: []
 })
 
@@ -109,8 +119,10 @@ const valuesOf = (
     parameters: rawValues(protocol.parameters, event.parameters),
     participants: event.participants.map((participant) => ({
       role: participant.role,
-      mode: 'existing',
-      entity: participant.entity.id,
+      mode: participant.entity ? 'existing' : 'unknown',
+      participant: participant.id,
+      entity: participant.entity?.id,
+      unknownKind: participant.kind.id,
       parameters: rawValues(specsOf(protocol, participant.role), participant.parameters)
     }))
   }
@@ -119,10 +131,12 @@ const valuesOf = (
 const ParticipantRow = ({
   index,
   role,
+  mayBeUnknown,
   onRemove
 }: {
   index: number
   role: ProtocolRoleFragment
+  mayBeUnknown: boolean
   onRemove: () => void
 }) => {
   const form = useFormContext<Values>()
@@ -137,7 +151,7 @@ const ParticipantRow = ({
     [role]
   )
   const entities = useEntityPicker(
-    role.kinds.length === 1 && !role.categories.length && !role.tags.length ? role.kinds[0]!.id : kind,
+    onlyKindOf(role)?.id ?? kind,
     undefined,
     role.kinds.length ? undefined : role.categories,
     admits
@@ -170,6 +184,24 @@ const ParticipantRow = ({
               search={entities.search}
               create={entities.create}
             />
+          </div>
+        ) : mode === 'unknown' ? (
+          <div className="flex-1">
+            {onlyKindOf(role) ? (
+              <p className="py-2 text-sm italic text-muted-foreground">Unknown {onlyKindOf(role)!.label}</p>
+            ) : role.kinds.length > 0 && !role.categories.length && !role.tags.length ? (
+              <ChoicesField
+                name={`participants.${index}.unknownKind`}
+                label="Not known which. What was it?"
+                options={role.kinds.map((k) => ({ label: k.label, value: k.id }))}
+              />
+            ) : (
+              <KindRefField
+                name={`participants.${index}.unknownKind`}
+                label="Not known which. What was it?"
+                category={role.categories[0] ?? (role.direction === RoleDirection.In ? KindCategory.Reagent : KindCategory.Specimen)}
+              />
+            )}
           </div>
         ) : (
           <>
@@ -213,6 +245,16 @@ const ParticipantRow = ({
             {mode === 'new' ? <Search className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
           </Button>
         )}
+        {(mayBeUnknown || mode === 'unknown') && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => form.setValue(`participants.${index}.mode`, mode === 'unknown' ? 'existing' : 'unknown', { shouldDirty: true })}
+          >
+            {mode === 'unknown' ? 'Known' : 'Not known'}
+          </Button>
+        )}
         <Button type="button" variant="ghost" size="icon" onClick={onRemove} aria-label="Remove">
           <X className="h-4 w-4" />
         </Button>
@@ -229,10 +271,17 @@ const ParticipantRow = ({
 /** Rows left blank are dropped: an optional role stays empty, and the server counts each role against its min. */
 const participantsOf = (protocol: ProtocolVersionSpecFragment, rows: Row[]): ParticipantInput[] =>
   rows
-    .filter((row) => (row.mode === 'existing' ? row.entity : row.name?.trim()))
+    .filter((row) => (row.mode === 'existing' ? row.entity : row.mode === 'unknown' || row.name?.trim()))
     .map((row) => {
       const parameters = parameterValues(specsOf(protocol, row.role), row.parameters)
-      const own = Object.keys(parameters).length ? { parameters } : {}
+      const own = {
+        ...(row.participant ? { id: row.participant } : {}),
+        ...(Object.keys(parameters).length ? { parameters } : {})
+      }
+      if (row.mode === 'unknown') {
+        if (!row.unknownKind) throw new Error(`Say what kind the unknown ${row.role} was`)
+        return { role: row.role, kind: row.unknownKind, ...own }
+      }
       if (row.mode === 'existing') return { role: row.role, entity: row.entity, ...own }
       if (!row.kind) throw new Error(`Say what kind the new ${row.role} is`)
       return {
@@ -248,6 +297,7 @@ const participantsOf = (protocol: ProtocolVersionSpecFragment, rows: Row[]): Par
 const EventForm = ({
   protocolId,
   protocol,
+  mayBeUnknown,
   editing,
   prefill,
   note,
@@ -256,6 +306,8 @@ const EventForm = ({
 }: {
   protocolId: string
   protocol: ProtocolVersionSpecFragment
+  /** The roles an unknown one can fill. */
+  mayBeUnknown: ReadonlySet<string>
   editing?: DetailEventFragment | null
   prefill?: readonly Prefill[]
   note?: string
@@ -363,6 +415,7 @@ const EventForm = ({
                     key={field.id}
                     index={index}
                     role={role}
+                    mayBeUnknown={mayBeUnknown.has(role.key)}
                     onRemove={() => rows.remove(index)}
                   />
                 ))}
@@ -451,12 +504,17 @@ export const RecordEventForm = ({
       </DialogHeader>
     )
   }
+  const current = protocolQuery.data.protocol.version
+  const followed = eventQuery.data?.event.protocolVersion ?? current
+  // Somebody unsure only in retrospect: allowing it on the protocol today is enough.
+  const mayBeUnknown = new Set(
+    [...followed.roles, ...current.roles].flatMap((r) => (r.allowUnknown ? [r.key] : []))
+  )
   return (
     <EventForm
       protocolId={protocol}
-      protocol={
-        eventQuery.data?.event.protocolVersion ?? protocolQuery.data.protocol.version
-      }
+      protocol={followed}
+      mayBeUnknown={mayBeUnknown}
       editing={eventQuery.data?.event}
       prefill={[...(entity && role ? [{ entity, role }] : []), ...(participants ?? [])]}
       note={note}

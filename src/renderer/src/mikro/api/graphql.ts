@@ -2912,11 +2912,12 @@ export type ChangerSlot = {
   name: Scalars['String']['output'];
 };
 
-/** Where a channel fact comes from: ASSERTED (a stored mention), NAME (its label), TRANSMITTED (a transmitted-light channel: the stains on the sample), DERIVED (the reagents that carried its fluorophore) */
+/** Where a channel fact comes from: ASSERTED (a stored mention), SPECTRUM (its recorded light, and the fluorophores on the sample), NAME (a transmitted-light channel named after a stain), TRANSMITTED (a transmitted-light channel: the stains on the sample), DERIVED (the reagents that carried its fluorophore) */
 export enum ChannelEvidence {
   Asserted = 'ASSERTED',
   Derived = 'DERIVED',
   Name = 'NAME',
+  Spectrum = 'SPECTRUM',
   Transmitted = 'TRANSMITTED'
 }
 
@@ -2959,7 +2960,7 @@ export type ChannelReading = {
   __typename?: 'ChannelReading';
   /** Its anchor, once anything was said about it */
   anchor?: Maybe<CoordinateAnchor>;
-  /** Undecided: the fluorophores that could be it. Settle with a DETECTS mention */
+  /** Undecided: the fluorophores on the sample its light could show, the best first. Settle with a DETECTS mention */
   candidates: Array<EntityKind>;
   /** A stored LABELS the records contradict */
   conflict?: Maybe<Scalars['String']['output']>;
@@ -4069,7 +4070,7 @@ export type Coordinate = {
   value: Scalars['Int']['output'];
 };
 
-/** Describes the values at specific coordinates of an array, table or sparse dataset: what they are called, what they are of, whether they are a segmentation, how they are distributed. How they came to be is said by the dataset's `recording`; the microscope and scanner states and the metadata of older data still hang here. Exactly one of `dataset`, `table` and `sparse` is set */
+/** Describes the values at specific coordinates of an array, table or sparse dataset: what they are called, what they are of, whether they are a segmentation, how they are distributed. How they came to be is said by the dataset's `recording`, never here. Exactly one of `dataset`, `table` and `sparse` is set */
 export type CoordinateAnchor = {
   __typename?: 'CoordinateAnchor';
   /** The channel label ingest recorded at this coordinate */
@@ -4099,13 +4100,13 @@ export type CoordinateAnchor = {
 };
 
 
-/** Describes the values at specific coordinates of an array, table or sparse dataset: what they are called, what they are of, whether they are a segmentation, how they are distributed. How they came to be is said by the dataset's `recording`; the microscope and scanner states and the metadata of older data still hang here. Exactly one of `dataset`, `table` and `sparse` is set */
+/** Describes the values at specific coordinates of an array, table or sparse dataset: what they are called, what they are of, whether they are a segmentation, how they are distributed. How they came to be is said by the dataset's `recording`, never here. Exactly one of `dataset`, `table` and `sparse` is set */
 export type CoordinateAnchorPhasorCalibrationsArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
 
-/** Describes the values at specific coordinates of an array, table or sparse dataset: what they are called, what they are of, whether they are a segmentation, how they are distributed. How they came to be is said by the dataset's `recording`; the microscope and scanner states and the metadata of older data still hang here. Exactly one of `dataset`, `table` and `sparse` is set */
+/** Describes the values at specific coordinates of an array, table or sparse dataset: what they are called, what they are of, whether they are a segmentation, how they are distributed. How they came to be is said by the dataset's `recording`, never here. Exactly one of `dataset`, `table` and `sparse` is set */
 export type CoordinateAnchorPhasorHistogramsArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
@@ -4126,7 +4127,7 @@ export type CoordinateAnchorFilter = {
   /** Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered in SQL from the descriptors stored on every row. A key the structure does not declare is refused rather than ignored */
   requires?: InputMaybe<Array<DescriptorConstraintInput>>;
   sparse?: InputMaybe<IdFilterLookup>;
-  /** Only anchors carrying at least one of these spokes, e.g. those that say how the data was acquired */
+  /** Only anchors carrying at least one of these spokes, e.g. those that say what the values mean */
   spokes?: InputMaybe<Array<AnchorSpoke>>;
   table?: InputMaybe<IdFilterLookup>;
 };
@@ -6150,10 +6151,12 @@ export type DesociateInput = {
 export type DetectedFluorophore = {
   __typename?: 'DetectedFluorophore';
   kind: EntityKind;
-  /** (NAME) The key or label of it the channel's name spells, on whole words */
+  /** (NAME) The key or label of the stain a transmitted-light channel's name spells, on whole words */
   matched?: Maybe<Scalars['String']['output']>;
-  /** Whether it is on the sample (applied, or borne by it or by what was). False: matched from the catalogue by name only, so it shows nothing */
+  /** Whether it is on the sample (applied, or borne by it or by what was) */
   onSample: Scalars['Boolean']['output'];
+  /** (SPECTRUM) How well the channel's light excites it, and how much of its glow is let through */
+  reason?: Maybe<Scalars['String']['output']>;
   source: ChannelEvidence;
 };
 
@@ -8295,7 +8298,7 @@ export type EventFilter = {
   id?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by list of IDs */
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
-  /** Only events an entity of this kind took part in, in any role (a kind's recent uses: with `ordering: [{start: DESC}]`) */
+  /** Only events an entity of this kind took part in, known or not, in any role (a kind's recent uses: with `ordering: [{start: DESC}]`) */
   kind?: InputMaybe<Scalars['ID']['input']>;
   /** Filter by the creator's subject ID */
   owner?: InputMaybe<Scalars['ID']['input']>;
@@ -9360,12 +9363,16 @@ export type FixtureLensActiveAnchorsArgs = {
   within?: InputMaybe<Array<WindowInput>>;
 };
 
-/** Its peaks: a channel whose wavelengths agree detects it */
+/** Its peaks, and its whole spectrum where that was measured: a channel whose light excites it and lets its glow through detects it */
 export type FluorescesInput = {
   /** Its emission peak, e.g. '519 nm' */
   emission: Scalars['Length']['input'];
+  /** How much it gives off at each wavelength, likewise */
+  emissionCurve?: InputMaybe<Array<CurvePointInput>>;
   /** Its excitation peak, e.g. '495 nm' */
   excitation?: InputMaybe<Scalars['Length']['input']>;
+  /** How well each wavelength excites it, every point that was measured; stored with its best as 1. Left out, the one it has stays; empty, it has none */
+  excitationCurve?: InputMaybe<Array<CurvePointInput>>;
 };
 
 /** A folder is a collection of the things mikro stores. It mimics a folder in a file system and is the top-level container for organising data. */
@@ -11345,8 +11352,12 @@ export type KindBehaviour = {
   barcodeSymbology?: Maybe<BarcodeSymbology>;
   /** FLUORESCES: its emission peak */
   emission?: Maybe<Scalars['Length']['output']>;
+  /** FLUORESCES: how much it gives off at each wavelength, the most 1; null, only its peak is known */
+  emissionCurve?: Maybe<Array<CurvePoint>>;
   /** FLUORESCES: its excitation peak */
   excitation?: Maybe<Scalars['Length']['output']>;
+  /** FLUORESCES: how well each wavelength excites it, the best 1; null, only its peak is known */
+  excitationCurve?: Maybe<Array<CurvePoint>>;
   /** EXPIRES, the same for every one: the day they expire */
   expiresOn?: Maybe<Scalars['Date']['output']>;
   id: Scalars['ID']['output'];
@@ -18240,9 +18251,12 @@ export type Participant = {
   amount?: Maybe<Scalars['Float']['output']>;
   /** How it took part: IN, THROUGH or OUT (made by the event) */
   direction?: Maybe<RoleDirection>;
-  entity: Entity;
+  /** Null when no one knows which it was: its `kind` says what */
+  entity?: Maybe<Entity>;
   event: Event;
   id: Scalars['ID']['output'];
+  /** What it was: its entity's kind, or an unknown one's */
+  kind: EntityKind;
   /** (OUT, THROUGH) the participants of its event it was made from: a slice's brain, a pup's parents */
   madeFrom: Array<Participant>;
   /** The participants of its event made from it: a brain's slices, the parents' pups */
@@ -18258,22 +18272,26 @@ export type ParticipantChange = {
   change: ChangeKind;
   client?: Maybe<Client>;
   date: Scalars['DateTime']['output'];
-  /** Null once the entity is deleted */
+  /** Null once the entity is deleted, and where no one knew which it was */
   entity?: Maybe<Entity>;
+  /** What an unknown one was; null with an entity */
+  kind?: Maybe<EntityKind>;
   parameters: Scalars['JSON']['output'];
   role: Scalars['String']['output'];
   task?: Maybe<Task>;
   user?: Maybe<User>;
 };
 
-/** An entity in a role: an existing one (`entity`), or for an OUT role a new one (`kind` or `kindKey`, `name`) */
+/** An entity in a role: an existing one (`entity`), for an OUT role a new one (`kind` or `kindKey`, `name`), or for a role with `allowUnknown` only the `kind` of one no one knows */
 export type ParticipantInput = {
   /** (a QUANTIFIED kind) how much it used, in any unit of its dimension: 20 µl of a 1 ml stock */
   amount?: InputMaybe<AmountInput>;
   entity?: InputMaybe<Scalars['ID']['input']>;
+  /** (editing an event) The participant this is: it keeps its place and history while its `entity` is filled in or taken back to a `kind`. Left out, the one of the same role and entity or kind */
+  id?: InputMaybe<Scalars['ID']['input']>;
   /** What `madeFrom` of the other participants names it by; unset, its entity's id. Give one to a new (OUT) participant to name it */
   key?: InputMaybe<Scalars['String']['input']>;
-  /** (OUT) a new entity's kind (its id) */
+  /** (OUT) a new entity's kind (its id); (IN, THROUGH, `allowUnknown`) what the unknown one was */
   kind?: InputMaybe<Scalars['ID']['input']>;
   /** (OUT) a new entity's kind by key, made on first ask of the role's one category: for apps; else `kind` */
   kindKey?: InputMaybe<Scalars['String']['input']>;
@@ -19719,6 +19737,8 @@ export type ProtocolOrder =
 /** A role a protocol's events fill */
 export type ProtocolRole = {
   __typename?: 'ProtocolRole';
+  /** Whether a participant may be only a kind, no one knowing which it was */
+  allowUnknown: Scalars['Boolean']['output'];
   categories: Array<KindCategory>;
   direction: RoleDirection;
   /** Every protocol has it without declaring it: `applied`, what was applied, of any kind */
@@ -19826,7 +19846,7 @@ export type Query = {
   availablePermissions: Array<PermissionOption>;
   /** (Its owner) Data about a project's members whose name holds a word of its condition -- a group's name, what decides it, what a blinded protocol recorded -- matched word by word: what to rename before a blinded user reads it */
   blindingLeaks: Array<BlindingLeak>;
-  /** What each channel of a dataset shows, computed from its stains: its fluorophore (asserted, named or matched by spectrum) and where the reagents' bonds lead from it. Nothing is stored; a contradicting LABELS is reported */
+  /** What each channel of a dataset shows, computed from its stains: its fluorophore (asserted, or the one on the sample its recorded light excites and lets through) and where the reagents' bonds lead from it. Nothing is stored; a contradicting LABELS is reported */
   channelLabelling: ChannelLabelling;
   /** Get a single chart by ID */
   chart: Chart;
@@ -22608,6 +22628,7 @@ export enum RoleDirection {
 
 /** A role events fill: what goes in (IN), what goes through and carries on (THROUGH) or comes out (OUT), of which kinds, how many, and (OUT, THROUGH) made from which roles */
 export type RoleInput = {
+  allowUnknown?: Scalars['Boolean']['input'];
   categories?: InputMaybe<Array<KindCategory>>;
   direction?: InputMaybe<RoleDirection>;
   key: Scalars['String']['input'];
@@ -28937,7 +28958,7 @@ export type ListClassMentionFragment = { __typename?: 'ClassMention', id: string
 
 export type ParameterFragment = { __typename?: 'Parameter', key: string, type: ParameterType, label?: string | null, description?: string | null, unit?: string | null, min?: number | null, max?: number | null, choices?: Array<{ __typename?: 'Choice', value: string, label?: string | null, description?: string | null }> | null };
 
-export type ProtocolRoleFragment = { __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, kinds: Array<(
+export type ProtocolRoleFragment = { __typename?: 'ProtocolRole', key: string, direction: RoleDirection, categories: Array<KindCategory>, tags: Array<string>, min: number, max?: number | null, implicit: boolean, allowUnknown: boolean, kinds: Array<(
     { __typename?: 'EntityKind' }
     & KindRefFragment
   )>, parameters: Array<(
@@ -28984,10 +29005,18 @@ export type DetailProtocolFragment = (
   & ListProtocolFragment
 );
 
-export type EventParticipantFragment = { __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, parameters: any, entity: { __typename?: 'Entity', id: string, name: string, kind: { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, symbol?: (
-        { __typename?: 'KindSymbol' }
-        & KindSymbolRefFragment
-      ) | null } } };
+export type EventParticipantFragment = { __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, parameters: any, kind: (
+    { __typename?: 'EntityKind' }
+    & ParticipantKindFragment
+  ), entity?: { __typename?: 'Entity', id: string, name: string, kind: (
+      { __typename?: 'EntityKind' }
+      & ParticipantKindFragment
+    ) } | null };
+
+export type ParticipantKindFragment = { __typename?: 'EntityKind', id: string, key: string, label: string, category: KindCategory, symbol?: (
+    { __typename?: 'KindSymbol' }
+    & KindSymbolRefFragment
+  ) | null };
 
 export type ListEventFragment = { __typename?: 'Event', id: string, category: EventCategory, name?: string | null, withheld: boolean, start?: any | null, end?: any | null, note?: string | null, revision: number, parameters: any, creator?: { __typename?: 'User', sub: string } | null, protocol?: { __typename?: 'Protocol', id: string, name: string, symbol?: (
       { __typename?: 'KindSymbol' }
@@ -29012,7 +29041,10 @@ export type DetailEventFragment = (
   { __typename?: 'Event', createdAt: any, creator?: { __typename?: 'User', sub: string, preferredUsername: string } | null, versions: Array<(
     { __typename?: 'EventVersion' }
     & EventVersionFragment
-  )>, participantChanges: Array<{ __typename?: 'ParticipantChange', date: any, change: ChangeKind, role: string, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, entity?: { __typename?: 'Entity', id: string, name: string } | null }>, protocol?: { __typename?: 'Protocol', id: string, name: string, version: (
+  )>, participantChanges: Array<{ __typename?: 'ParticipantChange', date: any, change: ChangeKind, role: string, parameters: any, user?: { __typename?: 'User', sub: string, preferredUsername: string } | null, entity?: { __typename?: 'Entity', id: string, name: string } | null, kind?: (
+      { __typename?: 'EntityKind' }
+      & KindRefFragment
+    ) | null }>, protocol?: { __typename?: 'Protocol', id: string, name: string, version: (
       { __typename?: 'ProtocolVersion' }
       & ProtocolVersionSpecFragment
     ) } | null, protocolVersion?: (
@@ -29022,7 +29054,10 @@ export type DetailEventFragment = (
   & ListEventFragment
 );
 
-export type HistoryEntryFragment = { __typename?: 'Participant', id: string, role: string, parameters: any, entity: { __typename?: 'Entity', id: string, name: string }, event: (
+export type HistoryEntryFragment = { __typename?: 'Participant', id: string, role: string, parameters: any, kind: (
+    { __typename?: 'EntityKind' }
+    & KindRefFragment
+  ), entity?: { __typename?: 'Entity', id: string, name: string } | null, event: (
     { __typename?: 'Event' }
     & ListEventFragment
   ) };
@@ -35998,7 +36033,7 @@ export type ChannelLabellingQueryVariables = Exact<{
 }>;
 
 
-export type ChannelLabellingQuery = { __typename?: 'Query', channelLabelling: { __typename?: 'ChannelLabelling', acquiredAt?: any | null, entities: Array<{ __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, partOf?: { __typename?: 'Entity', id: string, partOf?: { __typename?: 'Entity', id: string } | null } | null } | null }>, channels: Array<{ __typename?: 'ChannelReading', index?: number | null, name?: string | null, transmitted: boolean, conflict?: string | null, anchor?: { __typename?: 'CoordinateAnchor', id: string } | null, fluorophores: Array<{ __typename?: 'DetectedFluorophore', source: ChannelEvidence, kind: (
+export type ChannelLabellingQuery = { __typename?: 'Query', channelLabelling: { __typename?: 'ChannelLabelling', acquiredAt?: any | null, entities: Array<{ __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, partOf?: { __typename?: 'Entity', id: string, partOf?: { __typename?: 'Entity', id: string } | null } | null } | null }>, channels: Array<{ __typename?: 'ChannelReading', index?: number | null, name?: string | null, transmitted: boolean, conflict?: string | null, anchor?: { __typename?: 'CoordinateAnchor', id: string } | null, fluorophores: Array<{ __typename?: 'DetectedFluorophore', source: ChannelEvidence, reason?: string | null, onSample: boolean, kind: (
           { __typename?: 'EntityKind' }
           & KindRefFragment
         ) }>, candidates: Array<(
@@ -36013,7 +36048,10 @@ export type ChannelLabellingQuery = { __typename?: 'Query', channelLabelling: { 
         ) | null, path: Array<(
           { __typename?: 'EntityKind' }
           & KindRefFragment
-        )>, events: Array<{ __typename?: 'Event', id: string, start?: any | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, participants: Array<{ __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, entity: { __typename?: 'Entity', id: string, name: string } }> }> }> }> } };
+        )>, events: Array<{ __typename?: 'Event', id: string, start?: any | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, participants: Array<{ __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, kind: (
+              { __typename?: 'EntityKind' }
+              & KindRefFragment
+            ), entity?: { __typename?: 'Entity', id: string, name: string } | null }> }> }> }> } };
 
 export type StepsOnSampleQueryVariables = Exact<{
   entities: Array<Scalars['ID']['input']> | Scalars['ID']['input'];
@@ -36038,13 +36076,20 @@ export type FluorophoreKindsQuery = { __typename?: 'Query', entityKinds: Array<(
     & FluorophoreCarrierFragment
   )> };
 
+export type KindCurvesQueryVariables = Exact<{
+  ids: Array<Scalars['ID']['input']> | Scalars['ID']['input'];
+}>;
+
+
+export type KindCurvesQuery = { __typename?: 'Query', entityKinds: Array<{ __typename?: 'EntityKind', id: string, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, attribute?: string | null, excitation?: Length | null, emission?: Length | null, excitationCurve?: Array<{ __typename?: 'CurvePoint', wavelength: Length }> | null, emissionCurve?: Array<{ __typename?: 'CurvePoint', wavelength: Length }> | null }> }> };
+
 export type SampleStepsFragment = { __typename?: 'Entity', id: string, name: string, attributes: any, kind: (
     { __typename?: 'EntityKind' }
     & FluorophoreCarrierFragment
-  ), history: Array<{ __typename?: 'Participant', id: string, event: { __typename?: 'Event', id: string, category: EventCategory, start?: any | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, participants: Array<{ __typename?: 'Participant', id: string, direction?: RoleDirection | null, entity: { __typename?: 'Entity', id: string, name: string, attributes: any, kind: (
-            { __typename?: 'EntityKind' }
-            & FluorophoreCarrierFragment
-          ) } }> } }> };
+  ), history: Array<{ __typename?: 'Participant', id: string, event: { __typename?: 'Event', id: string, category: EventCategory, start?: any | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, participants: Array<{ __typename?: 'Participant', id: string, direction?: RoleDirection | null, kind: (
+          { __typename?: 'EntityKind' }
+          & FluorophoreCarrierFragment
+        ), entity?: { __typename?: 'Entity', id: string, name: string, attributes: any } | null }> } }> };
 
 export type FluorophoreCarrierFragment = (
   { __typename?: 'EntityKind', bears: Array<(
@@ -40151,6 +40196,7 @@ export const ProtocolRoleFragmentDoc = gql`
   min
   max
   implicit
+  allowUnknown
   parameters {
     ...Parameter
   }
@@ -40252,27 +40298,35 @@ export const DetailProtocolFragmentDoc = gql`
 ${MediaStoreFragmentDoc}
 ${SetupRefFragmentDoc}
 ${ProtocolVersionSpecFragmentDoc}`;
+export const ParticipantKindFragmentDoc = gql`
+    fragment ParticipantKind on EntityKind {
+  id
+  key
+  label
+  category
+  symbol {
+    ...KindSymbolRef
+  }
+}
+    ${KindSymbolRefFragmentDoc}`;
 export const EventParticipantFragmentDoc = gql`
     fragment EventParticipant on Participant {
   id
   role
   direction
   parameters
+  kind {
+    ...ParticipantKind
+  }
   entity {
     id
     name
     kind {
-      id
-      key
-      label
-      category
-      symbol {
-        ...KindSymbolRef
-      }
+      ...ParticipantKind
     }
   }
 }
-    ${KindSymbolRefFragmentDoc}`;
+    ${ParticipantKindFragmentDoc}`;
 export const ListInstanceMentionFragmentDoc = gql`
     fragment ListInstanceMention on InstanceMention {
   id
@@ -40402,6 +40456,9 @@ export const DetailEventFragmentDoc = gql`
       id
       name
     }
+    kind {
+      ...KindRef
+    }
     parameters
   }
   protocol {
@@ -40417,12 +40474,16 @@ export const DetailEventFragmentDoc = gql`
 }
     ${ListEventFragmentDoc}
 ${EventVersionFragmentDoc}
+${KindRefFragmentDoc}
 ${ProtocolVersionSpecFragmentDoc}`;
 export const HistoryEntryFragmentDoc = gql`
     fragment HistoryEntry on Participant {
   id
   role
   parameters
+  kind {
+    ...KindRef
+  }
   entity {
     id
     name
@@ -40431,7 +40492,8 @@ export const HistoryEntryFragmentDoc = gql`
     ...ListEvent
   }
 }
-    ${ListEventFragmentDoc}`;
+    ${KindRefFragmentDoc}
+${ListEventFragmentDoc}`;
 export const ListEntityFragmentDoc = gql`
     fragment ListEntity on Entity {
   id
@@ -43624,13 +43686,13 @@ export const SampleStepsFragmentDoc = gql`
       participants {
         id
         direction
+        kind {
+          ...FluorophoreCarrier
+        }
         entity {
           id
           name
           attributes
-          kind {
-            ...FluorophoreCarrier
-          }
         }
       }
     }
@@ -55779,6 +55841,8 @@ export const ChannelLabellingDocument = gql`
           ...KindRef
         }
         source
+        reason
+        onSample
       }
       candidates {
         ...KindRef
@@ -55806,6 +55870,9 @@ export const ChannelLabellingDocument = gql`
             id
             role
             direction
+            kind {
+              ...KindRef
+            }
             entity {
               id
               name
@@ -55919,6 +55986,54 @@ export function useFluorophoreKindsLazyQuery(baseOptions?: ApolloReactHooks.Lazy
 export type FluorophoreKindsQueryHookResult = ReturnType<typeof useFluorophoreKindsQuery>;
 export type FluorophoreKindsLazyQueryHookResult = ReturnType<typeof useFluorophoreKindsLazyQuery>;
 export type FluorophoreKindsQueryResult = Apollo.QueryResult<FluorophoreKindsQuery, FluorophoreKindsQueryVariables>;
+export const KindCurvesDocument = gql`
+    query KindCurves($ids: [ID!]!) {
+  entityKinds(filters: {ids: $ids}, pagination: {limit: 200}) {
+    id
+    behaviours {
+      id
+      type
+      attribute
+      excitation
+      emission
+      excitationCurve {
+        wavelength
+      }
+      emissionCurve {
+        wavelength
+      }
+    }
+  }
+}
+    `;
+
+/**
+ * __useKindCurvesQuery__
+ *
+ * To run a query within a React component, call `useKindCurvesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useKindCurvesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useKindCurvesQuery({
+ *   variables: {
+ *      ids: // value for 'ids'
+ *   },
+ * });
+ */
+export function useKindCurvesQuery(baseOptions: ApolloReactHooks.QueryHookOptions<KindCurvesQuery, KindCurvesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<KindCurvesQuery, KindCurvesQueryVariables>(KindCurvesDocument, options);
+      }
+export function useKindCurvesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<KindCurvesQuery, KindCurvesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<KindCurvesQuery, KindCurvesQueryVariables>(KindCurvesDocument, options);
+        }
+export type KindCurvesQueryHookResult = ReturnType<typeof useKindCurvesQuery>;
+export type KindCurvesLazyQueryHookResult = ReturnType<typeof useKindCurvesLazyQuery>;
+export type KindCurvesQueryResult = Apollo.QueryResult<KindCurvesQuery, KindCurvesQueryVariables>;
 export const GetPlayableProtocolsDocument = gql`
     query GetPlayableProtocols($entity: ID!) {
   entity(id: $entity) {

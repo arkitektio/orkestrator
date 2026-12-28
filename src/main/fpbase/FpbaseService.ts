@@ -1,10 +1,7 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import type { AppModule } from "../modules/AppModule";
 import type { IpcTransport } from "../modules/IpcTransport";
 import {
   FPBASE_FETCH_CHANNEL,
-  FPBASE_KEPT_CHANNEL,
   FPBASE_SEARCH_CHANNEL,
   type Curve,
   type FluorophoreSpectrum,
@@ -14,11 +11,8 @@ import {
 export const FPBASE_URL = "https://www.fpbase.org/graphql/";
 const TIMEOUT_MS = 30_000;
 const MOST_FOUND = 12;
-const FILE = "fpbase-spectra.json";
 
 export type FpbaseServiceDeps = {
-  /** `app.getPath("userData")`. */
-  userData: () => string;
   fetch: typeof fetch;
 };
 
@@ -56,7 +50,6 @@ const spectrumOf = (accession: string, name: string, measured: readonly Spectrum
 export class FpbaseService implements AppModule {
   /** The list has no search of its own, so it is fetched once per run. */
   private dyes: Promise<State[]> | null = null;
-  private stored: Record<string, FluorophoreSpectrum> | null = null;
 
   constructor(
     private readonly transport: Pick<IpcTransport, "handleChannel">,
@@ -66,21 +59,6 @@ export class FpbaseService implements AppModule {
   setup() {
     this.transport.handleChannel(FPBASE_SEARCH_CHANNEL, (_e, name: string) => this.search(name));
     this.transport.handleChannel(FPBASE_FETCH_CHANNEL, (_e, accession: string) => this.fetched(accession));
-    this.transport.handleChannel(FPBASE_KEPT_CHANNEL, () => Object.values(this.kept()));
-  }
-
-  private get path() {
-    return join(this.deps.userData(), FILE);
-  }
-
-  private kept(): Record<string, FluorophoreSpectrum> {
-    if (this.stored) return this.stored;
-    try {
-      this.stored = JSON.parse(readFileSync(this.path, "utf8")) as Record<string, FluorophoreSpectrum>;
-    } catch {
-      this.stored = {};
-    }
-    return this.stored;
   }
 
   private async ask<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
@@ -139,17 +117,9 @@ export class FpbaseService implements AppModule {
       .slice(0, MOST_FOUND);
   }
 
-  /** One's whole spectrum: the kept one, else fetched and kept. */
-  async fetched(accession: string): Promise<FluorophoreSpectrum> {
-    const kept = this.kept()[accession];
-    if (kept) return kept;
-    const spectrum = accession.startsWith("dye/")
-      ? await this.dye(accession)
-      : await this.protein(accession);
-    this.stored = { ...this.kept(), [accession]: spectrum };
-    mkdirSync(dirname(this.path), { recursive: true });
-    writeFileSync(this.path, JSON.stringify(this.stored));
-    return spectrum;
+  /** One's whole spectrum. */
+  fetched(accession: string): Promise<FluorophoreSpectrum> {
+    return accession.startsWith("dye/") ? this.dye(accession) : this.protein(accession);
   }
 
   private async dye(accession: string): Promise<FluorophoreSpectrum> {

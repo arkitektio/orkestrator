@@ -1,4 +1,4 @@
-import type { Band } from "./spectra";
+import type { Band } from "./bands";
 import type { ChannelLight, Lit } from "./channelLight";
 
 /**

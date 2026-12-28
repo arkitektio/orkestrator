@@ -2,6 +2,7 @@ import { useDialog } from "@/core/dialogs/registry";
 import { reportError } from "@/core/notify";
 import { Button } from "@/core/ui/button";
 import { Form } from "@/core/ui/form";
+import { Switch } from "@/core/ui/switch";
 import { StringField } from "@arkitektio/bsx/ports/forms/StringField";
 import { FlaskConical, PackagePlus, Pencil, Plus, Users, X } from "lucide-react";
 import type { PlateEditor } from "platejs/react";
@@ -63,6 +64,15 @@ const RoleFields = ({ index }: { index: number }) => {
           }}
         />
       </div>
+      {row.direction !== RoleDirection.Out && (
+        <label className="flex items-center justify-between gap-3 text-sm">
+          <span className="grid gap-0.5">
+            May be unknown
+            <span className="text-xs text-muted-foreground">An event can say only its kind, where nobody knows which one it was.</span>
+          </span>
+          <Switch size="sm" checked={row.allowUnknown} onCheckedChange={(next) => set("allowUnknown", next)} />
+        </label>
+      )}
       <div className="grid gap-1.5">
         <Label>Noted for each one</Label>
         <ParameterDeclarations name={`roles.${index}.parameters`} placeholder="volume" />
@@ -110,6 +120,7 @@ const ParticipantRow = ({ index, onRemove }: { index: number; onRemove: () => vo
           <span className="truncate font-medium first-letter:uppercase">{participantSentence(row)}</span>
           <span className="truncate text-xs text-muted-foreground">
             called “{row.key || "…"}”{noted.length > 0 && ` · noting ${noted.join(", ")}`}
+            {row.allowUnknown && row.direction !== RoleDirection.Out && " · may be unknown"}
             {unmentioned && <span className="italic"> · not in the steps, so recording won't ask for it</span>}
           </span>
         </div>

@@ -54,7 +54,6 @@ import {
 } from "../main/wifi/protocol";
 import {
   FPBASE_FETCH_CHANNEL,
-  FPBASE_KEPT_CHANNEL,
   FPBASE_SEARCH_CHANNEL,
   type FluorophoreSpectrum,
   type FpbaseEntry,
@@ -392,11 +391,10 @@ const api = {
     eduroamEapConfig: (eapconfigEndpoint: string): Promise<string> =>
       ipcRenderer.invoke(EDUROAM_EAP_CONFIG_CHANNEL, { eapconfigEndpoint }),
   },
-  /** Spectra of dyes and fluorescent proteins from FPbase, kept on this computer once fetched. */
+  /** Spectra of dyes and fluorescent proteins from FPbase. */
   fpbase: {
     search: (name: string): Promise<FpbaseEntry[]> => ipcRenderer.invoke(FPBASE_SEARCH_CHANNEL, name),
     fetch: (accession: string): Promise<FluorophoreSpectrum> => ipcRenderer.invoke(FPBASE_FETCH_CHANNEL, accession),
-    kept: (): Promise<FluorophoreSpectrum[]> => ipcRenderer.invoke(FPBASE_KEPT_CHANNEL),
   },
   initAgent: (context: any) => ipcRenderer.invoke("agent:init", context),
   executeElectron: (task: Assign) => ipcRenderer.invoke("agent:execute", task),

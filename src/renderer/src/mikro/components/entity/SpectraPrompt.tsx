@@ -4,10 +4,22 @@ import { Input } from '@/core/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/core/ui/popover'
 import { Download, Loader2 } from 'lucide-react'
 import { useState } from 'react'
-import type { FpbaseEntry } from '../../../../../main/fpbase/protocol'
-import { type KindCategory, KindSource, useEnsureEntityKindMutation } from '../../api/graphql'
+import type { Curve, FpbaseEntry } from '../../../../../main/fpbase/protocol'
+import {
+  BehaviourType,
+  type KindCategory,
+  type KindCurvesQuery,
+  KindSource,
+  useEnsureEntityKindMutation,
+  useKindCurvesQuery
+} from '../../api/graphql'
 import type { SampleDye } from '../../lib/fluorophores/sampleDyes'
-import { fpbase, useKeptSpectra } from '../../lib/fluorophores/useKeptSpectra'
+
+/** Null outside the desktop app: FPbase answers no other website's pages. */
+const fpbase = () => window.api?.fpbase ?? null
+
+/** A dye whose whole spectrum is not on record, and its peaks, as mikro has them. */
+type Bare = SampleDye & { peaks: { excitation?: string; emission: string } }
 
 const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
 
@@ -20,20 +32,47 @@ export const surelyIs = (
   return same.length === 1 ? same[0] : null
 }
 
-/** Fetch one's spectrum, and write on the kind which entry it is, so nobody has to look for it again. */
+/** The dyes mikro knows only the peaks of. One with several glows is left out: which curve is whose is not said. */
+const withoutCurves = (
+  dyes: readonly SampleDye[],
+  kinds: KindCurvesQuery['entityKinds']
+): Bare[] =>
+  dyes.flatMap((dye) => {
+    const glows = (kinds.find(({ id }) => id === dye.id)?.behaviours ?? []).filter(
+      ({ type, attribute }) => type === BehaviourType.Fluoresces && !attribute
+    )
+    const [glow] = glows
+    if (glows.length !== 1 || !glow?.emission || glow.excitationCurve || glow.emissionCurve) return []
+    return [{ ...dye, peaks: { excitation: glow.excitation ?? undefined, emission: glow.emission } }]
+  })
+
+const pointsOf = (curve: Curve) =>
+  curve.length > 0 ? curve.map(([nm, value]) => ({ wavelength: `${nm} nm`, value })) : undefined
+
+/** Fetch one's spectrum and keep it on the kind, with which entry it is: every channel is matched by it from then on. */
 const useTake = () => {
-  const { fetch } = useKeptSpectra()
-  const [ensure] = useEnsureEntityKindMutation({ refetchQueries: ['StepsOnSample', 'FluorophoreKinds'] })
-  return async (dye: SampleDye, accession: string) => {
-    await fetch(accession)
-    if (dye.accession === accession) return
+  const [ensure] = useEnsureEntityKindMutation({ refetchQueries: ['KindCurves', 'ChannelLabelling'] })
+  return async (dye: Bare, accession: string) => {
+    const api = fpbase()
+    if (!api) throw new Error('Getting a spectrum needs the desktop app.')
+    const { excitation, emission } = await api.fetch(accession)
     await ensure({
       variables: {
         input: {
           key: dye.key,
           label: dye.label,
           category: dye.category as KindCategory,
-          identifiers: [{ source: KindSource.Fpbase, accession }]
+          identifiers:
+            dye.accession === accession ? undefined : [{ source: KindSource.Fpbase, accession }],
+          behaviours: [
+            {
+              fluoresces: {
+                ...dye.peaks,
+                excitationCurve: pointsOf(excitation),
+                emissionCurve: pointsOf(emission)
+              }
+            }
+          ]
         }
       }
     })
@@ -44,7 +83,7 @@ const peaks = ({ excitation, emission }: FpbaseEntry) =>
   excitation === null && emission === null ? null : `${excitation ?? '?'} → ${emission ?? '?'} nm`
 
 /** Look a dye up in FPbase by a name, and take its spectrum. */
-const Search = ({ dye }: { dye: SampleDye }) => {
+const Search = ({ dye }: { dye: Bare }) => {
   const take = useTake()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState(dye.label)
@@ -135,7 +174,9 @@ const Search = ({ dye }: { dye: SampleDye }) => {
 export const SpectraPrompt = ({ dyes }: { dyes: readonly SampleDye[] }) => {
   const take = useTake()
   const [busy, setBusy] = useState(false)
-  const missing = dyes.filter(({ spectrum }) => !spectrum?.measured)
+  const ids = dyes.map(({ id }) => id)
+  const { data } = useKindCurvesQuery({ variables: { ids }, skip: ids.length === 0 })
+  const missing = withoutCurves(dyes, data?.entityKinds ?? [])
   if (missing.length === 0 || !fpbase()) return null
 
   const all = async () => {
@@ -157,7 +198,7 @@ export const SpectraPrompt = ({ dyes }: { dyes: readonly SampleDye[] }) => {
     <div className="grid gap-1.5 rounded-md border border-dashed p-2 text-xs">
       <p className="text-muted-foreground">
         The full spectrum of {missing.length === 1 ? 'this dye is' : 'these dyes is'} not here yet.
-        With it, matching is more exact.
+        With it, channels are matched more exactly, for everyone.
       </p>
       <div className="flex flex-wrap items-center gap-1">
         <Button size="sm" className="h-6 px-2 text-xs" disabled={busy} onClick={all}>

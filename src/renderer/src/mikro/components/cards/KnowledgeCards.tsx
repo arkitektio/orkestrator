@@ -15,6 +15,7 @@ import {
   type ListScalarDatasetFragment,
 } from "../../api/graphql";
 import { CATEGORY_LABEL } from "../entity/categories";
+import { participantLabel } from "../entity/entityFacts";
 import { eventName } from "../entity/Measurements";
 import { scalarValue } from "../entity/scalarFacts";
 import { kindIcon } from "../entity/kindIcons";
@@ -122,7 +123,10 @@ export const EventCard = React.memo(({ item }: { item: ListEventFragment }) => {
   const measurement = item.category === EventCategory.Measurement;
   const of = [
     ...new Map(
-      [...item.measured.map((mention) => mention.entity), ...item.participants.map((p) => p.entity)].map((entity) => [entity.id, entity.name]),
+      [
+        ...item.measured.map(({ entity }) => [entity.id, entity.name] as const),
+        ...item.participants.map((p) => [p.entity?.id ?? `unknown:${p.kind.id}`, participantLabel(p)] as const),
+      ],
     ).values(),
   ];
   return (

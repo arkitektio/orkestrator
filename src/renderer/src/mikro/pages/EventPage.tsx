@@ -36,7 +36,7 @@ const OccurrenceEventPage = ({ event }: { event: DetailEventFragment }) => {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => openDialog("changeeventtime", { event: event.id, revision: event.revision, start: event.start, end: event.end, entity: event.participants[0]?.entity.id })}
+            onClick={() => openDialog("changeeventtime", { event: event.id, revision: event.revision, start: event.start, end: event.end, entity: event.participants.find((p) => p.entity)?.entity?.id })}
           >
             Change time
           </Button>
