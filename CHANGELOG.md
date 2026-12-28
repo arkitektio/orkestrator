@@ -1,3 +1,12 @@
+# [8.86.0](https://github.com/arkitektio/orkestrator/compare/v8.85.0...v8.86.0) (2026-12-28)
+
+
+### Features
+
+* **mikro:** an event is recorded in the protocol's own text ([d93e636](https://github.com/arkitektio/orkestrator/commit/d93e6360ba860c5ac8ccb23da8d36ea8b9835347))
+* **mikro:** pages for parts, and hardware put in a setup ([92594e4](https://github.com/arkitektio/orkestrator/commit/92594e46a1c9c9814854daa4ca1de3e06018b0c0))
+* **mikro:** the Inspect tab says how each layer was recorded, and masks draw as surfaces ([a223255](https://github.com/arkitektio/orkestrator/commit/a223255b9dbe036e74ba21c0fc20109e12a6d9c5))
+
 # [8.85.0](https://github.com/arkitektio/orkestrator/compare/v8.84.0...v8.85.0) (2026-12-28)
 
 
