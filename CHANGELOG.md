@@ -1,3 +1,11 @@
+# [8.87.0](https://github.com/arkitektio/orkestrator/compare/v8.86.0...v8.87.0) (2026-12-28)
+
+
+### Features
+
+* **kabinet:** a pod says when a newer version is out, and updates to it ([520a381](https://github.com/arkitektio/orkestrator/commit/520a381f28a82ba5726ecc9a010ccc9d7b68d8d1))
+* **mikro:** CT and MR layers say what they show, and a contrast editor to set their window ([0278ee3](https://github.com/arkitektio/orkestrator/commit/0278ee3da932ceba9660a701c6dc7de07ba125af))
+
 # [8.86.0](https://github.com/arkitektio/orkestrator/compare/v8.85.0...v8.86.0) (2026-12-28)
 
 
