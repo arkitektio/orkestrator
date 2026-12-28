@@ -5,7 +5,7 @@ import { routeAt, type RoutedElement } from "../recording/route";
 import { convert, readQuantity } from "../recording/units";
 import { overlapOf, type Band } from "./bands";
 
-/** The light of one channel, as far as it decides which dye was seen: what lit it, and what reached the detector. */
+/** The light of one channel: what lit it, and what reached the detector. */
 
 export type Lit = {
   /** "561 nm laser". */

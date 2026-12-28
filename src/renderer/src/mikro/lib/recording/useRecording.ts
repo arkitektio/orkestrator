@@ -18,15 +18,19 @@ import {
 } from "./recordingAt";
 import { tableRecorded } from "./tableRecorded";
 
-/** How a dataset was recorded, fetched once. Null while loading, and when nobody said. */
-export const useDatasetRecording = (datasetId: string): RecordedLike | null => {
-  const { data } = useGetDatasetRecordingQuery({
+/** How a dataset was recorded, fetched once, with why it is not there when the fetch failed. */
+export const useDatasetRecordingState = (datasetId: string): { recorded: RecordedLike | null; error?: Error } => {
+  const { data, error } = useGetDatasetRecordingQuery({
     variables: { id: datasetId },
     fetchPolicy: "cache-first",
   });
   const dataset = data?.arrayDataset;
-  return dataset?.recordedWith || dataset?.recording ? dataset : null;
+  return { recorded: dataset?.recordedWith || dataset?.recording ? dataset : null, error };
 };
+
+/** How a dataset was recorded. Null while loading, and when nobody said. */
+export const useDatasetRecording = (datasetId: string): RecordedLike | null =>
+  useDatasetRecordingState(datasetId).recorded;
 
 /** How a table was recorded, fetched once: null like {@link useDatasetRecording}'s. */
 export const useTableRecording = (tableId: string): { recorded: RecordedLike | null; loading: boolean; error?: Error } => {

@@ -8,3 +8,10 @@ mutation UpdateInstrument($input: UpdateInstrumentInput!) {
     name
   }
 }
+
+# Put an instrument in a setup, move it to another, or take it out (null).
+mutation SetInstrumentSetup($input: SetInstrumentSetupInput!) {
+  setInstrumentSetup(input: $input) {
+    ...InstrumentUse
+  }
+}

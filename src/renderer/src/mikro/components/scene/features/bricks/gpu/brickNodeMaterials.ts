@@ -224,6 +224,8 @@ export function makeTraversalNodes(
      * here is fine for every other material. */
     aggregate: pool.pageTable.aggregate,
     brickAtlas: pool.atlas.texture,
+    /** Empty-cell flags (label pools in 3D only, else null): `brickCells.ts`. */
+    cells: pool.cells ?? null,
     uNumLevels: uniform(Math.min(pool.geometry.levels.length, MAX_BRICK_LEVELS), "int"),
     uPageOffset: uniformArray(pageOffsets, "ivec3"),
     uLevelShape: uniformArray(levelShapes, "ivec3"),
@@ -687,7 +689,7 @@ export type OccluderDepthHandles = {
 const CELL_BOX_EPSILON = 1e-3;
 
 /** The extra outputs of a `cellBox` walk. */
-type ResidencyCell = {
+export type ResidencyCell = {
   /** Every point in [boxMin, boxMax) resolves identically at this level. */
   boxMin: any;
   boxMax: any;
@@ -1920,6 +1922,8 @@ export type VolumeMaterialNodes = TraversalNodesPublic &
       blendMode: UniformNodeLike<number>;
       projectionMode: UniformNodeLike<number>;
       isoThreshold: UniformNodeLike<number>;
+      /** 0 = a hidden layer kept compiled in (`updateMemberVisibility`). */
+      uShown: UniformNodeLike<number>;
       /**
        * The FIXED-SHAPE member's transfer as plain uniforms (see
        * `fixedMemberUniforms`): what the `emitSimple` / `emitRgb` arms read
@@ -2069,6 +2073,8 @@ export function createVolumeNodeMaterial(
       // 0 MIP, 1 ATTENUATED_MIP, 2 VOLUME, 3 ISO
       projectionMode: uniform(seed?.projectionMode ?? 0, "int"),
       isoThreshold: uniform(0.5, "float"),
+      /** 0 = a hidden layer kept compiled in (`updateMemberVisibility`). */
+      uShown: uniform(1, "float"),
       fixed: {
         uSlab0: uniform(fx.slabs[0], "int"),
         uSlab1: uniform(fx.slabs[1], "int"),
@@ -2083,6 +2089,23 @@ export function createVolumeNodeMaterial(
       },
     };
   });
+
+  // HIDDEN MEMBERS: a merged pass keeps a switched-off layer unrolled, so that
+  // toggling it is a uniform and not a recompile. Its ray starts `done`, which
+  // every skip, hop and accumulator already honours; `whenShown` additionally
+  // spares it the per-brick bounds. The test is uniform, so it costs nothing
+  // per pixel. A lone member is never hidden (its layer is unmounted): no test.
+  const toggles = memberNodes.length > 1;
+  const isShown = (m: number): any => float(memberNodes[m].uShown).greaterThan(0.5);
+  const whenShown = (m: number, body: () => void): void => {
+    if (toggles) If(isShown(m), body);
+    else body();
+  };
+  /** `resolved` holds something to sample, and member `m` wants it. */
+  const memberReads = (m: number, resolved: any): any => {
+    const resident = resolved.status.greaterThanEqual(0.5);
+    return toggles ? resident.and(isShown(m)) : resident;
+  };
 
   // COMPILE-TIME projection (R12): with member info present each member's
   // projection is baked, so its WGSL holds ONE accumulator arm (and one
@@ -2435,7 +2458,7 @@ export function createVolumeNodeMaterial(
     // Per-member accumulators. Deliberately UNNAMED `.toVar()`: TSL mints a
     // unique name for each, which is what makes unrolling members into one
     // scope safe. A named var here would collide across members.
-    const acc = memberNodes.map(() => ({
+    const acc = memberNodes.map((_, m) => ({
       bestNorm: float(0.0).toVar(), // MIP
       bestColor: vec3(0.0).toVar(),
       attenuatedMax: float(0.0).toVar(), // ATTENUATED_MIP
@@ -2451,7 +2474,7 @@ export function createVolumeNodeMaterial(
       volDepth: float(0.0).toVar(),
       // Replaces the single-pass `Break()`: this member has all it can get, but
       // the ray continues for the others.
-      done: bool(false).toVar(),
+      done: (toggles ? isShown(m).not() : bool(false)).toVar(),
     }));
 
     // Residency cache (see emitCachedResidency): declared once, outside the
@@ -2646,6 +2669,7 @@ export function createVolumeNodeMaterial(
           memberNodes.forEach((mem, m) => {
             const emptyNorm = cellUpper[m];
             emptyNorm.assign(0.0);
+            whenShown(m, () => {
             if (memberFns[m].emitSimple || memberFns[m].emitRgb) {
               // Same collapse as the sampling arm: known-visible slot(s) over
               // ONE window, so one normalize of the fill value is the norm.
@@ -2671,6 +2695,7 @@ export function createVolumeNodeMaterial(
                 },
               );
             }
+            });
           });
           });
           const esSkipAll = bool(true).toVar("esSkipAll");
@@ -2753,6 +2778,7 @@ export function createVolumeNodeMaterial(
                     memberNodes.forEach((mem, m) => {
                       const upper = aggUpper[m];
                       upper.assign(0.0);
+                      whenShown(m, () => {
                       if (memberFns[m].emitSimple || memberFns[m].emitRgb) {
                         // Straight-line: no loop header, no Break, no
                         // visibility Continue, no array reads.
@@ -2794,6 +2820,7 @@ export function createVolumeNodeMaterial(
                         },
                       );
                       }
+                      });
                     });
                   });
                   });
@@ -2853,6 +2880,7 @@ export function createVolumeNodeMaterial(
           memberNodes.forEach((mem, m) => {
             const upper = cellUpper[m];
             upper.assign(0.0);
+            whenShown(m, () => {
             if (memberFns[m].emitSimple || memberFns[m].emitRgb) {
               // Straight-line form of the loop below (CPU mirror:
               // rgbComposite.ts `rgbOccupancyUpperNorm` ≡ occupancyUpperNorm).
@@ -2896,6 +2924,7 @@ export function createVolumeNodeMaterial(
               },
             );
             }
+            });
           });
           });
           const occSkipAll = bool(true).toVar("occSkipAll");
@@ -3028,7 +3057,7 @@ export function createVolumeNodeMaterial(
           // Continue, the three-way blend branch, the `sourceParams` kind tap
           // and FOUR `chParamsA/B.element()` reads (the member's window,
           // gamma, slab and LUT row are plain uniforms — `fixed`).
-          If(resolved.status.greaterThanEqual(0.5), () => {
+          If(memberReads(m, resolved), () => {
             const raw = emitChannelTap(
               t,
               resolved,
@@ -3098,7 +3127,7 @@ export function createVolumeNodeMaterial(
           // white balance. The ray ranks by the max per-slot UNWEIGHTED norm,
           // exactly as the general loop's `sampleNorm = max(norm)` does. CPU
           // mirror: `shaderspec/rgbComposite.ts`.
-          If(resolved.status.greaterThanEqual(0.5), () => {
+          If(memberReads(m, resolved), () => {
             // ONE tap on an rgba8 atlas, three otherwise (emitRgbTaps).
             const raw = emitRgbTaps(
               t,
@@ -3142,7 +3171,7 @@ export function createVolumeNodeMaterial(
         // channels AND phasors, so one path covers both kinds, and the cost is
         // six taps regardless of how many slots the member has.
         const domSlot = int(mem.slotFirst).toVar();
-        If(resolved.status.greaterThanEqual(0.5), () => {
+        If(memberReads(m, resolved), () => {
           Loop(
             {
               start: int(0),
@@ -3477,6 +3506,19 @@ export function updateCinematicNodes(
   nodes.uShininess.value = source.shininess;
   nodes.uSurfaceGain.value = source.surfaceGain;
   nodes.uMipShading.value = source.mipShading;
+}
+
+/**
+ * Switch each member of a merged pass on or off. Never a rebuild: this is what
+ * a channel toggle costs.
+ */
+export function updateMemberVisibility(
+  nodes: Pick<VolumeMaterialNodes, "members">,
+  shown: readonly boolean[],
+): void {
+  (nodes.members ?? []).forEach((member, m) => {
+    member.uShown.value = shown[m] === false ? 0 : 1;
+  });
 }
 
 /**

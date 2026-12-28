@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
 import * as THREE from "three";
 
 import { useDrawEffect } from "@/core/data/scene/stores/useDrawEffect";
@@ -22,10 +22,9 @@ import {
   useBrickMaterialBundle,
   usePlaneTraversalUniforms,
 } from "../bricks/layers/useBrickMaterialBundle";
-import { useBrickStore } from "../bricks/store/brickSlice";
+import { useLayerPool, useBrickStore } from "../bricks/store/brickSlice";
 import {
   usePlaneKind,
-  useSliceCutAxes,
   useSliceCutGeometry,
 } from "../bricks/layers/useSliceCut";
 
@@ -57,9 +56,6 @@ export const BrickLabelPlaneLayer = ({ layerId }: { layerId: string }) => {
   const planHasNodes = useBrickStore(
     (s) => (s.nodePlans[layerId]?.nodes.length ?? 0) > 0,
   );
-  // Re-render on pool lifecycle only, never the streaming residency counter.
-  useBrickStore((s) => s.poolsVersion);
-  const brickSystem = useBrickStore((s) => s.brickSystem);
 
   const layer = useBrickLayer(layerId);
   const renderOrder = useStackOrder(layerId, 2);
@@ -75,13 +71,12 @@ export const BrickLabelPlaneLayer = ({ layerId }: { layerId: string }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layer?.affineMatrix]);
 
-  const pool = brickSystem?.getLayerPool(layerId) ?? null;
+  const pool = useLayerPool(layerId);
 
   // A slab or a cut, as the image plane (`useSliceCut.ts`).
   const planeKind = usePlaneKind(layerId, pool);
   const cut = planeKind === "cut";
   const cutGeometry = useSliceCutGeometry(layer, affineMatrix, cut);
-  const [cutStepU, cutStepV] = useSliceCutAxes(affineMatrix);
 
   const { groupRef, handlers } = useBrickPlaneProbe({ layerId, layer, pool, cut });
 
@@ -100,14 +95,6 @@ export const BrickLabelPlaneLayer = ({ layerId }: { layerId: string }) => {
     undefined,
     cut ? "cut" : "slab",
   );
-
-  // The outline's neighbour steps: the lattice's x and y on a slab, along the
-  // cut on a cut.
-  useEffect(() => {
-    if (!bundle) return;
-    bundle.nodes.uContourStepU.value.copy(cut ? cutStepU : new THREE.Vector3(1, 0, 0));
-    bundle.nodes.uContourStepV.value.copy(cut ? cutStepV : new THREE.Vector3(0, 1, 0));
-  }, [bundle, cut, cutStepU, cutStepV]);
 
   useDrawEffect(() => {
     if (!bundle || planTargetLevel === undefined) return;

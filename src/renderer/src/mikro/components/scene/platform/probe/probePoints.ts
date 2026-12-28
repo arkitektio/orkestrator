@@ -33,6 +33,8 @@ export interface ProbePointLookup {
 export interface ProbePointReading {
   probe: ProbeResult;
   lookup: ProbePointLookup | null;
+  /** The point in that layer's own dataset, like `ProbePoint.coords`. */
+  coords?: AxisCoords | null;
 }
 
 export interface ProbePoint {
@@ -107,12 +109,14 @@ const refreshed = (
   probe,
   lookup: point.lookup ?? lookup,
   readings:
-    readings?.map((reading) => ({
-      ...reading,
-      lookup:
-        point.readings.find((old) => old.probe.layerId === reading.probe.layerId)?.lookup ??
-        reading.lookup,
-    })) ?? point.readings,
+    readings?.map((reading) => {
+      const held = point.readings.find((old) => old.probe.layerId === reading.probe.layerId);
+      return {
+        ...reading,
+        lookup: held?.lookup ?? reading.lookup,
+        coords: held?.coords ?? reading.coords,
+      };
+    }) ?? point.readings,
 });
 
 /**

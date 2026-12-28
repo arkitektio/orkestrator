@@ -1,13 +1,25 @@
-# An instrument is its optics, stored once by content; its name is a label a
+# An instrument is its hardware, stored once by content; its name is a label a
 # facility may give it, and many have none. A row then tells one from another
 # by what it holds, so the list carries each element's kind and make, and
-# nothing of its geometry.
+# nothing of its geometry. `elements` is empty for one that states name: what
+# it holds is in `graph` then.
 fragment ListInstrument on Instrument {
   id
   ref
   name
   createdAt
   datasetCount
+  modality
+  setup {
+    ...SetupRef
+  }
+  elements {
+    id
+    label
+    kind
+    manufacturer
+    model
+  }
   graph {
     elements {
       id
@@ -19,17 +31,143 @@ fragment ListInstrument on Instrument {
   }
 }
 
-# The whole instrument: every element and edge, and the models its elements name.
+# Which part an element is: the same `app`, `scope` and `key` is the same part.
+fragment ElementIdentity on InstrumentElement {
+  serialNumber
+  identifiers {
+    app
+    scope
+    value
+  }
+}
+
+# The whole instrument: every element and edge, and the parts they are keyed as.
 fragment DetailInstrument on Instrument {
   id
   ref
   name
   createdAt
   datasetCount
+  modality
+  firstUsed
+  lastUsed
+  setup {
+    ...SetupRef
+  }
+  elements {
+    ...InstrumentPart
+    ...ElementIdentity
+  }
+  edges {
+    source
+    target
+    kind
+    roles
+    photons
+    via
+    sourcePort
+    targetPort
+  }
+  parts {
+    ...ListPart
+  }
   graph {
     ...LightpathGraph
   }
   assets {
     ...KulisseStore
   }
+}
+
+# One piece of hardware (or a product, or a design), as a row or a picker tells it.
+fragment PartRef on Part {
+  id
+  key
+  app
+  scope
+  kind
+  label
+  manufacturer
+  model
+  serialNumber
+}
+
+fragment ListPart on Part {
+  ...PartRef
+  nominal {
+    ...PartNominal
+  }
+}
+
+fragment OpticalCurve on OpticalCurve {
+  kind
+  edge
+  bands {
+    min
+    max
+  }
+  points {
+    wavelength
+    value
+  }
+}
+
+fragment DetailPart on Part {
+  ...ListPart
+  release
+  createdAt
+  datasetCount
+  alias {
+    ...PartRef
+  }
+  aliases {
+    ...PartRef
+  }
+  optics {
+    transmission {
+      ...OpticalCurve
+    }
+    reflection {
+      ...OpticalCurve
+    }
+    emission {
+      ...OpticalCurve
+    }
+    sensitivity {
+      ...OpticalCurve
+    }
+    surfaces {
+      ...OpticalSurface
+    }
+  }
+  files {
+    id
+    name
+  }
+  instruments {
+    ...InstrumentUse
+  }
+}
+
+# An instrument where it is listed under a part or a setup: when it was used, and for what setup.
+fragment InstrumentUse on Instrument {
+  id
+  ref
+  name
+  modality
+  datasetCount
+  firstUsed
+  lastUsed
+  setup {
+    ...SetupRef
+  }
+}
+
+fragment AcquiredDataset on ArrayDataset {
+  id
+  name
+  shape
+  axisNames
+  acquisitionStart
+  createdAt
 }

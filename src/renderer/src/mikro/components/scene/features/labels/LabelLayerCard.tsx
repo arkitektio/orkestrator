@@ -1,6 +1,6 @@
 import { reportErrorAs } from "@/core/notify";
 import { Button } from "@/core/ui/button";
-import { Eye, EyeOff, Puzzle, Save, Spline } from "lucide-react";
+import { Eye, EyeOff, Puzzle, Save, Spline, Square } from "lucide-react";
 import { memo, useCallback, useMemo, useRef, useState } from "react";
 import { useStagedLayerMutation } from "../../platform/float/stagedMutation";
 import {
@@ -87,9 +87,10 @@ type SettingPatch = {
   activeFilterBys?: number[];
   contour?: boolean;
   contourWidth?: number;
+  opacity?: number | null;
 };
 
-/** Boundary widths worth a click, in base voxels. */
+/** Boundary widths worth a click, in screen pixels. */
 const CONTOUR_WIDTHS = [1, 2, 3] as const;
 
 /** The label default is the id hash; it has no settings to unfold (the hash
@@ -107,17 +108,21 @@ const LABEL_DEFAULT_ROW: DefaultColorRow = {
 /**
  * A contour is a genuinely different reading of a mask — the boundaries
  * rather than the regions — so it is a toggle, not a style tweak. 2D ONLY,
- * and the section says so: each boundary test costs its own residency
- * resolve, which is affordable once per pixel and not inside a 512-step ray
- * loop.
+ * and the section says so: a 3D mask is a lit surface, whose shape already
+ * says where an object ends.
+ *
+ * A fill is see-through until someone asks for a solid one: `solid` stores the
+ * render's own opacity, which the layer's opacity slider then scales.
  */
 const OutlineSection = memo(function OutlineSection({
   contour,
   contourWidth,
+  solid,
   persistSetting,
 }: {
   contour: boolean;
   contourWidth: number;
+  solid: boolean;
   /** MUST be stable (ref-backed in the card). */
   persistSetting: (patch: SettingPatch) => void;
 }) {
@@ -127,8 +132,10 @@ const OutlineSection = memo(function OutlineSection({
       title="outline"
       hint={
         contour
-          ? "2D only — in 3D the mask draws as a solid first-hit surface"
-          : "objects draw filled"
+          ? "2D only — in 3D the mask draws as a lit surface"
+          : solid
+            ? "objects draw filled"
+            : "objects draw as a see-through fill in 2D"
       }
     >
       <div className="flex flex-wrap items-center gap-1">
@@ -139,12 +146,21 @@ const OutlineSection = memo(function OutlineSection({
           icon={<Spline className="h-2.5 w-2.5" />}
           label="outline"
         />
+        {!contour && (
+          <IconToggle
+            active={solid}
+            title={solid ? "Let the image show through the fill" : "Cover the image with the fill"}
+            onClick={() => persistSetting({ opacity: solid ? null : 1 })}
+            icon={<Square className="h-2.5 w-2.5" />}
+            label="solid"
+          />
+        )}
         {contour &&
           CONTOUR_WIDTHS.map((width) => (
             <button
               key={width}
               type="button"
-              title={`${width} voxel${width === 1 ? "" : "s"} wide`}
+              title={`${width} pixel${width === 1 ? "" : "s"} wide at any zoom`}
               onClick={() => persistSetting({ contourWidth: width })}
               className={`rounded-md border px-1.5 py-0.5 text-[9px] leading-none transition-colors ${
                 Math.round(contourWidth) === width
@@ -212,6 +228,7 @@ export const LabelLayerCard = memo(
     );
     const contour = render?.contour ?? false;
     const contourWidth = render?.contourWidth ?? 1;
+    const solid = (render?.opacity ?? 0) >= 1;
 
     /**
      * Fold a render patch into the store. `updateLayer` replaces the whole
@@ -243,12 +260,16 @@ export const LabelLayerCard = memo(
      * and the header's Save button is the one thing that talks to the server.
      */
     const [dirty, setDirty] = useState(false);
+    /** The fill's opacity is sent only once touched here: untouched, whatever
+     * is stored stays, and an unset one stays unset. */
+    const opacityEditedRef = useRef(false);
     const registry = useLensRegistry();
 
     /** Picker choices and render toggles: fold locally, mark dirty. */
     const persistSetting = useCallback(
       (patch: SettingPatch) => {
         foldRender(patch);
+        if ("opacity" in patch) opacityEditedRef.current = true;
         setDirty(true);
       },
       [foldRender],
@@ -312,6 +333,7 @@ export const LabelLayerCard = memo(
                   activeFilterBys: [...(render?.activeFilterBys ?? [])],
                   contour: render?.contour ?? false,
                   contourWidth: render?.contourWidth ?? 1,
+                  ...(opacityEditedRef.current ? { opacity: render?.opacity ?? null } : {}),
                 },
               },
             },
@@ -396,6 +418,7 @@ export const LabelLayerCard = memo(
         <OutlineSection
           contour={contour}
           contourWidth={contourWidth}
+          solid={solid}
           persistSetting={persistSetting}
         />
 

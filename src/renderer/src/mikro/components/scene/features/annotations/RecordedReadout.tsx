@@ -1,47 +1,42 @@
 import { useMemo } from "react";
 import { RecordedBoxes } from "@/mikro/components/recorded/RecordedBoxes";
-import { recordedPositions, type ChannelNames } from "@/mikro/components/recorded/recordedGroups";
-import type { AxisCoords } from "@/mikro/lib/coords/axisPath";
+import { channelNames, recordedPositions } from "@/mikro/components/recorded/recordedGroups";
 import type { RecordedLike } from "@/mikro/lib/recording/recordingAt";
 import type { LayerState } from "../../platform/stores/sceneStore";
 import { layerCoverage, pointCoverage } from "./anchorVisibility";
+import type { Look } from "./recordedSections";
 
 /**
- * How a dataset was recorded at the probed places, or at what the layer shows
+ * How a dataset was recorded at the probed places, or at what its layers show
  * while nothing is probed: what recorded it, drawn as it was set there, when
  * that was and how each part was set. Worked out from a recording fetched once;
  * probing asks the server nothing.
  */
 
-export type ProbedPlace<R> = { reading: R; coords: AxisCoords };
+/** What a layer's channels are called: the scene carries it. */
+const channelsOf = (layer: LayerState) => {
+  const named = channelNames(layer.lens.activeAnchors ?? []);
+  return named?.axis === layer.intensityAxis ? named?.names : undefined;
+};
 
-export const RecordedReadout = <R,>({
-  layer,
+export const RecordedReadout = ({
   dataset,
-  places,
-  dimSelections,
-  names,
+  looks,
   caption,
 }: {
-  layer: LayerState;
   dataset: RecordedLike;
-  /** The probed places; empty: what the layer is showing. */
-  places: readonly ProbedPlace<R>[];
-  /** Where the layer's sliders stand, for what it is showing. */
-  dimSelections?: Readonly<Record<string, number>>;
-  /** What the layer's channels are called. */
-  names?: ChannelNames;
-  /** Who a box is about: the probe points it holds at. */
-  caption?: (readings: R[]) => React.ReactNode;
+  looks: readonly Look[];
+  /** Who a box is about: the looks it holds for. */
+  caption?: (looks: Look[]) => React.ReactNode;
 }) => {
   const positions = useMemo(
     () =>
-      places.length === 0
-        ? recordedPositions<R | null>(layerCoverage(layer, dimSelections ?? {}), null, names)
-        : places.flatMap(({ reading, coords }) =>
-            recordedPositions<R | null>(pointCoverage(layer, coords), reading, names),
-          ),
-    [layer, places, dimSelections, names],
+      looks.flatMap((look) => {
+        const { layer, coords, dimSelections } = look;
+        const covered = coords ? pointCoverage(layer, coords) : layerCoverage(layer, dimSelections);
+        return recordedPositions<Look | null>(covered, look, channelsOf(layer));
+      }),
+    [looks],
   );
   return <RecordedBoxes dataset={dataset} positions={positions} caption={caption} />;
 };

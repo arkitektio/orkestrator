@@ -32,10 +32,10 @@ stores.held.scene = function useScene(select: Select) {
 vi.mock("../../platform/stores/viewerStore", () => ({ useViewerStore: stores.from("viewer") }));
 vi.mock("../../platform/stores/sceneStore", () => ({ useSceneStore: stores.from("scene") }));
 vi.mock("../../platform/stores/selectionStore", () => ({ useSelectionStore: () => "1" }));
-vi.mock("../bricks/store/brickSlice", () => ({ useBrickStore: () => null }));
+vi.mock("../bricks/store/brickSlice", () => ({ useBrickStore: (select: (state: unknown) => unknown) => select({ nodePlans: {} }) }));
 vi.mock("../../platform/layerui/layerIdentity", () => ({ layerDisplayLabel: () => "Cells" }));
-vi.mock("./layerDimSelections", () => ({ useLayerDimSelections: () => ({}) }));
 vi.mock("./RecordedReadout", () => ({ RecordedReadout: () => null }));
+vi.mock("../../platform/model/worldSelections", () => ({ selectionsFor: () => ({}) }));
 vi.mock("../../platform/probe/probeCoords", () => ({
   probeAxisCoords: (_: unknown, [x, y, z]: number[]) => ({ x, y, z }),
 }));
@@ -43,6 +43,7 @@ vi.mock("@/mikro/lib/recording/useRecording", async () => {
   const { recordingAt } = await import("@/mikro/lib/recording/recordingAt");
   return {
     useDatasetRecording: () => CONFOCAL,
+    useDatasetRecordingState: () => ({ recorded: CONFOCAL }),
     useRecordingAt: (dataset: typeof CONFOCAL, positions: Record<string, number>[]) =>
       positions.map((position) => recordingAt(dataset, position)),
   };
@@ -66,6 +67,7 @@ describe("a layer's recording as code, from the probe tab", () => {
     viewer.setState({
       probePoints: [],
       probeReadout: null,
+      probeInfo: [],
       dimSelections: {},
       worldSelections: {},
       layerAxisInstants: {},

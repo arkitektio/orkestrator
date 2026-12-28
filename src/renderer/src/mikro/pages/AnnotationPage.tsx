@@ -11,6 +11,7 @@ import {
 } from "../api/graphql";
 import { AnnotationGlyph } from "../components/annotations/AnnotationGlyph";
 import { Scene } from "../components/scene/Scene";
+import { INSPECT_TAB } from "../components/scene/shell/chrome/inspectTab";
 import { FocusAnnotationOnMount } from "../components/scene/features/annotations/FocusAnnotationOnMount";
 import { AnnotationInfoSidebar } from "../components/sidebars/AnnotationInfoSidebar";
 import { MIKRO_HELP } from "../help";
@@ -67,15 +68,9 @@ const Page = asDetailQueryRoute(useGetAnnotationQuery, ({ data }) => {
             <Sidebars.Tab label="Layers">
               <Scene.LayersSidebar />
             </Sidebars.Tab>
-            <Sidebars.Tab label="Probe">
+            <Sidebars.Tab label={INSPECT_TAB}>
               <Scene.ProbeSidebar />
             </Sidebars.Tab>
-            {/* Only when there is something to list — see Scene.hasMeshLayer. */}
-            {Scene.hasMeshLayer(sceneData?.scene) && (
-              <Sidebars.Tab label="Meshes">
-                <Scene.MeshesSidebar />
-              </Sidebars.Tab>
-            )}
           </>
         }
         defaultSidebar="Info"

@@ -11,6 +11,7 @@ import type { LayerState } from "../../../platform/model/layerModel";
 import { scopeVolumeBudgetBytes } from "../../../platform/quality/lodPlanning";
 import type { ViewerState } from "../../../platform/stores/viewerStore";
 import { createBrickAtlas } from "../gpu/brickAtlas";
+import { createBrickCells } from "../gpu/brickCells";
 import {
   clearPageTable,
   createPageTableTexture,
@@ -342,6 +343,15 @@ export function createLayerBrickPool(input: {
   (
     renderer as unknown as { initTexture?: (texture: unknown) => void } | null
   )?.initTexture?.(atlas.texture);
+  const cells =
+    derivation.valueSemantics === "labelIds" && derivation.mode === "3D"
+      ? createBrickCells(atlas, spec)
+      : null;
+  if (cells) {
+    (
+      renderer as unknown as { initTexture?: (texture: unknown) => void } | null
+    )?.initTexture?.(cells.texture);
+  }
 
   const { fixedChunkCoords, fixedOffsets } = computeFixedIndices(
     layer,
@@ -375,6 +385,7 @@ export function createLayerBrickPool(input: {
     geometry,
     spec,
     atlas,
+    cells,
     pageTable,
     pool: new BrickPoolState(atlas.slotGrid),
     protectedKeys: new Set(),

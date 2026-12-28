@@ -556,6 +556,16 @@ planned-first drain lanes — index cursors, one splice per pool),
 (`sampleResident*`, `fetchExactVoxel`), `adjacentPrefetch`,
 `residencyDebugReport`. Key mechanics:
 
+- **Who draws from which pool is published, not read** (2026-12-28).
+  `reconcileAll` writes `brickStore.layerPools` (layer id → pool + member ids,
+  `residency/layerPools.ts`) and components read it with `useLayerPool`;
+  `brickSystem.getLayerPool` is for event-time code. `poolsVersion` never said
+  that a layer JOINED a live pool, so a channel hidden and shown again beside a
+  visible sibling stayed blank: its re-render came from the new plan, before the
+  deferred reconcile had put it back. The merged volume passes follow the same
+  rule: `residency/mergeGroupTracker.ts` derives them once, synchronously, into
+  `brickStore.mergeGroups`, instead of each volume layer deriving them in its own
+  render. Guard: `residency/poolRejoin.test.tsx`.
 - **It starts OUTSIDE the canvas, and the renderer is LATE-BOUND**
   (`orkestrator.earlyBricks`, default ON). `features/bricks/residency/BrickSystemHost.tsx`
   builds the system (via the single construction site
@@ -1337,7 +1347,8 @@ heavy subtree):
   (150 ms leading + trailing) for the HTML ScaleBar only.
 - `residencyVersion` (per-upload-batch) was the layers' only way to catch the
   rare "pool appeared/rebuilt" event → every streaming batch re-rendered every
-  layer. Fix: `poolsVersion`, bumped only on pool create/rebuild/dispose;
+  layer. Fix: `poolsVersion`, bumped only on pool create/rebuild/dispose
+  (membership has its own state since, `layerPools`, §2.8);
   `residencyVersion` remains for the debug UI, whose components are now
   MOUNT-gated on `debug` (`WhenDebug` in `Scene.tsx`) so their subscriptions
   don't exist otherwise.
@@ -2044,9 +2055,8 @@ No longer deferred:
 Assessed and NOT done, deliberately: an image+label merged pass. It would
 share only the loop scaffolding — the two pools still need two page walks per
 step — while requiring a dual-traversal material that cannot be verified
-without a GPU; the mask pass is already cheap in practice (its background is
-EMPTY-skipped brick-at-a-time, and the occupancy skip now covers its resident
-fringe). Revisit only with a measured recording showing the label pass's
+without a GPU; the mask pass skips its background by the brick and, since R17, by the
+8³ cell inside one. Revisit only with a measured recording showing the label pass's
 rasterization overhead matters.
 
 ---
@@ -2075,12 +2085,9 @@ trace, surfaced as `coldOpen` in the debug report. `perfMonitor` structurally
 cannot see this window: it only arms once the scene is already up.
 
 **In-motion.** Two asymmetries: (a) image volumes raymarch into the
-compositor's target at 0.5 linear scale during a gesture, but LABEL volumes
-cannot share that target (NormalBlending vs an additive-delta buffer) and so
-render live in the canvas pass at FULL buffer resolution every frame —
-`CANVAS_PASS_ACTIVE_STEP_SCALE` recovers part of that with stride, kept modest
-because masks are nearest-sampled and an over-long stride steps over thin
-structures (a correctness artifact, not blur); (b) the compositor built its
+compositor's target at 0.5 linear scale during a gesture, while LABEL volumes
+rendered live at full resolution every frame (resolved by R16: they have a
+cached target of their own); (b) the compositor built its
 `structureKey` — a string over every volume mesh's world matrix — eagerly,
 every frame, including the gesture frames where the camera compare above it
 guarantees a render. It is now a thunk `decideVolumeFrame` resolves only if the
@@ -2291,7 +2298,7 @@ fullscreen composite quad shown. All decisions live in the pure, tested core
   re-render); it is IGNORED while active, reset on
   motion/streaming/flag-off/cache-off and on compositor unmount (a boosted
   budget must never reach the uncached direct-render path). Labels are never
-  boosted (canvas-pass material). Pure decision: `decideSettleRefine`.
+  boosted (their loop is compiled for the ordinary budget). Pure decision: `decideSettleRefine`.
   **2026-10-09:** the ladder was two stages (0→1→2, ceiling 2048) and
   unconditional. On a large volume whose plan is sized from the card's memory
   the settled rays already run to the cap, and a 4× stage after every
@@ -2539,7 +2546,8 @@ was measured or seen on a GPU; each item says what to look at.
   the hot probe fields.
 
 *The volume cache key moves only for what reaches the target*
-- Label uniforms and label LUTs no longer bump `volumeInputs`: the label
+- (Since R16 they bump the masks' own counter, `bumpLabel`.) Label uniforms
+  and label LUTs no longer bump `volumeInputs`: the label
   raymarch is not in the offscreen target.
 - Collection managers (`platform/collections/collectionManagerBase.ts`) have
   two notifications: `invalidate()` (frame + cache key, for anything that
@@ -2785,8 +2793,8 @@ design.
   a module flag set from the adapter probe before a scope is built
   (`sceneScopeBuild.ts`, `adapterHasFeature`); `attachRenderer` checks the
   device it is given and, if the hint was wrong, refuses the kind for the
-  session and rebuilds the pools as `r16f`. Labels and phasor slabs stay
-  `r32f`. *Check:* pool report `atlas.kind` "r16" on a uint16 image; picture
+  session and rebuilds the pools as `r16f`. Phasor slabs stay
+  `r32f` (labels too, until R17). *Check:* pool report `atlas.kind` "r16" on a uint16 image; picture
   identical to before in MIP / VOLUME / ISO and under tricubic; DebugPanel GPU
   self-test reports `r16unorm` passing.
   **Having the format is not being able to filter it** (found live,
@@ -2932,8 +2940,8 @@ a slice that was right at one corner only. Nothing was GPU-verified.
   the 3D pool without the slab recentre, the clip discard tests z as a point,
   and no bilinear slab taps are emitted: the linear 3D atlas filters itself
   (so "Smooth slices" does not apply to a cut; labels still read texel-exact).
-  The label contour steps along the cut (`uContourStepU/V`, `sliceAxesOf`)
-  instead of the lattice's x and y. `usePlaneKind` draws nothing for the tick
+  The label contour steps along the cut instead of the lattice's x and y
+  (since R17 by the pixel's own derivatives, the same on both). `usePlaneKind` draws nothing for the tick
   where the plan and the pool disagree (the plan flips first).
 - **Slider.** `layerZSpan`: an oblique stack spans its box corner to corner in
   steps of its finest world-z voxel (`sliceStepOf`); it has no "slice k", so
@@ -2944,6 +2952,82 @@ a slice that was right at one corner only. Nothing was GPU-verified.
   into a slice with `physicalToVoxelZ` (the corner rule), and painting a mask
   in 2D was never meant for a cut. The quad's native multi-view (R13) is the
   same sampling on N planes.
+
+**R16 — Channel toggles without a compile, cached masks (2026-12-28).** Built
+and unit-tested; not yet measured on a GPU.
+
+- **A hidden channel stays compiled in.** The merged material is unrolled per
+  member, so dropping a hidden one was a recompile, showing it again another,
+  and hiding the PRIMARY threw the pass away until the next layer had compiled
+  its own. Now `mergeGroupTracker` remembers a pool's members for as long as the
+  pool object lives (the material's own lifetime) and keeps the hidden ones in
+  the group; `uShown` per member starts their rays `done` and spares them the
+  sampling and the per-brick bounds. A toggle is `updateMemberVisibility`:
+  one uniform, no replan to wait for, since a brick holds every channel's slab.
+- **A hidden primary stays mounted** (`mergePrimariesKey`, `LayerRenderer`) as
+  the carrier of the pass. It reads the GROUP's pool, not its own (it has none),
+  and is otherwise absent: not a trackable, no handlers, no probe.
+- **Limits.** A channel hidden since the scene opened is unknown to the pool:
+  its first showing compiles. Hidden members ride along only while the whole
+  bucket fits one pass (8 members, 16 slots, 16 cursors); past that they are
+  dropped, as before, rather than split the shown ones into two raymarches.
+- **Masks have a cached target** (`VolumeCompositor.renderLabelFrame`,
+  `LABEL_PASS_OBJECT`): same size, camera key and streaming cadence as the
+  volumes', its own structure key and counter (`volumeInputs.labelVersion`).
+  `bump` is for what both are drawn through (ray uniforms, crop, occluders),
+  `bumpImage` / `bumpLabel` for one side. *Rule:* a uniform write on a mask
+  that calls neither `bump` nor `bumpLabel` is not drawn. The target is
+  premultiplied and composites (One, 1-SrcAlpha) at the masks' old render
+  order; the occluders' depth is laid down first, so what hid a mask still does.
+- **The first still frame marched once.** A gesture frame leaves its structure
+  key unbuilt and the next frame read that as "changed", so every settle paid
+  its full-resolution render twice, the second inside the frames the cost meter
+  counts as cached composites. A still frame now completes its key (`keepKey`).
+- (The occupancy skip and the coarse strides this entry once listed as missing
+  from the label loop are R17's.)
+
+**R17 — Masks: skip what is empty, look like surfaces (2026-12-28).** The mask
+raymarch hopped whole EMPTY bricks only; inside a resident brick, which for a
+segmentation is mostly background, it stepped voxel by voxel, and it drew flat
+colour laid over the image.
+- **Empty cells** (`gpu/brickCells.ts`). A compute kernel marks each 8³ cell of
+  a written 3D label slot that holds no id. The loop hops them
+  (`LABEL_CELL_SKIP`). *Rule:* a flag of 0 is always safe (unknown = march it),
+  so a slot not marked yet only costs time; a slot that could NOT be re-marked
+  turns the flags off for the pool (`uUsable`). Background ids other than 0
+  march every step.
+- **Strides.** The floor is what is LEFT of the ray over the steps left
+  (`shaderspec/labelMarch.ts`), so hopped distance returns as finer steps. Level
+  hold, pitch hoist and the coarser-resident stride are the image loop's.
+- **A mask is not a volume pass** for the quality governor any more.
+- **uint16 masks** upload raw from uint16 chunks into `r32f` (`f32/u16` kernel)
+  and are stored as `r16` where the device admits that kind. *It often does
+  not*: Dawn on an Apple GPU (measured 2026-12-28) lists `texture-formats-tier1`
+  and still refuses `r16unorm` as filterable, and three binds every such texture
+  as filterable, so masks stay `r32f` there.
+- **A lit surface with a depth.** Five halvings find where the object begins;
+  the normal is which of 27 samples are the same object, read from the hit's own
+  brick and its border; the hit's depth is written. *Pitfall:* the first version
+  resolved each neighbour through the residency cache. That third inlined level
+  walk cost 3.6 ms of 10.8 for pixels that never ran it.
+- **Images end at opaque masks** (`IMAGES_END_AT_MASKS`, `masksOcclude`). The
+  masks render first; their target's depth texture stands in for the occluder
+  prepass and their quad goes UNDER the images'. One faded mask turns it off for
+  all. `volumeInputs.bumpLabelDepth` is for a change of WHICH pixels a mask
+  covers (background, filter rules, hide-bottom) and re-marches the images;
+  `bumpLabel` stays for colours and does not.
+- **2D.** Alpha is the share of four in-pixel samples on an object; outlines are
+  in CSS pixels, by derivatives; neighbours inside the centre's brick are
+  arithmetic, and a uniform brick reads none. A fill nobody gave an opacity
+  draws at `SOFT_FILL_OPACITY`.
+- **Measured** on an Apple GPU through Dawn, outside the app: synthetic 256³
+  mask of spheres, one level, all bricks resident, 1024² target, median ms per
+  frame, before → after. Dense: 13.1 → 8.1 at 512 steps, 7.7 → 7.1 at 128.
+  Sparse: 19.8 → 6.4 at 512, 10.1 → 6.4 at 128. The 2D plane costs slightly
+  MORE than before (0.6 → 0.9 ms filled, single runs). No multi-level pyramid,
+  streaming, or image-behind-mask case was measured or seen.
+- **Limits.** Touching objects still stair-step against each other. A faded mask
+  hides another mask behind it if it draws first, since it writes depth.
 
 **Non-gaps** (deliberate design differences — do not "fix"): slice-first
 economics and the precomputed/sharded data format are Neuroglancer choices

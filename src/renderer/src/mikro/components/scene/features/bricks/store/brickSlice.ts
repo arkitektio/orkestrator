@@ -1,6 +1,8 @@
 import { makeViewerSliceHooks, type ViewerSliceOf } from "../../../platform/stores/viewerStore";
+import type { MergeGroup } from "../gpu/volumeMergeGroups";
 import type { LayerNodePlan } from "../octree/nodePlanning";
-import type { BrickResidencyManager } from "../residency/brickResidency";
+import type { BrickResidencyManager, LayerBrickPool } from "../residency/brickResidency";
+import type { LayerPools } from "../residency/layerPools";
 
 /** Why a layer cannot be planned/rendered in the current display mode: its
  * coarsest pyramid level's pinned atlas floor exceeds the GPU budget (a layer
@@ -37,9 +39,20 @@ export interface BrickSlice {
    * `poolsVersion` instead (P17). Deliberately NOT a node-plan replan trigger. */
   residencyVersion: number;
   bumpResidencyVersion: () => void;
-  /** Bumped only when a layer's brick POOL is created, rebuilt or disposed —
-   * the rare lifecycle event layer components actually need to re-render on
-   * (their memos key on pool identity). */
+  /**
+   * Which pool each layer draws from, and who shares it (`residency/layerPools.ts`).
+   * Written by the residency manager when a reconcile changes it. Read it with
+   * `useLayerPool`, never `brickSystem.getLayerPool` during render: that read
+   * is not a subscription.
+   */
+  layerPools: LayerPools<LayerBrickPool>;
+  setLayerPools: (pools: LayerPools<LayerBrickPool>) => void;
+  /** Each merged volume pass, under every member's id (`residency/mergeGroupTracker.ts`). */
+  mergeGroups: Readonly<Record<string, MergeGroup>>;
+  setMergeGroups: (groups: Readonly<Record<string, MergeGroup>>) => void;
+  /** Bumped when something INSIDE a pool record moved that its identity does
+   * not show (a value range, a pool retargeted in place), and on create and
+   * dispose. Membership is not its business: that is `layerPools`. */
   poolsVersion: number;
   bumpPoolsVersion: () => void;
   /** Handle to the brick residency manager (owned by BrickSystemProvider). */
@@ -60,6 +73,10 @@ export const createBrickSlice: ViewerSliceOf<BrickSlice> = (set) => ({
   setNodePlans: (plans) => set({ nodePlans: plans }),
   residencyVersion: 0,
   bumpResidencyVersion: () => set((state) => ({ residencyVersion: state.residencyVersion + 1 })),
+  layerPools: {},
+  setLayerPools: (pools) => set({ layerPools: pools }),
+  mergeGroups: {},
+  setMergeGroups: (groups) => set({ mergeGroups: groups }),
   poolsVersion: 0,
   bumpPoolsVersion: () => set((state) => ({ poolsVersion: state.poolsVersion + 1 })),
   brickSystem: null,
@@ -72,3 +89,29 @@ export const createBrickSlice: ViewerSliceOf<BrickSlice> = (set) => ({
 
 export const { useSlice: useBrickStore, useSliceApi: useBrickStoreApi } =
   makeViewerSliceHooks<BrickSlice>();
+
+/**
+ * The hidden layers that must stay MOUNTED in 3D: each still carries the
+ * merged pass its shown siblings are drawn by (`MergeGroup.primaryId`), and
+ * unmounting it would throw the compiled material away. Memoized on the
+ * published table, since a selector over it runs on every store write.
+ */
+const primariesCache = new WeakMap<BrickSlice["mergeGroups"], string>();
+export const mergePrimariesKey = (groups: BrickSlice["mergeGroups"]): string => {
+  let key = primariesCache.get(groups);
+  if (key === undefined) {
+    key = [...new Set(Object.values(groups).map((group) => group.primaryId))].join("|");
+    primariesCache.set(groups, key);
+  }
+  return key;
+};
+
+/**
+ * The pool a layer draws from, or null. Re-renders when the layer joins,
+ * leaves or changes pool, and when the record itself moves (`poolsVersion`:
+ * a pool is mutable, and its value ranges are read during render).
+ */
+export const useLayerPool = (layerId: string): LayerBrickPool | null => {
+  useBrickStore((s) => s.poolsVersion);
+  return useBrickStore((s) => s.layerPools[layerId]?.pool ?? null);
+};

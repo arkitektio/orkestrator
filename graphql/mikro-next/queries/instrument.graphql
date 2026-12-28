@@ -16,12 +16,7 @@ query GetInstrumentDatasets($id: ID!, $pagination: OffsetPaginationInput) {
     id
     datasetCount
     datasets(pagination: $pagination) {
-      id
-      name
-      shape
-      axisNames
-      acquisitionStart
-      createdAt
+      ...AcquiredDataset
     }
   }
 }
@@ -45,5 +40,45 @@ query GetArrayDatasetChannels($id: ID!) {
 query GetInstrumentSummary($id: ID!) {
   instrument(id: $id) {
     ...ListInstrument
+  }
+}
+
+query GetParts($filters: PartFilter, $ordering: [PartOrder!], $pagination: OffsetPaginationInput) {
+  parts(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListPart
+  }
+}
+
+query GetPart($id: ID!) {
+  part(id: $id) {
+    ...DetailPart
+  }
+}
+
+query GetPartSummary($id: ID!) {
+  part(id: $id) {
+    ...PartRef
+  }
+}
+
+# What was acquired with a part, newest first, a page at a time.
+query GetPartDatasets($id: ID!, $pagination: OffsetPaginationInput) {
+  part(id: $id) {
+    id
+    datasetCount
+    datasets(pagination: $pagination) {
+      ...AcquiredDataset
+    }
+  }
+}
+
+# What was acquired on a setup: on any of its instruments, or with a part while it was there.
+query GetSetupDatasets($id: ID!, $pagination: OffsetPaginationInput) {
+  setup(id: $id) {
+    id
+    datasetCount
+    datasets(pagination: $pagination) {
+      ...AcquiredDataset
+    }
   }
 }

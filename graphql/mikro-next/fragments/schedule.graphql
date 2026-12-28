@@ -34,12 +34,23 @@ fragment ListSetup on Setup {
   }
 }
 
+# A part of a setup, for the time it was there. No `since`: always; no `until`: still.
+fragment SetupPartRef on SetupPart {
+  id
+  since
+  until
+  part {
+    ...PartRef
+  }
+}
+
 fragment DetailSetup on Setup {
   ...ListSetup
+  parts {
+    ...SetupPartRef
+  }
   revisions {
-    id
-    ref
-    name
+    ...InstrumentUse
   }
   blocks {
     ...SetupBlockRef

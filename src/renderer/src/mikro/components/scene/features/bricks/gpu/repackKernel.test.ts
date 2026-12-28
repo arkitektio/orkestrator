@@ -21,6 +21,7 @@ import {
   REPACK_KERNEL_R16_UNORM_WGSL,
   REPACK_KERNEL_R16_WGSL,
   REPACK_KERNEL_R8_WGSL,
+  REPACK_KERNEL_R32F_U16_WGSL,
   REPACK_KERNEL_RGBA8_WGSL,
   REPACK_KERNEL_WGSL,
   REPACK_WORKGROUP_SIZE,
@@ -833,6 +834,15 @@ describe("r16f arena kernel parity with the worker's half-float encode", () => {
     expect(REPACK_KERNEL_R16_UNORM_WGSL).toContain("atomicOr(&out_words[word], half << (16u * (px & 1u)));");
     // Same arena rows as r16f: two 16-bit texels per word.
     expect(arenaJobLayoutForKind("r16", [66, 66, 66], 1)).toEqual(arenaJobLayoutForKind("r16f", [66, 66, 66], 1));
+  });
+
+  it("the r32f kernel over raw uint16 chunks differs from the f32 one only in how it reads them", () => {
+    const base = REPACK_KERNEL_WGSL.split("\n");
+    const differing = REPACK_KERNEL_R32F_U16_WGSL.split("\n").filter((line, i) => line !== base[i]);
+    expect(differing.map((line) => line.trim())).toEqual([
+      "@group(1) @binding(0) var<storage, read> chunk_data: array<u32>;",
+      "value = f32(extractBits(chunk_data[src >> 1u], 16u * (src & 1u), 16u));",
+    ]);
   });
 
   it("the u16-source kernel reads 16-bit lanes and otherwise mirrors the r16 kernel", () => {

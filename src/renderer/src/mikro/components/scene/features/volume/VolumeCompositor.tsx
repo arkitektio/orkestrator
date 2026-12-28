@@ -47,12 +47,14 @@ import {
   SETTLE_ACCUM_FRAMES,
   SETTLE_ACCUM_INTERVAL_MS,
   SETTLE_REFINE_DELAY_MS,
+  buildLabelStructureKey,
   buildVolumeStructureKey,
   createCompositorStats,
   createSettledRenderMeter,
   decideSettleAccumulate,
   decideSettleRefine,
   decideVolumeFrame,
+  masksOcclude,
   settleAccumPhase,
   STREAM_RENDER_CADENCE_SHARE,
   streamRenderDue,
@@ -69,6 +71,14 @@ import { perfMonitor } from "../../platform/perf/perfMonitor";
 import { useBrickStoreApi } from "../bricks/store/brickSlice";
 
 /**
+ * Kill switch (compile-time): images end at opaque masks. A ray that stops at
+ * the mask contributes what lies IN FRONT of the object and nothing from behind
+ * it, so the two read as one scene instead of a cut-out laid over a picture —
+ * and it is a shorter ray.
+ */
+const IMAGES_END_AT_MASKS = true;
+
+/**
  * The volume compositor (OCTREE_RENDERER.md §7 R1+R2): renders the tagged
  * volume raymarch meshes into a dedicated reduced-resolution render target
  * and composites the upsampled result into the canvas frame — re-rendering
@@ -82,6 +92,13 @@ import { useBrickStoreApi } from "../bricks/store/brickSlice";
  * Three's internal output pass (tone map + sRGB) still runs once, on the
  * canvas render, so tone mapping stays single and final. On unmount (2D
  * switch, flag off) the subscription drops and R3F's own render resumes.
+ *
+ * LABEL MASKS have a target and a cache key of their own (`renderLabelFrame`):
+ * they blend over what is behind them, which the additive volume target cannot
+ * hold, and a hover or an annotation must not re-march them either. They write
+ * the depth of their hits: opaque masks are what the image rays end at, drawn
+ * first and laid UNDER the images' additive quad (`IMAGES_END_AT_MASKS`); a
+ * faded mask is laid over them, and the images behind it are whole.
  *
  * All decisions live in the pure core (`platform/gpu/volumeCompositor.ts`); this
  * shell only executes renders and restores state in `finally` (the
@@ -254,6 +271,39 @@ const fitQuadToCamera = (quad: THREE.Mesh, camera: THREE.Camera): void => {
   quad.matrixWorld.multiplyMatrices(camera.matrixWorld, scratchQuadLocal);
 };
 
+/** A camera-fitted quad that lays a cached target over the canvas pass. */
+const makeCompositeQuad = (
+  material: NodeMaterial,
+  dst: THREE.BlendingDstFactor,
+  renderOrder: number,
+): THREE.Mesh => {
+  material.transparent = true;
+  material.blending = THREE.CustomBlending;
+  material.blendEquation = THREE.AddEquation;
+  material.blendSrc = THREE.OneFactor;
+  material.blendDst = dst;
+  material.blendEquationAlpha = THREE.AddEquation;
+  material.blendSrcAlpha = THREE.OneFactor;
+  material.blendDstAlpha = dst;
+  material.depthTest = false;
+  material.depthWrite = false;
+  material.side = THREE.DoubleSide;
+  material.fog = false;
+  material.lights = false;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = renderOrder;
+  mesh.visible = false; // shown only inside the canvas pass
+  mesh.raycast = () => {};
+  // The world matrix is written directly by fitQuadToCamera every frame —
+  // nothing may recompute it from parents.
+  mesh.matrixAutoUpdate = false;
+  mesh.matrixWorldAutoUpdate = false;
+  mesh.userData[COMPOSITOR_INTERNAL] = true;
+  mesh.userData[EXCLUDE_FROM_CAPTURE] = true;
+  return mesh;
+};
+
 export const VolumeCompositor = () => {
   const viewStoreApi = useViewStoreApi();
   const viewerStoreApi = useBrickStoreApi();
@@ -302,6 +352,41 @@ export const VolumeCompositor = () => {
     });
     return created;
   }, []);
+  // LABEL MASKS. They blend OVER what is behind them (NormalBlending), so over
+  // a (0,0,0,0) clear their target ends up PREMULTIPLIED, several masks
+  // included: three blends rgb (SrcAlpha, 1-SrcAlpha) and alpha (1, 1-SrcAlpha).
+  // Compositing with (One, 1-SrcAlpha) is then what drawing them live did.
+  // 2×2 until a mask is on screen.
+  // Its depth is a TEXTURE: the occluders' and the masks' together, which the
+  // image volumes read as the surface their rays end at.
+  const labelTarget = useMemo(
+    () =>
+      new THREE.RenderTarget(2, 2, {
+        depthBuffer: true,
+        depthTexture: new THREE.DepthTexture(2, 2),
+        type: THREE.HalfFloatType,
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        generateMipmaps: false,
+      }),
+    [],
+  );
+  const labelQuad = useMemo(() => {
+    const material = new NodeMaterial();
+    material.colorNode = TSL.texture(labelTarget.texture, TSL.screenUV);
+    // The masks' own slot: over the composited volumes (1), under the
+    // interaction overlays (8+).
+    return makeCompositeQuad(material, THREE.OneMinusSrcAlphaFactor, 2);
+  }, [labelTarget]);
+  useEffect(
+    () => () => {
+      labelTarget.depthTexture?.dispose();
+      labelTarget.dispose();
+      labelQuad.geometry.dispose();
+      (labelQuad.material as THREE.Material).dispose();
+    },
+    [labelTarget, labelQuad],
+  );
   const drivenOccludersRef = useRef(new Set<OccluderDepthHandles>());
 
   // SETTLE ACCUMULATION: one jittered re-render lands here, then is merged
@@ -425,34 +510,10 @@ export const VolumeCompositor = () => {
           return out;
         })();
     material.userData.postChain = chain;
-    material.transparent = true;
-    material.blending = THREE.CustomBlending;
-    material.blendEquation = THREE.AddEquation;
-    material.blendSrc = THREE.OneFactor;
-    material.blendDst = THREE.OneFactor;
-    material.blendEquationAlpha = THREE.AddEquation;
-    material.blendSrcAlpha = THREE.OneFactor;
-    material.blendDstAlpha = THREE.OneFactor;
-    material.depthTest = false;
-    material.depthWrite = false;
-    material.side = THREE.DoubleSide;
-    material.fog = false;
-    material.lights = false;
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
-    mesh.frustumCulled = false;
-    // The image volumes' slot: labels (2, live in the canvas pass), fabriks
-    // slab overlays (3) and interaction overlays (8+) must draw OVER the
-    // composited volumes, exactly as they draw over direct volumes today.
-    mesh.renderOrder = 1;
-    mesh.visible = false; // shown only inside the canvas pass
-    mesh.raycast = () => {};
-    // The world matrix is written directly by fitQuadToCamera every frame —
-    // nothing may recompute it from parents.
-    mesh.matrixAutoUpdate = false;
-    mesh.matrixWorldAutoUpdate = false;
-    mesh.userData[COMPOSITOR_INTERNAL] = true;
-    mesh.userData[EXCLUDE_FROM_CAPTURE] = true;
-    return mesh;
+    // The image volumes' slot: labels (2), fabriks slab overlays (3) and
+    // interaction overlays (8+) must draw OVER the composited volumes,
+    // exactly as they draw over direct volumes today.
+    return makeCompositeQuad(material, THREE.OneFactor, 1);
     // `postActive` only — the SHAPE of the chain. Rebuilding on every slider
     // tick would thrash the bloom node's mip targets.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -509,11 +570,32 @@ export const VolumeCompositor = () => {
   }, [viewerStoreApi, target, stats, meter]);
 
   const previousKeyRef = useRef<VolumeFrameKey | null>(null);
+  /** The label target's own cache: key, content, when it last rendered — and,
+   * for the images that end at it, a counter of the renders that may have moved
+   * its depth (`depthKey` says what the last one was drawn from). */
+  const labelCacheRef = useRef<{
+    previous: VolumeFrameKey | null;
+    hasContent: boolean;
+    renderedAt: number;
+    depthKey: string;
+    depthEpoch: number;
+  }>({
+    previous: null,
+    hasContent: false,
+    renderedAt: Number.NEGATIVE_INFINITY,
+    depthKey: "",
+    depthEpoch: 0,
+  });
   // Per-frame scratch, allocated once: the pass-set arrays `collectPassSets`
   // refills, and TWO camera-element buffers used ping-pong — the previous
   // frame's key holds one by reference (see decideVolumeFrame), so this frame
   // must write the other.
-  const passSetsRef = useRef<PassSets>({ volumeMeshes: [], occluders: [], otherRenderables: [] });
+  const passSetsRef = useRef<PassSets>({
+    volumeMeshes: [],
+    labelMeshes: [],
+    occluders: [],
+    otherRenderables: [],
+  });
   // Scratch for the per-pass hide/restore bookkeeping (one list per hide
   // site, since the sites nest) and the prepass colorWrite flags.
   const hideScratchRef = useRef({
@@ -521,6 +603,8 @@ export const VolumeCompositor = () => {
     volumesPrepass: [] as THREE.Object3D[],
     occluders: [] as THREE.Object3D[],
     volumesCanvas: [] as THREE.Object3D[],
+    labels: [] as THREE.Object3D[],
+    labelsCanvas: [] as THREE.Object3D[],
     colorWrite: new Map<THREE.Material, boolean>(),
   });
   const cameraBuffersRef = useRef<[number[], number[]]>([new Array(16).fill(0), new Array(16).fill(0)]);
@@ -628,6 +712,7 @@ export const VolumeCompositor = () => {
       clearAccumTimer();
       qualityGovernor.setSettleRefineStage(0);
       quad.visible = false;
+      labelQuad.visible = false;
       try {
         gl.setRenderTarget(null);
       } catch {
@@ -668,10 +753,16 @@ export const VolumeCompositor = () => {
     const { scene, camera } = state;
 
     const sets = collectPassSets(scene, passSetsRef.current);
+    // Nothing cached to keep for a set that is not on screen.
     if (sets.volumeMeshes.length === 0) {
-      // No volume passes mounted: plain frame, forget the cache.
       hasContentRef.current = false;
       previousKeyRef.current = null;
+    }
+    if (sets.labelMeshes.length === 0) {
+      labelCacheRef.current.hasContent = false;
+      labelCacheRef.current.previous = null;
+    }
+    if (sets.volumeMeshes.length === 0 && sets.labelMeshes.length === 0) {
       gl.render(scene, camera);
       return;
     }
@@ -696,6 +787,211 @@ export const VolumeCompositor = () => {
       bufferHeight: state.size.height * dpr,
       scale,
     });
+
+    // --- Camera key and streaming cadence, shared by both targets -----------
+    scratchVP
+      .copy(camera.projectionMatrix)
+      .multiply(scratchView.copy(camera.matrixWorld).invert());
+    cameraBufferIndexRef.current ^= 1;
+    const cameraElements = cameraBuffersRef.current[cameraBufferIndexRef.current];
+    for (let i = 0; i < 16; i++) cameraElements[i] = scratchVP.elements[i];
+    const frame: PassFrame = {
+      state,
+      sets,
+      profile,
+      interacting,
+      streaming,
+      scale,
+      dpr,
+      nextSize,
+      cameraElements,
+      // eslint-disable-next-line react-hooks/purity -- the frame loop, not a render
+      frameAt: performance.now(),
+    };
+    // The masks first: opaque ones are where this frame's image rays end.
+    if (sets.labelMeshes.length > 0) renderLabelFrame(frame);
+    const masksInFront =
+      IMAGES_END_AT_MASKS &&
+      DEPTH_TERMINATED_RAYS &&
+      labelCacheRef.current.hasContent &&
+      masksOcclude(sets.labelMeshes);
+    if (sets.volumeMeshes.length > 0) renderVolumeFrame(frame, masksInFront);
+
+    // --- Canvas pass: everything but volumes and masks, plus their quads ----
+    const { volumesCanvas, labelsCanvas } = hideScratchRef.current;
+    hideObjectsInto(sets.volumeMeshes, volumesCanvas);
+    hideObjectsInto(sets.labelMeshes, labelsCanvas);
+    quad.visible = hasContentRef.current;
+    labelQuad.visible = labelCacheRef.current.hasContent;
+    // What the images hold is then in FRONT of the masks: it goes on top.
+    labelQuad.renderOrder = masksInFront ? 0.5 : 2;
+    if (quad.visible) fitQuadToCamera(quad, camera);
+    if (labelQuad.visible) fitQuadToCamera(labelQuad, camera);
+    try {
+      gl.render(scene, camera);
+      // The composite drew, so the bloom (if any) consumed its input.
+      if (quad.visible) bloomDirtyRef.current = false;
+    } finally {
+      quad.visible = false;
+      labelQuad.visible = false;
+      restoreHidden(volumesCanvas);
+      restoreHidden(labelsCanvas);
+    }
+  };
+
+  /** What one frame's passes agree on: decided once, read by both targets. */
+  type PassFrame = {
+    state: FrameState;
+    sets: PassSets;
+    profile: ReturnType<typeof qualityGovernor.getProfile>;
+    interacting: boolean;
+    streaming: boolean;
+    scale: number;
+    dpr: number;
+    nextSize: { width: number; height: number };
+    cameraElements: readonly number[];
+    frameAt: number;
+  };
+
+  /**
+   * May a target last rendered at `renderedAt` re-render for streamed bricks
+   * alone? Not while a tool's press is in flight: a re-raymarch only to show
+   * newly landed bricks is the most expensive frame there is (~50 ms of GPU
+   * on a slow machine), and under a drag it is the drag that pays — few, late
+   * pointer moves. The cached composite is shown instead; the owed frame
+   * below keeps knocking and renders once the press is over.
+   */
+  const streamDueFor = ({ frameAt, profile }: PassFrame, renderedAt: number): boolean =>
+    !toolPressOpen(ledger) && streamRenderDue(frameAt, renderedAt, profile.residencyBumpMs);
+
+  /**
+   * Bricks may have landed that a cached frame does not show. Owe the frame
+   * that will: nothing else is guaranteed to ask for one once the cadence
+   * elapses (the residency gate's own invalidate may have been this very
+   * frame).
+   */
+  const oweStreamFrame = ({ frameAt, profile }: PassFrame, renderedAt: number): void => {
+    if (streamFrameTimerRef.current !== null) return;
+    const cadence = STREAM_RENDER_CADENCE_SHARE * profile.residencyBumpMs;
+    streamFrameTimerRef.current = setTimeout(
+      () => {
+        streamFrameTimerRef.current = null;
+        invalidate();
+      },
+      // Held back by a press, the cadence has long elapsed: knock at the
+      // cadence, not on every frame.
+      Math.max(toolPressOpen(ledger) ? cadence : 0, cadence - (frameAt - renderedAt)),
+    );
+  };
+
+  /**
+   * The key a rendered frame leaves behind. During a gesture its structure
+   * half stays unbuilt (`VolumeFrameKey.structureKey`), which the next frame
+   * reads as "changed". Right while moving, but the first STILL frame then
+   * marched its full-resolution image twice, the second time for nothing.
+   */
+  const keepKey = (
+    { interacting, streaming }: PassFrame,
+    resolved: VolumeFrameKey,
+    structureKey: () => string,
+  ): VolumeFrameKey => {
+    if (!interacting && !streaming) resolved.structureKey ??= structureKey();
+    return resolved;
+  };
+
+  /** Re-render the masks' target when something they are drawn from moved. */
+  const renderLabelFrame = (frame: PassFrame): void => {
+    const { state, sets, streaming, nextSize, cameraElements, frameAt } = frame;
+    const gl = state.gl as unknown as CompositorRenderer;
+    const { camera } = state;
+    const scene = state.scene as THREE.Scene;
+    const cache = labelCacheRef.current;
+    if (needsTargetResize({ width: labelTarget.width, height: labelTarget.height }, nextSize)) {
+      labelTarget.setSize(nextSize.width, nextSize.height);
+      cache.hasContent = false;
+    }
+    const viewer = viewerStoreApi.getState();
+    const streamDue = streamDueFor(frame, cache.renderedAt);
+    const decision = decideVolumeFrame({
+      cacheEnabled: true,
+      hasTargetContent: cache.hasContent,
+      streaming,
+      streamRenderDue: streamDue,
+      key: {
+        cameraElements,
+        structureKey: () => buildLabelStructureKey(sets),
+        residencyVersion: viewer.residencyVersion,
+        poolsVersion: viewer.poolsVersion,
+        qualityVersion: qualityGovernor.getVersion(),
+        trackerVersion: viewer.volumeInputs.labelVersion,
+        targetWidth: nextSize.width,
+        targetHeight: nextSize.height,
+      },
+      trackerReason: viewer.volumeInputs.lastLabelReason,
+      previous: cache.previous,
+    });
+    cache.previous = keepKey(frame, decision.resolved, () => buildLabelStructureKey(sets));
+    if (!decision.render) {
+      if (streaming && !streamDue) oweStreamFrame(frame, cache.renderedAt);
+      return;
+    }
+    cache.renderedAt = frameAt;
+    // Which bricks, which level, which surface — everything but the colours.
+    // (The camera, size and placement are in the images' own key.)
+    const depthKey = `${viewer.residencyVersion}|${viewer.poolsVersion}|${viewer.volumeInputs.labelDepthVersion}`;
+    if (streaming || depthKey !== cache.depthKey) cache.depthEpoch += 1;
+    cache.depthKey = depthKey;
+    perfMonitor.markEvent("labels:render", { info: decision.reason }); // no-op unless recording
+
+    const prevTarget = gl.getRenderTarget();
+    const prevAutoClear = gl.autoClear;
+    gl.getClearColor(scratchClearColor);
+    const prevClearAlpha = gl.getClearAlpha();
+    const prevBackground = scene.background;
+    const hide = hideScratchRef.current;
+    hideObjectsInto(sets.otherRenderables, hide.others);
+    hideObjectsInto(sets.volumeMeshes, hide.volumesPrepass);
+    try {
+      // The premultiplied invariant needs a (0,0,0,0) clear (see the volume pass).
+      scene.background = null;
+      gl.setClearColor(0x000000, 0);
+      gl.setRenderTarget(labelTarget);
+      gl.autoClear = true;
+      if (sets.occluders.length > 0) {
+        // The occluders' depth first, their own materials with colorWrite off:
+        // the mask's box then tests against it, as it did against the canvas'.
+        hideObjectsInto(sets.labelMeshes, hide.labels);
+        disableColorWriteInto(sets.occluders, hide.colorWrite);
+        try {
+          gl.render(scene, camera);
+        } finally {
+          restoreColorWrite(hide.colorWrite);
+          restoreHidden(hide.labels);
+        }
+        hideObjectsInto(sets.occluders, hide.occluders);
+        gl.autoClear = false;
+      }
+      gl.render(scene, camera);
+      cache.hasContent = true;
+    } finally {
+      restoreHidden(hide.occluders);
+      restoreHidden(hide.volumesPrepass);
+      restoreHidden(hide.others);
+      scene.background = prevBackground;
+      gl.autoClear = prevAutoClear;
+      gl.setClearColor(scratchClearColor, prevClearAlpha);
+      gl.setRenderTarget(prevTarget);
+    }
+  };
+
+  const renderVolumeFrame = (
+    frame: PassFrame,
+    /** The label target's depth, this camera's, is where the rays end. */
+    endAtMasks: boolean,
+  ): void => {
+    const { state, sets, profile, interacting, streaming, scale, dpr, nextSize, cameraElements, frameAt } = frame;
+    const gl = state.gl as unknown as CompositorRenderer;
+    const { scene, camera } = state;
     if (
       needsTargetResize({ width: target.width, height: target.height }, nextSize)
     ) {
@@ -707,35 +1003,27 @@ export const VolumeCompositor = () => {
     }
 
     // --- Frame decision (R1) ------------------------------------------------
-    scratchVP
-      .copy(camera.projectionMatrix)
-      .multiply(scratchView.copy(camera.matrixWorld).invert());
     const viewer = viewerStoreApi.getState();
-    cameraBufferIndexRef.current ^= 1;
-    const cameraElements = cameraBuffersRef.current[cameraBufferIndexRef.current];
-    for (let i = 0; i < 16; i++) cameraElements[i] = scratchVP.elements[i];
     const key = {
       cameraElements,
       // Thunk: `decideVolumeFrame` calls this only if the camera/size/version
       // compares all pass. During a gesture they never do, so the per-frame
       // string build below simply does not happen.
-      structureKey: () => buildVolumeStructureKey(sets),
+      structureKey: () =>
+        endAtMasks
+          ? `${buildVolumeStructureKey(sets)}//${buildLabelStructureKey(sets)}`
+          : buildVolumeStructureKey(sets),
       residencyVersion: viewer.residencyVersion,
       poolsVersion: viewer.poolsVersion,
       qualityVersion: qualityGovernor.getVersion(),
-      trackerVersion: viewer.volumeInputs.version,
+      // Both only ever grow, so the sum moves when either does. Turning the
+      // coupling on or off is the structure key's to notice.
+      trackerVersion:
+        viewer.volumeInputs.version + (endAtMasks ? labelCacheRef.current.depthEpoch : 0),
       targetWidth: nextSize.width,
       targetHeight: nextSize.height,
     };
-    const frameAt = performance.now();
-    // Not while a tool's press is in flight: a re-raymarch only to show
-    // newly landed bricks is the most expensive frame there is (~50 ms of GPU
-    // on a slow machine), and under a drag it is the drag that pays — few,
-    // late pointer moves. The cached composite is shown instead; the owed
-    // frame below keeps knocking and renders once the press is over.
-    const streamDue =
-      !toolPressOpen(ledger) &&
-      streamRenderDue(frameAt, lastVolumeRenderAtRef.current, profile.residencyBumpMs);
+    const streamDue = streamDueFor(frame, lastVolumeRenderAtRef.current);
     const decision = decideVolumeFrame({
       cacheEnabled: true,
       hasTargetContent: hasContentRef.current,
@@ -747,31 +1035,15 @@ export const VolumeCompositor = () => {
     });
     if (decision.render) {
       lastVolumeRenderAtRef.current = frameAt;
-    } else if (streaming && !streamDue && streamFrameTimerRef.current === null) {
-      // Bricks may have landed that this cached frame does not show. Owe the
-      // frame that will: nothing else is guaranteed to ask for one once the
-      // cadence elapses (the residency gate's own invalidate may have been
-      // this very frame).
-      streamFrameTimerRef.current = setTimeout(
-        () => {
-          streamFrameTimerRef.current = null;
-          invalidate();
-        },
-        Math.max(
-          // Held back by a press, the cadence has long elapsed: knock at the
-          // cadence, not on every frame.
-          toolPressOpen(ledger) ? STREAM_RENDER_CADENCE_SHARE * profile.residencyBumpMs : 0,
-          STREAM_RENDER_CADENCE_SHARE * profile.residencyBumpMs -
-            (frameAt - lastVolumeRenderAtRef.current),
-        ),
-      );
+    } else if (streaming && !streamDue) {
+      oweStreamFrame(frame, lastVolumeRenderAtRef.current);
     }
     stats.onFrame(decision);
     perfMonitor.markVolumeFrame(decision.render ? decision.reason : "cached"); // no-op unless recording
     // The RESOLVED key, not the thunk-bearing input: it carries structureKey
     // only when the decision actually needed it (null otherwise, which the next
     // frame reads as "changed").
-    previousKeyRef.current = decision.resolved;
+    previousKeyRef.current = keepKey(frame, decision.resolved, key.structureKey);
 
     // --- Volume pass(es) into the target(s) ---------------------------------
     // The depth view (hold Q / Shift+Q) re-marches the same meshes with
@@ -795,11 +1067,25 @@ export const VolumeCompositor = () => {
       const prevBackground = sceneWithBackground.background;
       const hideScratch = hideScratchRef.current;
       hideObjectsInto(sets.otherRenderables, hideScratch.others);
+      hideObjectsInto(sets.labelMeshes, hideScratch.labels);
       try {
         sceneWithBackground.background = null;
         gl.setClearColor(0x000000, 0);
         gl.setRenderTarget(into);
-        if (sets.occluders.length > 0 && DEPTH_TERMINATED_RAYS) {
+        if (endAtMasks) {
+          // The label target already holds the occluders' depth and the masks'.
+          hideObjectsInto(sets.occluders, hideScratch.occluders);
+          setOccluderDepth(
+            sets.volumeMeshes,
+            labelTarget.depthTexture,
+            camera,
+            into.width,
+            into.height,
+            drivenOccludersRef.current,
+          );
+          gl.autoClear = true;
+          gl.render(scene, camera);
+        } else if (sets.occluders.length > 0 && DEPTH_TERMINATED_RAYS) {
           // Occluders alone, with their OWN materials and colorWrite off
           // (never scene.overrideMaterial — a plain override corrupts
           // BatchedMesh multi-draw ranges), into the occluder target's depth
@@ -865,6 +1151,7 @@ export const VolumeCompositor = () => {
         // `restoreHidden` is a no-op on an empty (never filled) list.
         restoreHidden(hideScratch.occluders);
         restoreHidden(hideScratch.others);
+        restoreHidden(hideScratch.labels);
         sceneWithBackground.background = prevBackground;
         gl.autoClear = prevAutoClear;
         gl.setClearColor(scratchClearColor, prevClearAlpha);
@@ -980,20 +1267,6 @@ export const VolumeCompositor = () => {
     } else if (refine === "advance") {
       scheduleRefine(qualityGovernor.getSettleRefineStage() + 1);
     }
-
-    // --- Canvas pass: everything but volumes, plus the composite quad ------
-    const volumesCanvas = hideScratchRef.current.volumesCanvas;
-    hideObjectsInto(sets.volumeMeshes, volumesCanvas);
-    quad.visible = hasContentRef.current;
-    if (quad.visible) fitQuadToCamera(quad, camera);
-    try {
-      gl.render(scene, camera);
-      // The composite drew, so the bloom (if any) consumed its input.
-      if (quad.visible) bloomDirtyRef.current = false;
-    } finally {
-      quad.visible = false;
-      restoreHidden(volumesCanvas);
-    }
   };
 
   // On the scene's root, never under whatever group holds the compositor: a stage that
@@ -1002,11 +1275,11 @@ export const VolumeCompositor = () => {
   // the layers (2×2 of the scene's units at its origin).
   const root = useThree((state) => state.scene);
   useEffect(() => {
-    root.add(quad);
+    root.add(quad, labelQuad);
     return () => {
-      root.remove(quad);
+      root.remove(quad, labelQuad);
     };
-  }, [root, quad]);
+  }, [root, quad, labelQuad]);
 
   return null;
 };

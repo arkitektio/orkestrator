@@ -49,6 +49,73 @@ Until then `lok.hubServices` (`lok/operations.ts`) reads them off
 
 ## mikro
 
+### The setups a part is or was on (from 2026-12-28)
+
+- **Add:** `Part.setups: [SetupPart!]!` and `SetupPart.setup: Setup!`: the setups `setSetupParts` put
+  it on, with `since` and `until`.
+- **Why:** the part page (`/mikro/parts/:id`) puts a part on a setup, but cannot say which it is on.
+  A setup lists its parts; a part does not know its setups.
+- **Until then:** the page shows only the setups of the instruments that have the part
+  (`Part.instruments.setup`). A part put on a setup directly is seen on the setup's page.
+
+### When data was taken, said while linking it (from 2026-12-28)
+
+Linking an image to its sample (`mikro/components/entity/LinkFeature.tsx`)
+makes a measurement over the time its recording says, which is right and needs
+nothing more. When the recording says no time, the measurement has none, and
+the person linking usually knows it. Ask:
+
+- **`CreateInstanceMentionInput.start` / `.end: DateTime`** (MEASURES): the
+  time of the measurement this mention makes, for data whose recording says
+  none. Refused when `measurement` is given or the data already has one.
+  `recordEvent` takes a `start`, but its `measured` takes no `newEntity`, so a
+  new sample could not be made in the same transaction.
+
+Once it ships, the "doesn't say when this was taken" line
+(`RecordedTime.tsx`) becomes a date field. Until then it only says so, and the
+time can be set afterwards by editing the measurement.
+
+### Short names for antibodies and other reagents (from 2026-12-28)
+
+Each layer's row (`LayerLegend.tsx`), and the legend over the picture when it is on (`ChannelLegend.tsx`), say what the colours show: per colour the
+target it shows, and on hover the antibodies and the dye it is shown by. A kind
+has only its full `label`, so the line has no room for "NeuN  rabbit anti-NeuN ·
+Alexa Fluor 488". Papers write "αNeuN · AF488". Ask:
+
+- **`EntityKind.shortLabel: String!`**: what it is called where there is no
+  room. As typed (`shortLabel` on `createEntityKind`, `updateEntityKind` and
+  `ensureEntityKind`), else worked out, else its `label`:
+  - an antibody, from its BINDS (and the species it was raised in, where it
+    binds another species' IgG): `rabbit anti-NeuN` → `αNeuN`,
+    `goat anti-rabbit IgG` → `GαRb`;
+  - a conjugate, with the short name of what it BEARS:
+    `goat anti-rabbit Alexa Fluor 488` → `GαRb-488`;
+  - a dye by its usual abbreviation: `Alexa Fluor 488` → `AF488`,
+    `Alexa Fluor 568` → `AF568`, `ATTO 647N` stays.
+- **`ChannelReading.shortName: String`**: the legend's line as one string,
+  from the same parts (`NeuN (αNeuN · AF488)`), so an export or another app
+  labels a figure the same way. Null when nothing is known of the channel.
+
+Until then the line says only the target, and the full labels are on hover. The client shortens nothing itself: guessing
+from the text of a label goes wrong for every one not written "X anti-Y".
+
+### Every dye on the sample, with how it got there (from 2026-12-28)
+
+The client no longer walks a sample's events to work out its dyes; what
+`channelLabelling` says is all it shows. Two things went with it from the
+Channels section (`ChannelsSection.tsx`): how a dye with no target came to be
+in the sample ("carried by Mouse 7, made from Ai14"), and the offer to fetch a
+full spectrum for a dye that no channel was matched to. Ask:
+
+- **`ChannelLabelling.dyes: [SampleDye!]!`**: every fluorophore on the sample
+  when it was imaged, as the matching sees it: `kind`, `events` (the steps that
+  put it on), `carriedBy: [Entity!]!` (what has it by itself), and `encodedBy:
+  EntityKind` (the DNA it is made from) with `missing: [EntityKind!]!` (what
+  that needs and is not on record, a Cre).
+
+Until then neither is shown, and "nothing fluorescent on the sample" cannot be
+told from "nothing that fits".
+
 ### The derivation key on every lineage tile (from 2026-12-18)
 
 Names are deprecated for derived datasets: a derived container is called by

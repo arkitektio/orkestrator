@@ -332,7 +332,7 @@ const ValuesPane = ({ readings, onDone }: { readings: readonly ProbeResult[]; on
         <Button
           variant="outline"
           size="sm"
-          title="Keep this point in the Probe tab, to compare with others"
+          title="Keep this point in the Inspect tab, to compare with others"
           onClick={() => {
             createProbePinning({ viewerStore, sceneStore, modeStore, brickStore }).pin(lead);
             onDone();

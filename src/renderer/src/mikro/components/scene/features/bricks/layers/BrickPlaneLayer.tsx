@@ -32,7 +32,7 @@ import {
 } from "./useBrickMaterialBundle";
 import { useCropClipUniforms } from "./useCropClipUniforms";
 import { lensSpatialClip } from "../../../platform/coords/layerVoxelBox";
-import { useBrickStore } from "../store/brickSlice";
+import { useLayerPool, useBrickStore } from "../store/brickSlice";
 import { useModeStore } from "../../../platform/stores/modeStore";
 import { usePlaneKind, useSliceCutGeometry } from "./useSliceCut";
 
@@ -60,10 +60,6 @@ export const BrickPlaneLayer = ({ layerId }: { layerId: string }) => {
   const planHasNodes = useBrickStore(
     (s) => (s.nodePlans[layerId]?.nodes.length ?? 0) > 0,
   );
-  // Re-render when the pool handle appears/rebuilds/disposes — pool lifecycle
-  // only (see BrickVolumeLayer), never the streaming residency counter.
-  useBrickStore((s) => s.poolsVersion);
-  const brickSystem = useBrickStore((s) => s.brickSystem);
   const isDebug = useViewerStore((s) => s.debug);
   const invalidate = useThree((state) => state.invalidate);
   const gl = useThree((state) => state.gl);
@@ -86,7 +82,7 @@ export const BrickPlaneLayer = ({ layerId }: { layerId: string }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layer?.affineMatrix]);
 
-  const pool = brickSystem?.getLayerPool(layerId) ?? null;
+  const pool = useLayerPool(layerId);
 
   // A SLAB (one of the layer's slices) or a CUT (the world plane through a
   // layer tilted against it, sampled from a 3D pool — `useSliceCut.ts`).

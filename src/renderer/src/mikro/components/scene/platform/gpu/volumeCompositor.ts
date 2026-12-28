@@ -18,18 +18,47 @@ import type { PassSets } from "../visibility/passVisibility";
  * counter covers (uniform writes). Components bump it alongside their
  * existing `invalidate()`; the compositor reads it imperatively per frame. */
 export type VolumeInputsTracker = {
+  /** The IMAGE volumes' counter and the reason it last moved. */
   version: number;
   lastReason: string;
+  /** The same for the label masks, which are cached in a target of their own. */
+  labelVersion: number;
+  lastLabelReason: string;
+  /** The label changes that move a mask's SURFACE, not just its colours: the
+   * images end at opaque masks, so these reach them too (`masksOcclude`). */
+  labelDepthVersion: number;
+  /** Something both are drawn through: camera uniforms, crop box, occluders. */
   bump: (reason: string) => void;
+  /** Only the images (a contrast drag must not re-march the masks). */
+  bumpImage: (reason: string) => void;
+  /** Only the masks (a mask's colouring must not re-march the images). */
+  bumpLabel: (reason: string) => void;
+  /** Only the masks, but which pixels they cover, or how opaquely, changed. */
+  bumpLabelDepth: (reason: string) => void;
 };
 
 export const createVolumeInputsTracker = (): VolumeInputsTracker => {
   const tracker: VolumeInputsTracker = {
     version: 0,
     lastReason: "init",
+    labelVersion: 0,
+    lastLabelReason: "init",
+    labelDepthVersion: 0,
     bump: (reason: string) => {
+      tracker.bumpImage(reason);
+      tracker.bumpLabelDepth(reason);
+    },
+    bumpImage: (reason: string) => {
       tracker.version += 1;
       tracker.lastReason = reason;
+    },
+    bumpLabel: (reason: string) => {
+      tracker.labelVersion += 1;
+      tracker.lastLabelReason = reason;
+    },
+    bumpLabelDepth: (reason: string) => {
+      tracker.labelDepthVersion += 1;
+      tracker.bumpLabel(reason);
     },
   };
   return tracker;
@@ -52,9 +81,42 @@ export const createVolumeInputsTracker = (): VolumeInputsTracker => {
  * `collectPassSets` prunes invisible subtrees, so a hidden layer genuinely
  * leaves this set.
  */
-export function buildVolumeStructureKey(sets: PassSets): string {
-  let key = `${sets.volumeMeshes.length}/${sets.occluders.length}`;
-  for (let i = 0; i < sets.volumeMeshes.length; i++) key += objectKey(sets.volumeMeshes[i]);
+export function buildVolumeStructureKey(
+  sets: Pick<PassSets, "volumeMeshes" | "occluders">,
+): string {
+  return passStructureKey(sets.volumeMeshes, sets);
+}
+
+/** The same key for the label masks' target, over the same occluders. */
+export function buildLabelStructureKey(
+  sets: Pick<PassSets, "labelMeshes" | "occluders">,
+): string {
+  return passStructureKey(sets.labelMeshes, sets);
+}
+
+/**
+ * May the image rays END at the masks? Only when nothing shows through any of
+ * them: behind a faded mask the image must still be there to see. One depth
+ * texture holds them all, so one faded mask turns it off for all.
+ */
+export function masksOcclude(labelMeshes: readonly THREE.Object3D[]): boolean {
+  if (labelMeshes.length === 0) return false;
+  return labelMeshes.every((mesh) => {
+    const material = (mesh as THREE.Mesh).material as THREE.Material;
+    const opacity = material.userData?.labelOpacity as { value: number } | undefined;
+    return opacity !== undefined && opacity.value >= OPAQUE_MASK;
+  });
+}
+
+/** A slider at its end, give or take its rounding. */
+const OPAQUE_MASK = 0.999;
+
+function passStructureKey(
+  meshes: readonly THREE.Object3D[],
+  sets: Pick<PassSets, "occluders">,
+): string {
+  let key = `${meshes.length}/${sets.occluders.length}`;
+  for (let i = 0; i < meshes.length; i++) key += objectKey(meshes[i]);
   for (let i = 0; i < sets.occluders.length; i++) key += objectKey(sets.occluders[i]);
   return key;
 }

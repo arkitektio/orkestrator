@@ -7,25 +7,25 @@ import { useState } from 'react'
 import type { Curve, FpbaseEntry } from '../../../../../main/fpbase/protocol'
 import {
   BehaviourType,
-  type KindCategory,
   type KindCurvesQuery,
   KindSource,
   useEnsureEntityKindMutation,
   useKindCurvesQuery
 } from '../../api/graphql'
-import type { SampleDye } from '../../lib/fluorophores/sampleDyes'
 
 /** Null outside the desktop app: FPbase answers no other website's pages. */
 const fpbase = () => window.api?.fpbase ?? null
 
-/** A dye whose whole spectrum is not on record, and its peaks, as mikro has them. */
-type Bare = SampleDye & { peaks: { excitation?: string; emission: string } }
+type Dye = KindCurvesQuery['entityKinds'][number]
+
+/** A dye whose whole spectrum is not on record, its peaks, and its entry in FPbase, as mikro has them. */
+type Bare = Dye & { accession: string | null; peaks: { excitation?: string; emission: string } }
 
 const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
 
 /** The one entry a dye's name leaves no doubt about. */
 export const surelyIs = (
-  dye: Pick<SampleDye, 'label'>,
+  dye: Pick<Dye, 'label'>,
   found: readonly FpbaseEntry[]
 ): FpbaseEntry | null => {
   const same = found.filter(({ name }) => plain(name) === plain(dye.label))
@@ -33,17 +33,13 @@ export const surelyIs = (
 }
 
 /** The dyes mikro knows only the peaks of. One with several glows is left out: which curve is whose is not said. */
-const withoutCurves = (
-  dyes: readonly SampleDye[],
-  kinds: KindCurvesQuery['entityKinds']
-): Bare[] =>
-  dyes.flatMap((dye) => {
-    const glows = (kinds.find(({ id }) => id === dye.id)?.behaviours ?? []).filter(
-      ({ type, attribute }) => type === BehaviourType.Fluoresces && !attribute
-    )
+const withoutCurves = (kinds: readonly Dye[]): Bare[] =>
+  kinds.flatMap((dye) => {
+    const glows = dye.behaviours.filter(({ type, attribute }) => type === BehaviourType.Fluoresces && !attribute)
     const [glow] = glows
     if (glows.length !== 1 || !glow?.emission || glow.excitationCurve || glow.emissionCurve) return []
-    return [{ ...dye, peaks: { excitation: glow.excitation ?? undefined, emission: glow.emission } }]
+    const accession = dye.identifiers.find(({ source }) => source === KindSource.Fpbase)?.accession ?? null
+    return [{ ...dye, accession, peaks: { excitation: glow.excitation ?? undefined, emission: glow.emission } }]
   })
 
 const pointsOf = (curve: Curve) =>
@@ -61,7 +57,7 @@ const useTake = () => {
         input: {
           key: dye.key,
           label: dye.label,
-          category: dye.category as KindCategory,
+          category: dye.category,
           identifiers:
             dye.accession === accession ? undefined : [{ source: KindSource.Fpbase, accession }],
           behaviours: [
@@ -167,16 +163,15 @@ const Search = ({ dye }: { dye: Bare }) => {
 }
 
 /**
- * The dyes only the peaks are known of. Their whole spectra are fetched when
+ * Of these kinds (their ids), the dyes only the peaks are known of. Their whole spectra are fetched when
  * somebody asks: all that FPbase has under the very same name at once, any
  * other by looking for it.
  */
-export const SpectraPrompt = ({ dyes }: { dyes: readonly SampleDye[] }) => {
+export const SpectraPrompt = ({ ids }: { ids: string[] }) => {
   const take = useTake()
   const [busy, setBusy] = useState(false)
-  const ids = dyes.map(({ id }) => id)
   const { data } = useKindCurvesQuery({ variables: { ids }, skip: ids.length === 0 })
-  const missing = withoutCurves(dyes, data?.entityKinds ?? [])
+  const missing = withoutCurves(data?.entityKinds ?? [])
   if (missing.length === 0 || !fpbase()) return null
 
   const all = async () => {

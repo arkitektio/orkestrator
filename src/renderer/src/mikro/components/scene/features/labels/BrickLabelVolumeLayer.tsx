@@ -11,6 +11,7 @@ import { useLabelColorLut } from "./useLabelColorLut";
 import { buildAffineMatrix } from "../../platform/coords/worldTransform";
 import { useViewerStoreApi } from "../../platform/stores/viewerStore";
 import { useLayerTrackable } from "../../platform/visibility/useLayerTrackable";
+import { LABEL_PASS_OBJECT } from "../../platform/visibility/passVisibility";
 import { perfMonitor } from "../../platform/perf/perfMonitor";
 import { useBrickLayer } from "../bricks/layers/useBrickPlaneProbe";
 import { intersectLocalVolumeBox, localCropClip } from "../bricks/probeMath";
@@ -31,10 +32,11 @@ import { useSceneStoreApi } from "../../platform/stores/sceneStore";
 import { useBrickMaterialBundle } from "../bricks/layers/useBrickMaterialBundle";
 import {
   useStepScaleUniform,
-  useVolumePassRegistration,
   useVolumeRayUniforms,
 } from "../bricks/layers/useVolumeRayUniforms";
-import { useBrickStore, useBrickStoreApi } from "../bricks/store/brickSlice";
+import { useLayerPool, useBrickStore, useBrickStoreApi } from "../bricks/store/brickSlice";
+
+const LABEL_PASS_USER_DATA = { [LABEL_PASS_OBJECT]: true };
 
 /**
  * A label mask in 3D: a unit-box proxy whose fragment shader marches the brick
@@ -68,7 +70,6 @@ export const BrickLabelVolumeLayer = ({ layerId }: { layerId: string }) => {
   // SCALAR plan subscriptions only (P9c/P17) — see BrickVolumeLayer.
   const planTargetLevel = useBrickStore((s) => s.nodePlans[layerId]?.targetLevel);
   const planMode = useBrickStore((s) => s.nodePlans[layerId]?.mode);
-  useBrickStore((s) => s.poolsVersion);
   const brickSystem = useBrickStore((s) => s.brickSystem);
 
   const layer = useBrickLayer(layerId);
@@ -124,7 +125,7 @@ export const BrickLabelVolumeLayer = ({ layerId }: { layerId: string }) => {
     [layer],
   );
 
-  const pool = brickSystem?.getLayerPool(layerId) ?? null;
+  const pool = useLayerPool(layerId);
 
   const labelData = useMemo(() => buildLabelUniformData(layer), [layer]);
   const labelSignature = labelDataSignature(labelData);
@@ -139,13 +140,16 @@ export const BrickLabelVolumeLayer = ({ layerId }: { layerId: string }) => {
   // intensity raymarcher uses too.
   useEffect(() => {
     if (!bundle) return;
+    const surfaceMoved = bundle.nodes.uBackground.value !== labelData.background;
     updateLabelVolumeNodes(bundle.nodes, labelData);
-    // A frame, and deliberately NOT a `volumeInputs` bump: this mesh is not
-    // in the compositor's offscreen target (see the note on the mesh below),
-    // so a label edit must not re-raymarch the image volumes.
+    // The MASKS' cache key only: a label edit must not re-raymarch the images,
+    // unless it changes what there is to see past.
+    const { volumeInputs } = viewerStoreApi.getState();
+    if (surfaceMoved) volumeInputs.bumpLabelDepth("label-background");
+    else volumeInputs.bumpLabel("label-uniforms");
     invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bundle, labelSignature, invalidate]);
+  }, [bundle, labelSignature, invalidate, viewerStoreApi]);
 
   useCropClipUniforms(
     bundle?.nodes,
@@ -157,12 +161,12 @@ export const BrickLabelVolumeLayer = ({ layerId }: { layerId: string }) => {
     desiredLevel: planTargetLevel,
     worldMatrix: affineMatrix,
   });
-  // canvasPass=true: this material renders live in the canvas pass at full
-  // buffer resolution, so it never gets the compositor's motion-time 0.5×
-  // resolution cut and compensates with stride instead. No settleRefine for
-  // the same reason — nothing amortizes a boosted budget here.
-  useStepScaleUniform(bundle?.nodes, false, true);
-  useVolumePassRegistration(!!bundle);
+  // No settleRefine: this material's loop is compiled for the ordinary budget,
+  // and a first hit has no banding for a boosted one to smooth.
+  useStepScaleUniform(bundle?.nodes, false);
+  // NOT registered as a volume pass (`useVolumePassRegistration`): that count
+  // stretches every raymarch's stride, and a mask that stops at its first hit
+  // and hops what is empty is no second image's worth of work.
 
   // The picked colouring and the active filter rules, resolved into the
   // material's colour LUT. Shared with the other label mode — same table, same
@@ -299,18 +303,17 @@ export const BrickLabelVolumeLayer = ({ layerId }: { layerId: string }) => {
           spans [0..shape] and lattice point v renders at exactly affine(v) —
           COORDINATE_SYSTEMS.md "Coordinate conventions". `renderOrder` 2 puts the
           mask above an image volume's 1, matching the 2D pair. */}
-      {/* NOT tagged VOLUME_PASS_OBJECT: the compositor's offscreen target is
-          an ADDITIVE-DELTA buffer (see brickNodeMaterials' blending note) and
-          this material's NormalBlending cannot share it — the label raymarch
-          renders live in the canvas pass, drawn AFTER the composite quad
-          (renderOrder 2 > 1) exactly as it draws after image volumes today.
-          Folding labels into their own cached target is a noted follow-up. */}
+      {/* NOT tagged VOLUME_PASS_OBJECT: the volume target is an ADDITIVE-DELTA
+          buffer (see brickNodeMaterials' blending note) and this material's
+          NormalBlending cannot share it. The masks have a cached target of
+          their own, composited after the volumes' (`VolumeCompositor`). */}
       <mesh
         key={pool.structureSignature}
         ref={meshRef}
         scale={volumeSize}
         position={[volumeSize[0] / 2, volumeSize[1] / 2, volumeSize[2] / 2]}
         renderOrder={2}
+        userData={LABEL_PASS_USER_DATA}
         onPointerMove={!hoverEnabled ? undefined : (e) => {
           if (e.buttons !== 0) return;
           if (!answersProbe()) return;

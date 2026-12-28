@@ -4,6 +4,7 @@ fragment OpticalElement on OpticalElement {
   kind
   manufacturer
   model
+  partKey
   pose {
     position {
       x

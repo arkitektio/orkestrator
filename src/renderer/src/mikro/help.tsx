@@ -87,7 +87,7 @@ export const MIKRO_HELP = {
         <>Pick <b>Quad</b> in the view switch at the bottom right to see the XY, XZ and YZ slices beside the 3D view. Click in a slice to move the crosshair there: the other slices follow, and the 3D view shows where they cut. Zooming one slice zooms all three, and the button next to a panel’s name enlarges it.</>,
         <>To look at a stack from the side, open the view settings (the gear at the bottom right of the canvas) and pick another <b>Plane</b>, e.g. <b>XZ</b>; the Z slider then moves through the axis you now look down. Flat layers show <b>flat in this view</b> until you switch back, and camera tours only play in <b>XY</b>.</>,
         <>The <b>Info</b> tab shows what the dataset is, what it was derived from and what was derived from it.</>,
-        <>The <b>Acquisition</b> tab shows how it was acquired, as far as that was recorded: when, the light path and its instrument, how the microscope stood, and the OME metadata and source header in full. Type into a search box there to find a value by its name.</>,
+        <>The <b>Inspect</b> tab shows how each visible layer was acquired, as far as that was recorded, at what is on screen; hold <b>P</b> over the scene and it narrows to that point. A dataset in no scene shows its whole acquisition there: when, the light path and its instrument, how the microscope stood, and the OME metadata and source header in full. Type into a search box there to find a value by its name.</>,
       ]}
     />
   ),
@@ -432,7 +432,7 @@ export const MIKRO_HELP = {
         <>Press <b>Name</b> (or <b>Rename</b>) to say what your facility calls it. Its optics and its datasets stay as they are.</>,
         <>Under <b>Acquired on it</b>, click a dataset to open it. Press <b>Show more</b> for older ones.</>,
         <>Hover a part of the drawing to read what is recorded about it. Click the drawing to open it in 3D.</>,
-        <>To see how it was set for a dataset, open the dataset and its <b>Acquisition</b> tab.</>,
+        <>To see how it was set for a dataset, open the dataset and its <b>Inspect</b> tab.</>,
       ]}
     />
   ),
@@ -748,7 +748,7 @@ export const MIKRO_HELP = {
         <>Open the <b>Layers</b> tab of the sidebar to show or hide layers and change their contrast and channels.</>,
         <>Press <b>+ Add derived</b> under the layers: what the scene's data was made from, and what was computed from it (a mask, a projection, a measurement table, meshes), as a small lineage graph. Click one and pick how to show it: the way its axes suggest comes first, and the layer is added at once.</>,
         <>Hold <b>A</b> and draw to annotate; the shapes are listed in the <b>Annotations</b> tab.</>,
-        <>Hold <b>P</b> to probe the value under the cursor, and click to pin a probe point; the <b>Probe</b> tab of the sidebar shows the readings and compares the pinned points.</>,
+        <>Hold <b>P</b> to probe the value under the cursor, and click to pin a probe point; the sidebar switches to its <b>Inspect</b> tab, which shows the readings, compares the pinned points, and says how the data was recorded there. With nothing probed it says how every visible layer was recorded.</>,
         <>In 3D, hold <b>Q</b> to colour the volumes by their distance from the camera (warm is near, cool is far), shaded as relief so their shape shows, to tell structures that only overlap on screen from ones that really touch. Hold <b>Shift+Q</b> for the relief shading over the normal colours.</>,
         <>Press <b>S</b> to crop the scene to a box: click one corner, move to the opposite corner and click, scroll to set its depth, and click again. Only what is inside is loaded and shown; <b>Show all</b> brings the rest back.</>,
         <>Open the menu button at the right end of the page header and choose <b>Add Layer</b> to bring more data in, or <b>Align Layers…</b> to line layers up.</>,

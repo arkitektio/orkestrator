@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { SceneGuard, useSceneScopeStatus } from "../SceneProvider";
 import { SceneResultSink } from "../../features/results/SceneResultSink";
 import { useSceneStore } from "../../platform/stores/sceneStore";
@@ -32,6 +33,16 @@ const SidebarFallback = () => {
         : "Loading scene…";
   return (
     <div className="p-4 text-center text-xs text-muted-foreground">{message}</div>
+  );
+};
+
+const InspectFallback = ({ withoutScene }: { withoutScene?: ReactNode }) => {
+  const { phase } = useSceneScopeStatus();
+  return (
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto">
+      <SidebarFallback />
+      {(phase === "no-scene" || phase === "error") && withoutScene}
+    </div>
   );
 };
 
@@ -80,7 +91,8 @@ const SceneAnnotationLayersBody = () => {
 };
 
 /**
- * Every mesh instance in the scene, as a sidebar tab. Hosts mount it only when
+ * Every mesh instance in the scene, as a sidebar tab: a mesh collection's page
+ * (other pages list them in the mesh layer's card). Hosts mount it only when
  * the scene HAS a mesh layer (`sceneHasMeshLayer`) — the panel is empty and
  * meaningless otherwise, and a dead tab in the rail is worse than no tab.
  */
@@ -96,13 +108,17 @@ export const SceneMeshesSidebar = () => (
  * The probe readout, the pinned probe points and the acquisition metadata
  * anchored at them, as a sidebar tab — what the cursor reads in PROBE mode
  * (hold P), what a click there pins, and what was recorded about those
- * places. Composed here because the two halves are different features.
+ * places, or about what every visible layer shows. Labelled "Inspect" by the
+ * pages. Composed here because the two halves are different features.
+ *
+ * `withoutScene` is what the page can say without any layer to look at: a
+ * dataset's whole acquisition, while it is in no scene or none can be drawn.
  */
-export const SceneProbeSidebar = () => (
-  <SceneGuard fallback={<SidebarFallback />}>
+export const SceneProbeSidebar = ({ withoutScene }: { withoutScene?: ReactNode }) => (
+  <SceneGuard fallback={<InspectFallback withoutScene={withoutScene} />}>
     <SceneResultSink>
     <LongCommitProfiler id="probe-panel">
-      <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-2">
+      <div className="flex h-full min-h-0 flex-col gap-6 overflow-y-auto p-4">
         <ProbePanel />
         <ProbeMetadata />
       </div>

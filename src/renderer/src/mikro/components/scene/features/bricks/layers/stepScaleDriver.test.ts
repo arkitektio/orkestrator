@@ -6,7 +6,6 @@ import {
   QualityGovernor,
   resolveMaxRaySteps,
   resolveSmoothThreshold,
-  resolveStepScale,
 } from "../../../platform/quality/qualityGovernor";
 import {
   StepScaleDriver,
@@ -63,17 +62,12 @@ describe("resolveStepValues", () => {
     };
     const variant = {
       settleRefine: true,
-      canvasPass: false,
       smoothZoom: true,
       cinematic: false,
       animationPlaying: false,
     };
     expect(resolveStepValues(inputs, variant)).toEqual({
-      step: resolveStepScale({
-        base: inputs.profile.activeStepScale * 1.5,
-        active: true,
-        canvasPass: false,
-      }),
+      step: inputs.profile.activeStepScale * 1.5,
       maxSteps: resolveMaxRaySteps(inputs.profile, true, 3, 2),
       smooth: resolveSmoothThreshold(inputs.tier, true, false),
       lit: 0,
@@ -96,7 +90,6 @@ describe("resolveStepValues", () => {
     };
     const variant = {
       settleRefine: true,
-      canvasPass: false,
       smoothZoom: true,
       cinematic: true,
       animationPlaying: false,
@@ -134,14 +127,12 @@ describe("resolveStepValues", () => {
     const labelLike = handle(false);
     driver.register(withShading, {
       settleRefine: true,
-      canvasPass: false,
       smoothZoom: true,
       cinematic: true,
       animationPlaying: false,
     }, sinks);
     driver.register(labelLike, {
       settleRefine: false,
-      canvasPass: true,
       smoothZoom: false,
       cinematic: true,
       animationPlaying: false,
@@ -158,14 +149,13 @@ describe("StepScaleDriver", () => {
     const { sinks } = fakeSinks();
     const variant = {
       settleRefine: false,
-      canvasPass: false,
       smoothZoom: false,
       cinematic: false,
       animationPlaying: false,
     };
     const a = driver.register(handle(), variant, sinks);
     const b = driver.register(handle(), variant, sinks);
-    const c = driver.register(handle(), { ...variant, canvasPass: true }, sinks);
+    const c = driver.register(handle(), { ...variant, settleRefine: true }, sinks);
     expect(view.listenerCount).toBe(1);
     expect(driver.handleCount).toBe(3);
     a();
@@ -182,7 +172,7 @@ describe("StepScaleDriver", () => {
     const driver = new StepScaleDriver(view, governor);
     const { sinks, calls } = fakeSinks();
     const h = handle();
-    driver.register(h, { settleRefine: false, canvasPass: false, smoothZoom: true }, sinks);
+    driver.register(h, { settleRefine: false, smoothZoom: true }, sinks);
     const expected = resolveStepValues(
       {
         profile: governor.getProfile(),
@@ -192,7 +182,7 @@ describe("StepScaleDriver", () => {
         volumePassCount: governor.getVolumePassCount(),
         settleRefineStage: governor.getSettleRefineStage(),
       },
-      { settleRefine: false, canvasPass: false, smoothZoom: true },
+      { settleRefine: false, smoothZoom: true },
     );
     expect(h.uStepScale.value).toBe(expected.step);
     expect(h.uMaxSteps.value).toBe(expected.maxSteps);
@@ -206,7 +196,6 @@ describe("StepScaleDriver", () => {
     const { sinks, calls } = fakeSinks();
     const variant = {
       settleRefine: false,
-      canvasPass: false,
       smoothZoom: false,
       cinematic: false,
       animationPlaying: false,
@@ -232,16 +221,17 @@ describe("StepScaleDriver", () => {
     handles.forEach((h, i) => expect(h.uStepScale.value).toBe(settled[i]));
   });
 
-  it("keeps variants apart: a canvas-pass handle gets its own values on the same emission", () => {
+  it("keeps variants apart: a refined image gets its own values on the same emission", () => {
     const view = fakeViewStore();
-    const driver = new StepScaleDriver(view, new QualityGovernor());
+    const governor = new QualityGovernor();
+    const driver = new StepScaleDriver(view, governor);
     const { sinks } = fakeSinks();
     const image = handle();
     const label = handle(false);
-    driver.register(image, { settleRefine: true, canvasPass: false, smoothZoom: true }, sinks);
-    driver.register(label, { settleRefine: false, canvasPass: true, smoothZoom: false }, sinks);
-    view.setMoving(true);
-    // The canvas pass never gets the motion-time stride cut the image pass does.
-    expect(label.uStepScale.value).not.toBe(image.uStepScale.value);
+    driver.register(image, { settleRefine: true, smoothZoom: true }, sinks);
+    driver.register(label, { settleRefine: false, smoothZoom: false }, sinks);
+    governor.setSettleRefineStage(1);
+    // The label loop is compiled for the ordinary budget: never boosted.
+    expect(image.uMaxSteps.value).toBeGreaterThan(label.uMaxSteps.value);
   });
 });

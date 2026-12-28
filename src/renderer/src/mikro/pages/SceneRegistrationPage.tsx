@@ -5,6 +5,7 @@ import { useParams } from "react-router-dom";
 import { useGetSceneQuery } from "../api/graphql";
 import { Registration } from "../components/registration/Registration";
 import { Scene } from "../components/scene/Scene";
+import { INSPECT_TAB } from "../components/scene/shell/chrome/inspectTab";
 import { useSceneOpen } from "../lib/zarr/useDatalayerWarmup";
 import { MIKRO_HELP } from "../help";
 
@@ -43,7 +44,7 @@ const DetailPage = asDetailQueryRoute(
               {/* Aligning means comparing: contrast, channels and visibility
                   of BOTH layers have to be within reach. */}
               <Sidebars.Tab label="Layers"><Scene.LayersSidebar /></Sidebars.Tab>
-              <Sidebars.Tab label="Probe"><Scene.ProbeSidebar /></Sidebars.Tab>
+              <Sidebars.Tab label={INSPECT_TAB}><Scene.ProbeSidebar /></Sidebars.Tab>
             </>
           }
           defaultSidebar="Registration"

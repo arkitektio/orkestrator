@@ -66,16 +66,16 @@ describe("buildMergeMembers", () => {
     ).toEqual([]);
   });
 
-  it("excludes a hidden member immediately", () => {
-    // The pool's membership only updates after the next replan + reconcile, so
-    // without this the primary would keep compositing a hidden layer.
+  it("keeps a hidden member, marked", () => {
+    // Leaving it out would recompile the merged material; the layer switches
+    // it off by uniform instead.
     const layers = [layer({ id: "a" }), layer({ id: "b", visible: false })];
     const members = buildMergeMembers({
       memberIds: ["a", "b"],
       layers,
       targetLevelOf: allPlanned,
     });
-    expect(members.map((m) => m.layerId)).toEqual(["a"]);
+    expect(members.map((m) => [m.layerId, m.hidden])).toEqual([["a", false], ["b", true]]);
   });
 
   it("excludes a member with no plan yet", () => {

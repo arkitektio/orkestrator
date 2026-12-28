@@ -80,9 +80,20 @@ describe("atlasKindForGeometry (planner ↔ pool slot-byte agreement)", () => {
       expect(atlasKindForGeometry(geo("int16", false))).toBe("r32f");
       expect(atlasKindForGeometry(geo("float32", false))).toBe("r32f");
       expect(atlasKindForGeometry(geo("uint16", true))).toBe("r32f");
-      expect(
-        atlasKindForGeometry({ ...geo("uint16", false), exactValues: true } as unknown as LayerLevelGeometry),
-      ).toBe("r32f");
+    });
+
+    it("hold a uint16 label mask too: the ids are exact in it, never in a half float", () => {
+      const mask = { ...geo("uint16", false), exactValues: true } as unknown as LayerLevelGeometry;
+      expect(atlasKindForGeometry(mask)).toBe("r32f");
+      setR16UnormAtlases(true);
+      expect(atlasKindForGeometry(mask)).toBe("r16");
+      // What the shader does with a texel: floor(k / 65535 * 65535 + 0.5) in f32.
+      for (let id = 0; id <= 65535; id++) {
+        const texel = Math.fround(id / 65535);
+        if (Math.floor(Math.fround(Math.fround(texel * 65535) + 0.5)) !== id) throw new Error(`id ${id}`);
+      }
+      refuseR16UnormAtlases();
+      expect(atlasKindForGeometry(mask)).toBe("r32f");
     });
 
     it("cost what r16f costs, so no plan or budget moves with the format", () => {

@@ -9,6 +9,9 @@ export interface ChromeSlice {
   setDebug: (debug: boolean) => void;
   showScaleBar: boolean;
   setShowScaleBar: (show: boolean) => void;
+  /** What each colour of the picture shows (`shell/chrome/ChannelLegend.tsx`). */
+  showChannelLegend: boolean;
+  setShowChannelLegend: (show: boolean) => void;
   showScaleGrid: boolean;
   setShowScaleGrid: (show: boolean) => void;
   /** The red-X/green-Y origin crosshair (`shell/chrome/SceneAxis.tsx`). */
@@ -36,6 +39,9 @@ export const createChromeSlice = (
   setDebug: (debug) => set({ debug }),
   showScaleBar: true,
   setShowScaleBar: (show) => set({ showScaleBar: show }),
+  // Off by default: each layer's row says it already (`LayerLegend`).
+  showChannelLegend: false,
+  setShowChannelLegend: (show) => set({ showChannelLegend: show }),
   showScaleGrid: false,
   setShowScaleGrid: (show) => set({ showScaleGrid: show }),
   // Off by default: the crosshair reads as data in a screenshot and most scenes

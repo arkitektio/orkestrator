@@ -9,6 +9,7 @@ import {
   setMeasurePalette,
 } from "../../platform/gpu/measurePalette";
 import { emitValueLutColor, identityValueLutTexture } from "../../platform/gpu/valueLutNodes";
+import { BRICK_CELL_SIZE } from "../bricks/gpu/brickCells";
 import {
   emitCachedResidency,
   emitPlaneBaseVoxel,
@@ -17,6 +18,7 @@ import {
   makeTraversalNodes,
   texture3DLoad,
   type PlaneBuildOptions,
+  type ResidencyCell,
   type ResolvedResidency,
   type TraversalNodesPublic,
   type UniformNodeLike,
@@ -45,7 +47,6 @@ const {
   Fn,
   If,
   Loop,
-  bool,
   float,
   floor,
   fract,
@@ -54,6 +55,8 @@ const {
   ivec3,
   length,
   max,
+  min,
+  select,
   texture,
   textureLoad,
   uniform,
@@ -102,16 +105,9 @@ export type LabelMaterialNodes = TraversalNodesPublic & ClipUniformNodes & {
   uValue: UniformNodeLike<number>;
   /** 1 = draw only object BOUNDARIES; 0 = fill. 2D only. */
   uContour: UniformNodeLike<number>;
-  /** Boundary width, in BASE voxels. */
+  /** Outline width, in CSS pixels of the screen — not in voxels: an outline is a
+   * drawing aid, and a voxel is anything from a fraction of a pixel to an inch. */
   uContourWidth: UniformNodeLike<number>;
-  /**
-   * The contour's two neighbour steps, one base voxel long each: lattice x and y
-   * on a slab, the screen's x and y pulled into the lattice on a cut
-   * (`sliceAxesOf`) — a cut's neighbours lie along the cut, not along the
-   * layer's own axes.
-   */
-  uContourStepU: UniformNodeLike<THREE.Vector3>;
-  uContourStepV: UniformNodeLike<THREE.Vector3>;
   /** 1 = the LUT's rgb REPLACES the hue hash; 0 = hash it. */
   uLutColorize: UniformNodeLike<number>;
   /** 1 = the LUT's alpha may discard the fragment; 0 = ignore it. */
@@ -234,6 +230,63 @@ const emitIdAt = (
     named,
   );
 
+/** `at` lies in the box in which the centre's residency lookup is the answer.
+ * z only on a cut: a slab's samples share one z, and its box ignores the slab
+ * walk's per-level recentring. */
+const insideCell = (cell: ResidencyCell, at: any, oblique: boolean): any => {
+  const p = vec3(at);
+  const inPlane = p.x
+    .greaterThanEqual(cell.boxMin.x)
+    .and(p.y.greaterThanEqual(cell.boxMin.y))
+    .and(p.x.lessThan(cell.boxMax.x))
+    .and(p.y.lessThan(cell.boxMax.y));
+  return oblique
+    ? inPlane.and(p.z.greaterThanEqual(cell.boxMin.z)).and(p.z.lessThan(cell.boxMax.z))
+    : inPlane;
+};
+
+/**
+ * The id near an already resolved pixel. Nearly every neighbour lies in the
+ * centre's own brick, where its place in the atlas is arithmetic and a uniform
+ * brick needs no fetch at all; only past the brick's box does it pay the walk
+ * `emitIdAt` makes. Both give the same id: inside the box the walk provably
+ * stops at the same page entry (`shaderspec/residencyCache.ts`).
+ */
+const emitNearbyId = (
+  t: any,
+  centre: ResolvedResidency & { cell?: ResidencyCell },
+  centreId: any,
+  at: any,
+  desiredLevel: any,
+  named: string,
+  oblique: boolean,
+): any => {
+  const cell = centre.cell!;
+  const id = float(-1.0).toVar(`${named}Nearby`);
+  If(insideCell(cell, at, oblique), () => {
+    If(centre.status.greaterThan(1.5), () => {
+      id.assign(centreId);
+    }).ElseIf(centre.status.greaterThan(0.5), () => {
+      const levelVoxel = TSL.clamp(
+        vec3(at).div(cell.levelScale),
+        vec3(0.0),
+        cell.levelShape.sub(0.5001),
+      );
+      const texel = vec3(centre.slotOriginTexel)
+        .add(float(t.uBrickBorder))
+        .add(levelVoxel.sub(cell.brickOrigin))
+        .toVar(`${named}NearbyTexel`);
+      // The slab's z was picked (and recentred) by the centre's walk.
+      if (!oblique) texel.z.assign(centre.texelBase.z);
+      const tap = texture3DLoad(t.brickAtlas, ivec3(floor(texel)));
+      id.assign(floor(tap.r.mul(t.uAtlasScale).add(0.5)));
+    });
+  }).Else(() => {
+    id.assign(emitIdAt(t, at, desiredLevel, `${named}Far`, !oblique));
+  });
+  return id;
+};
+
 /**
  * Object id → a hue, the same golden-ratio scatter the fabriks instance palette
  * uses (`instanceHue`), so consecutive ids land far apart on the wheel. `uSeed`
@@ -294,13 +347,11 @@ export function createLabelPlaneNodeMaterial(
   const uBaseShape = uniform(new THREE.Vector3(1, 1, 1), "vec3");
   const uSeed = uniform(labelData.seed, "float");
   const uBackground = uniform(labelData.background, "float");
-  const uOpacity = uniform(labelData.opacity, "float");
+  const uOpacity = uniform(labelData.planeOpacity, "float");
   const uSaturation = uniform(labelData.saturation, "float");
   const uValue = uniform(labelData.value, "float");
   const uContour = uniform(labelData.contour ? 1 : 0, "float");
   const uContourWidth = uniform(labelData.contourWidth, "float");
-  const uContourStepU = uniform(new THREE.Vector3(1, 0, 0), "vec3");
-  const uContourStepV = uniform(new THREE.Vector3(0, 1, 0), "vec3");
   const uLutColorize = uniform(0, "float");
   const uLutFilter = uniform(0, "float");
   const uLutIdOffset = uniform(0, "float");
@@ -326,57 +377,98 @@ export function createLabelPlaneNodeMaterial(
     // Quad uv → base voxel space, identical to the image plane's mapping so the
     // two register pixel-for-pixel. Corner-anchored, no flip.
     const baseVoxel = emitPlaneBaseVoxel(uBaseShape, uSlabBaseZ, options, "lblBaseVoxel");
+    // One device pixel, in base voxels, along the screen's x and y. Taken here,
+    // before any branch. A cut's lie along the cut by construction.
+    const pxU = vec3(TSL.dFdx(baseVoxel)).toVar("lblPxU");
+    const pxV = vec3(TSL.dFdy(baseVoxel)).toVar("lblPxV");
     emitPlaneClipDiscard(baseVoxel, clip, { continuousZ: oblique });
 
     const resolved = emitResolveBrickResidency(t, baseVoxel, uDesiredLevel, {
       slabZ: !oblique,
+      cellBox: true,
     });
 
-    const id = emitDecodeId(t, resolved, "lblCenter");
+    const centre = emitDecodeId(t, resolved, "lblCenter");
 
     // Nothing resident anywhere along the chain: transparent, not black. A mask
     // still streaming in must not paint over the image under it.
-    Discard(id.lessThan(-0.5));
+    Discard(centre.lessThan(-0.5));
 
-    // The background id is the mask's "no object here" and is painted fully
-    // transparent — the single most load-bearing line for a mask read over an
-    // image, since most of a mask IS background.
-    Discard(id.sub(uBackground).abs().lessThan(0.5));
+    const isBackground = (id: any) => id.sub(uBackground).abs().lessThan(0.5);
+    /** The object this pixel shows. The background id is the mask's "no object
+     * here" and is painted fully transparent (below) — most of a mask IS
+     * background — unless an edge pixel's neighbourhood reaches an object. */
+    const id = centre.toVar("lblId");
+    const coverage = float(1.0).toVar("lblCoverage");
+    const outlined = uContour.greaterThan(0.5);
+    const outlinePx = max(uContourWidth, 0.5).mul(TSL.screenDPR).toVar("lblOutlinePx");
 
-    // --- contour: draw only where this object meets something else ----------
-    // Four neighbour taps, each paying its OWN full residency resolve (see
-    // `emitIdAt`) — about 5x the traversal of a filled mask. Affordable here
-    // because a 2D layer resolves once per PIXEL, on one full-screen quad. It is
-    // not affordable inside a 512-step ray loop, which is why the 3D label path
-    // ignores `contour` entirely.
-    //
-    // A fragment survives when any 4-neighbour differs, so the outline lands on
-    // the INSIDE edge of each object. That keeps two touching objects showing two
-    // distinct boundaries rather than one shared seam.
-    If(uContour.greaterThan(0.5), () => {
-      const w = max(uContourWidth, float(0.0001));
-      const onEdge = bool(false).toVar("lblOnEdge");
-      // Steps along the plane: the lattice's x and y on a slab (z stays the
-      // slab's), the cut's own two directions on a cut.
-      const neighbours: [string, any][] = [
-        ["lblNxL", vec3(uContourStepU).mul(w.negate())],
-        ["lblNxR", vec3(uContourStepU).mul(w)],
-        ["lblNyD", vec3(uContourStepV).mul(w.negate())],
-        ["lblNyU", vec3(uContourStepV).mul(w)],
-      ];
-      for (const [name, step] of neighbours) {
-        const at = vec3(baseVoxel).add(step);
-        const other = emitIdAt(t, at, uDesiredLevel, name, !oblique);
-        // An unmapped neighbour (-1) is not a different object — see `emitIdAt`.
-        onEdge.assign(
-          onEdge.or(other.greaterThan(-0.5).and(other.sub(id).abs().greaterThan(0.5))),
+    // A UNIFORM brick that also holds everything this pixel would look at has
+    // no edge to find: no neighbour is read. Most of a mask is that.
+    const reach = vec3(pxU)
+      .abs()
+      .add(vec3(pxV).abs())
+      .mul(select(outlined, outlinePx.add(0.5), float(0.5)))
+      .toVar("lblReach");
+    const flat = resolved.status
+      .greaterThan(1.5)
+      .and(insideCell(resolved.cell!, vec3(baseVoxel).sub(reach), oblique))
+      .and(insideCell(resolved.cell!, vec3(baseVoxel).add(reach), oblique))
+      .toVar("lblFlat");
+
+    If(flat.not(), () => {
+      // SMOOTH EDGES: four samples inside the pixel (a rotated grid), and the
+      // share of them that lie on an object is the pixel's alpha. Ids cannot be
+      // interpolated, but how much of a pixel they cover can.
+      Loop(
+        { start: int(0), end: int(4), type: "int", condition: "<", name: "lblSs" },
+        ({ lblSs }: any) => {
+          const n = int(lblSs);
+          const u = select(n.lessThan(2), select(n.equal(0), 0.125, -0.125), select(n.equal(2), 0.375, -0.375));
+          const v = select(n.lessThan(2), select(n.equal(0), 0.375, -0.375), select(n.equal(2), -0.125, 0.125));
+          const at = vec3(baseVoxel).add(pxU.mul(u)).add(pxV.mul(v)).toVar("lblSsAt");
+          const other = emitNearbyId(t, resolved, centre, at, uDesiredLevel, "lblSs", oblique);
+          // Unmapped is not "background": it is unknown, and counts as the centre.
+          If(isBackground(select(other.lessThan(-0.5), centre, other)), () => {
+            coverage.subAssign(0.25);
+          }).ElseIf(isBackground(id), () => {
+            id.assign(other);
+          });
+        },
+      );
+    });
+    Discard(isBackground(id));
+
+    // --- outline: draw only where this object meets something else ---------
+    // Looked for on the INSIDE of each object, so two touching objects show two
+    // boundaries rather than one shared seam. Four directions at half a pixel
+    // short of the width (certainly on the line) and half a pixel past it (its
+    // soft inner edge).
+    If(outlined, () => {
+      const edge = float(0.0).toVar("lblEdge");
+      If(flat.not(), () => {
+        Loop(
+          { start: int(0), end: int(8), type: "int", condition: "<", name: "lblOl" },
+          ({ lblOl }: any) => {
+            const n = int(lblOl);
+            const near = n.lessThan(4);
+            const dir = n.mod(4);
+            const radius = select(near, max(outlinePx.sub(0.5), 0.5), outlinePx.add(0.5));
+            const step = select(dir.lessThan(2), pxU, pxV)
+              .mul(select(dir.mod(2).equal(0), radius, radius.negate()));
+            const at = vec3(baseVoxel).add(step).toVar("lblOlAt");
+            const other = emitNearbyId(t, resolved, centre, at, uDesiredLevel, "lblOl", oblique);
+            // An unmapped neighbour (−1) is not a different object — see
+            // `emitDecodeId`. Past the mask's rim the lookup clamps, so an
+            // object touching the rim has no outline there.
+            If(other.greaterThan(-0.5).and(other.sub(id).abs().greaterThan(0.5)), () => {
+              edge.assign(max(edge, select(near, float(1.0), float(0.5))));
+            });
+          },
         );
-      }
-      // A voxel at the volume's rim has no neighbour beyond it, and the resolve
-      // clamps rather than reporting "outside" — so an object touching the edge
-      // shows no outline there. Acceptable and cheap; the alternative is a bounds
-      // test per neighbour for a one-voxel cosmetic difference.
-      Discard(onEdge.not());
+      });
+      Discard(edge.lessThan(0.25));
+      coverage.mulAssign(edge);
     });
 
     // The colour LUT: one texel per object, `rgb` its colouring and `a` its
@@ -418,7 +510,7 @@ export function createLabelPlaneNodeMaterial(
     // a table rebuild.
     Discard(uLutHideBottom.greaterThan(0.5).and(atBottom.greaterThan(0.5)));
 
-    return vec4(rgb, uOpacity);
+    return vec4(rgb, uOpacity.mul(coverage));
   })();
 
   return {
@@ -436,8 +528,6 @@ export function createLabelPlaneNodeMaterial(
       uValue,
       uContour,
       uContourWidth,
-      uContourStepU,
-      uContourStepV,
       uLutColorize,
       uLutFilter,
       uLutIdOffset,
@@ -465,7 +555,7 @@ export function createLabelPlaneNodeMaterial(
 export function updateLabelNodes(nodes: LabelMaterialNodes, data: LabelUniformData): void {
   nodes.uSeed.value = data.seed;
   nodes.uBackground.value = data.background;
-  nodes.uOpacity.value = data.opacity;
+  nodes.uOpacity.value = data.planeOpacity;
   nodes.uSaturation.value = data.saturation;
   nodes.uValue.value = data.value;
   nodes.uContour.value = data.contour ? 1 : 0;
@@ -618,6 +708,18 @@ export type LabelVolumeMaterialBundle = {
   nodes: LabelVolumeMaterialNodes;
 };
 
+/** Kill switch (compile-time): the headlight shading of a 3D mask. */
+const LABEL_SHADING = true;
+/** Brightness of a surface seen edge-on. High enough that a colour still reads
+ * as its colormap's; the shading says shape, not value. */
+const LABEL_SHADE_FLOOR = 0.55;
+/** How far around the hit its normal looks, in voxels of the level it was read at. */
+const LABEL_SHADE_REACH = 1.5;
+/** Halvings of the interval between the last background sample and the hit. */
+const LABEL_REFINE_STEPS = 5;
+/** Kill switch (compile-time): hop the empty cells inside a brick. */
+const LABEL_CELL_SKIP = true;
+
 /**
  * A label mask in 3D, rendered FIRST-HIT: march until the ray meets an object,
  * paint it, stop.
@@ -641,13 +743,14 @@ export type LabelVolumeMaterialBundle = {
  * exactly what gets marked EMPTY, so the ray hops whole bricks of it at a time.
  *
  * DELIBERATELY NOT HERE:
- *  - `contour`. A neighbour tap costs its own full residency resolve (see
- *    `emitIdAt`), so an outline would be ~5x the traversal — inside a 512-step
- *    ray loop rather than once per pixel. The 2D path is where contour lives.
- *  - Depth sorting. `depthWrite` is off, so an opaque first-hit label composites
- *    rather than depth-sorting against other volume layers. For one mask over one
- *    image that reads correctly; two overlapping masks do not resolve against
- *    each other. Stated rather than silently wrong.
+ *  - `contour`. It would hide the surface whose shading already says where each
+ *    object ends. The 2D path is where contour lives.
+ *
+ * IT IS A SURFACE, so it is lit and it has a depth. The hit is refined to where
+ * the object begins, shaded by a headlight from its own silhouette in voxels,
+ * and the depth written is the HIT's, not the proxy box's: meshes and other
+ * masks cut it where they are in front of it, and the images end at it
+ * (`VolumeCompositor`).
  */
 export function createLabelVolumeNodeMaterial(
   pool: LayerBrickPool,
@@ -688,6 +791,11 @@ export function createLabelVolumeNodeMaterial(
   labelMaterialSettings(material);
   // Unlike the 2D plane, a volume tests depth against the rest of the scene.
   material.depthTest = true;
+  // Always, faded or not: what is behind a mask's first hit is behind it at any
+  // opacity, and switching this would compile a pipeline mid-drag.
+  material.depthWrite = true;
+  // Whether the images may end at this mask: only one nothing shows through.
+  material.userData.labelOpacity = uOpacity;
   // BACK faces: the box is only a proxy to generate fragments for the march, and
   // once the camera dollies inside it every front face is behind the near plane —
   // the mask would blink out exactly when you zoom into it. The ray is
@@ -702,115 +810,282 @@ export function createLabelVolumeNodeMaterial(
       rayUniforms,
     );
 
-    // Termination guarantee: uMaxSteps steps of at least this size always cross
-    // the ray, whatever the per-sample LOD picks. From the UNCROPPED ray (see
-    // `fullRayLen`): a crop box shortens the march, it does not tighten the stride.
-    const floorDelta = fullRayLen.div(max(float(uMaxSteps), 1.0));
+    const isBackground = (id: any) => id.sub(uBackground).abs().lessThan(0.5);
     // NO jitter, deliberately unlike the intensity raymarcher. There it
     // dithers away the banding an accumulating projection shows at coarse
     // steps. Here the result is a hard SURFACE, and jittering the start would
     // move each pixel's hit point independently — turning a clean object
-    // boundary into a noisy one. Terracing is the honest artefact of a coarse
-    // step, and `stepLen` keeps it sub-voxel.
+    // boundary into a noisy one.
     const rayT = boundsX.toVar("lblRayT");
+    /** The ray is known to be background up to here: the refinement's near end. */
+    const clearT = boundsX.toVar("lblClearT");
 
     const hitId = float(-1.0).toVar("lblHitId");
     // Residency cache (see emitCachedResidency): the level walk re-runs once
     // per brick the ray enters, not once per step.
     const residencyCache = makeResidencyCache("lblRc");
-    /** The previous step's level — where `desiredLevelFrom` scans from. */
+
+    // Per-ray state of the level pick and the pitch, as in the intensity
+    // raymarcher (its notes on `lvlEndT` and `pitchLvl` give the reasoning).
     const prevLvl = int(0).toVar("lblPrevLvl");
+    const lvlEndT = float(-1.0).toVar("lblLvlEndT");
+    const pitchLvl = int(-1).toVar("lblPitchLvl");
+    const pitchNow = float(0.0).toVar("lblPitchNow");
+    const coarsePitchLvl = int(-1).toVar("lblCoarsePitchLvl");
+    const coarsePitch = float(0.0).toVar("lblCoarsePitch");
+    const lodWorld = vec3(rayUniforms.uVoxelWorldSize);
+    const distPerT = max(float(length(dirB.mul(lodWorld))), 1e-6).toVar("lblDistPerT");
+    // The direction-projected ellipsoidal voxel-crossing distance: a face-on ray
+    // through a z-undownsampled mask would otherwise step over thin slabs.
+    const levelPitch = (level: any) =>
+      float(0.75).div(max(float(length(dirB.div(vec3(t.uLevelScale.element(level))))), 1e-6));
+
+    const cells = LABEL_CELL_SKIP ? t.cells : null;
+    /** The current cell is known to hold an object up to this distance. */
+    const cellEndT = float(-1.0).toVar("lblCellEndT");
 
     Loop({ start: int(0), end: int(MAX_RAY_STEPS), type: "int", condition: "<" }, ({ i }: any) => {
       // The uniform cannot feed the compile-constant loop bound, so the tier cap
-      // breaks here; floorDelta above guarantees full-ray coverage regardless.
+      // breaks here; the stride floor below guarantees full-ray coverage regardless.
       If(float(i).greaterThanEqual(float(uMaxSteps)), () => {
         Break();
       });
       If(rayT.greaterThan(boundsY), () => {
         Break();
       });
-      If(hitId.greaterThan(-0.5), () => {
-        Break();
-      });
 
       const pB = originB.add(rayT.mul(dirB)).toVar("lblPB");
-      // Scanned from the previous step's level: exact, and usually one
-      // iteration instead of one per level (`volumeRayNodes.desiredLevelFrom`).
-      const lvl = int(rays.desiredLevelFrom(pB, originB, prevLvl)).toVar("lblLvl");
-      prevLvl.assign(lvl);
+      // The level pick, only where the ray leaves the segment the last one holds
+      // for. Scanned from that level: exact (`volumeRayNodes.desiredLevelFrom`).
+      If(rayT.greaterThan(lvlEndT), () => {
+        prevLvl.assign(int(rays.desiredLevelFrom(pB, originB, prevLvl)));
+        lvlEndT.assign(1e30);
+        If(
+          rayUniforms.uPxPerVoxelAtUnitDist
+            .greaterThan(0.0)
+            .and(prevLvl.lessThan(int(t.uNumLevels).sub(1))),
+          () => {
+            const s = vec3(t.uLevelScale.element(prevLvl)).mul(lodWorld);
+            lvlEndT.assign(
+              float(rayUniforms.uPxPerVoxelAtUnitDist)
+                .mul(max(s.x, max(s.y, s.z)))
+                .mul(rayUniforms.uLodBias)
+                .div(distPerT),
+            );
+          },
+        );
+      });
+      const lvl = prevLvl;
+      If(lvl.notEqual(pitchLvl), () => {
+        pitchLvl.assign(lvl);
+        pitchNow.assign(levelPitch(lvl));
+      });
 
-      // LOD-adaptive step: fine pitch where fine data is sampled. The pitch
-      // is the direction-projected ellipsoidal voxel-crossing distance (see
-      // the intensity raymarcher's levelPitch note — same rule, same
-      // rationale: a face-on ray through a z-undownsampled mask would step
-      // straight through the z planes and miss thin label slabs). No jitter
-      // (see above).
-      const lvlScale = vec3(t.uLevelScale.element(lvl));
-      const lblPitch = float(0.75).div(max(float(length(dirB.div(lvlScale))), 1e-6));
-      const stepLen = max(float(floorDelta), lblPitch)
-        .mul(max(float(uStepScale), 1.0))
-        .toVar("lblStep");
+      // Termination guarantee: the steps LEFT, each at least this long, always
+      // cross what is left of the ray. Counted anew each step, so the distance
+      // the hops covered for one step each comes back as finer strides — a mask
+      // is mostly hopped, and a floor fixed at the start stepped over thin
+      // objects while most of the budget went unspent. Never longer than that
+      // fixed floor (`shaderspec/labelMarch.ts`). From the UNCROPPED ray (see
+      // `fullRayLen`): a crop box shortens the march, not the stride.
+      const floorDelta = max(fullRayLen.sub(rayT.sub(boundsX)), 0.0)
+        .div(max(float(uMaxSteps).sub(float(i)), 1.0))
+        .toVar("lblFloor");
+      const scale = max(float(uStepScale), 1.0);
+      const stepLen = max(floorDelta, pitchNow).mul(scale).toVar("lblStep");
 
       const resolved = emitCachedResidency(t, pB, lvl, residencyCache, "lblRcw");
 
-      // Empty-space skip: hop to the exit of the RESOLVED level's cell rather
-      // than stepping through it. This is where a mask wins big — its background
-      // is uniform, so it is marked EMPTY and skipped a whole brick at a time.
-      const hopPastCell = () => {
-        rayT.addAssign(
-          max(stepLen, float(rays.brickExitRel(pB, invD, resolved.hopLevel)).add(0.01)),
-        );
+      /** Background up to `exit` from here: jump there. */
+      const hop = (exit: any) => {
+        clearT.assign(rayT.add(exit));
+        rayT.addAssign(max(stepLen, float(exit).add(0.01)));
         Continue();
+      };
+      /** Distance to the end of the region that resolves to this page entry. */
+      const boxExit = () => {
+        const far = max(
+          vec3(residencyCache.boxMin).sub(pB).mul(invD),
+          vec3(residencyCache.boxMax).sub(pB).mul(invD),
+        );
+        return max(min(far.x, min(far.y, far.z)), 0.0);
       };
 
       // Nothing mapped anywhere along the chain: hop.
       If(resolved.status.lessThan(0.5), () => {
-        hopPastCell();
+        hop(float(rays.brickExitRel(pB, invD, resolved.hopLevel)).toVar("lblVoid"));
       });
+
+      // INSIDE a resident brick: hop its empty 8³ cells (`brickCells.ts`). Only
+      // for background 0, which is what a cell is proven to hold. The hop also
+      // stops at the entry's box: a coarser brick standing in for one still
+      // loading speaks for no more than that.
+      if (cells) {
+        If(
+          resolved.status
+            .greaterThan(0.5)
+            .and(resolved.status.lessThan(1.5))
+            .and(rayT.greaterThan(cellEndT))
+            .and(uBackground.abs().lessThan(0.5))
+            .and(cells.uUsable.greaterThan(0.5)),
+          () => {
+            const slot = vec3(resolved.slotOriginTexel).div(vec3(t.uSlotSize));
+            const inBrick = vec3(resolved.texelBase)
+              .sub(resolved.slotOriginTexel)
+              .sub(float(t.uBrickBorder));
+            const cell = floor(inBrick.div(BRICK_CELL_SIZE)).toVar("lblCell");
+            const flag = texture3DLoad(
+              cells.texture,
+              ivec3(floor(slot.add(0.5)).mul(vec3(...(cells.grid as [number, number, number]))).add(cell)),
+            ).r;
+            const lo = vec3(residencyCache.brickOrigin)
+              .add(cell.mul(BRICK_CELL_SIZE))
+              .mul(residencyCache.levelScale);
+            const hi = lo.add(vec3(residencyCache.levelScale).mul(BRICK_CELL_SIZE));
+            const far = max(lo.sub(pB).mul(invD), hi.sub(pB).mul(invD));
+            const exit = min(max(min(far.x, min(far.y, far.z)), 0.0), boxExit()).toVar("lblCellExit");
+            If(flag.greaterThan(0.5), () => {
+              hop(exit);
+            });
+            cellEndT.assign(rayT.add(exit));
+          },
+        );
+      }
 
       const id = emitDecodeId(t, resolved, "lblStepSample");
+      /** The level the sample was actually read at. */
+      const sampledLevel = int(
+        select(resolved.status.greaterThan(1.5), int(resolved.hopLevel), int(resolved.residentLevel)),
+      ).toVar("lblSampledLevel");
 
-      // A uniform brick of pure background is the mask's empty space — hop the
-      // whole cell instead of stepping through it.
-      //
-      // ONLY when the EMPTY entry sits at the level we actually asked for
-      // (`hopLevel <= lvl`; levels run fine→coarse). If the walk FELL BACK to a
-      // coarser ancestor — which is the normal state while fine bricks are still
-      // streaming — that ancestor's "uniformly background" claim is a statement
-      // about the COARSE data only. An object thinner than a coarse voxel does
-      // not survive the downsample, so hopping the whole coarse cell skips
-      // straight past regions where the fine level does have objects, and they
-      // then pop into view one brick at a time as the fine data lands.
-      //
-      // The intensity raymarcher cannot hit this: for it, "EMPTY and skippable"
-      // means the uniform value normalizes to ~0, and a coarse brick over real
-      // signal is never uniform-zero. For a sparse mask, "EMPTY and background"
-      // is exactly what most of a COARSE level is, which is why the same skip
-      // that is a big win at the target level is a correctness bug above it.
-      //
-      // Falling through to a plain `stepLen` costs steps through background
-      // while streaming, and buys a mask that refines in place instead of
-      // assembling itself.
-      If(
-        resolved.status
-          .greaterThan(1.5)
-          .and(id.sub(uBackground).abs().lessThan(0.5))
-          .and(resolved.hopLevel.lessThanEqual(lvl)),
-        () => {
-          hopPastCell();
-        },
-      );
-
-      If(id.sub(uBackground).abs().greaterThan(0.5), () => {
+      If(isBackground(id).not(), () => {
         hitId.assign(id);
+        Break();
       });
 
+      // A uniform brick of background: hop to the end of the entry's box. That
+      // is the whole brick when the entry sits at the level asked for. When the
+      // walk fell back to a coarser ancestor — the normal state while fine
+      // bricks stream — it is only as far as the box speaks for: a thin object
+      // does not survive the downsample, so the ancestor's "uniformly
+      // background" says nothing about a fine brick next door that has landed.
+      If(resolved.status.greaterThan(1.5), () => {
+        hop(boxExit().toVar("lblEmptyExit"));
+      });
+
+      clearT.assign(rayT);
+      // A sample read coarser than asked for strides at the pitch of what it
+      // read, but never past the box (`raymarchStep.ts` `sampledStepLength`).
+      If(sampledLevel.greaterThan(lvl), () => {
+        If(sampledLevel.notEqual(coarsePitchLvl), () => {
+          coarsePitchLvl.assign(sampledLevel);
+          coarsePitch.assign(levelPitch(sampledLevel));
+        });
+        stepLen.assign(
+          max(stepLen, min(max(floorDelta, coarsePitch).mul(scale), boxExit().add(0.01))),
+        );
+      });
       rayT.addAssign(stepLen);
     });
 
     // The ray crossed the whole volume without meeting an object.
     Discard(hitId.lessThan(-0.5));
+
+    // THE SURFACE: halve the step the object was found in until the hit sits
+    // where the object begins. Without it neighbouring pixels stop at different
+    // depths inside the object, and both the shading and the depth show it.
+    const enteredInside = rayT.lessThanEqual(boundsX).toVar("lblEnteredInside");
+    // One turn more than the halvings: the last looks at the hit itself, which
+    // leaves the residency cache holding the hit's own brick for the shading.
+    Loop(
+      { start: int(0), end: int(LABEL_REFINE_STEPS + 1), type: "int", condition: "<", name: "lblRf" },
+      ({ lblRf }: any) => {
+        const mid = select(
+          int(lblRf).lessThan(int(LABEL_REFINE_STEPS)),
+          rayT.add(clearT).mul(0.5),
+          rayT,
+        ).toVar("lblMid");
+        const at = originB.add(mid.mul(dirB)).toVar("lblMidB");
+        const midId = emitDecodeId(
+          t,
+          emitCachedResidency(t, at, prevLvl, residencyCache, "lblMidR"),
+          "lblMidSample",
+        );
+        If(midId.lessThan(-0.5).or(isBackground(midId)), () => {
+          clearT.assign(mid);
+        }).Else(() => {
+          rayT.assign(mid);
+          hitId.assign(midId);
+        });
+      },
+    );
+    const hitB = originB.add(rayT.mul(dirB)).toVar("lblHitB");
+
+    const shade = float(1.0).toVar("lblShade");
+    if (LABEL_SHADING) {
+      // A volume cut open (the crop box, the volume's own face) shows its cross
+      // section flat: there is no surface there to light.
+      // Nor in a brick that is one object throughout (status 2, no texels).
+      If(enteredInside.not().and(residencyCache.status.lessThan(1.5)), () => {
+        // The normal, from which of the 27 samples around the hit are THIS
+        // object: ids have no gradient, but being one does. Of this object and
+        // not of any, so touching cells keep a crease between them.
+        //
+        // Read straight out of the hit's own brick, whose border holds the
+        // neighbour one voxel over; a sample past the border is held at it.
+        // A level walk here, even one that never ran, cost every pixel of the
+        // box a third of the frame.
+        const levelScale = vec3(residencyCache.levelScale);
+        const reach = levelScale.mul(LABEL_SHADE_REACH).toVar("lblReach3");
+        const hitInBrick = hitB
+          .div(levelScale)
+          .sub(residencyCache.brickOrigin)
+          .add(float(t.uBrickBorder))
+          .toVar("lblHitInBrick");
+        const inward = vec3(0.0).toVar("lblInward");
+        Loop(
+          { start: int(0), end: int(27), type: "int", condition: "<", name: "lblNb" },
+          ({ lblNb }: any) => {
+            const n = int(lblNb);
+            const k = vec3(
+              float(n.mod(3)).sub(1.0),
+              float(n.div(3).mod(3)).sub(1.0),
+              float(n.div(9)).sub(1.0),
+            ).toVar("lblNbK");
+            const inBrick = TSL.clamp(
+              hitInBrick.add(k.mul(LABEL_SHADE_REACH)),
+              vec3(0.0),
+              vec3(t.uSlotSize).sub(0.01),
+            );
+            const tap = texture3DLoad(
+              t.brickAtlas,
+              ivec3(floor(vec3(residencyCache.slotOriginTexel).add(inBrick))),
+            );
+            const other = floor(tap.r.mul(t.uAtlasScale).add(0.5));
+            If(other.sub(hitId).abs().lessThan(0.5), () => {
+              inward.addAssign(k);
+            });
+          },
+        );
+        // A gradient over base voxels is a covector: its product with the ray
+        // needs no metric, the two lengths do (`labelMarch.ts` `headlight`).
+        const gradient = inward.div(reach).toVar("lblGradient");
+        const norm = float(length(gradient.div(lodWorld))).mul(distPerT).toVar("lblNorm");
+        If(norm.greaterThan(1e-6), () => {
+          const facing = TSL.clamp(TSL.dot(gradient, dirB).abs().div(norm), 0.0, 1.0);
+          shade.assign(TSL.mix(float(LABEL_SHADE_FLOOR), float(1.0), facing));
+        });
+      });
+    }
+
+    // The depth of the HIT. The box's would put the whole mask at its far wall:
+    // any mesh inside the volume then cut a hole through the objects in front.
+    const hitClip = vec4(
+      TSL.cameraProjectionMatrix
+        .mul(TSL.modelViewMatrix)
+        .mul(vec4(hitB.div(uBaseShape).sub(0.5), 1.0)),
+    ).toVar("lblHitClip");
+    TSL.depth.assign(TSL.clamp(hitClip.z.div(hitClip.w), 0.0, 1.0)).toStack();
 
     const slot = hitId.sub(uLutIdOffset).toVar("lblVolSlot");
     const lutTexel = textureLoad(
@@ -843,7 +1118,7 @@ export function createLabelVolumeNodeMaterial(
     // because looking through it would need the LUT read inside the march.
     Discard(uLutHideBottom.greaterThan(0.5).and(atBottom.greaterThan(0.5)));
 
-    return vec4(rgb, uOpacity);
+    return vec4(rgb.mul(shade), uOpacity);
   })();
 
   return {

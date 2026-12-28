@@ -978,6 +978,8 @@ export const SceneSettings = () => {
     (state) => state.transformContext.worldCoordinateSystem,
   );
   const showScaleBar = useViewerStore((state) => state.showScaleBar);
+  const showChannelLegend = useViewerStore((state) => state.showChannelLegend);
+  const setShowChannelLegend = useViewerStore((state) => state.setShowChannelLegend);
   const showScaleGrid = useViewerStore((state) => state.showScaleGrid);
   const showSceneAxis = useViewerStore((state) => state.showSceneAxis);
   const showLodReadout = useViewerStore((state) => state.showLodReadout);
@@ -1049,6 +1051,11 @@ export const SceneSettings = () => {
             label="Scale bar"
             checked={showScaleBar}
             onChange={setShowScaleBar}
+          />
+          <SettingRow
+            label="Legend"
+            checked={showChannelLegend}
+            onChange={setShowChannelLegend}
           />
           <SettingRow
             label="Grid"

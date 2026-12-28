@@ -14,6 +14,7 @@ import {
   REPACK_KERNEL_R16_UNORM_WGSL,
   REPACK_KERNEL_R16_WGSL,
   REPACK_KERNEL_R8_WGSL,
+  REPACK_KERNEL_R32F_U16_WGSL,
   REPACK_KERNEL_RGBA8_WGSL,
   REPACK_KERNEL_WGSL,
   REPACK_PARAMS_BYTES,
@@ -167,6 +168,8 @@ type StagingBuffer = { buffer: GpuBuffer; size: number; free: boolean };
 
 class GpuRepackerImpl<Token> implements GpuRepacker<Token> {
   private pipeline: GpuComputePipeline | null = null;
+  /** r32f atlases over RAW uint16 chunks (label masks without `r16unorm`). */
+  private pipelineU16: GpuComputePipeline | null = null;
   private pipelineR8: GpuComputePipeline | null = null;
   private pipelineR16: GpuComputePipeline | null = null;
   /** r16f over RAW uint16 chunks (`orkestrator.raw16` fidelity). */
@@ -281,6 +284,27 @@ class GpuRepackerImpl<Token> implements GpuRepacker<Token> {
       .catch((error) => {
         this.broken = true;
         console.warn("[bricks] gpu repack pipeline failed to build; using CPU repack", error);
+      });
+    device
+      .createComputePipelineAsync({
+        label: "brick-repack-u16",
+        layout: device.createPipelineLayout({
+          bindGroupLayouts: [this.group0Layout, this.group1Layout],
+        }),
+        compute: {
+          module: device.createShaderModule({
+            label: "brick-repack-u16",
+            code: REPACK_KERNEL_R32F_U16_WGSL,
+          }),
+          entryPoint: "main",
+        },
+      })
+      .then((pipeline) => {
+        this.pipelineU16 = pipeline;
+      })
+      .catch((error) => {
+        // Only this source representation reverts: `supports()` needs the pipeline.
+        console.warn("[bricks] u16 gpu repack pipeline failed to build; using CPU repack", error);
       });
     const moduleR8 = device.createShaderModule({
       label: "brick-repack-r8",
@@ -418,10 +442,14 @@ class GpuRepackerImpl<Token> implements GpuRepacker<Token> {
     const maxBinding = this.device.limits.maxStorageBufferBindingSize ?? DEFAULT_MAX_STORAGE_BINDING;
     if (atlas.kind === "r32f") {
       return (
-        this.pipeline !== null &&
-        chunks.every(
-          (chunk) => chunk.data instanceof Float32Array && chunk.data.byteLength <= maxBinding,
-        )
+        (this.pipeline !== null &&
+          chunks.every(
+            (chunk) => chunk.data instanceof Float32Array && chunk.data.byteLength <= maxBinding,
+          )) ||
+        (this.pipelineU16 !== null &&
+          chunks.every(
+            (chunk) => chunk.data instanceof Uint16Array && chunk.data.byteLength <= maxBinding,
+          ))
       );
     }
     if (atlas.kind === "r8") {
@@ -554,8 +582,12 @@ class GpuRepackerImpl<Token> implements GpuRepacker<Token> {
     // per-frame drain budget — ~1 MB per brick vs a ≥128 MB limit).
     if (arenaBytes > maxBinding && jobs.length > 1) {
       const mid = Math.ceil(jobs.length / 2);
-      const first = await this.submitAndRead(jobs.slice(0, mid));
-      const second = await this.submitAndRead(jobs.slice(mid));
+      // Both halves SUBMIT now and only their readbacks are awaited: what runs
+      // after `flush()` (the cell marker) reads every slot this batch wrote.
+      const [first, second] = await Promise.all([
+        this.submitAndRead(jobs.slice(0, mid)),
+        this.submitAndRead(jobs.slice(mid)),
+      ]);
       return {
         results: [...first.results, ...second.results],
         failed: [...first.failed, ...second.failed],
@@ -635,7 +667,9 @@ class GpuRepackerImpl<Token> implements GpuRepacker<Token> {
             : job.atlas.kind === "rgba8"
               ? this.pipelineRgba8!
               : this.pipelineR8!
-          : this.pipeline!,
+          : job.input.chunks[0]?.data instanceof Uint16Array
+            ? this.pipelineU16!
+            : this.pipeline!,
       );
       for (const d of dispatches) {
         pass.setBindGroup(

@@ -45,6 +45,8 @@ import {
   TableLensViewer,
 } from "./viewers";
 
+/** The channel cards in the Knowledge tab: the layers say it instead (`LayerLegend`). */
+const SHOW_CHANNEL_CARDS = false;
 
 export const MIKRO_MODULE = defineModule({
   manifest,
@@ -105,16 +107,21 @@ export const MIKRO_MODULE = defineModule({
         match: { identifiers: MENTION_IDENTIFIERS },
         Component: KnowledgeSection,
       },
-      {
-        // What each channel shows, computed from the sample's stains (RFC-13 labelling).
-        id: "mikro.channels",
-        title: "Channels",
-        placement: "sidebar",
-        slot: "knowledge",
-        priority: 22,
-        match: { identifiers: ["@mikro/arraydataset"] },
-        Component: ChannelsSection,
-      },
+      // What each channel shows, computed from the sample's stains (RFC-13 labelling). Hidden
+      // (2026-12-28): each layer's row says it, and its hover card is where it is confirmed.
+      ...(SHOW_CHANNEL_CARDS
+        ? [
+            {
+              id: "mikro.channels",
+              title: "Channels",
+              placement: "sidebar" as const,
+              slot: "knowledge" as const,
+              priority: 22,
+              match: { identifiers: ["@mikro/arraydataset"] },
+              Component: ChannelsSection,
+            },
+          ]
+        : []),
       {
         // The threads on the object, kept by mikro: the page's Comments tab.
         id: "mikro.comments",

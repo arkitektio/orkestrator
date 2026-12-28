@@ -363,6 +363,26 @@ ${REDUCE_EPILOGUE_WGSL}
 }
 `;
 
+const once = (source: string, from: string, to: string): string => {
+  if (source.split(from).length !== 2) {
+    throw new Error(`repackKernel: a line a kernel is derived from moved: ${from}`);
+  }
+  return source.replace(from, to);
+};
+
+/**
+ * The r32f kernel over RAW uint16 chunks: a uint16 label mask on a device with
+ * no `r16unorm` keeps an r32f atlas (its ids are not half-float exact), and its
+ * chunks arrive unwidened. Without this every such brick took the CPU repack.
+ * Derived from the f32 kernel, so addressing and reduction cannot drift; u16
+ * converts to f32 exactly.
+ */
+export const REPACK_KERNEL_R32F_U16_WGSL = once(
+  once(REPACK_KERNEL_WGSL, "chunk_data: array<f32>;", "chunk_data: array<u32>;"),
+  "value = chunk_data[src];",
+  "value = f32(extractBits(chunk_data[src >> 1u], 16u * (src & 1u), 16u));",
+);
+
 /**
  * r16f variant over RAW uint16 chunks (`orkestrator.raw16`,
  * `chunkFidelityForDtype`): identical to `REPACK_KERNEL_R16_WGSL` except the

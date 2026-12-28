@@ -32,3 +32,22 @@ export const onScreen = (
     ),
   };
 };
+
+/** Two looks along one axis as one: all the positions of both, or the stretch that holds them. */
+const seenByBoth = (a: Seen, b: Seen): Seen => {
+  if ("only" in a && "only" in b) return { only: [...new Set([...a.only, ...b.only])].sort((one, other) => one - other) };
+  const ends = [a, b].flatMap((seen) => ("only" in seen ? seen.only : [seen.from, seen.to]));
+  return { from: Math.min(...ends), to: Math.max(...ends) };
+};
+
+/** What several layers of one dataset look at together. An axis one of them sees in full is seen in full. */
+export const seenByAll = (views: readonly InView[]): InView =>
+  views.length === 0
+    ? {}
+    : views.reduce((all, view) =>
+        Object.fromEntries(
+          Object.entries(all).flatMap(([axis, seen]): [string, Seen][] =>
+            view[axis] ? [[axis, seenByBoth(seen, view[axis])]] : [],
+          ),
+        ),
+      );

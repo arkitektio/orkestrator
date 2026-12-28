@@ -21,6 +21,11 @@ import type * as THREE from "three";
  * proxies). Set where the meshes are declared, read by `collectPassSets`. */
 export const VOLUME_PASS_OBJECT = "volumePassObject";
 
+/** `userData` key tagging a LABEL mask's raymarch mesh: rendered into a target
+ * of its own, because it blends over what is behind it and the volume target
+ * only adds. */
+export const LABEL_PASS_OBJECT = "labelPassObject";
+
 /** `userData` key for objects the compositor itself owns (the composite
  * quad): excluded from every pass set — the compositor drives their
  * visibility directly. */
@@ -29,6 +34,8 @@ export const COMPOSITOR_INTERNAL = "volumeCompositorInternal";
 export type PassSets = {
   /** Visible tagged raymarch meshes — the offscreen pass's content. */
   volumeMeshes: THREE.Mesh[];
+  /** Visible tagged label raymarch meshes — the label target's content. */
+  labelMeshes: THREE.Mesh[];
   /** Visible opaque depth-writing leaves (fabriks meshes, depth-tested
    * lines) — the depth-only prepass set that preserves mesh-over-volume
    * occlusion inside the offscreen target. */
@@ -104,10 +111,12 @@ export const collectPassSets = (
 ): PassSets => {
   const sets: PassSets = into ?? {
     volumeMeshes: [],
+    labelMeshes: [],
     occluders: [],
     otherRenderables: [],
   };
   sets.volumeMeshes.length = 0;
+  sets.labelMeshes.length = 0;
   sets.occluders.length = 0;
   sets.otherRenderables.length = 0;
   classifySubtree(root, sets);
@@ -122,6 +131,8 @@ const classifySubtree = (object: THREE.Object3D, sets: PassSets): void => {
   if (isLeafRenderable(object as LeafRenderable)) {
     if (object.userData?.[VOLUME_PASS_OBJECT] === true) {
       sets.volumeMeshes.push(object as THREE.Mesh);
+    } else if (object.userData?.[LABEL_PASS_OBJECT] === true) {
+      sets.labelMeshes.push(object as THREE.Mesh);
     } else if (isOpaqueDepthWriter(object as LeafRenderable)) {
       sets.occluders.push(object);
     } else {

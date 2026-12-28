@@ -141,7 +141,7 @@ export type NewDna = { key: string; label: string; description?: string; constru
 /** Make the DNA, after saying which parts a fusion protein typed new has. */
 export const useMakeDna = () => {
   const [ensure] = useEnsureEntityKindMutation({
-    refetchQueries: ['GetEntityKinds', 'GetEntityKind', 'KindsDna', 'DnaEncoding', 'DnaOptions', 'ChannelLabelling', 'StepsOnSample']
+    refetchQueries: ['GetEntityKinds', 'GetEntityKind', 'KindsDna', 'DnaEncoding', 'DnaOptions', 'ChannelLabelling']
   })
   const [lookup] = useKindsDnaLazyQuery()
   return useCallback(

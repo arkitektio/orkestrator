@@ -56,6 +56,12 @@ import type { ViewerState } from "../../../platform/stores/viewerStore";
 import { atlasSlotBytes, r16UnormAtlasesEnabled, refuseR16UnormAtlases } from "../octree/atlasFormat";
 import { disposeBrickAtlas } from "../gpu/brickAtlas";
 import {
+  createBrickCellMarker,
+  disposeBrickCells,
+  type BrickCellMarker,
+  type BrickCells,
+} from "../gpu/brickCells";
+import {
   createGpuRepacker,
   type GpuFlushOutcome,
   type GpuRepacker,
@@ -105,6 +111,7 @@ import {
   type DrainEntryDeps,
   type DrainLane,
 } from "./uploadDrain";
+import { bindLayerPools } from "./layerPools";
 import type {
   BrickSystemStats,
   GpuBrickToken,
@@ -393,6 +400,13 @@ export class BrickResidencyManager {
   private readonly rendererResources = new Set<{
     instance: RendererBoundResource | null | undefined;
   }>();
+  /** Marks the empty cells of label bricks (`gpu/brickCells.ts`). The kernel
+   * compiles asynchronously; slots written meanwhile wait in their pool. */
+  private readonly cellMarker = this.registerRendererResource<BrickCellMarker>((renderer) =>
+    createBrickCellMarker(renderer, () => {
+      if (!this.disposed) this.wakeDrain();
+    }),
+  );
   /** Wall-clock start of the current streaming burst (null = idle). Set when
    * a reconcile enqueues work while idle; NOT reset by mid-burst replans, so
    * timeToSharpMs measures interaction → fully-sharp. */
@@ -445,9 +459,7 @@ export class BrickResidencyManager {
     ) {
       console.warn("[bricks] device has no r16unorm; rebuilding uint16 pools as r16float");
       refuseR16UnormAtlases();
-      for (const pool of this.pools.values()) this.disposePool(pool);
-      this.pools.clear();
-      this.layerToPoolKey.clear();
+      this.dropAllPools();
     } else if (!deviceHasFeature(renderer, R16_UNORM_FEATURE)) {
       // No such pool yet: make sure none is made for this device later.
       refuseR16UnormAtlases();
@@ -461,9 +473,7 @@ export class BrickResidencyManager {
           if (filterable || this.disposed || this.renderer !== renderer) return;
           console.warn("[bricks] device cannot filter r16unorm; rebuilding uint16 pools as r16float");
           refuseR16UnormAtlases();
-          for (const pool of this.pools.values()) this.disposePool(pool);
-          this.pools.clear();
-          this.layerToPoolKey.clear();
+          this.dropAllPools();
           this.reconcileAll(this.deps.viewerStore.getState().nodePlans);
           this.invalidate();
         });
@@ -473,6 +483,11 @@ export class BrickResidencyManager {
       (
         renderer as unknown as { initTexture?: (texture: unknown) => void }
       ).initTexture?.(pool.atlas.texture);
+      if (pool.cells) {
+        (
+          renderer as unknown as { initTexture?: (texture: unknown) => void }
+        ).initTexture?.(pool.cells.texture);
+      }
     }
     // Anything fetched pre-attach is sitting in the upload queues.
     this.wakeDrain();
@@ -515,9 +530,7 @@ export class BrickResidencyManager {
       slot.instance?.dispose();
       slot.instance = undefined;
     }
-    for (const pool of this.pools.values()) this.disposePool(pool);
-    this.pools.clear();
-    this.layerToPoolKey.clear();
+    this.dropAllPools();
     this.renderer = null;
     this.invalidateFn = null;
   }
@@ -970,6 +983,7 @@ export class BrickResidencyManager {
     for (const pool of this.pools.values()) {
       for (const layerId of pool.members) this.layerToPoolKey.set(layerId, pool.poolKey);
     }
+    this.publishLayerPools();
 
     // --- Pass 3: reconcile each pool once --------------------------------
     for (const group of groups.values()) {
@@ -1957,6 +1971,9 @@ export class BrickResidencyManager {
     // page entries flushed above and the brick contents land in the same
     // frame). The min/max readback resolves asynchronously.
     const gpuFlush = this.gpuRepacker ? this.gpuRepacker.flush() : null;
+    // After BOTH upload paths have submitted, and in every drain, off-frame
+    // ones too: no frame may meet a slot whose flags are its predecessor's.
+    this.markBrickCells();
     if (gpuFlush) {
       // The clock starts AFTER flush() returns, so what follows is post-submit
       // latency only — see the gpuRepackLatencyMsSum doc on why the sum is not
@@ -2055,6 +2072,15 @@ export class BrickResidencyManager {
     ) {
       this.drainNeeded = false;
     }
+  }
+
+  /** Re-mark the empty cells of every label slot this drain wrote. */
+  private markBrickCells(): void {
+    const targets: { atlas: LayerBrickPool["atlas"]; cells: BrickCells }[] = [];
+    for (const { atlas, cells } of this.pools.values()) {
+      if (cells && cells.dirty.size > 0) targets.push({ atlas, cells });
+    }
+    if (targets.length > 0) this.cellMarker()?.run(targets);
   }
 
   /** Upload one pool's dirty page-table boxes; returns the bytes written. */
@@ -2304,12 +2330,27 @@ export class BrickResidencyManager {
    */
   private rebuildPoolsForBudget(): void {
     if (this.disposed || this.pools.size === 0) return;
-    for (const pool of this.pools.values()) this.disposePool(pool);
-    this.pools.clear();
-    this.layerToPoolKey.clear();
+    this.dropAllPools();
     if (!this.renderer) return; // `attachRenderer` reconciles when it comes
     this.reconcileAll(this.deps.viewerStore.getState().nodePlans);
     this.invalidate();
+  }
+
+  /**
+   * Tell the stores who draws from what (`layerPools.ts`). Every change to
+   * `pools` or a pool's `members` ends here; a no-op when nothing moved.
+   */
+  private publishLayerPools(): void {
+    const { layerPools, setLayerPools } = this.deps.viewerStore.getState();
+    const next = bindLayerPools(this.pools.values(), layerPools);
+    if (next !== layerPools) setLayerPools(next);
+  }
+
+  private dropAllPools(): void {
+    for (const pool of this.pools.values()) this.disposePool(pool);
+    this.pools.clear();
+    this.layerToPoolKey.clear();
+    this.publishLayerPools();
   }
 
   private disposePool(pool: LayerBrickPool): void {
@@ -2317,6 +2358,7 @@ export class BrickResidencyManager {
     pool.inFlight.clear();
     this.prefetcher.forget(pool.poolKey);
     disposeBrickAtlas(pool.atlas);
+    disposeBrickCells(pool.cells);
     disposePageTable(pool.pageTable);
     // Pool lifecycle event — layer components must drop their pool handle.
     this.deps.viewerStore.getState().bumpPoolsVersion();
@@ -2347,8 +2389,7 @@ export class BrickResidencyManager {
       slot.instance?.dispose();
       slot.instance = null;
     }
-    for (const pool of this.pools.values()) this.disposePool(pool);
-    this.pools.clear();
+    this.dropAllPools();
     this.renderer = null;
     this.invalidateFn = null;
     // Don't leave the governor thinking a torn-down scene is still streaming,

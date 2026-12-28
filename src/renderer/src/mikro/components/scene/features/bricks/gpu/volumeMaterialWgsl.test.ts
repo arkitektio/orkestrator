@@ -5,7 +5,7 @@ import type { LayerState } from "../../../platform/model/layerModel";
 import type { ChannelRenderNode } from "../../../platform/model/renderGraph";
 import { buildChannelUniformData } from "./channelUniforms";
 import { buildMergedChannelUniformData } from "./mergedChannelUniforms";
-import { createVolumeNodeMaterial } from "./brickNodeMaterials";
+import { createVolumeNodeMaterial, updateMemberVisibility } from "./brickNodeMaterials";
 import { buildWgsl, fragmentWgsl, makeTestPool as makePool } from "./__testing__/wgslHarness";
 
 /**
@@ -221,5 +221,32 @@ describe("volume raymarcher WGSL", () => {
     const wgsl = fragmentWgsl(material);
     expect(wgsl).toContain("depthHitT");
     expect(wgsl).toContain("depthStrength");
+  });
+
+  it("switches a merged member off by uniform, and gives a lone one no switch", () => {
+    const build = (count: number) => {
+      const pool = makePool(2);
+      const inputs = Array.from({ length: count }, (_, m) => ({
+        layerId: `l${m}`,
+        layer: layer([channel({ intensityIndex: m })]),
+        slotOffset: m,
+      }));
+      const data = buildMergedChannelUniformData(inputs, 2, 0, 255, undefined, () => 0);
+      const { material, nodes } = createVolumeNodeMaterial(pool, { minValue: 0, maxValue: 255 }, data, count);
+      // Named so the test can find them; three numbers unnamed uniforms.
+      nodes.members.forEach((m, index) => (m.uShown as unknown as { setName(n: string): void }).setName(`uShown${index}`));
+      return { nodes, wgsl: fragmentWgsl(material) };
+    };
+    const { nodes, wgsl } = build(2);
+    // Per member: the ray that starts done, its sampling, and its three bounds
+    // (empty brick, aggregate cell, resident brick).
+    for (const name of ["uShown0", "uShown1"]) {
+      expect(wgsl.match(new RegExp(`\\.${name} > 0\\.5`, "g"))?.length).toBe(5);
+    }
+    updateMemberVisibility(nodes, [true, false]);
+    expect(nodes.members.map((m) => m.uShown.value)).toEqual([1, 0]);
+    updateMemberVisibility(nodes, [true, true]);
+    expect(nodes.members.map((m) => m.uShown.value)).toEqual([1, 1]);
+    expect(build(1).wgsl).not.toContain("uShown0 >");
   });
 });

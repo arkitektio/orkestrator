@@ -1,3 +1,4 @@
+import type { BrickCells } from "../gpu/brickCells";
 import type { BrickAtlas } from "../gpu/brickAtlas";
 import type { PageTableTexture } from "../gpu/pageTableTexture";
 import type { EmptyValueBits } from "../octree/brickEncoding";
@@ -110,6 +111,10 @@ export type LayerBrickPool = {
   geometry: LayerLevelGeometry;
   spec: BrickSpec;
   atlas: BrickAtlas;
+  /** Which 8³ cells of each slot are pure background (`gpu/brickCells.ts`).
+   * 3D label pools only: a mask is hopped by it, an intensity has its
+   * occupancy brackets. */
+  cells?: BrickCells | null;
   pageTable: PageTableTexture;
   pool: BrickPoolState;
   protectedKeys: Set<string>;

@@ -8,9 +8,12 @@ import { useSceneStore, useSceneStoreApi } from "../../platform/stores/sceneStor
 import { useViewerStore, useViewerStoreApi } from "../../platform/stores/viewerStore";
 import { stepSceneZ } from "@/core/data/scene/camera/sceneNavigation";
 import { sceneZExtent } from "../../platform/coords/worldTransform";
+import { showSidebarTab } from "@/core/layout/sidebarTabRequest";
+import { useTabId } from "@/core/tabs/TabContext";
 import { useSettings } from "@/core/settings/store/SettingsContext";
 import { useRoiDrawingStoreApi } from "../../features/annotations/roiDrawingStore";
 import { useBrushSkeletonStoreApi } from "../../features/annotations/enhancers/brushSkeletonStore";
+import { INSPECT_TAB } from "../chrome/inspectTab";
 import { inOverlay, sceneEscapeAction } from "./escapeOrder";
 import { holdReleaseAction } from "./holdRelease";
 
@@ -29,6 +32,7 @@ export const KeyboardModeController = () => {
   const displayMode = useModeStore((s) => s.displayMode);
   const setInteractionMode = useModeStore((s) => s.setInteractionMode);
   const modeApi = useModeStoreApi();
+  const tabId = useTabId();
   const heldKeyRef = useRef<string | null>(null);
   const restoreModeRef = useRef<InteractionMode | null>(null);
   const sceneStoreApi = useSceneStoreApi();
@@ -174,6 +178,10 @@ export const KeyboardModeController = () => {
       heldKeyRef.current = key;
       restoreModeRef.current = waiting ?? modeApi.getState().interactionMode;
       setInteractionMode(next);
+      // What the probe reads is in the sidebar's Inspect tab. Only for the
+      // held key: a tool that borrows PROBE (the white balance pick) is used
+      // from another tab. It stays there on release, for the pinned points.
+      if (next === "PROBE") showSidebarTab(tabId, INSPECT_TAB);
       // Leaving ANNOTATE from the drawer (Esc, Backspace on the last point)
       // goes back where the hold came from, not to NAVIGATE.
       if (next === "ANNOTATE") modeApi.getState().setAnnotateReturnMode(restoreModeRef.current);
@@ -308,7 +316,7 @@ export const KeyboardModeController = () => {
       window.removeEventListener("blur", handleBlur);
       window.removeEventListener("wheel", handleWheel, { capture: true });
     };
-  }, [setCurrentZ, setInteractionMode, modeApi, viewerStoreApi, roiDrawingApi, brushApi, zNavigation]);
+  }, [setCurrentZ, setInteractionMode, modeApi, viewerStoreApi, roiDrawingApi, brushApi, zNavigation, tabId]);
 
   return null; // This is a headless component, it renders nothing
 };

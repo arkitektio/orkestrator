@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { useAttributeServiceOrNull } from "@/mikro/lib/attributes/AttributeServiceProvider";
 import { level0StoreIdOf, systemIdOf } from "../../platform/model/layerLevel0";
 import type { LayerState } from "../../platform/model/layerModel";
+import { useViewerStoreApi } from "../../platform/stores/viewerStore";
 import { setLabelColorLut, setLabelColorStyle, type LabelLutNodes } from "./labelNodeMaterials";
 import { buildLabelColorLut } from "./labelColorLut";
 import {
@@ -45,6 +46,25 @@ export const useLabelColorLut = (
 ): void => {
   const attributeService = useAttributeServiceOrNull();
   const invalidate = useThree((state) => state.invalidate);
+  const viewerStoreApi = useViewerStoreApi();
+  /**
+   * Write to the material, and say what kind of change it was. The 3D masks are
+   * composited from a cache, and the image volumes END at them: a recolouring
+   * must not re-march the images, a change of which objects are drawn must.
+   */
+  const redraw = useCallback(
+    (write: () => void) => {
+      const hides = () =>
+        nodes !== undefined && (nodes.uLutFilter.value > 0 || nodes.uLutHideBottom.value > 0);
+      const before = hides();
+      write();
+      const { volumeInputs } = viewerStoreApi.getState();
+      if (before || hides()) volumeInputs.bumpLabelDepth("label-lut");
+      else volumeInputs.bumpLabel("label-lut");
+      invalidate();
+    },
+    [nodes, viewerStoreApi, invalidate],
+  );
   const client = useMikro();
   const datalayer = useDatalayerEndpoint();
 
@@ -98,20 +118,18 @@ export const useLabelColorLut = (
    */
   const off = useCallback(() => {
     if (!nodes) return;
-    setLabelColorLut(
-      nodes,
-      { texture: null, width: 0, height: 0, idOffset: 0, valueMin: 0, valueMax: 1 },
-      { colorize: false, filter: false },
+    redraw(() =>
+      setLabelColorLut(
+        nodes,
+        { texture: null, width: 0, height: 0, idOffset: 0, valueMin: 0, valueMax: 1 },
+        { colorize: false, filter: false },
+      ),
     );
     // `setLabelColorLut` disposes what it unbinds, so the arena's texture is
     // gone with it. Holding the reference would offer a destroyed
     // `GPUTexture` to the next build.
     arenaRef.current = null;
-    // No `volumeInputs` bump, here or in `apply`: the label raymarch draws
-    // live in the canvas pass and is not in the compositor's cached target,
-    // so recolouring a mask must not re-raymarch the image volumes.
-    invalidate();
-  }, [nodes, invalidate]);
+  }, [nodes, redraw]);
 
   const ready =
     nodes && attributeService && systemId && storeId &&
@@ -156,11 +174,12 @@ export const useLabelColorLut = (
         // Adopted before the bind: `setLabelColorLut` disposes what it
         // replaces, and what it replaces is the arena we are letting go of.
         arenaRef.current = lut.arena ?? null;
-        setLabelColorLut(nodes!, lut, {
-          colorize: activeColorBy !== null,
-          filter: activeRules.length > 0,
-        });
-        invalidate();
+        redraw(() =>
+          setLabelColorLut(nodes!, lut, {
+            colorize: activeColorBy !== null,
+            filter: activeRules.length > 0,
+          }),
+        );
       },
       // The one it must NOT free is the reused arena's: that texture is still
       // bound to the live material.
@@ -181,16 +200,17 @@ export const useLabelColorLut = (
     // its window is the unit interval and a clim would only smear the classes
     // into each other. The UI never offers one; this makes that structural.
     const qualitative = qualitativePalette(activeColorBy.colormap) !== null;
-    setLabelColorStyle(nodes, {
-      palette,
-      climMin: qualitative ? 0 : (activeColorBy.min ?? Number.NEGATIVE_INFINITY),
-      climMax: qualitative ? 1 : (activeColorBy.max ?? Number.POSITIVE_INFINITY),
-      // A palette has no bottom to hide; the server refuses the pair, and this
-      // keeps an entry edited locally from hiding its first class meanwhile.
-      hideBottom: !qualitative && activeColorBy.hideBelowMin === true,
-    });
-    invalidate();
+    redraw(() =>
+      setLabelColorStyle(nodes, {
+        palette,
+        climMin: qualitative ? 0 : (activeColorBy.min ?? Number.NEGATIVE_INFINITY),
+        climMax: qualitative ? 1 : (activeColorBy.max ?? Number.POSITIVE_INFINITY),
+        // A palette has no bottom to hide; the server refuses the pair, and this
+        // keeps an entry edited locally from hiding its first class meanwhile.
+        hideBottom: !qualitative && activeColorBy.hideBelowMin === true,
+      }),
+    );
     // `activeColorBy` is read inside; `styleKey` decides whether this re-runs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodes, styleKey, invalidate]);
+  }, [nodes, styleKey, redraw]);
 };

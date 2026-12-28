@@ -94,7 +94,7 @@ export const LensWorkspace = ({
         }
         additionalSidebars={
           <>
-            {sceneSidebarTabs(scene)}
+            {sceneSidebarTabs()}
             <Sidebars.Tab label="Lenses">
               <LensesSidebar lens={lens} dataset={dataset} />
             </Sidebars.Tab>

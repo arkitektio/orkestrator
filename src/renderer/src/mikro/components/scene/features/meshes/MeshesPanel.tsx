@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Eye, Focus, PencilRuler, X } from "lucide-react";
 import { Button } from "@/core/ui/button";
@@ -27,7 +27,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 const DESIGN_EDIT_MAX_INDICES = 6_000_000;
 
 /**
- * The meshes panel: every object of every mesh layer in the scene, grouped per
+ * The meshes panel (a mesh collection page's tab): every object of every mesh layer in the scene, grouped per
  * collection — the annotations sidebar's twin for `MeshLayer`s. Clicking a row
  * selects that instance (highlight + bbox hull, the same selection a probe
  * click makes); the camera moves only through the explicit go-to button, so
@@ -161,12 +161,15 @@ const SelectedMeshCard = ({
  * `listObjects()` shares the manager's lazy ordinal index with picking, so the
  * first list load is also what makes the next probe's identity lookup instant.
  */
-const MeshLayerSection = ({
+export const MeshLayerSection = ({
   layer,
   collection,
+  inCard = false,
 }: {
   layer: MeshLayerVariant;
   collection: MeshCollectionRef;
+  /** Inside the layer's own card, which names it: no title, plain rows, a scroll of its own. */
+  inCard?: boolean;
 }) => {
   const manager = useMeshStore((s) => s.meshSystems[layer.id]);
   const setMeshSelection = useViewerStore((s) => s.setMeshSelection);
@@ -218,10 +221,21 @@ const MeshLayerSection = ({
     if (!objects) return [];
     const needle = query.trim();
     if (!needle) return objects;
-    return objects.filter((entry) => String(entry.objectId).includes(needle));
+    const found = objects.filter((entry) => String(entry.objectId).includes(needle));
+    // The id itself first: past the row cap, "1" would be lost among 10, 11, …
+    const exact = found.findIndex((entry) => String(entry.objectId) === needle);
+    return exact > 0 ? [found[exact], ...found.slice(0, exact), ...found.slice(exact + 1)] : found;
   }, [objects, query]);
 
-  const select = (entry: FabriksObjectEntry) => {
+  // Read when a row is clicked, so the rows' handlers never change and an
+  // opacity drag (a new `layer` per tick) re-renders none of them.
+  const latest = useRef({ meshSelection, matrix, navigateToBox });
+  useEffect(() => {
+    latest.current = { meshSelection, matrix, navigateToBox };
+  }, [meshSelection, matrix, navigateToBox]);
+
+  const select = useCallback((entry: FabriksObjectEntry) => {
+    const { meshSelection } = latest.current;
     // Clicking the selected object deselects — the canvas click does the same.
     if (
       meshSelection?.layerId === layer.id &&
@@ -237,7 +251,13 @@ const MeshLayerSection = ({
       stats: { vertices: entry.vertexCount, indices: entry.indexCount },
       isolate: meshSelection?.layerId === layer.id ? meshSelection.isolate : false,
     });
-  };
+  }, [layer.id, setMeshSelection]);
+
+  const goTo = useCallback(
+    (entry: FabriksObjectEntry) =>
+      latest.current.navigateToBox(meshObjectBox(entry, latest.current.matrix)),
+    [],
+  );
 
   /**
    * The whole collection's world extent — the only fit a mesh layer has, since
@@ -302,7 +322,7 @@ const MeshLayerSection = ({
     <section className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-2 px-0.5">
         <span className="min-w-0 flex-1 break-words text-xs font-medium text-muted-foreground">
-          {`Mesh ${collection.id}`}
+          {inCard ? null : `Mesh ${collection.id}`}
         </span>
         {total !== null && !hidden && (
           <Button
@@ -366,45 +386,54 @@ const MeshLayerSection = ({
           {matches.length === 0 && (
             <div className="text-xs text-muted-foreground/60">No match</div>
           )}
-          {matches.slice(0, ROW_CAP).map((entry) => (
-            <MeshObjectRow
-              key={entry.ordinal}
-              entry={entry}
-              isSelected={
-                meshSelection?.layerId === layer.id &&
-                meshSelection.ordinal === entry.ordinal
-              }
-              onSelect={() => select(entry)}
-              onGoTo={() => navigateToBox(meshObjectBox(entry, matrix))}
-            />
-          ))}
+          <div className={inCard ? "flex max-h-72 flex-col overflow-y-auto" : "flex flex-col gap-1.5"}>
+            {matches.slice(0, ROW_CAP).map((entry) => (
+              <MeshObjectRow
+                key={entry.ordinal}
+                entry={entry}
+                plain={inCard}
+                isSelected={
+                  meshSelection?.layerId === layer.id &&
+                  meshSelection.ordinal === entry.ordinal
+                }
+                onSelect={select}
+                onGoTo={goTo}
+              />
+            ))}
+          </div>
         </>
       )}
     </section>
   );
 };
 
-const MeshObjectRow = ({
+const MeshObjectRow = memo(function MeshObjectRow({
   entry,
+  plain,
   isSelected,
   onSelect,
   onGoTo,
 }: {
   entry: FabriksObjectEntry;
+  /** No frame of its own: the row is inside a card already. */
+  plain: boolean;
   isSelected: boolean;
-  onSelect: () => void;
-  onGoTo: () => void;
-}) => (
+  onSelect: (entry: FabriksObjectEntry) => void;
+  onGoTo: (entry: FabriksObjectEntry) => void;
+}) {
+  return (
   // One compact line: hue chip, object id, size, go-to pinned right.
   <Card
-    className={`group flex flex-row cursor-pointer items-center gap-2 px-2 py-1 transition-colors ${
+    className={`group flex shrink-0 flex-row cursor-pointer items-center gap-2 px-2 py-1 transition-colors ${
+      plain ? "rounded-md border-0 bg-transparent py-0.5 shadow-none ring-0" : ""
+    } ${
       isSelected
         ? // Sky — the mesh card's selection color, not the annotations' amber.
           "border-brand/40 bg-brand/10"
         : "hover:bg-accent/50"
     }`}
     title={isSelected ? "Click to deselect" : "Click to select"}
-    onClick={onSelect}
+    onClick={() => onSelect(entry)}
   >
     <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={hueStyle(entry.ordinal)} />
     <CardTitle className="shrink-0 text-xs font-medium">#{entry.objectId}</CardTitle>
@@ -419,10 +448,11 @@ const MeshObjectRow = ({
       title="Go to mesh"
       onClick={(event) => {
         event.stopPropagation();
-        onGoTo();
+        onGoTo(entry);
       }}
     >
       <Focus className="h-3.5 w-3.5" />
     </Button>
   </Card>
-);
+  );
+});

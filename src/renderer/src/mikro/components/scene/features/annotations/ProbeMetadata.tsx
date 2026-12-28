@@ -1,246 +1,202 @@
-import { createContext, memo, useContext, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ChevronRight } from "lucide-react";
+import { ErrorNote } from "@/core/ui/error-note";
 import { Popover, PopoverAnchor } from "@/core/ui/popover";
+import { cn } from "@/core/util/utils";
 import { PlanButton } from "@/mikro/components/recorded/RecordingPlan";
-import { selectionsFor } from "../../platform/model/worldSelections";
-import type { AxisCoords } from "@/mikro/lib/coords/axisPath";
-import { channelNames } from "@/mikro/components/recorded/recordedGroups";
-import { useDatasetRecording } from "@/mikro/lib/recording/useRecording";
+import { useDatasetRecordingState } from "@/mikro/lib/recording/useRecording";
 import { layerDisplayLabel } from "../../platform/layerui/layerIdentity";
-import { probeAxisCoords } from "../../platform/probe/probeCoords";
-import {
-  LIVE_PROBE_COLOR,
-  isSameProbePoint,
-  probePointColor,
-} from "../../platform/probe/probePoints";
-import { LayerState, useSceneStore } from "../../platform/stores/sceneStore";
+import { selectionsFor } from "../../platform/model/worldSelections";
+import { useSceneStore, type LayerState } from "../../platform/stores/sceneStore";
 import { useSelectionStore } from "../../platform/stores/selectionStore";
 import { useViewerStore } from "../../platform/stores/viewerStore";
-import { activeMetadataLayerId } from "./activeMetadataLayer";
-import { useLayerDimSelections } from "./layerDimSelections";
 import { ProbedPlan } from "./ProbedPlan";
 import { RecordedReadout } from "./RecordedReadout";
+import {
+  createRecordedLayersSelector,
+  recordedSections,
+  type Look,
+  type ProbedPlace,
+  type RecordedSection,
+} from "./recordedSections";
 
 /**
- * How what is being PROBED was recorded, the last section of the sidebar's
- * "Probe" tab.
+ * How what is looked at was recorded, the last section of the sidebar's
+ * "Inspect" tab.
  *
- * A dataset's recording is said once and over its axes; `RecordedReadout` works
- * out what it comes to at the live probe and at every pinned point, and
- * `ProbedPlan` shows all of it as code beside the sidebar. Points it says the
- * same about share one box, captioned with their dots.
- *
- * With nothing probed it describes the ACTIVE layer and what that layer is
- * showing: the layer selected in the Layers tab, otherwise the probe's own
- * target. A layer without a recording renders nothing.
+ * With nothing probed it describes every visible layer at what it is showing;
+ * with a probe or pinned points, those places, on every layer that reaches
+ * them. A dataset's recording is said once and over its axes, so the layers of
+ * one dataset share a fold (`recordedSections.ts`): `RecordedReadout` works out
+ * what the recording comes to there, and `ProbedPlan` shows all of it as code
+ * beside the sidebar. A dataset nobody recorded renders nothing.
  */
 
-type Reading = { id: string; name: string; color: string; layerId: string; coords: AxisCoords };
+/** The channels a layer draws; one entry for a layer that has no channel axis. */
+const drawnBy = ({ intensityAxis, channels, phasors }: LayerState): (number | null)[] =>
+  intensityAxis ? [...channels, ...phasors].flatMap((node) => (node.visible ? [node.intensityIndex] : [])) : [null];
 
-const sameLens = (prev: { layer: LayerState }, next: { layer: LayerState }) =>
-  prev.layer.lens === next.layer.lens && prev.layer.phasorAxis === next.layer.phasorAxis;
-
-/** What a layer's channels are called: the scene carries it. */
-const channelsOf = (layer: LayerState) => {
-  const named = channelNames(layer.lens.activeAnchors);
-  return named?.axis === layer.intensityAxis ? named?.names : undefined;
-};
-
-/** Which layer's recording is open as code. Kept here: the sections below come and go with the probe. */
-const OpenPlan = createContext<{ layerId: string | null; toggle: (layerId: string) => void }>({
-  layerId: null,
-  toggle: () => {},
-});
-
-const SectionTitle = ({ layer, planned }: { layer: LayerState; planned: boolean }) => {
-  const { layerId, toggle } = useContext(OpenPlan);
+/**
+ * What a box is about, only where that is not everything: the places when it
+ * does not hold at all of them, the layers when others draw the same channel
+ * (which channel it is, the picker above says already).
+ */
+const Caption = ({ looks, of }: { looks: readonly Look[]; of: RecordedSection }) => {
+  const places = new Map<string, ProbedPlace>();
+  for (const { place } of looks) if (place) places.set(place.id, place);
+  const everywhere = new Set(of.looks.flatMap(({ place }) => place?.id ?? []));
+  const shown = places.size < everywhere.size ? [...places.values()] : [];
+  const layers = of.layers.filter((layer) => looks.some((look) => look.layer.id === layer.id));
+  const drawn = new Set(layers.flatMap(drawnBy));
+  const rivals = of.layers.filter((layer) => drawnBy(layer).some((channel) => drawn.has(channel)));
+  const named = layers.length < rivals.length ? layers.map(layerDisplayLabel).join(", ") : null;
+  if (shown.length === 0 && !named) return null;
   return (
-    <div className="flex min-w-0 items-center gap-1">
-      <span className="min-w-0 truncate text-[10px] font-medium text-foreground/60">
-        Recorded · {layerDisplayLabel(layer)}
-      </span>
-      {planned && <PlanButton aria-expanded={layerId === layer.id} onClick={() => toggle(layer.id)} />}
-    </div>
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+      {shown.map((place) => (
+        <span key={place.id} className="inline-flex items-center gap-1">
+          <span className="size-1.5 rounded-full" style={{ backgroundColor: place.color }} />
+          {place.name}
+        </span>
+      ))}
+      {named}
+    </span>
   );
 };
 
-const captionOf = (readings: readonly Reading[]) => <ReadingDots readings={readings} />;
-
-const ReadingDots = ({ readings }: { readings: readonly Reading[] }) => (
-  <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-medium text-foreground/70">
-    {readings.map((reading) => (
-      <span key={reading.id} className="inline-flex items-center gap-1">
-        <span className="size-1.5 rounded-full" style={{ backgroundColor: reading.color }} />
-        {reading.name}
-      </span>
-    ))}
-  </span>
-);
-
-/** How one layer was recorded, each box captioned with the readings it is about. */
-const LayerProbeMetadata = ({
-  layer,
-  readings,
+/** One dataset's fold: only an open one works out what its recording comes to. */
+const DatasetRecorded = ({
+  section,
+  alone,
+  open,
+  planned,
+  onToggle,
+  onPlan,
+  onRecorded,
 }: {
-  layer: LayerState;
-  readings: readonly Reading[];
+  section: RecordedSection;
+  /** The only dataset there is to tell of: it needs no name. */
+  alone: boolean;
+  open: boolean;
+  /** Its recording is open as code. */
+  planned: boolean;
+  onToggle: (datasetId: string, open: boolean) => void;
+  onPlan: (datasetId: string) => void;
+  /** Called once it is known that somebody recorded it. */
+  onRecorded: (datasetId: string) => void;
 }) => {
-  const recorded = useDatasetRecording(layer.lens.dataset.id);
-  const names = useMemo(() => channelsOf(layer), [layer]);
-  const places = useMemo(
-    () => readings.map((reading) => ({ reading, coords: reading.coords })),
-    [readings],
-  );
-  if (!recorded) return null;
+  const { datasetId, layers, looks } = section;
+  const { recorded, error } = useDatasetRecordingState(datasetId);
+  const isRecorded = recorded !== null;
+  useEffect(() => {
+    if (isRecorded) onRecorded(datasetId);
+  }, [isRecorded, datasetId, onRecorded]);
 
+  if (error) return <ErrorNote error={error} title="Couldn't load how this was acquired" />;
+  if (!recorded) return null;
+  const drawnAs = [...new Set(layers.map(layerDisplayLabel))].join(", ");
+  const name = alone ? null : layers[0].lens.dataset.name || drawnAs;
   return (
-    <div className="flex min-w-0 flex-col gap-1.5 text-[10px] text-foreground/85">
-      <SectionTitle layer={layer} planned={Boolean(recorded.recording?.blocks.length)} />
-      <RecordedReadout
-        layer={layer}
-        dataset={recorded}
-        places={places}
-        names={names}
-        caption={captionOf}
-      />
+    <div className="flex min-w-0 flex-col gap-3 text-[10px] text-foreground/85">
+      <div className="flex min-h-6 min-w-0 items-center justify-between gap-2">
+        <button
+          type="button"
+          aria-expanded={open}
+          title={drawnAs}
+          className="flex min-w-0 items-center gap-1 text-xs text-foreground"
+          onClick={() => onToggle(datasetId, !open)}
+        >
+          <ChevronRight className={cn("size-3 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
+          <span className="shrink-0 font-semibold">Acquisition</span>
+          {name && <span className="truncate text-muted-foreground">{name}</span>}
+        </button>
+        {Boolean(recorded.recording?.blocks.length) && (
+          <PlanButton aria-expanded={planned} onClick={() => onPlan(datasetId)} />
+        )}
+      </div>
+      {open && (
+        <RecordedReadout
+          dataset={recorded}
+          looks={looks}
+          caption={(held) => <Caption looks={held} of={section} />}
+        />
+      )}
     </div>
   );
-};
-
-const NO_PLACES: readonly never[] = [];
-
-/** Nothing probed: the active layer and what it is showing. */
-const ActiveLayerMetadata = memo(({ layer }: { layer: LayerState }) => {
-  const recorded = useDatasetRecording(layer.lens.dataset.id);
-  const names = useMemo(() => channelsOf(layer), [layer]);
-  const dimSelections = useLayerDimSelections(layer.id);
-  if (!recorded) return null;
-  return (
-    <div className="flex min-w-0 flex-col gap-1.5 text-foreground/85">
-      <SectionTitle layer={layer} planned={Boolean(recorded.recording?.blocks.length)} />
-      <RecordedReadout
-        layer={layer}
-        dataset={recorded}
-        places={NO_PLACES}
-        dimSelections={dimSelections}
-        names={names}
-      />
-    </div>
-  );
-}, sameLens);
-ActiveLayerMetadata.displayName = "ActiveLayerMetadata";
-
-/** One probed layer, resolved by id so a contrast drag elsewhere re-renders nothing here. */
-const ProbedLayer = ({ layerId, readings }: { layerId: string; readings: readonly Reading[] }) => {
-  const layer = useSceneStore(
-    (state) => state.layers.find((candidate) => candidate.id === layerId) ?? null,
-  );
-  if (!layer) return null;
-  return <LayerProbeMetadata layer={layer} readings={readings} />;
-};
-
-const ActiveLayer = () => {
-  const selectedLayerId = useSelectionStore((state) => state.selectedLayerId);
-  const dataLayerId = useViewerStore((state) => state.dataLayerId);
-  // Both selectors read `layers` but return a SCALAR / the one layer: the
-  // array's identity is republished by every `updateLayer`.
-  const layerId = useSceneStore((state) =>
-    activeMetadataLayerId(selectedLayerId, dataLayerId, state.layers),
-  );
-  const layer = useSceneStore((state) =>
-    layerId === null
-      ? null
-      : (state.layers.find((candidate) => candidate.id === layerId) ?? null),
-  );
-  if (!layer) return null;
-  return <ActiveLayerMetadata layer={layer} />;
 };
 
 export const ProbeMetadata = () => {
   const points = useViewerStore((state) => state.probePoints);
   // The SETTLED live probe, never the hot field (P17).
-  const liveProbe = useViewerStore((state) => state.probeReadout);
+  const live = useViewerStore((state) => state.probeReadout);
+  const liveInfo = useViewerStore((state) => state.probeInfo);
   const dimSelections = useViewerStore((state) => state.dimSelections);
   const worldSelections = useViewerStore((state) => state.worldSelections);
   const layerAxisInstants = useViewerStore((state) => state.layerAxisInstants);
-  // The live probe's layer only, as a scalar-ish selector: its lens decides
-  // the axis names the live coordinates are stated in.
-  const liveLayer = useSceneStore((state) =>
-    liveProbe && liveProbe.strategy !== "mesh"
-      ? (state.layers.find((candidate) => candidate.id === liveProbe.layerId) ?? null)
-      : null,
+  const dataLayerId = useViewerStore((state) => state.dataLayerId);
+  const selectedLayerId = useSelectionStore((state) => state.selectedLayerId);
+  const [selectLayers] = useState(createRecordedLayersSelector);
+  const layers = useSceneStore(selectLayers);
+
+  const sliders = useMemo(
+    () => ({ dimSelections, worldSelections, layerAxisInstants }),
+    [dimSelections, worldSelections, layerAxisInstants],
+  );
+  const slidersOf = useCallback((layerId: string) => selectionsFor(sliders, layerId), [sliders]);
+  const sections = useMemo(
+    () => recordedSections({ layers, probed: { points, live, liveInfo }, sliders, selectedLayerId, dataLayerId }),
+    [layers, points, live, liveInfo, sliders, selectedLayerId, dataLayerId],
   );
 
-  const byLayer = useMemo(() => {
-    const readings: Reading[] = points.flatMap((point) =>
-      point.coords
-        ? [
-            {
-              id: point.id,
-              name: String(point.index),
-              color: probePointColor(point.index),
-              layerId: point.probe.layerId,
-              coords: point.coords,
-            },
-          ]
-        : [],
-    );
-    // Left out while it rests on a pinned place — that point already speaks for it.
-    if (
-      liveProbe &&
-      liveLayer &&
-      !points.some((point) => isSameProbePoint(point.probe, liveProbe))
-    ) {
-      readings.push({
-        id: "live",
-        name: "live",
-        color: LIVE_PROBE_COLOR,
-        layerId: liveProbe.layerId,
-        // The frame on screen for THIS layer: a world-timed dim has no scene-wide index.
-        coords: probeAxisCoords(
-          liveLayer,
-          liveProbe.voxelIndex,
-          selectionsFor({ dimSelections, worldSelections, layerAxisInstants }, liveLayer.id),
-        ),
-      });
-    }
-    const groups = new Map<string, Reading[]>();
-    for (const reading of readings) {
-      const group = groups.get(reading.layerId);
-      if (group) group.push(reading);
-      else groups.set(reading.layerId, [reading]);
-    }
-    return [...groups.entries()];
-  }, [points, liveProbe, liveLayer, dimSelections, worldSelections, layerAxisInstants]);
-
+  // Kept here: the folds below come and go with the probe.
+  const [toggled, setToggled] = useState<Readonly<Record<string, boolean>>>({});
+  const [recordedIds, setRecordedIds] = useState<ReadonlySet<string>>(new Set());
   const [planned, setPlanned] = useState<string | null>(null);
-  const plan = useMemo(
-    () => ({
-      layerId: planned,
-      toggle: (layerId: string) => setPlanned((open) => (open === layerId ? null : layerId)),
-    }),
-    [planned],
+  const toggle = useCallback(
+    (datasetId: string, open: boolean) => setToggled((held) => ({ ...held, [datasetId]: open })),
+    [],
+  );
+  const markRecorded = useCallback(
+    (datasetId: string) => setRecordedIds((held) => (held.has(datasetId) ? held : new Set([...held, datasetId]))),
+    [],
+  );
+  const plan = useCallback(
+    (datasetId: string) => setPlanned((held) => (held === datasetId ? null : datasetId)),
+    [],
   );
   const close = () => setPlanned(null);
 
+  // The first that says anything is open, until the user says otherwise.
+  const first = sections.find(({ datasetId }) => recordedIds.has(datasetId))?.datasetId;
+
+  // The code stays while the probe is somewhere this dataset is not.
+  const plannedSection = useMemo((): RecordedSection | null => {
+    if (planned === null) return null;
+    const shown = sections.find(({ datasetId }) => datasetId === planned);
+    if (shown) return shown;
+    const held = layers.filter((layer) => layer.lens.dataset.id === planned);
+    return held.length > 0 ? { datasetId: planned, layers: held, looks: [] } : null;
+  }, [planned, sections, layers]);
+
   return (
-    <OpenPlan.Provider value={plan}>
-      <Popover open={planned !== null} onOpenChange={(open) => !open && close()}>
-        <PopoverAnchor asChild>
-          <div className="flex min-w-0 flex-col gap-3">
-            {byLayer.length === 0 && <ActiveLayer />}
-            {byLayer.map(([layerId, readings]) => (
-              <ProbedLayer key={layerId} layerId={layerId} readings={readings} />
-            ))}
-          </div>
-        </PopoverAnchor>
-        {planned !== null && (
-          <ProbedPlan
-            layerId={planned}
-            readings={byLayer.find(([layerId]) => layerId === planned)?.[1] ?? NO_PLACES}
-            onClose={close}
-          />
-        )}
-      </Popover>
-    </OpenPlan.Provider>
+    <Popover open={plannedSection !== null} onOpenChange={(open) => !open && close()}>
+      <PopoverAnchor asChild>
+        <div className="flex min-w-0 flex-col gap-4">
+          {sections.map((section) => (
+            <DatasetRecorded
+              key={section.datasetId}
+              section={section}
+              alone={sections.filter(({ datasetId }) => recordedIds.has(datasetId)).length < 2}
+              open={toggled[section.datasetId] ?? section.datasetId === first}
+              planned={section.datasetId === planned}
+              onToggle={toggle}
+              onPlan={plan}
+              onRecorded={markRecorded}
+            />
+          ))}
+        </div>
+      </PopoverAnchor>
+      {plannedSection && <ProbedPlan section={plannedSection} dimSelections={slidersOf} onClose={close} />}
+    </Popover>
   );
 };

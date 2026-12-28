@@ -2,9 +2,9 @@ import type { Band } from "./bands";
 import type { ChannelLight, Lit } from "./channelLight";
 
 /**
- * What a channel is called where nobody has to type it: the fluorophore of the
- * sample it shows, and the light it was recorded with. Worked out, never stored,
- * and shown beside a typed name rather than hidden by it.
+ * The light a channel was recorded with, in words. Read off its recording, never
+ * stored, and shown beside a typed name rather than hidden by it. Which
+ * fluorophore it shows, mikro says.
  */
 
 export const bandText = ({ min, max }: Band): string =>
@@ -28,7 +28,3 @@ export const lightText = (light: ChannelLight | null): string | null => {
   if (!seen) return lit || null;
   return lit ? `${lit} → ${seen}` : `seen at ${seen}`;
 };
-
-/** "EGFP · 488 nm → 500–550 nm". `dyes` are of the sample, or none. */
-export const workedOutName = (dyes: readonly string[], light: ChannelLight | null): string | null =>
-  [dyes.join(", "), lightText(light)].filter(Boolean).join(" · ") || null;

@@ -82,7 +82,7 @@ import { useLensRegistry } from "@/mikro/lib/lenses/useLensRegistry";
 import { reportError } from "@/core/notify";
 import { resolvePhasorScale } from "../../../platform/model/phasor";
 import { PhasorPlot, PhasorPlotTools, usePhasorDraw } from "../PhasorPlot";
-import { useBrickStore } from "../../bricks/store/brickSlice";
+import { useLayerPool } from "../../bricks/store/brickSlice";
 
 const colorToObj = (color: number[] | null) => ({
   r: Math.round(color?.[0] ?? 255),
@@ -324,11 +324,9 @@ const TransferHistogram = ({
 
   // Float layers with no server histogram would fall back to the dtype range
   // `[0,1]`, so the sliders would operate on the wrong scale. Prefer the live
-  // auto-contrast range the brick pool accumulates from decoded voxels; the
-  // `poolsVersion` subscription re-renders this editor when it settles.
-  const brickSystem = useBrickStore((s) => s.brickSystem);
-  useBrickStore((s) => s.poolsVersion);
-  const pool = brickSystem?.getLayerPool(layer.id) ?? null;
+  // auto-contrast range the brick pool accumulates from decoded voxels;
+  // `useLayerPool` re-renders this editor when it settles.
+  const pool = useLayerPool(layer.id);
   const [dtypeMin, dtypeMax] =
     pool?.autoRange && pool.autoRangeInitialized
       ? [pool.minValue, pool.maxValue]

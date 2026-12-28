@@ -6,6 +6,7 @@ import {
   useGetSceneQuery
 } from "../api/graphql";
 import { Scene } from "../components/scene/Scene";
+import { INSPECT_TAB } from "../components/scene/shell/chrome/inspectTab";
 import { SceneTitleOverlay } from "../components/scene/SceneTitleOverlay";
 import { useLiveScene } from "../components/scene/sceneHost";
 import { coldOpenTimeline } from "../components/scene/platform/perf/coldOpenTimeline";
@@ -46,11 +47,7 @@ const DetailPage = asDetailQueryRoute(
           additionalSidebars={
             <>
               <Sidebars.Tab label="Layers"><Scene.LayersSidebar /></Sidebars.Tab>
-              <Sidebars.Tab label="Probe"><Scene.ProbeSidebar /></Sidebars.Tab>
-              {/* Only when there is something to list — see Scene.hasMeshLayer. */}
-              {Scene.hasMeshLayer(data.scene) && (
-                <Sidebars.Tab label="Meshes"><Scene.MeshesSidebar /></Sidebars.Tab>
-              )}
+              <Sidebars.Tab label={INSPECT_TAB}><Scene.ProbeSidebar /></Sidebars.Tab>
               <Sidebars.Tab label="Animations"><Scene.AnimationsSidebar /></Sidebars.Tab>
             </>
           }

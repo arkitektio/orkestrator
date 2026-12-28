@@ -266,10 +266,10 @@ const ChannelPicker = ({
         type="button"
         aria-pressed={index === channel}
         className={cn(
-          "max-w-full truncate rounded border px-1.5 py-0.5 text-[10px] transition-colors",
+          "max-w-full truncate rounded-full px-2.5 py-1 text-[11px] transition-colors",
           index === channel
-            ? "border-primary/40 bg-primary/15 text-foreground"
-            : "border-foreground/10 text-foreground/50 hover:text-foreground",
+            ? "bg-foreground/10 text-foreground"
+            : "text-foreground/50 hover:text-foreground",
         )}
         onClick={() => onPick(index)}
       >

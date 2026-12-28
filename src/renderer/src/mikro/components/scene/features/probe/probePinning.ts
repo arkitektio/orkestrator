@@ -87,6 +87,7 @@ export const createProbePinning = (stores: ProbeStores) => {
     return readInfoLayers(probe, infoReadContext(stores)).map((reading) => ({
       probe: reading,
       lookup: lookupFor(reading),
+      coords: coordsFor(reading),
     }));
   };
 

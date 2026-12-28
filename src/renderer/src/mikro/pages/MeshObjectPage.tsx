@@ -63,7 +63,7 @@ export const MeshObjectPage = asDetailQueryRoute(
               <Sidebars.Tab label="Info">
                 <MeshObjectInfo object={object} />
               </Sidebars.Tab>
-              {sceneSidebarTabs(scene)}
+              {sceneSidebarTabs()}
             </>
           }
           defaultSidebar="Info"

@@ -7,7 +7,6 @@ import {
   isObliqueToSlice,
   polygonBounds,
   polygonTriangles,
-  sliceAxesOf,
   slicePlaneOf,
   sliceStepOf,
   worldZRangeOfBox,
@@ -188,21 +187,5 @@ describe("cutVoxelAt", () => {
   it("is null outside the layer", () => {
     expect(cutVoxelAt([-1, 5, 5], [10, 10, 10])).toBeNull();
     expect(cutVoxelAt([5, 5, 10.5], [10, 10, 10])).toBeNull();
-  });
-});
-
-describe("sliceAxesOf", () => {
-  it("pulls the screen's x and y into the lattice, one unit long, lying in the plane", () => {
-    const affine = sagittal();
-    const [u, v] = sliceAxesOf(affine);
-    // world x is the slice axis (lattice z), world y is lattice x.
-    expect(u[2]).toBeCloseTo(1);
-    expect(v[0]).toBeCloseTo(1);
-    for (const d of [u, v]) {
-      expect(Math.hypot(...d)).toBeCloseTo(1);
-      // Moving along it keeps world z: it lies in the plane.
-      const p = new THREE.Vector3(...d).transformDirection(affine);
-      expect(p.z).toBeCloseTo(0);
-    }
   });
 });

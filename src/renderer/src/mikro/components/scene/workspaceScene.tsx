@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { GetSceneQuery, useGetSceneQuery } from "../../api/graphql";
 import { useSceneOpen } from "../../lib/zarr/useDatalayerWarmup";
 import { Scene } from "./Scene";
+import { INSPECT_TAB } from "./shell/chrome/inspectTab";
 
 /** The query parameter naming the scene on screen: `/mikro/lenses/12?scene=40`. */
 export const SCENE_PARAM = "scene";
@@ -67,17 +68,15 @@ export const useWorkspaceScene = ({
 
 /**
  * The sidebar tabs every scene workspace has: what the viewport draws and how
- * to look into it. Rendered inside `Scene.Provider`, which the page wraps
- * around its whole ModelPage so these sibling panels reach the scene stores.
+ * to look into it. A mesh layer's objects are listed in its card in Layers.
+ * Rendered inside `Scene.Provider`, which the page wraps around its whole
+ * ModelPage so these sibling panels reach the scene stores. `withoutScene` is
+ * what Inspect says where there is no scene to look into.
  */
-export const sceneSidebarTabs = (scene: GetSceneQuery["scene"] | null) => (
+export const sceneSidebarTabs = (withoutScene?: React.ReactNode) => (
   <>
     <Sidebars.Tab label="Layers"><Scene.LayersSidebar /></Sidebars.Tab>
-    <Sidebars.Tab label="Probe"><Scene.ProbeSidebar /></Sidebars.Tab>
-    {/* Only when there is something to list — see Scene.hasMeshLayer. */}
-    {Scene.hasMeshLayer(scene) && (
-      <Sidebars.Tab label="Meshes"><Scene.MeshesSidebar /></Sidebars.Tab>
-    )}
+    <Sidebars.Tab label={INSPECT_TAB}><Scene.ProbeSidebar withoutScene={withoutScene} /></Sidebars.Tab>
   </>
 );
 

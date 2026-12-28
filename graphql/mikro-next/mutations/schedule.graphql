@@ -57,3 +57,10 @@ mutation SetPlannedEventStatus($input: SetPlannedEventStatusInput!) {
     ...DetailPlan
   }
 }
+
+# Every part a setup has or had, with its time: the list sent replaces the one there was.
+mutation SetSetupParts($input: SetSetupPartsInput!) {
+  setSetupParts(input: $input) {
+    ...DetailSetup
+  }
+}

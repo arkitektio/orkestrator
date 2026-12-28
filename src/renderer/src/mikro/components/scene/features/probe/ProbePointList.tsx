@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Button } from "@/core/ui/button";
 import { ProbeTime } from "./ProbeTime";
 import {
   useAttributeServiceOrNull,
@@ -6,11 +7,10 @@ import {
 } from "@/mikro/lib/attributes/AttributeServiceProvider";
 import { executeOptionsFor, selectHops } from "@/mikro/lib/attributes/attributeSelection";
 import { hopMetasOf } from "@/mikro/lib/attributes/attributeTypes";
-import { ComparedHopBlock, ComparisonGrid } from "../../platform/layerui/AttributeComparisonViews";
-import type { HopBlock } from "../../platform/layerui/AttributeRowsSection";
+import { ComparedHopBlock } from "../../platform/layerui/AttributeComparisonViews";
+import { AttributeRowsSection, type HopBlock } from "../../platform/layerui/AttributeRowsSection";
 import {
   compareHopBlocks,
-  comparedPointName,
   type ComparedPoint,
 } from "../../platform/layerui/attributeComparison";
 import {
@@ -20,22 +20,25 @@ import {
   type ProbePoint,
   type ProbePointLookup,
 } from "../../platform/probe/probePoints";
-import { isSameProbeKey, type ProbeResult } from "../../platform/probe/probeTypes";
-import { formatProbeValue } from "../../platform/probe/valueFormat";
+import { isSameProbeKey } from "../../platform/probe/probeTypes";
 import { useSceneStore } from "../../platform/stores/sceneStore";
 import { useViewerStore } from "../../platform/stores/viewerStore";
-import { useProbedLayer } from "./ProbeChannelValues";
+import { useCreateSceneAnnotation } from "../annotations/useCreateSceneAnnotation";
+import { layerDisplayLabel } from "../../platform/layerui/layerIdentity";
+import { probeTable, type ProbeReading, type TableLayer } from "./probeTable";
+import { ProbeTableView } from "./ProbeTableView";
 
 /**
- * The pinned probe points, under the live readout — COMPARED, not listed.
+ * The pinned probe points and the live probe — COMPARED, not listed.
  *
- * A legend names the points; below it everything they share is one block with
- * a column per point: the channel values of a layer, the rows of a table, the
- * entries of a matrix, and the lines of an array drawn over each other
+ * One table has a row per place and a column per channel (`probeTable.ts`).
+ * Below it everything else they share is one block with a column per point:
+ * the rows of a table, the entries of a matrix, and the lines of an array
+ * drawn over each other
  * (`platform/layerui/attributeComparison.ts` decides what merges). Three
  * points on three cells is one table and one plot, not three of each.
  *
- * The LIVE probe sits in with them as a last column, "live", so what is under
+ * The LIVE probe sits in with them as the last row, "live" (alone, the only one), so what is under
  * the cursor reads against what was pinned; it is left out while it rests on
  * a place that is already a point.
  *
@@ -156,14 +159,10 @@ const comparedPoint = (point: ProbePoint): ComparedPoint => ({
 
 const LIVE_POINT: ComparedPoint = { id: "live", index: 0, color: LIVE_PROBE_COLOR, label: "live" };
 
-/** A cell source of the comparison: one layer's reading at a pinned point, or
- * at the live probe. A legend row is the same shape with the HIT as `probe`. */
-type Reading = { point: ComparedPoint; probe: ProbeResult };
-
 /** A reading's lookup slot: a point has one per layer it read. */
 const lookupId = (pointId: string, layerId: string) => `${pointId}|${layerId}`;
 
-/** A point's lookups as the legend says them: loading while any is, else
+/** A point's lookups as its row says them: loading while any is, else
  * failed if any did. */
 const pointLookup = (
   point: ProbePoint,
@@ -180,108 +179,20 @@ const pointLookup = (
   );
 };
 
-/** Where a point's values came from, in the readout's own words. */
-const sourceOf = (probe: ProbeResult): string => {
-  const { source, level } = probe.provenance;
-  if (source === "exact") return "exact";
-  if (source === "resident") return level === 0 ? "level 0" : `~LOD ${level}`;
-  return "not loaded";
-};
-
-const LegendRow = ({
-  reading,
-  lookup,
-  onRemove,
-}: {
-  reading: Reading;
-  lookup?: Lookup;
-  /** Absent for the live probe: it follows the cursor, there is nothing to remove. */
-  onRemove?: () => void;
-}) => {
-  const { point, probe } = reading;
-  // A pinned point keeps the frame it was pinned on; the live one (no entry) follows the slider.
-  const pinnedCoords = useViewerStore(
-    (s) => s.probePoints.find((candidate) => candidate.id === point.id)?.coords ?? null,
-  );
-  // A SCALAR selector: the name string is all the row needs.
-  const layerName = useSceneStore(
-    (s) => s.sceneLayers.find((candidate) => candidate.id === probe.layerId)?.name ?? "",
-  );
-  return (
-    <div className="flex items-center gap-1.5 text-[10px]">
-      <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: point.color }} />
-      <span className="font-medium text-foreground/80">{comparedPointName(point)}</span>
-      <span className="min-w-0 flex-1 truncate text-foreground/40">{layerName}</span>
-      {lookup?.status === "loading" && <span className="text-foreground/40">…</span>}
-      {lookup?.status === "error" && (
-        <span className="truncate text-destructive/70" title={lookup.error}>
-          lookup failed
-        </span>
-      )}
-      <span className="font-mono text-foreground/60">[{probe.voxelIndex.join(", ")}]</span>
-      <ProbeTime layerId={probe.layerId} coords={pinnedCoords} compact />
-      {onRemove ? (
-        <button
-          className="rounded px-1 text-foreground/50 hover:bg-foreground/15 hover:text-foreground"
-          title="Remove this probe point"
-          onClick={onRemove}
-        >
-          ×
-        </button>
-      ) : (
-        // Keeps the voxel column aligned with the rows that have a ×.
-        <span className="invisible px-1">×</span>
-      )}
-    </div>
-  );
-};
-
-/** What the points on ONE layer measured: a row per channel, a column per point. */
-const LayerValues = ({ layerId, points }: { layerId: string; points: readonly Reading[] }) => {
-  const layer = useProbedLayer(layerId);
-  const layerName = useSceneStore(
-    (s) => s.sceneLayers.find((candidate) => candidate.id === layerId)?.name ?? "",
-  );
-  const rows = useMemo(() => {
-    const labels = new Map<number, string>();
-    for (const node of layer?.channels ?? []) {
-      if (node.intensityIndex != null) labels.set(node.intensityIndex, node.label ?? "");
-    }
-    const channels = [
-      ...new Set(points.flatMap((point) => point.probe.values.map((entry) => entry.channel))),
-    ].sort((a, b) => a - b);
-    const mesh = points.some((point) => point.probe.strategy === "mesh");
-    return [
-      ...channels.map((channel) => ({
-        key: `channel-${channel}`,
-        // A mesh pick: the "value" is the instance's object id.
-        label: mesh ? "Instance" : labels.get(channel) || `Ch ${channel}`,
-        cells: points.map(({ probe }) => {
-          const entry = probe.values.find((candidate) => candidate.channel === channel);
-          if (!entry) return "";
-          return probe.strategy === "mesh"
-            ? `#${entry.value ?? "…"}`
-            : formatProbeValue(entry.value, probe.dtype);
-        }),
+/** What the table says of the scene's layers, by value: a contrast drag (a new layer per tick) changes nothing. */
+const useTableLayers = (): readonly TableLayer[] => {
+  const key = useSceneStore((s) =>
+    JSON.stringify(
+      s.layers.map((layer): TableLayer => ({
+        id: layer.id,
+        name: layerDisplayLabel(layer),
+        dataset: layer.lens.dataset.id,
+        datasetName: layer.lens.dataset.name ?? "",
+        labels: layer.channels.map((node) => [node.intensityIndex, node.label ?? ""]),
       })),
-      {
-        key: "source",
-        label: "read from",
-        cells: points.map(({ probe }) => (
-          <span className="font-sans text-foreground/40">{sourceOf(probe)}</span>
-        )),
-      },
-    ];
-  }, [layer?.channels, points]);
-
-  return (
-    <div className="space-y-1 rounded border border-foreground/10 bg-foreground/5 px-2 py-1.5">
-      <span className="block truncate text-[10px] font-medium text-foreground/60">
-        {layerName || "Values"}
-      </span>
-      <ComparisonGrid points={points.map((reading) => reading.point)} rows={rows} />
-    </div>
+    ),
   );
+  return useMemo(() => JSON.parse(key) as TableLayer[], [key]);
 };
 
 export const ProbePointList = () => {
@@ -304,6 +215,8 @@ export const ProbePointList = () => {
   const liveProbe = useViewerStore((s) => s.probeReadout);
   const liveInfo = useViewerStore((s) => s.probeInfo);
   const liveAttributes = useViewerStore((s) => s.probedAttributes);
+  const setProbedCoordinate = useViewerStore((s) => s.setProbedCoordinate);
+  const { createPointAnnotation } = useCreateSceneAnnotation();
   const removeProbePoint = useViewerStore((s) => s.removeProbePoint);
   const live =
     liveProbe && !points.some((point) => isSameProbePoint(point.probe, liveProbe))
@@ -314,8 +227,8 @@ export const ProbePointList = () => {
     [live, liveInfo],
   );
 
-  /** One per point (and the live probe), at the HIT: the legend. */
-  const columns = useMemo<readonly Reading[]>(
+  /** One per point (and the live probe), at the HIT: the table's rows. */
+  const columns = useMemo<readonly ProbeReading[]>(
     () => [
       ...points.map((point) => ({ point: comparedPoint(point), probe: point.probe })),
       ...(live ? [{ point: LIVE_POINT, probe: live }] : []),
@@ -323,8 +236,8 @@ export const ProbePointList = () => {
     [points, live],
   );
 
-  /** One per point per layer read: the values. */
-  const readings = useMemo<readonly Reading[]>(
+  /** One per point per layer read: its values. */
+  const readings = useMemo<readonly ProbeReading[]>(
     () => [
       ...points.flatMap((point) =>
         point.readings.map((reading) => ({ point: comparedPoint(point), probe: reading.probe })),
@@ -334,15 +247,8 @@ export const ProbePointList = () => {
     [points, liveReadings],
   );
 
-  const byLayer = useMemo(() => {
-    const groups = new Map<string, Reading[]>();
-    for (const reading of readings) {
-      const group = groups.get(reading.probe.layerId);
-      if (group) group.push(reading);
-      else groups.set(reading.probe.layerId, [reading]);
-    }
-    return [...groups.entries()];
-  }, [readings]);
+  const layers = useTableLayers();
+  const table = useMemo(() => probeTable(columns, readings, layers), [columns, readings, layers]);
 
   const compared = useMemo(() => {
     const pinned = points.flatMap((point) => {
@@ -365,19 +271,38 @@ export const ProbePointList = () => {
     );
   }, [points, lookups, liveReadings, liveAttributes]);
 
-  if (points.length === 0) return null;
+  if (columns.length === 0) return null;
   const notLoaded = readings.some((reading) => reading.probe.provenance.source === "pending");
+  const clear = () => {
+    clearProbePoints();
+    setProbedCoordinate(null);
+  };
 
   return (
-    <div className="mt-2 space-y-1.5 border-t border-foreground/10 pt-2">
-      <div className="flex items-center justify-between gap-3 text-[10px] font-medium text-foreground/60">
-        <span>Probe points</span>
-        <button
-          className="rounded border border-foreground/10 bg-foreground/5 px-1.5 py-0.5 text-[10px] text-foreground/70 hover:bg-foreground/15 hover:text-foreground"
-          onClick={clearProbePoints}
-        >
-          Clear all
-        </button>
+    <div className="flex min-w-0 flex-col gap-2">
+      <div className="flex min-h-6 items-center justify-between gap-3">
+        <h3 className="text-xs font-semibold">
+          {points.length === 0 ? "Probe" : points.length === 1 ? "1 point" : `${points.length} points`}
+        </h3>
+        <div className="flex">
+          {liveProbe && (
+            <Button
+              variant="ghost"
+              size="xs"
+              className="text-muted-foreground"
+              disabled={!liveProbe.worldPos}
+              title="Create a point annotation where the probe is"
+              onClick={() =>
+                liveProbe.worldPos && createPointAnnotation(liveProbe.worldPos, liveProbe.layerId)
+              }
+            >
+              Mark point
+            </Button>
+          )}
+          <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={clear}>
+            Clear
+          </Button>
+        </div>
       </div>
 
       {points.flatMap((point) =>
@@ -397,35 +322,42 @@ export const ProbePointList = () => {
         }),
       )}
 
-      <div className="space-y-0.5">
-        {columns.map((column) => {
-          const point = points.find((candidate) => candidate.id === column.point.id);
-          return !point ? (
-            <LegendRow key={column.point.id} reading={column} />
-          ) : (
-            <LegendRow
-              key={column.point.id}
-              reading={column}
-              lookup={pointLookup(point, lookups)}
-              onRemove={() => removeProbePoint(column.point.id)}
-            />
+      <ProbeTableView
+        table={table}
+        note={({ point: { id }, hit }) => {
+          const point = points.find((candidate) => candidate.id === id);
+          const lookup = point && pointLookup(point, lookups);
+          return (
+            <>
+              {/* A pinned point keeps the frame it was pinned on; the live one follows the slider. */}
+              <ProbeTime layerId={hit.layerId} coords={point?.coords} compact />
+              {lookup?.status === "loading" && <span className="text-muted-foreground">…</span>}
+              {lookup?.status === "error" && (
+                <span className="text-destructive/70" title={lookup.error}>
+                  lookup failed
+                </span>
+              )}
+            </>
           );
-        })}
-      </div>
-
-      {byLayer.map(([layerId, layerPoints]) => (
-        <LayerValues key={layerId} layerId={layerId} points={layerPoints} />
-      ))}
+        }}
+        onRemove={({ point: { id } }) =>
+          // The live probe follows the cursor: there is nothing to remove.
+          points.some((point) => point.id === id) ? () => removeProbePoint(id) : undefined
+        }
+      />
+      {readings.length === 0 && (
+        <p className="text-xs text-muted-foreground">No visible layer reaches this point.</p>
+      )}
       {notLoaded && (
-        <span className="block text-[10px] text-foreground/40">
-          “not loaded”: the data there was not in memory yet when you clicked — click again to
-          read it.
+        <span className="block text-[11px] text-muted-foreground">
+          Some of the data was not loaded yet when it was read. Click there again to read it.
         </span>
       )}
 
-      {compared.map((hop) => (
-        <ComparedHopBlock key={hop.key} hop={hop} />
-      ))}
+      {/* Compared once there is something to compare; the live probe alone just says its rows. */}
+      {points.length === 0
+        ? liveReadings.map((probe) => <AttributeRowsSection key={probe.layerId} probe={probe} />)
+        : compared.map((hop) => <ComparedHopBlock key={hop.key} hop={hop} />)}
     </div>
   );
 };

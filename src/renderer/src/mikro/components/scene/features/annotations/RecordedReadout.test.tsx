@@ -89,9 +89,10 @@ describe("RecordedReadout", () => {
   });
 
   it("says what holds at a probed place, reading only the number an array holds", async () => {
-    const places = [{ reading: "live", coords: { z: 1, y: 2, x: 5 } }];
+    const place = { id: "live", name: "live", color: "red" };
+    const looks = [{ layer, place, coords: { z: 1, y: 2, x: 5 }, dimSelections: {} }];
     render(
-      <RecordedReadout layer={layer} dataset={dataset} places={places} caption={(readings) => <i>{readings}</i>} />,
+      <RecordedReadout dataset={dataset} looks={looks} caption={(held) => <i>{held.map((look) => look.place?.name)}</i>} />,
     );
     expect(text()).toContain("10 mW · set");
     expect(screen.getAllByText("live").length).toBeGreaterThan(0);
@@ -101,7 +102,7 @@ describe("RecordedReadout", () => {
   });
 
   it("names the axes that are open while nothing is probed, and reads nothing", () => {
-    render(<RecordedReadout layer={layer} dataset={dataset} places={[]} />);
+    render(<RecordedReadout dataset={dataset} looks={[{ layer, place: null, coords: null, dimSelections: {} }]} />);
     expect(text()).toContain("varies along z");
     expect(text()).toContain("varies along x, y");
     expect(query).not.toHaveBeenCalled();

@@ -40,7 +40,12 @@ export const MeshCollectionPage = asDetailQueryRoute(useGetMeshCollectionQuery, 
         }
         additionalSidebars={
           <>
-            {sceneSidebarTabs(scene)}
+            {sceneSidebarTabs()}
+            {/* The meshes are what this page is about, so here their list is a tab
+                of its own; elsewhere it is in the mesh layer's card. */}
+            {Scene.hasMeshLayer(scene) && (
+              <Sidebars.Tab label="Meshes"><Scene.MeshesSidebar /></Sidebars.Tab>
+            )}
             <Sidebars.Tab label="Info">
               <MeshCollectionInfo collection={collection} />
             </Sidebars.Tab>

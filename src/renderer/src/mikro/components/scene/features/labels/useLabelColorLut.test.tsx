@@ -54,17 +54,20 @@ vi.mock("../../platform/model/layerLevel0", () => ({
   level0StoreIdOf: () => "store-1",
 }));
 
-// The hook bumps the volume compositor's input tracker alongside invalidate.
+// The hook bumps the masks' cache key alongside invalidate, never the images'.
 const volumeInputsBump = vi.fn();
+/** The bump that also reaches the images, which end at opaque masks. */
+const surfaceBump = vi.fn();
 vi.mock("../../platform/stores/viewerStore", () => ({
   useViewerStoreApi: () => ({
-    getState: () => ({ volumeInputs: { bump: volumeInputsBump } }),
+    getState: () => ({ volumeInputs: { bumpLabel: volumeInputsBump, bumpLabelDepth: surfaceBump } }),
   }),
 }));
 
 const { useLabelColorLut } = await import("./useLabelColorLut");
 
-const NODES = { uLutColorize: { value: 0 } } as never;
+const lutNodes = { uLutColorize: { value: 0 }, uLutFilter: { value: 0 }, uLutHideBottom: { value: 0 } };
+const NODES = lutNodes as never;
 
 const layerWith = (render: unknown) => ({ id: "l", labelRender: render }) as never;
 
@@ -83,6 +86,7 @@ const Harness = ({ layer }: { layer: unknown }) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  lutNodes.uLutFilter.value = 0;
   attributeService.current = {
     engine: {},
     plansFor: vi.fn().mockResolvedValue([]),
@@ -102,6 +106,17 @@ describe("useLabelColorLut", () => {
       { colorize: false, filter: false },
     );
     expect(buildLabelColorLut).not.toHaveBeenCalled();
+  });
+
+  it("tells the images only when the set of drawn objects changed", () => {
+    const { unmount } = render(<Harness layer={ACTIVE} />);
+    expect(surfaceBump).not.toHaveBeenCalled();
+    unmount();
+    // A filter was hiding objects, and this write takes it off.
+    lutNodes.uLutFilter.value = 1;
+    setLabelColorLut.mockImplementationOnce(() => (lutNodes.uLutFilter.value = 0));
+    render(<Harness layer={layerWith({ colorBys: [], activeColorBy: null, filterBys: [], activeFilterBys: [] })} />);
+    expect(surfaceBump).toHaveBeenCalledOnce();
   });
 
   it("switches it off when there is no attribute service to read with", () => {

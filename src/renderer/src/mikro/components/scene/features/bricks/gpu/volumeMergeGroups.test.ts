@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_MERGED_MEMBERS,
   MERGE_MAX_SLOTS,
-  findMergeGroup,
   planVolumeMergeGroups,
   type MergeMember,
 } from "./volumeMergeGroups";
@@ -19,6 +18,9 @@ const member = (over: Partial<MergeMember> & { layerId: string }): MergeMember =
 /** The reported case: four one-channel layers over one image, same transform. */
 const fourChannels = (): MergeMember[] =>
   ["139", "140", "141", "142"].map((layerId, order) => member({ layerId, order }));
+
+const findMergeGroup = (groups: ReturnType<typeof planVolumeMergeGroups>, layerId: string) =>
+  groups.find((group) => group.memberIds.includes(layerId)) ?? null;
 
 describe("planVolumeMergeGroups — the common case", () => {
   it("collapses four co-pool one-channel layers into a single pass", () => {
@@ -166,8 +168,28 @@ describe("planVolumeMergeGroups — splits", () => {
   });
 });
 
-describe("findMergeGroup", () => {
-  it("returns null for a layer in no group", () => {
-    expect(findMergeGroup(planVolumeMergeGroups(fourChannels()), "999")).toBeNull();
+describe("planVolumeMergeGroups — hidden members", () => {
+  it("keeps a hidden member, even as the primary, and plans for the shown ones", () => {
+    const [group, ...rest] = planVolumeMergeGroups([
+      member({ layerId: "a", order: 0, targetLevel: 0, hidden: true }),
+      member({ layerId: "b", order: 1, targetLevel: 2 }),
+    ]);
+    expect(rest).toEqual([]);
+    expect(group.primaryId).toBe("a");
+    expect(group.memberIds).toEqual(["a", "b"]);
+    expect(group.targetLevel).toBe(2);
+  });
+
+  it("never lets hidden members split the shown ones into two passes", () => {
+    const all = Array.from({ length: MAX_MERGED_MEMBERS + 1 }, (_, order) =>
+      member({ layerId: `l${order}`, order, hidden: order === 0 }),
+    );
+    const groups = planVolumeMergeGroups(all);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].memberIds).not.toContain("l0");
+  });
+
+  it("returns no group with nothing shown", () => {
+    expect(planVolumeMergeGroups([member({ layerId: "a", hidden: true })])).toEqual([]);
   });
 });

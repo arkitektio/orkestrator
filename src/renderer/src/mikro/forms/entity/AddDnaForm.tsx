@@ -33,7 +33,7 @@ const WAYS = [
   { value: 'new' as const, label: 'New', icon: Plus }
 ]
 
-const REFETCH = ['GetEntity', 'GetEntityKind', 'GetKindEntities', 'KindsDna', 'DnaCarriedBy', 'ChannelLabelling', 'StepsOnSample']
+const REFETCH = ['GetEntity', 'GetEntityKind', 'GetKindEntities', 'KindsDna', 'DnaCarriedBy', 'ChannelLabelling']
 
 /** What it carries once the DNA is in it: "carries GFP" goes when the DNA makes that GFP, since it says the same, less well. */
 export const carriesWith = (before: readonly string[], dna: string, instead: ReadonlySet<string>): string[] => [

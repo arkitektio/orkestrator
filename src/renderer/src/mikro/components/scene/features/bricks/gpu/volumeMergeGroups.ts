@@ -22,13 +22,11 @@ import { MAX_CHANNELS, MAX_CURSORS } from "./channelLimits";
  * shader cannot express: correctness never depends on the grouping being clever,
  * only on it being consistent.
  *
- * ## Determinism without coordination
+ * ## Who draws
  *
- * Every member component runs this same pure function over the same store
- * snapshot in the same React commit, so they all reach the same answer with no
- * shared state, no provider and no cross-component messaging. Each then checks
- * whether it is the group's `primaryId`: the primary carries the merged
- * material, the rest render nothing.
+ * `residency/mergeGroupTracker.ts` runs this once per change and publishes the
+ * groups. A volume layer looks its own up and checks whether it is the
+ * `primaryId`: the primary carries the merged material, the rest draw nothing.
  */
 
 /** Uniform-slot ceiling for one merged group (shared across its members). */
@@ -64,14 +62,21 @@ export type MergeMember = {
   cursorCount: number;
   /** The member's own plan target level. */
   targetLevel: number;
+  /**
+   * Switched off, and kept in the pass anyway: the material is unrolled per
+   * member, so dropping one is a recompile while leaving it in is one uniform
+   * (`updateMemberVisibility`). Its rays are finished before they start.
+   */
+  hidden?: boolean;
 };
 
 export type MergeGroup = {
-  /** The member that carries the merged material and mesh. */
+  /** The member that carries the merged material and mesh. It may be HIDDEN:
+   * handing the pass to another layer would mean compiling it again. */
   primaryId: string;
-  /** Every member, in scene order. Includes the primary. */
+  /** Every member, in scene order, hidden ones too. Includes the primary. */
   memberIds: string[];
-  /** Finest level any member planned — see the note in the merged material. */
+  /** Finest level any SHOWN member planned — see the note in the merged material. */
   targetLevel: number;
   /** Where each member's slots begin in the merged uniform arrays. */
   slotOffsets: Record<string, number>;
@@ -87,6 +92,10 @@ export type MergeCaps = {
  * Partition co-pool members into groups that can each render in one pass.
  * Members must already be filtered to a single pool; ordering of the result
  * follows scene order, which keeps the primary stable across recomputes.
+ *
+ * Hidden members ride along only while the whole bucket still fits ONE pass:
+ * they must never be what splits the shown ones into two raymarches. A group
+ * with nothing shown is not drawn, so it is not returned.
  */
 export function planVolumeMergeGroups(
   members: readonly MergeMember[],
@@ -108,7 +117,14 @@ export function planVolumeMergeGroups(
   }
 
   const groups: MergeGroup[] = [];
-  for (const bucket of byAffine.values()) {
+  for (const everyone of byAffine.values()) {
+    const shown = everyone.filter((m) => !m.hidden);
+    if (shown.length === 0) continue;
+    const onePass =
+      everyone.length <= maxMembers &&
+      everyone.reduce((n, m) => n + m.sourceCount, 0) <= maxSlots &&
+      everyone.reduce((n, m) => n + m.cursorCount, 0) <= maxCursors;
+    const bucket = onePass ? everyone : shown;
     // 2. Chunk on the uniform-budget and member ceilings.
     let current: MergeMember[] = [];
     let slots = 0;
@@ -125,10 +141,10 @@ export function planVolumeMergeGroups(
       groups.push({
         primaryId: current[0].layerId,
         memberIds: current.map((m) => m.layerId),
-        // 3. Finest level any member planned. Residency is shared and the
+        // 3. Finest level any shown member planned. Residency is shared and the
         //    shader walks COARSER from the desired level, so the min is the
         //    finest data actually present in the atlas.
-        targetLevel: Math.min(...current.map((m) => m.targetLevel)),
+        targetLevel: Math.min(...current.filter((m) => !m.hidden).map((m) => m.targetLevel)),
         slotOffsets,
       });
       current = [];
@@ -159,17 +175,6 @@ export function planVolumeMergeGroups(
   const orderOf = new Map(ordered.map((m, i) => [m.layerId, i]));
   groups.sort((a, b) => (orderOf.get(a.primaryId) ?? 0) - (orderOf.get(b.primaryId) ?? 0));
   return groups;
-}
-
-/** The group a layer belongs to, or null when it is not a member of any. */
-export function findMergeGroup(
-  groups: readonly MergeGroup[],
-  layerId: string,
-): MergeGroup | null {
-  for (const group of groups) {
-    if (group.memberIds.includes(layerId)) return group;
-  }
-  return null;
 }
 
 /**

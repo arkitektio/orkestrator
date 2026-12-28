@@ -10,6 +10,7 @@ import {
   type DrainProgress,
 } from "../../../platform/quality/uploadBudget";
 import { writeBrickToAtlas } from "../gpu/brickAtlas";
+import { noteSlotWritten } from "../gpu/brickCells";
 import type { GpuRepacker } from "../gpu/computeRepack";
 import { setPageEntry } from "../gpu/pageTableTexture";
 import { encodeEmptyTexel, encodeOccupancyTexel } from "../octree/brickEncoding";
@@ -230,6 +231,9 @@ export function drainEntry(
     // (there is no CPU mirror; probes read the decoded-chunk cache).
     if (pending.data) deps.repack.release(pending.data);
   }
+  // Either path replaced (or will, in this drain's flush) the slot's texels:
+  // its empty-cell flags describe the previous brick until re-marked.
+  noteSlotWritten(pool.cells, acquired.slot);
   // Occupancy sidecar: the brick's conservative min/max bracket (skip
   // predicate for the raymarcher). GPU-path bricks have no range yet —
   // the default texel means "unknown, never skip" until the readback

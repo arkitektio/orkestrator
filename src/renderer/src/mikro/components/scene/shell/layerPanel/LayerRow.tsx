@@ -9,7 +9,7 @@ import { LensButton } from "../../platform/layerui/LensButton";
 import { RemoveLayerButton } from "../../platform/layerui/LayerCardActions";
 import { useLayerCardHeaderActions } from "../../platform/layerui/layerCardSlot";
 import { LayerNamePopover } from "../../platform/layerui/LayerNamePopover";
-import { WorkedOutName } from "../../platform/layerui/WorkedOutName";
+import { LayerLegend } from "./LayerLegend";
 import { Name } from "@/core/ui/name";
 import { NewMaskButton } from "../../features/maskDesign/ui/NewMaskButton";
 
@@ -102,7 +102,7 @@ export const LayerRow = ({
         <Name className={`font-medium text-foreground/90 ${compact ? "text-[11px]" : "text-xs"}`}>
           {label}
         </Name>
-        <WorkedOutName layer={layer} label={label} />
+        <LayerLegend layer={layer} label={label} />
       </div>
       {graphDirty && onSaveGraph && (
         <button

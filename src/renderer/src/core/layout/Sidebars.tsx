@@ -1,4 +1,5 @@
 import { flattenChildren } from "./flattenChildren";
+import { useRegisterSidebarTabs } from "./sidebarTabRequest";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/core/ui/tabs";
 import {
   isValidElement,
@@ -141,6 +142,13 @@ const SidebarsRoot = (props: {
     : (tabs.at(0)?.label ?? "");
 
   const row = useTabRowOverflow(effectiveTab);
+
+  // The page's body can ask for one of these (`showSidebarTab`).
+  useRegisterSidebarTabs((label) => {
+    if (!tabs.some((tab) => tab.label === label)) return false;
+    setActiveTab(label);
+    return true;
+  });
 
   // Save to local storage whenever the active tab changes
   useEffect(() => {

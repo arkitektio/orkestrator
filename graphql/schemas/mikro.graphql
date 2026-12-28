@@ -4124,7 +4124,7 @@ enum ChannelEvidence {
 
 """What a channel shows or detects: kinds (their ids), on one channel"""
 input ChannelInput {
-  """Only facts from these: DERIVED from the records, ASSERTED, NAME"""
+  """Only labels from these: DERIVED from the records, ASSERTED, NAME"""
   evidence: [ChannelEvidence!] = null
 
   """A fluorophore or stain it detects: AF488, hematoxylin"""
@@ -8450,6 +8450,11 @@ type DetectedFluorophore {
   """
   reason: String
   source: ChannelEvidence!
+
+  """
+  (SPECTRUM) The state of it the channel sees; null, it has none or it is not clear which
+  """
+  state: KindState
 }
 
 """Detector"""
@@ -10699,6 +10704,11 @@ input EnsureEntityKindInput {
   """
   smiles: String
 
+  """
+  The states its molecules can be in; added to what it has. Not of a specimen
+  """
+  states: [KindStateInput!] = null
+
   """Words it is filed under (`antibody`); added to what it has"""
   tags: [String!] = null
 }
@@ -11393,6 +11403,11 @@ type EntityKind {
 
   """Whether it stains: a transmitted-light channel shows it"""
   stains: Boolean!
+
+  """
+  The states its molecules can be in; what it does may depend on them (`behaviours.state`)
+  """
+  states: [KindState!]!
 
   """What it is drawn as; null: drawn by its name or category"""
   symbol: KindSymbol
@@ -13205,6 +13220,11 @@ input FluorescesInput {
   How well each wavelength excites it, every point that was measured; stored with its best as 1. Left out, the one it has stays; empty, it has none
   """
   excitationCurve: [CurvePointInput!] = null
+
+  """
+  The kind's state it does so in, by key. Left out, the one it has at these peaks stays; null, always
+  """
+  state: String
 }
 
 """
@@ -15891,6 +15911,9 @@ type KindBehaviour {
   """STAINS: its reference RGB optical density, unit length"""
   stainVector: [Float!]
 
+  """FLUORESCES: the kind's state it does so in, by key; null, always"""
+  state: String
+
   """STORABLE: how every one is kept; where each one is, is its `placement`"""
   storageConditions: StorageConditions
 
@@ -16096,6 +16119,23 @@ enum KindSource {
   FPBASE
   PUBCHEM
   UNIPROT
+}
+
+"""
+A state a kind's molecules can be in (Dendra2: green, red); one it does not fluoresce in is dark
+"""
+type KindState {
+  """How it gets there and back, in words"""
+  description: String
+  key: String!
+  label: String!
+}
+
+"""A state a kind's molecules can be in: Dendra2 is `green` or `red`"""
+input KindStateInput {
+  description: String = null
+  key: String!
+  label: String = null
 }
 
 """What a kind or a protocol is drawn as: a LOGO blok"""
@@ -19103,7 +19143,7 @@ input MeasuredArrayDatasetFilter {
   axes: [AxisConstraintInput!]
 
   """
-  Only datasets with a channel known to show `shows` and/or to detect `fluorophore` (both on one channel), with one of `evidence` if given. Read from the stored labelling; a fact resting on a column you are blind to is not shown
+  Only datasets with a channel known to show `shows` and/or to detect `fluorophore` (both on one channel), with one of `evidence` if given. Read from the stored labelling; one resting on a column you are blind to is not shown
   """
   channel: ChannelInput
 
@@ -34939,6 +34979,11 @@ input UpdateEntityKindInput {
   smiles: String
 
   """
+  The states its molecules can be in; replaces the list. One a behaviour holds in stays
+  """
+  states: [KindStateInput!] = null
+
+  """
   What it is drawn as: a LOGO blok in BSX (`<Blok kind="agent" context="logo">`); null clears
   """
   symbol: String
@@ -35576,10 +35621,8 @@ type ValueMeaning {
   """What they are of"""
   quantity: ValueQuantity!
 
-  """
-  Their unit, as the source spells it, e.g. 'cm/s' or 'HU'. Null: they have none, or nobody said
-  """
-  unit: String
+  """Their unit, e.g. 'cm/s' or 'HU'. Null: they have none, or nobody said"""
+  unit: Unit
 }
 
 """
@@ -35587,7 +35630,7 @@ What the values at the anchor's coordinates are of, where they are not simply ho
 """
 input ValueMeaningInput {
   quantity: ValueQuantity!
-  unit: String = null
+  unit: Unit = null
 }
 
 """

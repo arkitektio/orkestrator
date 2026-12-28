@@ -227,6 +227,11 @@ function makeR16U16Fixture(): Fixture {
   };
 }
 
+/** The raw-uint16 brick into an r32f atlas (a mask without `r16unorm`). */
+function makeR32fU16Fixture(): Fixture {
+  return { ...makeR16U16Fixture(), kind: "r32f" };
+}
+
 /** The raw-uint16 brick into an `r16unorm` atlas (`r16`): no encode at all,
  * so the readback must equal the CPU repack value for value. Run only on a
  * device with `texture-formats-tier1` — without it three would allocate
@@ -255,6 +260,8 @@ export async function runGpuRepackSelfTest(
     if (!r16.pass) return { ...r16, detail: `r16f: ${r16.detail}` };
     const r16u16 = await runFixture(renderer, repacker, makeR16U16Fixture());
     if (!r16u16.pass) return { ...r16u16, detail: `r16f/u16: ${r16u16.detail}` };
+    const f32u16 = await runFixture(renderer, repacker, makeR32fU16Fixture());
+    if (!f32u16.pass) return { ...f32u16, detail: `f32/u16: ${f32u16.detail}` };
     let unormDetail = "not on this device";
     if (deviceHasFeature(renderer, R16_UNORM_FEATURE)) {
       const r16unorm = await runFixture(renderer, repacker, makeR16UnormFixture());
@@ -264,7 +271,7 @@ export async function runGpuRepackSelfTest(
     return {
       supported: true,
       pass: true,
-      detail: `f32: ${f32.detail}; r8: ${r8.detail}; r16f: ${r16.detail}; r16f/u16: ${r16u16.detail}; r16unorm: ${unormDetail}`,
+      detail: `f32: ${f32.detail}; r8: ${r8.detail}; r16f: ${r16.detail}; r16f/u16: ${r16u16.detail}; f32/u16: ${f32u16.detail}; r16unorm: ${unormDetail}`,
     };
   } finally {
     repacker.dispose();
@@ -307,7 +314,7 @@ async function runFixture(
     repacker.dispatch({
       atlas,
       input,
-      chunkKeys: input.chunks.map((_, i) => `selftest-${atlas.kind}:${i}`),
+      chunkKeys: input.chunks.map((_, i) => `selftest-${atlas.kind}-${input.chunks[0].data.constructor.name}:${i}`),
       slotCoords: [0, 0, 0],
       token: "selftest",
     });

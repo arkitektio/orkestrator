@@ -53,7 +53,18 @@ describe("buildLabelUniformData", () => {
     expect(buildLabelUniformData(undefined).opacity).toBe(1);
   });
 
-  it("treats a null contourWidth as one voxel, not as no contour", () => {
+  it("lets the image through a 2D fill nobody gave an opacity, and only that", () => {
+    const plane = (render: Parameters<typeof labelState>[0], layer?: Parameters<typeof labelState>[1]) =>
+      buildLabelUniformData(labelState(render, layer)).planeOpacity;
+    expect(plane({ opacity: null })).toBeCloseTo(0.6);
+    expect(plane({ opacity: null }, { opacity: 0.5 })).toBeCloseTo(0.3);
+    // Asked for: kept. An outline already leaves the image visible. 3D is a surface.
+    expect(plane({ opacity: 1 })).toBe(1);
+    expect(plane({ opacity: null, contour: true })).toBe(1);
+    expect(buildLabelUniformData(labelState({ opacity: null })).opacity).toBe(1);
+  });
+
+  it("treats a null contourWidth as one pixel, not as no contour", () => {
     const data = buildLabelUniformData(labelState({ contour: true, contourWidth: null }));
     expect(data.contour).toBe(true);
     expect(data.contourWidth).toBe(1);

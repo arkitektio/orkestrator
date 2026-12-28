@@ -11,7 +11,6 @@ import { useEffect } from "react";
 import {
   qualityGovernor,
   resolveMaxRaySteps,
-  resolveStepScale,
   resolveCinematic,
   resolveSmoothThreshold,
 } from "../../../platform/quality/qualityGovernor";
@@ -171,17 +170,10 @@ export const useVolumePassRegistration = (activePass: boolean): void => {
 export const useStepScaleUniform = (
   nodes: StepScaleUniformHandle | undefined,
   /** IMAGE material only: apply the governor's settle-refinement stage to
-   * uMaxSteps (its compile loop bound is MAX_RAY_STEPS_CEILING). Label
-   * volumes must stay false — they render live in the canvas pass every
-   * frame, outside the compositor's cache, so a boosted label budget would
-   * tax every overlay frame with nothing amortizing it. A primitive param
-   * on purpose: the effect dep list must not churn on object identity. */
+   * uMaxSteps (its compile loop bound is MAX_RAY_STEPS_CEILING; the label
+   * material's is the ordinary budget). A primitive param on purpose: the
+   * effect dep list must not churn on object identity. */
   settleRefine = false,
-  /** True for materials that render in the CANVAS pass (labels), which never
-   * get the compositor's motion-time resolution cut — see
-   * `CANVAS_PASS_ACTIVE_STEP_SCALE`. Primitive, like `settleRefine`, so the
-   * effect dep list cannot churn. */
-  canvasPass = false,
 ): void => {
   const viewStoreApi = useViewStoreApi();
   const viewerStoreApi = useViewerStoreApi();
@@ -198,13 +190,12 @@ export const useStepScaleUniform = (
     // cover both values), but every material now compiles the filter.
     return stepScaleDriverFor(viewStoreApi).register(
       nodes,
-      { settleRefine, canvasPass, smoothZoom: true, cinematic, animationPlaying },
+      { settleRefine, smoothZoom: true, cinematic, animationPlaying },
       { viewerStoreApi, invalidate },
     );
   }, [
     nodes,
     settleRefine,
-    canvasPass,
     cinematic,
     animationPlaying,
     viewStoreApi,
@@ -220,7 +211,6 @@ export const useStepScaleUniform = (
 /** What distinguishes the values one material needs from another's. */
 export type StepScaleVariant = {
   settleRefine: boolean;
-  canvasPass: boolean;
   smoothZoom: boolean;
   /** `modeStore.cinematic`. Scientific mode disables tricubic reconstruction —
    * see `resolveSmoothThreshold`. A deliberate, rare toggle, so it re-registers
@@ -260,11 +250,7 @@ export const resolveStepValues = (
 ): StepScaleValues => {
   const { profile, active } = inputs;
   return {
-    step: resolveStepScale({
-      base: (active ? profile.activeStepScale : profile.settledStepScale) * inputs.loadFactor,
-      active,
-      canvasPass: variant.canvasPass,
-    }),
+    step: (active ? profile.activeStepScale : profile.settledStepScale) * inputs.loadFactor,
     maxSteps: resolveMaxRaySteps(
       profile,
       active,
@@ -298,7 +284,7 @@ const writeStepValues = (handle: StepScaleUniformHandle, values: StepScaleValues
 };
 
 const variantKeyOf = (v: StepScaleVariant): string =>
-  `${v.settleRefine ? 1 : 0}${v.canvasPass ? 1 : 0}${v.smoothZoom ? 1 : 0}${v.cinematic ? 1 : 0}${v.animationPlaying ? 1 : 0}`;
+  `${v.settleRefine ? 1 : 0}${v.smoothZoom ? 1 : 0}${v.cinematic ? 1 : 0}${v.animationPlaying ? 1 : 0}`;
 
 type StepScaleSinks = {
   viewerStoreApi: { getState(): { volumeInputs: { bump(reason: string): void } } };
@@ -319,7 +305,7 @@ type VariantState = {
  * camera emission (~16/s while orbiting) ran N copies of the same
  * `resolveStepValues` and, on a change, N `volumeInputs.bump()` +
  * `invalidate()` calls — for values that depend only on the governor, the
- * motion flag and a two-bit variant. The driver computes each VARIANT once
+ * motion flag and a small variant. The driver computes each VARIANT once
  * per emission, writes only the handles whose values changed, and bumps +
  * invalidates ONCE per emission that changed anything. The dedupe edge is
  * the same one as before (per variant, value-compared), so the compositor

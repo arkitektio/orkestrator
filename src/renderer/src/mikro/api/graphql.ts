@@ -2923,7 +2923,7 @@ export enum ChannelEvidence {
 
 /** What a channel shows or detects: kinds (their ids), on one channel */
 export type ChannelInput = {
-  /** Only facts from these: DERIVED from the records, ASSERTED, NAME */
+  /** Only labels from these: DERIVED from the records, ASSERTED, NAME */
   evidence?: InputMaybe<Array<ChannelEvidence>>;
   /** A fluorophore or stain it detects: AF488, hematoxylin */
   fluorophore?: InputMaybe<Scalars['ID']['input']>;
@@ -6158,6 +6158,8 @@ export type DetectedFluorophore = {
   /** (SPECTRUM) How well the channel's light excites it, and how much of its glow is let through */
   reason?: Maybe<Scalars['String']['output']>;
   source: ChannelEvidence;
+  /** (SPECTRUM) The state of it the channel sees; null, it has none or it is not clear which */
+  state?: Maybe<KindState>;
 };
 
 /** Detector */
@@ -7680,6 +7682,8 @@ export type EnsureEntityKindInput = {
   label?: InputMaybe<Scalars['String']['input']>;
   /** Its structure as SMILES, for a small molecule: DAPI is 'C1=CC(=CC=C1C2=CC3=C(N2)C=C(C=C3)C(=N)N)C(=N)N' */
   smiles?: InputMaybe<Scalars['String']['input']>;
+  /** The states its molecules can be in; added to what it has. Not of a specimen */
+  states?: InputMaybe<Array<KindStateInput>>;
   /** Words it is filed under (`antibody`); added to what it has */
   tags?: InputMaybe<Array<Scalars['String']['input']>>;
 };
@@ -8133,6 +8137,8 @@ export type EntityKind = {
   smiles?: Maybe<Scalars['String']['output']>;
   /** Whether it stains: a transmitted-light channel shows it */
   stains: Scalars['Boolean']['output'];
+  /** The states its molecules can be in; what it does may depend on them (`behaviours.state`) */
+  states: Array<KindState>;
   /** What it is drawn as; null: drawn by its name or category */
   symbol?: Maybe<KindSymbol>;
   /** The words it is filed under (`antibody`, `virus`): a protocol role can admit every kind carrying one */
@@ -9373,6 +9379,8 @@ export type FluorescesInput = {
   excitation?: InputMaybe<Scalars['Length']['input']>;
   /** How well each wavelength excites it, every point that was measured; stored with its best as 1. Left out, the one it has stays; empty, it has none */
   excitationCurve?: InputMaybe<Array<CurvePointInput>>;
+  /** The kind's state it does so in, by key. Left out, the one it has at these peaks stays; null, always */
+  state?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** A folder is a collection of the things mikro stores. It mimics a folder in a file system and is the top-level container for organising data. */
@@ -11375,6 +11383,8 @@ export type KindBehaviour = {
   relation?: Maybe<RelationType>;
   /** STAINS: its reference RGB optical density, unit length */
   stainVector?: Maybe<Array<Scalars['Float']['output']>>;
+  /** FLUORESCES: the kind's state it does so in, by key; null, always */
+  state?: Maybe<Scalars['String']['output']>;
   /** STORABLE: how every one is kept; where each one is, is its `placement` */
   storageConditions?: Maybe<StorageConditions>;
   /** BINDS, BEARS, ENCODES: the kind it binds, bears or encodes */
@@ -11529,6 +11539,22 @@ export enum KindSource {
   Pubchem = 'PUBCHEM',
   Uniprot = 'UNIPROT'
 }
+
+/** A state a kind's molecules can be in (Dendra2: green, red); one it does not fluoresce in is dark */
+export type KindState = {
+  __typename?: 'KindState';
+  /** How it gets there and back, in words */
+  description?: Maybe<Scalars['String']['output']>;
+  key: Scalars['String']['output'];
+  label: Scalars['String']['output'];
+};
+
+/** A state a kind's molecules can be in: Dendra2 is `green` or `red` */
+export type KindStateInput = {
+  description?: InputMaybe<Scalars['String']['input']>;
+  key: Scalars['String']['input'];
+  label?: InputMaybe<Scalars['String']['input']>;
+};
 
 /** What a kind or a protocol is drawn as: a LOGO blok */
 export type KindSymbol = {
@@ -13575,7 +13601,7 @@ export type MeasuredArrayDatasetFilter = {
   assignedBy?: InputMaybe<Scalars['ID']['input']>;
   /** Filter to datasets whose axes match every one of these: [{type: SPACE, size: {gte: 512}, count: {gte: 2}}] for at least two spatial axes of 512 or more pixels, [{type: TIME, count: {exact: 0}}] for none in time. Read off the intrinsic system and the full-resolution shape */
   axes?: InputMaybe<Array<AxisConstraintInput>>;
-  /** Only datasets with a channel known to show `shows` and/or to detect `fluorophore` (both on one channel), with one of `evidence` if given. Read from the stored labelling; a fact resting on a column you are blind to is not shown */
+  /** Only datasets with a channel known to show `shows` and/or to detect `fluorophore` (both on one channel), with one of `evidence` if given. Read from the stored labelling; one resting on a column you are blind to is not shown */
   channel?: InputMaybe<ChannelInput>;
   /** Filter for items created after this datetime */
   createdAfter?: InputMaybe<Scalars['DateTime']['input']>;
@@ -26703,6 +26729,8 @@ export type UpdateEntityKindInput = {
   label?: InputMaybe<Scalars['String']['input']>;
   /** Its structure as SMILES, for a small molecule: DAPI is 'C1=CC(=CC=C1C2=CC3=C(N2)C=C(C=C3)C(=N)N)C(=N)N'; null clears */
   smiles?: InputMaybe<Scalars['String']['input']>;
+  /** The states its molecules can be in; replaces the list. One a behaviour holds in stays */
+  states?: InputMaybe<Array<KindStateInput>>;
   /** What it is drawn as: a LOGO blok in BSX (`<Blok kind="agent" context="logo">`); null clears */
   symbol?: InputMaybe<Scalars['String']['input']>;
   /** Words it is filed under (`antibody`, `virus`); replaces the list */
@@ -27197,14 +27225,14 @@ export type ValueMeaning = {
   id: Scalars['ID']['output'];
   /** What they are of */
   quantity: ValueQuantity;
-  /** Their unit, as the source spells it, e.g. 'cm/s' or 'HU'. Null: they have none, or nobody said */
-  unit?: Maybe<Scalars['String']['output']>;
+  /** Their unit, e.g. 'cm/s' or 'HU'. Null: they have none, or nobody said */
+  unit?: Maybe<Scalars['Unit']['output']>;
 };
 
 /** What the values at the anchor's coordinates are of, where they are not simply how much signal there was */
 export type ValueMeaningInput = {
   quantity: ValueQuantity;
-  unit?: InputMaybe<Scalars['String']['input']>;
+  unit?: InputMaybe<Scalars['Unit']['input']>;
 };
 
 /** What the values are of, where they are not simply how much signal there was */
@@ -29278,15 +29306,78 @@ export type ListGridFragment = { __typename?: 'Grid', descriptors: any, id: stri
     & AxisFragment
   ) | null };
 
-export type ListInstrumentFragment = { __typename?: 'Instrument', id: string, ref: string, name?: string | null, createdAt: any, datasetCount: number, graph: { __typename?: 'LightpathGraph', elements: Array<{ __typename?: 'ApertureElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'BeamSplitterElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'CCDElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'CustomElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'DetectorElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'FilterElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'LampElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'LaserElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'LensElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'MirrorElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'ObjectiveElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'OtherElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'OtherSourceElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'PinholeElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'PolarizerElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'SampleElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'ShutterElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'WaveplateElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null }> } };
+export type ListInstrumentFragment = { __typename?: 'Instrument', id: string, ref: string, name?: string | null, createdAt: any, datasetCount: number, modality: InstrumentModality, setup?: (
+    { __typename?: 'Setup' }
+    & SetupRefFragment
+  ) | null, elements: Array<{ __typename?: 'InstrumentElement', id: string, label?: string | null, kind: InstrumentElementKind, manufacturer?: string | null, model?: string | null }>, graph: { __typename?: 'LightpathGraph', elements: Array<{ __typename?: 'ApertureElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'BeamSplitterElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'CCDElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'CustomElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'DetectorElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'FilterElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'LampElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'LaserElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'LensElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'MirrorElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'ObjectiveElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'OtherElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'OtherSourceElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'PinholeElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'PolarizerElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'SampleElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'ShutterElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null } | { __typename?: 'WaveplateElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null }> } };
 
-export type DetailInstrumentFragment = { __typename?: 'Instrument', id: string, ref: string, name?: string | null, createdAt: any, datasetCount: number, graph: (
+export type ElementIdentityFragment = { __typename?: 'InstrumentElement', serialNumber?: string | null, identifiers: Array<{ __typename?: 'PartIdentifier', app: string, scope: PartScope, value: string }> };
+
+export type DetailInstrumentFragment = { __typename?: 'Instrument', id: string, ref: string, name?: string | null, createdAt: any, datasetCount: number, modality: InstrumentModality, firstUsed?: any | null, lastUsed?: any | null, setup?: (
+    { __typename?: 'Setup' }
+    & SetupRefFragment
+  ) | null, elements: Array<(
+    { __typename?: 'InstrumentElement' }
+    & InstrumentPartFragment
+    & ElementIdentityFragment
+  )>, edges: Array<{ __typename?: 'InstrumentEdge', source: string, target: string, kind: InstrumentEdgeKind, roles: Array<LightRole>, photons?: number | null, via?: PathVia | null, sourcePort?: string | null, targetPort?: string | null }>, parts: Array<(
+    { __typename?: 'Part' }
+    & ListPartFragment
+  )>, graph: (
     { __typename?: 'LightpathGraph' }
     & LightpathGraphFragment
   ), assets: Array<(
     { __typename?: 'KulisseStore' }
     & KulisseStoreFragment
   )> };
+
+export type PartRefFragment = { __typename?: 'Part', id: string, key: string, app: string, scope?: PartScope | null, kind: string, label: string, manufacturer?: string | null, model?: string | null, serialNumber?: string | null };
+
+export type ListPartFragment = (
+  { __typename?: 'Part', nominal?: (
+    { __typename?: 'Nominal' }
+    & PartNominalFragment
+  ) | null }
+  & PartRefFragment
+);
+
+export type OpticalCurveFragment = { __typename?: 'OpticalCurve', kind: CurveKind, edge?: Length | null, bands?: Array<{ __typename?: 'Spectrum', min: Length, max: Length }> | null, points?: Array<{ __typename?: 'CurvePoint', wavelength: Length, value: number }> | null };
+
+export type DetailPartFragment = (
+  { __typename?: 'Part', release?: string | null, createdAt: any, datasetCount: number, alias?: (
+    { __typename?: 'Part' }
+    & PartRefFragment
+  ) | null, aliases: Array<(
+    { __typename?: 'Part' }
+    & PartRefFragment
+  )>, optics?: { __typename?: 'PartOptics', transmission?: (
+      { __typename?: 'OpticalCurve' }
+      & OpticalCurveFragment
+    ) | null, reflection?: (
+      { __typename?: 'OpticalCurve' }
+      & OpticalCurveFragment
+    ) | null, emission?: (
+      { __typename?: 'OpticalCurve' }
+      & OpticalCurveFragment
+    ) | null, sensitivity?: (
+      { __typename?: 'OpticalCurve' }
+      & OpticalCurveFragment
+    ) | null, surfaces: Array<(
+      { __typename?: 'OpticalSurface' }
+      & OpticalSurfaceFragment
+    )> } | null, files: Array<{ __typename?: 'File', id: string, name: string }>, instruments: Array<(
+    { __typename?: 'Instrument' }
+    & InstrumentUseFragment
+  )> }
+  & ListPartFragment
+);
+
+export type InstrumentUseFragment = { __typename?: 'Instrument', id: string, ref: string, name?: string | null, modality: InstrumentModality, datasetCount: number, firstUsed?: any | null, lastUsed?: any | null, setup?: (
+    { __typename?: 'Setup' }
+    & SetupRefFragment
+  ) | null };
+
+export type AcquiredDatasetFragment = { __typename?: 'ArrayDataset', id: string, name: string, shape: Array<number>, axisNames: Array<string>, acquisitionStart?: any | null, createdAt: any };
 
 export type TransferFunctionFragment = { __typename?: 'TransferFunction', climMin?: number | null, climMax?: number | null, colormap?: ColorMap | null, color?: Array<number> | null, gamma?: number | null, opacity?: number | null, invert?: boolean | null, stops?: Array<{ __typename?: 'LookupStop', position: number, value: number }> | null, colorStops?: Array<{ __typename?: 'ColorStop', position: number, color: Array<number> }> | null };
 
@@ -29687,7 +29778,7 @@ export type SceneLensFragment = { __typename: 'ArrayLens', descriptors: any, id:
       ) | null, relativeScale?: Array<{ __typename?: 'AxisScaleFactor', axis: string, factor: number }> | null, store: (
         { __typename?: 'ZarrStore' }
         & ZarrStoreFragment
-      ) }> }, activeAnchors: Array<{ __typename?: 'CoordinateAnchor', id: string, coordinates: any, meaning?: { __typename?: 'ValueMeaning', id: string, quantity: ValueQuantity, unit?: string | null } | null, valueHistogram?: { __typename?: 'ValueHistogram', id: string, bins: Array<number>, histogram: Array<number>, min?: number | null, max?: number | null, p1?: number | null, p99?: number | null } | null, channelLabel?: { __typename?: 'ChannelLabel', label: string } | null }> };
+      ) }> }, activeAnchors: Array<{ __typename?: 'CoordinateAnchor', id: string, coordinates: any, meaning?: { __typename?: 'ValueMeaning', id: string, quantity: ValueQuantity, unit?: any | null } | null, valueHistogram?: { __typename?: 'ValueHistogram', id: string, bins: Array<number>, histogram: Array<number>, min?: number | null, max?: number | null, p1?: number | null, p99?: number | null } | null, channelLabel?: { __typename?: 'ChannelLabel', label: string } | null }> };
 
 export type LensWindowFragment = { __typename?: 'Window', axis: string, min?: number | null, max?: number | null };
 
@@ -30001,92 +30092,92 @@ type LayerLens_TableLens_Fragment = (
 
 export type LayerLensFragment = LayerLens_AnnotationLens_Fragment | LayerLens_ArrayLens_Fragment | LayerLens_FixtureLens_Fragment | LayerLens_MeshLens_Fragment | LayerLens_NetworkLens_Fragment | LayerLens_SparseLens_Fragment | LayerLens_TableLens_Fragment;
 
-type OpticalElement_ApertureElement_Fragment = { __typename?: 'ApertureElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_ApertureElement_Fragment = { __typename?: 'ApertureElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, partKey?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
     ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_BeamSplitterElement_Fragment = { __typename?: 'BeamSplitterElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_BeamSplitterElement_Fragment = { __typename?: 'BeamSplitterElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, partKey?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
     ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_CcdElement_Fragment = { __typename?: 'CCDElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_CcdElement_Fragment = { __typename?: 'CCDElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, partKey?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
     ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_CustomElement_Fragment = { __typename?: 'CustomElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_CustomElement_Fragment = { __typename?: 'CustomElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, partKey?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
     ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_DetectorElement_Fragment = { __typename?: 'DetectorElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_DetectorElement_Fragment = { __typename?: 'DetectorElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, partKey?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
     ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_FilterElement_Fragment = { __typename?: 'FilterElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_FilterElement_Fragment = { __typename?: 'FilterElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, partKey?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
     ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_LampElement_Fragment = { __typename?: 'LampElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_LampElement_Fragment = { __typename?: 'LampElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, partKey?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
     ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_LaserElement_Fragment = { __typename?: 'LaserElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_LaserElement_Fragment = { __typename?: 'LaserElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, partKey?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
     ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_LensElement_Fragment = { __typename?: 'LensElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_LensElement_Fragment = { __typename?: 'LensElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, partKey?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
     ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_MirrorElement_Fragment = { __typename?: 'MirrorElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_MirrorElement_Fragment = { __typename?: 'MirrorElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, partKey?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
     ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_ObjectiveElement_Fragment = { __typename?: 'ObjectiveElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_ObjectiveElement_Fragment = { __typename?: 'ObjectiveElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, partKey?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
     ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_OtherElement_Fragment = { __typename?: 'OtherElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_OtherElement_Fragment = { __typename?: 'OtherElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, partKey?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
     ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_OtherSourceElement_Fragment = { __typename?: 'OtherSourceElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_OtherSourceElement_Fragment = { __typename?: 'OtherSourceElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, partKey?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
     ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_PinholeElement_Fragment = { __typename?: 'PinholeElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_PinholeElement_Fragment = { __typename?: 'PinholeElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, partKey?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
     ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_PolarizerElement_Fragment = { __typename?: 'PolarizerElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_PolarizerElement_Fragment = { __typename?: 'PolarizerElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, partKey?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
     ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_SampleElement_Fragment = { __typename?: 'SampleElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_SampleElement_Fragment = { __typename?: 'SampleElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, partKey?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
     ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_ShutterElement_Fragment = { __typename?: 'ShutterElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_ShutterElement_Fragment = { __typename?: 'ShutterElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, partKey?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
     ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
 
-type OpticalElement_WaveplateElement_Fragment = { __typename?: 'WaveplateElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
+type OpticalElement_WaveplateElement_Fragment = { __typename?: 'WaveplateElement', id: string, label: string, kind: ElementKind, manufacturer?: string | null, model?: string | null, partKey?: string | null, asset?: string | null, pose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null, ports: Array<{ __typename?: 'LightPort', id: string, name: string, role: PortRole, channel: ChannelKind, spectrum?: (
       { __typename?: 'Spectrum' }
       & SpectrumFragment
     ) | null }>, assetPose?: { __typename?: 'Pose3D', position?: { __typename?: 'Vec3', x?: number | null, y?: number | null, z?: number | null } | null, orientation?: { __typename?: 'Euler', rx?: number | null, ry?: number | null, rz?: number | null } | null } | null };
@@ -30997,8 +31088,19 @@ export type ListSetupFragment = (
   & SetupRefFragment
 );
 
+export type SetupPartRefFragment = { __typename?: 'SetupPart', id: string, since?: any | null, until?: any | null, part: (
+    { __typename?: 'Part' }
+    & PartRefFragment
+  ) };
+
 export type DetailSetupFragment = (
-  { __typename?: 'Setup', revisions: Array<{ __typename?: 'Instrument', id: string, ref: string, name?: string | null }>, blocks: Array<(
+  { __typename?: 'Setup', parts: Array<(
+    { __typename?: 'SetupPart' }
+    & SetupPartRefFragment
+  )>, revisions: Array<(
+    { __typename?: 'Instrument' }
+    & InstrumentUseFragment
+  )>, blocks: Array<(
     { __typename?: 'SetupBlock' }
     & SetupBlockRefFragment
   )> }
@@ -32360,6 +32462,16 @@ export type UpdateInstrumentMutationVariables = Exact<{
 
 export type UpdateInstrumentMutation = { __typename?: 'Mutation', updateInstrument: { __typename?: 'Instrument', id: string, ref: string, name?: string | null } };
 
+export type SetInstrumentSetupMutationVariables = Exact<{
+  input: SetInstrumentSetupInput;
+}>;
+
+
+export type SetInstrumentSetupMutation = { __typename?: 'Mutation', setInstrumentSetup: (
+    { __typename?: 'Instrument' }
+    & InstrumentUseFragment
+  ) };
+
 export type UpdateLaterMutationVariables = Exact<{
   input: UpdateLayerInput;
 }>;
@@ -33059,6 +33171,16 @@ export type SetPlannedEventStatusMutationVariables = Exact<{
 export type SetPlannedEventStatusMutation = { __typename?: 'Mutation', setPlannedEventStatus: (
     { __typename?: 'PlannedEvent' }
     & DetailPlanFragment
+  ) };
+
+export type SetSetupPartsMutationVariables = Exact<{
+  input: SetSetupPartsInput;
+}>;
+
+
+export type SetSetupPartsMutation = { __typename?: 'Mutation', setSetupParts: (
+    { __typename?: 'Setup' }
+    & DetailSetupFragment
   ) };
 
 export type ShareWorkflowMutationVariables = Exact<{
@@ -36053,79 +36175,15 @@ export type ChannelLabellingQuery = { __typename?: 'Query', channelLabelling: { 
               & KindRefFragment
             ), entity?: { __typename?: 'Entity', id: string, name: string } | null }> }> }> }> } };
 
-export type StepsOnSampleQueryVariables = Exact<{
-  entities: Array<Scalars['ID']['input']> | Scalars['ID']['input'];
-}>;
-
-
-export type StepsOnSampleQuery = { __typename?: 'Query', sample: Array<(
-    { __typename?: 'Entity' }
-    & SampleStepsFragment
-  )>, origins: Array<(
-    { __typename?: 'Entity' }
-    & SampleStepsFragment
-  )> };
-
-export type FluorophoreKindsQueryVariables = Exact<{
-  ids: Array<Scalars['ID']['input']> | Scalars['ID']['input'];
-}>;
-
-
-export type FluorophoreKindsQuery = { __typename?: 'Query', entityKinds: Array<(
-    { __typename?: 'EntityKind' }
-    & FluorophoreCarrierFragment
-  )> };
-
 export type KindCurvesQueryVariables = Exact<{
   ids: Array<Scalars['ID']['input']> | Scalars['ID']['input'];
 }>;
 
 
-export type KindCurvesQuery = { __typename?: 'Query', entityKinds: Array<{ __typename?: 'EntityKind', id: string, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, attribute?: string | null, excitation?: Length | null, emission?: Length | null, excitationCurve?: Array<{ __typename?: 'CurvePoint', wavelength: Length }> | null, emissionCurve?: Array<{ __typename?: 'CurvePoint', wavelength: Length }> | null }> }> };
-
-export type SampleStepsFragment = { __typename?: 'Entity', id: string, name: string, attributes: any, kind: (
-    { __typename?: 'EntityKind' }
-    & FluorophoreCarrierFragment
-  ), history: Array<{ __typename?: 'Participant', id: string, event: { __typename?: 'Event', id: string, category: EventCategory, start?: any | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, participants: Array<{ __typename?: 'Participant', id: string, direction?: RoleDirection | null, kind: (
-          { __typename?: 'EntityKind' }
-          & FluorophoreCarrierFragment
-        ), entity?: { __typename?: 'Entity', id: string, name: string, attributes: any } | null }> } }> };
-
-export type FluorophoreCarrierFragment = (
-  { __typename?: 'EntityKind', bears: Array<(
-    { __typename?: 'EntityKind', bears: Array<(
-      { __typename?: 'EntityKind', bears: Array<(
-        { __typename?: 'EntityKind' }
-        & FluorophoreKindFragment
-      )> }
-      & FluorophoreCodingFragment
-    )> }
-    & FluorophoreCodingFragment
-  )> }
-  & FluorophoreCodingFragment
-);
-
-export type FluorophoreCodingFragment = (
-  { __typename?: 'EntityKind', encodes: Array<(
-    { __typename?: 'EntityKind', bears: Array<(
-      { __typename?: 'EntityKind', bears: Array<(
-        { __typename?: 'EntityKind' }
-        & FluorophoreKindFragment
-      )> }
-      & FluorophoreKindFragment
-    )> }
-    & FluorophoreKindFragment
-  )> }
-  & FluorophoreKindFragment
-);
-
-export type FluorophoreKindFragment = (
-  { __typename?: 'EntityKind', category: KindCategory, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, excitation?: Length | null, emission?: Length | null, perEntity: boolean, attribute?: string | null, target?: { __typename?: 'EntityKind', id: string } | null, needs: Array<(
-      { __typename?: 'EntityKind' }
-      & KindRefFragment
-    )> }> }
-  & KindRefFragment
-);
+export type KindCurvesQuery = { __typename?: 'Query', entityKinds: Array<(
+    { __typename?: 'EntityKind', category: KindCategory, identifiers: Array<{ __typename?: 'KindIdentifier', source: KindSource, accession: string }>, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, attribute?: string | null, excitation?: Length | null, emission?: Length | null, excitationCurve?: Array<{ __typename?: 'CurvePoint', wavelength: Length, value: number }> | null, emissionCurve?: Array<{ __typename?: 'CurvePoint', wavelength: Length, value: number }> | null }> }
+    & KindRefFragment
+  )> };
 
 export type GetPlayableProtocolsQueryVariables = Exact<{
   entity: Scalars['ID']['input'];
@@ -36348,6 +36406,42 @@ export type MarkableFeaturesQuery = { __typename?: 'Query', features: Array<(
       & KindRefFragment
     ) | null }
     & KindFeatureFragment
+  )> };
+
+export type ParticipantOptionFragment = { __typename?: 'Entity', id: string, name: string, lastUsed?: any | null, expiresOn?: any | null, kind: (
+    { __typename?: 'EntityKind' }
+    & ParticipantKindFragment
+  ), partOf?: { __typename?: 'Entity', id: string, name: string } | null };
+
+export type ParticipantKindsQueryVariables = Exact<{
+  filters?: InputMaybe<EntityKindFilter>;
+}>;
+
+
+export type ParticipantKindsQuery = { __typename?: 'Query', entityKinds: Array<(
+    { __typename?: 'EntityKind', entityCount: number }
+    & ParticipantKindFragment
+  )> };
+
+export type ParticipantsOfKindQueryVariables = Exact<{
+  kind: Scalars['ID']['input'];
+  search?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+
+export type ParticipantsOfKindQuery = { __typename?: 'Query', entities: Array<(
+    { __typename?: 'Entity' }
+    & ParticipantOptionFragment
+  )> };
+
+export type ParticipantsByIdQueryVariables = Exact<{
+  ids: Array<Scalars['ID']['input']> | Scalars['ID']['input'];
+}>;
+
+
+export type ParticipantsByIdQuery = { __typename?: 'Query', entities: Array<(
+    { __typename?: 'Entity' }
+    & ParticipantOptionFragment
   )> };
 
 export type GetEntityGraphQueryVariables = Exact<{
@@ -36715,7 +36809,10 @@ export type GetInstrumentDatasetsQueryVariables = Exact<{
 }>;
 
 
-export type GetInstrumentDatasetsQuery = { __typename?: 'Query', instrument: { __typename?: 'Instrument', id: string, datasetCount: number, datasets: Array<{ __typename?: 'ArrayDataset', id: string, name: string, shape: Array<number>, axisNames: Array<string>, acquisitionStart?: any | null, createdAt: any }> } };
+export type GetInstrumentDatasetsQuery = { __typename?: 'Query', instrument: { __typename?: 'Instrument', id: string, datasetCount: number, datasets: Array<(
+      { __typename?: 'ArrayDataset' }
+      & AcquiredDatasetFragment
+    )> } };
 
 export type GetArrayDatasetChannelsQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -36733,6 +36830,60 @@ export type GetInstrumentSummaryQuery = { __typename?: 'Query', instrument: (
     { __typename?: 'Instrument' }
     & ListInstrumentFragment
   ) };
+
+export type GetPartsQueryVariables = Exact<{
+  filters?: InputMaybe<PartFilter>;
+  ordering?: InputMaybe<Array<PartOrder> | PartOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+}>;
+
+
+export type GetPartsQuery = { __typename?: 'Query', parts: Array<(
+    { __typename?: 'Part' }
+    & ListPartFragment
+  )> };
+
+export type GetPartQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetPartQuery = { __typename?: 'Query', part: (
+    { __typename?: 'Part' }
+    & DetailPartFragment
+  ) };
+
+export type GetPartSummaryQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetPartSummaryQuery = { __typename?: 'Query', part: (
+    { __typename?: 'Part' }
+    & PartRefFragment
+  ) };
+
+export type GetPartDatasetsQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+  pagination?: InputMaybe<OffsetPaginationInput>;
+}>;
+
+
+export type GetPartDatasetsQuery = { __typename?: 'Query', part: { __typename?: 'Part', id: string, datasetCount: number, datasets: Array<(
+      { __typename?: 'ArrayDataset' }
+      & AcquiredDatasetFragment
+    )> } };
+
+export type GetSetupDatasetsQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+  pagination?: InputMaybe<OffsetPaginationInput>;
+}>;
+
+
+export type GetSetupDatasetsQuery = { __typename?: 'Query', setup: { __typename?: 'Setup', id: string, datasetCount: number, datasets: Array<(
+      { __typename?: 'ArrayDataset' }
+      & AcquiredDatasetFragment
+    )> } };
 
 export type PreviewLayerQueryVariables = Exact<{
   input: PreviewLayerInput;
@@ -41186,6 +41337,17 @@ export const ListInstrumentFragmentDoc = gql`
   name
   createdAt
   datasetCount
+  modality
+  setup {
+    ...SetupRef
+  }
+  elements {
+    id
+    label
+    kind
+    manufacturer
+    model
+  }
   graph {
     elements {
       id
@@ -41196,7 +41358,140 @@ export const ListInstrumentFragmentDoc = gql`
     }
   }
 }
+    ${SetupRefFragmentDoc}`;
+export const NominalBasisFragmentDoc = gql`
+    fragment NominalBasis on NominalBasis {
+  of
+  knownBy
+  reason
+}
     `;
+export const PartNominalFragmentDoc = gql`
+    fragment PartNominal on Nominal {
+  wavelength
+  bandwidth
+  pulseWidth
+  repetitionRate
+  tunable {
+    min
+    max
+  }
+  lampType
+  focalLength
+  numericalAperture
+  magnification
+  immersion
+  workingDistance
+  bands {
+    min
+    max
+  }
+  reflects
+  pixelSize
+  width
+  height
+  modes
+  detectorType
+  rows
+  material
+  thickness
+  diameter
+  column
+  emitter
+  energySpread
+  sphericalAberration
+  chromaticAberration
+  corrects
+  inColumn
+  species
+  fieldStrength
+  bore
+  maxAmplitude
+  maxSlewRate
+  coilType
+  transmits
+  receives
+  channels
+  nuclei
+  electrodeType
+  resistance
+  contacts
+  filling
+  bits
+  maxTilt
+  cryo
+  specs {
+    name
+    quantity
+    number
+    text
+    flag
+  }
+  basis {
+    ...NominalBasis
+  }
+}
+    ${NominalBasisFragmentDoc}`;
+export const InstrumentPartFragmentDoc = gql`
+    fragment InstrumentPart on InstrumentElement {
+  id
+  kind
+  label
+  customKind
+  manufacturer
+  model
+  identifiers {
+    value
+  }
+  pose {
+    position {
+      x
+      y
+      z
+    }
+  }
+  holds
+  slots {
+    name
+    holds
+  }
+  nominal {
+    ...PartNominal
+  }
+}
+    ${PartNominalFragmentDoc}`;
+export const ElementIdentityFragmentDoc = gql`
+    fragment ElementIdentity on InstrumentElement {
+  serialNumber
+  identifiers {
+    app
+    scope
+    value
+  }
+}
+    `;
+export const PartRefFragmentDoc = gql`
+    fragment PartRef on Part {
+  id
+  key
+  app
+  scope
+  kind
+  label
+  manufacturer
+  model
+  serialNumber
+}
+    `;
+export const ListPartFragmentDoc = gql`
+    fragment ListPart on Part {
+  ...PartRef
+  nominal {
+    ...PartNominal
+  }
+}
+    ${PartRefFragmentDoc}
+${PartNominalFragmentDoc}`;
 export const SpectrumFragmentDoc = gql`
     fragment Spectrum on Spectrum {
   min
@@ -41210,6 +41505,7 @@ export const OpticalElementFragmentDoc = gql`
   kind
   manufacturer
   model
+  partKey
   pose {
     position {
       x
@@ -41482,6 +41778,29 @@ export const DetailInstrumentFragmentDoc = gql`
   name
   createdAt
   datasetCount
+  modality
+  firstUsed
+  lastUsed
+  setup {
+    ...SetupRef
+  }
+  elements {
+    ...InstrumentPart
+    ...ElementIdentity
+  }
+  edges {
+    source
+    target
+    kind
+    roles
+    photons
+    via
+    sourcePort
+    targetPort
+  }
+  parts {
+    ...ListPart
+  }
   graph {
     ...LightpathGraph
   }
@@ -41489,8 +41808,92 @@ export const DetailInstrumentFragmentDoc = gql`
     ...KulisseStore
   }
 }
-    ${LightpathGraphFragmentDoc}
+    ${SetupRefFragmentDoc}
+${InstrumentPartFragmentDoc}
+${ElementIdentityFragmentDoc}
+${ListPartFragmentDoc}
+${LightpathGraphFragmentDoc}
 ${KulisseStoreFragmentDoc}`;
+export const OpticalCurveFragmentDoc = gql`
+    fragment OpticalCurve on OpticalCurve {
+  kind
+  edge
+  bands {
+    min
+    max
+  }
+  points {
+    wavelength
+    value
+  }
+}
+    `;
+export const InstrumentUseFragmentDoc = gql`
+    fragment InstrumentUse on Instrument {
+  id
+  ref
+  name
+  modality
+  datasetCount
+  firstUsed
+  lastUsed
+  setup {
+    ...SetupRef
+  }
+}
+    ${SetupRefFragmentDoc}`;
+export const DetailPartFragmentDoc = gql`
+    fragment DetailPart on Part {
+  ...ListPart
+  release
+  createdAt
+  datasetCount
+  alias {
+    ...PartRef
+  }
+  aliases {
+    ...PartRef
+  }
+  optics {
+    transmission {
+      ...OpticalCurve
+    }
+    reflection {
+      ...OpticalCurve
+    }
+    emission {
+      ...OpticalCurve
+    }
+    sensitivity {
+      ...OpticalCurve
+    }
+    surfaces {
+      ...OpticalSurface
+    }
+  }
+  files {
+    id
+    name
+  }
+  instruments {
+    ...InstrumentUse
+  }
+}
+    ${ListPartFragmentDoc}
+${PartRefFragmentDoc}
+${OpticalCurveFragmentDoc}
+${OpticalSurfaceFragmentDoc}
+${InstrumentUseFragmentDoc}`;
+export const AcquiredDatasetFragmentDoc = gql`
+    fragment AcquiredDataset on ArrayDataset {
+  id
+  name
+  shape
+  axisNames
+  acquisitionStart
+  createdAt
+}
+    `;
 export const LayerRenderAxesFragmentDoc = gql`
     fragment LayerRenderAxes on RenderAxes {
   x
@@ -42079,107 +42482,6 @@ export const RecordingFragmentDoc = gql`
 }
     ${RecordedClaimFragmentDoc}
 ${RecordedBlockFragmentDoc}`;
-export const NominalBasisFragmentDoc = gql`
-    fragment NominalBasis on NominalBasis {
-  of
-  knownBy
-  reason
-}
-    `;
-export const PartNominalFragmentDoc = gql`
-    fragment PartNominal on Nominal {
-  wavelength
-  bandwidth
-  pulseWidth
-  repetitionRate
-  tunable {
-    min
-    max
-  }
-  lampType
-  focalLength
-  numericalAperture
-  magnification
-  immersion
-  workingDistance
-  bands {
-    min
-    max
-  }
-  reflects
-  pixelSize
-  width
-  height
-  modes
-  detectorType
-  rows
-  material
-  thickness
-  diameter
-  column
-  emitter
-  energySpread
-  sphericalAberration
-  chromaticAberration
-  corrects
-  inColumn
-  species
-  fieldStrength
-  bore
-  maxAmplitude
-  maxSlewRate
-  coilType
-  transmits
-  receives
-  channels
-  nuclei
-  electrodeType
-  resistance
-  contacts
-  filling
-  bits
-  maxTilt
-  cryo
-  specs {
-    name
-    quantity
-    number
-    text
-    flag
-  }
-  basis {
-    ...NominalBasis
-  }
-}
-    ${NominalBasisFragmentDoc}`;
-export const InstrumentPartFragmentDoc = gql`
-    fragment InstrumentPart on InstrumentElement {
-  id
-  kind
-  label
-  customKind
-  manufacturer
-  model
-  identifiers {
-    value
-  }
-  pose {
-    position {
-      x
-      y
-      z
-    }
-  }
-  holds
-  slots {
-    name
-    holds
-  }
-  nominal {
-    ...PartNominal
-  }
-}
-    ${PartNominalFragmentDoc}`;
 export const RecordedInstrumentFragmentDoc = gql`
     fragment RecordedInstrument on Instrument {
   id
@@ -43063,6 +43365,16 @@ export const ListSetupFragmentDoc = gql`
 }
     ${SetupRefFragmentDoc}
 ${SetupHoursRefFragmentDoc}`;
+export const SetupPartRefFragmentDoc = gql`
+    fragment SetupPartRef on SetupPart {
+  id
+  since
+  until
+  part {
+    ...PartRef
+  }
+}
+    ${PartRefFragmentDoc}`;
 export const SetupBlockRefFragmentDoc = gql`
     fragment SetupBlockRef on SetupBlock {
   id
@@ -43075,16 +43387,19 @@ export const SetupBlockRefFragmentDoc = gql`
 export const DetailSetupFragmentDoc = gql`
     fragment DetailSetup on Setup {
   ...ListSetup
+  parts {
+    ...SetupPartRef
+  }
   revisions {
-    id
-    ref
-    name
+    ...InstrumentUse
   }
   blocks {
     ...SetupBlockRef
   }
 }
     ${ListSetupFragmentDoc}
+${SetupPartRefFragmentDoc}
+${InstrumentUseFragmentDoc}
 ${SetupBlockRefFragmentDoc}`;
 export const PlanRefFragmentDoc = gql`
     fragment PlanRef on PlannedEvent {
@@ -43612,93 +43927,21 @@ export const DeletePreflightFragmentDoc = gql`
   deletable
 }
     `;
-export const FluorophoreKindFragmentDoc = gql`
-    fragment FluorophoreKind on EntityKind {
-  ...KindRef
-  category
-  identifiers {
-    source
-    accession
-  }
-  behaviours {
-    id
-    type
-    excitation
-    emission
-    perEntity
-    attribute
-    target {
-      id
-    }
-    needs {
-      ...KindRef
-    }
-  }
-}
-    ${KindRefFragmentDoc}`;
-export const FluorophoreCodingFragmentDoc = gql`
-    fragment FluorophoreCoding on EntityKind {
-  ...FluorophoreKind
-  encodes {
-    ...FluorophoreKind
-    bears {
-      ...FluorophoreKind
-      bears {
-        ...FluorophoreKind
-      }
-    }
-  }
-}
-    ${FluorophoreKindFragmentDoc}`;
-export const FluorophoreCarrierFragmentDoc = gql`
-    fragment FluorophoreCarrier on EntityKind {
-  ...FluorophoreCoding
-  bears {
-    ...FluorophoreCoding
-    bears {
-      ...FluorophoreCoding
-      bears {
-        ...FluorophoreKind
-      }
-    }
-  }
-}
-    ${FluorophoreCodingFragmentDoc}
-${FluorophoreKindFragmentDoc}`;
-export const SampleStepsFragmentDoc = gql`
-    fragment SampleSteps on Entity {
+export const ParticipantOptionFragmentDoc = gql`
+    fragment ParticipantOption on Entity {
   id
   name
-  attributes
+  lastUsed
+  expiresOn
   kind {
-    ...FluorophoreCarrier
+    ...ParticipantKind
   }
-  history(inherited: true) {
+  partOf {
     id
-    event {
-      id
-      category
-      start
-      protocol {
-        id
-        name
-      }
-      participants {
-        id
-        direction
-        kind {
-          ...FluorophoreCarrier
-        }
-        entity {
-          id
-          name
-          attributes
-        }
-      }
-    }
+    name
   }
 }
-    ${FluorophoreCarrierFragmentDoc}`;
+    ${ParticipantKindFragmentDoc}`;
 export const WindowLensSubjectFragmentDoc = gql`
     fragment WindowLensSubject on Lens {
   id
@@ -48029,6 +48272,39 @@ export function useUpdateInstrumentMutation(baseOptions?: ApolloReactHooks.Mutat
 export type UpdateInstrumentMutationHookResult = ReturnType<typeof useUpdateInstrumentMutation>;
 export type UpdateInstrumentMutationResult = Apollo.MutationResult<UpdateInstrumentMutation>;
 export type UpdateInstrumentMutationOptions = Apollo.BaseMutationOptions<UpdateInstrumentMutation, UpdateInstrumentMutationVariables>;
+export const SetInstrumentSetupDocument = gql`
+    mutation SetInstrumentSetup($input: SetInstrumentSetupInput!) {
+  setInstrumentSetup(input: $input) {
+    ...InstrumentUse
+  }
+}
+    ${InstrumentUseFragmentDoc}`;
+export type SetInstrumentSetupMutationFn = Apollo.MutationFunction<SetInstrumentSetupMutation, SetInstrumentSetupMutationVariables>;
+
+/**
+ * __useSetInstrumentSetupMutation__
+ *
+ * To run a mutation, you first call `useSetInstrumentSetupMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useSetInstrumentSetupMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [setInstrumentSetupMutation, { data, loading, error }] = useSetInstrumentSetupMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useSetInstrumentSetupMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<SetInstrumentSetupMutation, SetInstrumentSetupMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<SetInstrumentSetupMutation, SetInstrumentSetupMutationVariables>(SetInstrumentSetupDocument, options);
+      }
+export type SetInstrumentSetupMutationHookResult = ReturnType<typeof useSetInstrumentSetupMutation>;
+export type SetInstrumentSetupMutationResult = Apollo.MutationResult<SetInstrumentSetupMutation>;
+export type SetInstrumentSetupMutationOptions = Apollo.BaseMutationOptions<SetInstrumentSetupMutation, SetInstrumentSetupMutationVariables>;
 export const UpdateLaterDocument = gql`
     mutation UpdateLater($input: UpdateLayerInput!) {
   updateLayer(input: $input) {
@@ -50313,6 +50589,39 @@ export function useSetPlannedEventStatusMutation(baseOptions?: ApolloReactHooks.
 export type SetPlannedEventStatusMutationHookResult = ReturnType<typeof useSetPlannedEventStatusMutation>;
 export type SetPlannedEventStatusMutationResult = Apollo.MutationResult<SetPlannedEventStatusMutation>;
 export type SetPlannedEventStatusMutationOptions = Apollo.BaseMutationOptions<SetPlannedEventStatusMutation, SetPlannedEventStatusMutationVariables>;
+export const SetSetupPartsDocument = gql`
+    mutation SetSetupParts($input: SetSetupPartsInput!) {
+  setSetupParts(input: $input) {
+    ...DetailSetup
+  }
+}
+    ${DetailSetupFragmentDoc}`;
+export type SetSetupPartsMutationFn = Apollo.MutationFunction<SetSetupPartsMutation, SetSetupPartsMutationVariables>;
+
+/**
+ * __useSetSetupPartsMutation__
+ *
+ * To run a mutation, you first call `useSetSetupPartsMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useSetSetupPartsMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [setSetupPartsMutation, { data, loading, error }] = useSetSetupPartsMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useSetSetupPartsMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<SetSetupPartsMutation, SetSetupPartsMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<SetSetupPartsMutation, SetSetupPartsMutationVariables>(SetSetupPartsDocument, options);
+      }
+export type SetSetupPartsMutationHookResult = ReturnType<typeof useSetSetupPartsMutation>;
+export type SetSetupPartsMutationResult = Apollo.MutationResult<SetSetupPartsMutation>;
+export type SetSetupPartsMutationOptions = Apollo.BaseMutationOptions<SetSetupPartsMutation, SetSetupPartsMutationVariables>;
 export const ShareWorkflowDocument = gql`
     mutation ShareWorkflow($input: ShareWorkflowInput!) {
   shareWorkflow(input: $input) {
@@ -55913,83 +56222,15 @@ export function useChannelLabellingLazyQuery(baseOptions?: ApolloReactHooks.Lazy
 export type ChannelLabellingQueryHookResult = ReturnType<typeof useChannelLabellingQuery>;
 export type ChannelLabellingLazyQueryHookResult = ReturnType<typeof useChannelLabellingLazyQuery>;
 export type ChannelLabellingQueryResult = Apollo.QueryResult<ChannelLabellingQuery, ChannelLabellingQueryVariables>;
-export const StepsOnSampleDocument = gql`
-    query StepsOnSample($entities: [ID!]!) {
-  sample: entities(filters: {ids: $entities}, pagination: {limit: 200}) {
-    ...SampleSteps
-  }
-  origins: entities(filters: {ancestorsOf: $entities}, pagination: {limit: 200}) {
-    ...SampleSteps
-  }
-}
-    ${SampleStepsFragmentDoc}`;
-
-/**
- * __useStepsOnSampleQuery__
- *
- * To run a query within a React component, call `useStepsOnSampleQuery` and pass it any options that fit your needs.
- * When your component renders, `useStepsOnSampleQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useStepsOnSampleQuery({
- *   variables: {
- *      entities: // value for 'entities'
- *   },
- * });
- */
-export function useStepsOnSampleQuery(baseOptions: ApolloReactHooks.QueryHookOptions<StepsOnSampleQuery, StepsOnSampleQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<StepsOnSampleQuery, StepsOnSampleQueryVariables>(StepsOnSampleDocument, options);
-      }
-export function useStepsOnSampleLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<StepsOnSampleQuery, StepsOnSampleQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<StepsOnSampleQuery, StepsOnSampleQueryVariables>(StepsOnSampleDocument, options);
-        }
-export type StepsOnSampleQueryHookResult = ReturnType<typeof useStepsOnSampleQuery>;
-export type StepsOnSampleLazyQueryHookResult = ReturnType<typeof useStepsOnSampleLazyQuery>;
-export type StepsOnSampleQueryResult = Apollo.QueryResult<StepsOnSampleQuery, StepsOnSampleQueryVariables>;
-export const FluorophoreKindsDocument = gql`
-    query FluorophoreKinds($ids: [ID!]!) {
-  entityKinds(filters: {ids: $ids}, pagination: {limit: 200}) {
-    ...FluorophoreCarrier
-  }
-}
-    ${FluorophoreCarrierFragmentDoc}`;
-
-/**
- * __useFluorophoreKindsQuery__
- *
- * To run a query within a React component, call `useFluorophoreKindsQuery` and pass it any options that fit your needs.
- * When your component renders, `useFluorophoreKindsQuery` returns an object from Apollo Client that contains loading, error, and data properties
- * you can use to render your UI.
- *
- * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
- *
- * @example
- * const { data, loading, error } = useFluorophoreKindsQuery({
- *   variables: {
- *      ids: // value for 'ids'
- *   },
- * });
- */
-export function useFluorophoreKindsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<FluorophoreKindsQuery, FluorophoreKindsQueryVariables>) {
-        const options = {...defaultOptions, ...baseOptions}
-        return ApolloReactHooks.useQuery<FluorophoreKindsQuery, FluorophoreKindsQueryVariables>(FluorophoreKindsDocument, options);
-      }
-export function useFluorophoreKindsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<FluorophoreKindsQuery, FluorophoreKindsQueryVariables>) {
-          const options = {...defaultOptions, ...baseOptions}
-          return ApolloReactHooks.useLazyQuery<FluorophoreKindsQuery, FluorophoreKindsQueryVariables>(FluorophoreKindsDocument, options);
-        }
-export type FluorophoreKindsQueryHookResult = ReturnType<typeof useFluorophoreKindsQuery>;
-export type FluorophoreKindsLazyQueryHookResult = ReturnType<typeof useFluorophoreKindsLazyQuery>;
-export type FluorophoreKindsQueryResult = Apollo.QueryResult<FluorophoreKindsQuery, FluorophoreKindsQueryVariables>;
 export const KindCurvesDocument = gql`
     query KindCurves($ids: [ID!]!) {
   entityKinds(filters: {ids: $ids}, pagination: {limit: 200}) {
-    id
+    ...KindRef
+    category
+    identifiers {
+      source
+      accession
+    }
     behaviours {
       id
       type
@@ -55998,14 +56239,16 @@ export const KindCurvesDocument = gql`
       emission
       excitationCurve {
         wavelength
+        value
       }
       emissionCurve {
         wavelength
+        value
       }
     }
   }
 }
-    `;
+    ${KindRefFragmentDoc}`;
 
 /**
  * __useKindCurvesQuery__
@@ -57003,6 +57246,121 @@ export function useMarkableFeaturesLazyQuery(baseOptions?: ApolloReactHooks.Lazy
 export type MarkableFeaturesQueryHookResult = ReturnType<typeof useMarkableFeaturesQuery>;
 export type MarkableFeaturesLazyQueryHookResult = ReturnType<typeof useMarkableFeaturesLazyQuery>;
 export type MarkableFeaturesQueryResult = Apollo.QueryResult<MarkableFeaturesQuery, MarkableFeaturesQueryVariables>;
+export const ParticipantKindsDocument = gql`
+    query ParticipantKinds($filters: EntityKindFilter) {
+  entityKinds(
+    filters: $filters
+    ordering: [{label: ASC}]
+    pagination: {limit: 40}
+  ) {
+    ...ParticipantKind
+    entityCount
+  }
+}
+    ${ParticipantKindFragmentDoc}`;
+
+/**
+ * __useParticipantKindsQuery__
+ *
+ * To run a query within a React component, call `useParticipantKindsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useParticipantKindsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useParticipantKindsQuery({
+ *   variables: {
+ *      filters: // value for 'filters'
+ *   },
+ * });
+ */
+export function useParticipantKindsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<ParticipantKindsQuery, ParticipantKindsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<ParticipantKindsQuery, ParticipantKindsQueryVariables>(ParticipantKindsDocument, options);
+      }
+export function useParticipantKindsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<ParticipantKindsQuery, ParticipantKindsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<ParticipantKindsQuery, ParticipantKindsQueryVariables>(ParticipantKindsDocument, options);
+        }
+export type ParticipantKindsQueryHookResult = ReturnType<typeof useParticipantKindsQuery>;
+export type ParticipantKindsLazyQueryHookResult = ReturnType<typeof useParticipantKindsLazyQuery>;
+export type ParticipantKindsQueryResult = Apollo.QueryResult<ParticipantKindsQuery, ParticipantKindsQueryVariables>;
+export const ParticipantsOfKindDocument = gql`
+    query ParticipantsOfKind($kind: ID!, $search: String) {
+  entities(
+    filters: {kind: $kind, search: $search}
+    ordering: [{lastUsed: DESC}, {createdAt: DESC}]
+    pagination: {limit: 40}
+  ) {
+    ...ParticipantOption
+  }
+}
+    ${ParticipantOptionFragmentDoc}`;
+
+/**
+ * __useParticipantsOfKindQuery__
+ *
+ * To run a query within a React component, call `useParticipantsOfKindQuery` and pass it any options that fit your needs.
+ * When your component renders, `useParticipantsOfKindQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useParticipantsOfKindQuery({
+ *   variables: {
+ *      kind: // value for 'kind'
+ *      search: // value for 'search'
+ *   },
+ * });
+ */
+export function useParticipantsOfKindQuery(baseOptions: ApolloReactHooks.QueryHookOptions<ParticipantsOfKindQuery, ParticipantsOfKindQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<ParticipantsOfKindQuery, ParticipantsOfKindQueryVariables>(ParticipantsOfKindDocument, options);
+      }
+export function useParticipantsOfKindLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<ParticipantsOfKindQuery, ParticipantsOfKindQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<ParticipantsOfKindQuery, ParticipantsOfKindQueryVariables>(ParticipantsOfKindDocument, options);
+        }
+export type ParticipantsOfKindQueryHookResult = ReturnType<typeof useParticipantsOfKindQuery>;
+export type ParticipantsOfKindLazyQueryHookResult = ReturnType<typeof useParticipantsOfKindLazyQuery>;
+export type ParticipantsOfKindQueryResult = Apollo.QueryResult<ParticipantsOfKindQuery, ParticipantsOfKindQueryVariables>;
+export const ParticipantsByIdDocument = gql`
+    query ParticipantsById($ids: [ID!]!) {
+  entities(filters: {ids: $ids}, pagination: {limit: 200}) {
+    ...ParticipantOption
+  }
+}
+    ${ParticipantOptionFragmentDoc}`;
+
+/**
+ * __useParticipantsByIdQuery__
+ *
+ * To run a query within a React component, call `useParticipantsByIdQuery` and pass it any options that fit your needs.
+ * When your component renders, `useParticipantsByIdQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useParticipantsByIdQuery({
+ *   variables: {
+ *      ids: // value for 'ids'
+ *   },
+ * });
+ */
+export function useParticipantsByIdQuery(baseOptions: ApolloReactHooks.QueryHookOptions<ParticipantsByIdQuery, ParticipantsByIdQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<ParticipantsByIdQuery, ParticipantsByIdQueryVariables>(ParticipantsByIdDocument, options);
+      }
+export function useParticipantsByIdLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<ParticipantsByIdQuery, ParticipantsByIdQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<ParticipantsByIdQuery, ParticipantsByIdQueryVariables>(ParticipantsByIdDocument, options);
+        }
+export type ParticipantsByIdQueryHookResult = ReturnType<typeof useParticipantsByIdQuery>;
+export type ParticipantsByIdLazyQueryHookResult = ReturnType<typeof useParticipantsByIdLazyQuery>;
+export type ParticipantsByIdQueryResult = Apollo.QueryResult<ParticipantsByIdQuery, ParticipantsByIdQueryVariables>;
 export const GetEntityGraphDocument = gql`
     query GetEntityGraph($start: EntityGraphRootInput!, $depth: Int! = 2, $limit: Int! = 300, $fanout: Int! = 50, $include: [EntityGraphEdgeKind!], $lineage: EntityGraphLineage! = BOTH) {
   entityGraph(
@@ -58369,16 +58727,11 @@ export const GetInstrumentDatasetsDocument = gql`
     id
     datasetCount
     datasets(pagination: $pagination) {
-      id
-      name
-      shape
-      axisNames
-      acquisitionStart
-      createdAt
+      ...AcquiredDataset
     }
   }
 }
-    `;
+    ${AcquiredDatasetFragmentDoc}`;
 
 /**
  * __useGetInstrumentDatasetsQuery__
@@ -58486,6 +58839,193 @@ export function useGetInstrumentSummaryLazyQuery(baseOptions?: ApolloReactHooks.
 export type GetInstrumentSummaryQueryHookResult = ReturnType<typeof useGetInstrumentSummaryQuery>;
 export type GetInstrumentSummaryLazyQueryHookResult = ReturnType<typeof useGetInstrumentSummaryLazyQuery>;
 export type GetInstrumentSummaryQueryResult = Apollo.QueryResult<GetInstrumentSummaryQuery, GetInstrumentSummaryQueryVariables>;
+export const GetPartsDocument = gql`
+    query GetParts($filters: PartFilter, $ordering: [PartOrder!], $pagination: OffsetPaginationInput) {
+  parts(filters: $filters, ordering: $ordering, pagination: $pagination) {
+    ...ListPart
+  }
+}
+    ${ListPartFragmentDoc}`;
+
+/**
+ * __useGetPartsQuery__
+ *
+ * To run a query within a React component, call `useGetPartsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetPartsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetPartsQuery({
+ *   variables: {
+ *      filters: // value for 'filters'
+ *      ordering: // value for 'ordering'
+ *      pagination: // value for 'pagination'
+ *   },
+ * });
+ */
+export function useGetPartsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<GetPartsQuery, GetPartsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetPartsQuery, GetPartsQueryVariables>(GetPartsDocument, options);
+      }
+export function useGetPartsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetPartsQuery, GetPartsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetPartsQuery, GetPartsQueryVariables>(GetPartsDocument, options);
+        }
+export type GetPartsQueryHookResult = ReturnType<typeof useGetPartsQuery>;
+export type GetPartsLazyQueryHookResult = ReturnType<typeof useGetPartsLazyQuery>;
+export type GetPartsQueryResult = Apollo.QueryResult<GetPartsQuery, GetPartsQueryVariables>;
+export const GetPartDocument = gql`
+    query GetPart($id: ID!) {
+  part(id: $id) {
+    ...DetailPart
+  }
+}
+    ${DetailPartFragmentDoc}`;
+
+/**
+ * __useGetPartQuery__
+ *
+ * To run a query within a React component, call `useGetPartQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetPartQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetPartQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetPartQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetPartQuery, GetPartQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetPartQuery, GetPartQueryVariables>(GetPartDocument, options);
+      }
+export function useGetPartLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetPartQuery, GetPartQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetPartQuery, GetPartQueryVariables>(GetPartDocument, options);
+        }
+export type GetPartQueryHookResult = ReturnType<typeof useGetPartQuery>;
+export type GetPartLazyQueryHookResult = ReturnType<typeof useGetPartLazyQuery>;
+export type GetPartQueryResult = Apollo.QueryResult<GetPartQuery, GetPartQueryVariables>;
+export const GetPartSummaryDocument = gql`
+    query GetPartSummary($id: ID!) {
+  part(id: $id) {
+    ...PartRef
+  }
+}
+    ${PartRefFragmentDoc}`;
+
+/**
+ * __useGetPartSummaryQuery__
+ *
+ * To run a query within a React component, call `useGetPartSummaryQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetPartSummaryQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetPartSummaryQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetPartSummaryQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetPartSummaryQuery, GetPartSummaryQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetPartSummaryQuery, GetPartSummaryQueryVariables>(GetPartSummaryDocument, options);
+      }
+export function useGetPartSummaryLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetPartSummaryQuery, GetPartSummaryQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetPartSummaryQuery, GetPartSummaryQueryVariables>(GetPartSummaryDocument, options);
+        }
+export type GetPartSummaryQueryHookResult = ReturnType<typeof useGetPartSummaryQuery>;
+export type GetPartSummaryLazyQueryHookResult = ReturnType<typeof useGetPartSummaryLazyQuery>;
+export type GetPartSummaryQueryResult = Apollo.QueryResult<GetPartSummaryQuery, GetPartSummaryQueryVariables>;
+export const GetPartDatasetsDocument = gql`
+    query GetPartDatasets($id: ID!, $pagination: OffsetPaginationInput) {
+  part(id: $id) {
+    id
+    datasetCount
+    datasets(pagination: $pagination) {
+      ...AcquiredDataset
+    }
+  }
+}
+    ${AcquiredDatasetFragmentDoc}`;
+
+/**
+ * __useGetPartDatasetsQuery__
+ *
+ * To run a query within a React component, call `useGetPartDatasetsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetPartDatasetsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetPartDatasetsQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *      pagination: // value for 'pagination'
+ *   },
+ * });
+ */
+export function useGetPartDatasetsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetPartDatasetsQuery, GetPartDatasetsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetPartDatasetsQuery, GetPartDatasetsQueryVariables>(GetPartDatasetsDocument, options);
+      }
+export function useGetPartDatasetsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetPartDatasetsQuery, GetPartDatasetsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetPartDatasetsQuery, GetPartDatasetsQueryVariables>(GetPartDatasetsDocument, options);
+        }
+export type GetPartDatasetsQueryHookResult = ReturnType<typeof useGetPartDatasetsQuery>;
+export type GetPartDatasetsLazyQueryHookResult = ReturnType<typeof useGetPartDatasetsLazyQuery>;
+export type GetPartDatasetsQueryResult = Apollo.QueryResult<GetPartDatasetsQuery, GetPartDatasetsQueryVariables>;
+export const GetSetupDatasetsDocument = gql`
+    query GetSetupDatasets($id: ID!, $pagination: OffsetPaginationInput) {
+  setup(id: $id) {
+    id
+    datasetCount
+    datasets(pagination: $pagination) {
+      ...AcquiredDataset
+    }
+  }
+}
+    ${AcquiredDatasetFragmentDoc}`;
+
+/**
+ * __useGetSetupDatasetsQuery__
+ *
+ * To run a query within a React component, call `useGetSetupDatasetsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetSetupDatasetsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetSetupDatasetsQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *      pagination: // value for 'pagination'
+ *   },
+ * });
+ */
+export function useGetSetupDatasetsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetSetupDatasetsQuery, GetSetupDatasetsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetSetupDatasetsQuery, GetSetupDatasetsQueryVariables>(GetSetupDatasetsDocument, options);
+      }
+export function useGetSetupDatasetsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetSetupDatasetsQuery, GetSetupDatasetsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetSetupDatasetsQuery, GetSetupDatasetsQueryVariables>(GetSetupDatasetsDocument, options);
+        }
+export type GetSetupDatasetsQueryHookResult = ReturnType<typeof useGetSetupDatasetsQuery>;
+export type GetSetupDatasetsLazyQueryHookResult = ReturnType<typeof useGetSetupDatasetsLazyQuery>;
+export type GetSetupDatasetsQueryResult = Apollo.QueryResult<GetSetupDatasetsQuery, GetSetupDatasetsQueryVariables>;
 export const PreviewLayerDocument = gql`
     query PreviewLayer($input: PreviewLayerInput!) {
   previewLayer(input: $input) {

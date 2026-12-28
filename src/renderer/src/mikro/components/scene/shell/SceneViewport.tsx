@@ -18,6 +18,7 @@ import { Button } from "@/core/ui/button";
 import * as THREE from "three";
 import { PerfFrameProbe } from "../platform/perf/PerfFrameProbe";
 import { ScaleBar } from "./chrome/ScaleBar";
+import { ChannelLegend } from "./chrome/ChannelLegend";
 import { DepthCodeLegend } from "./chrome/DepthCodeLegend";
 import { ScaleGrid } from "./chrome/ScaleGrid";
 import { SceneDock } from "./SceneDock";
@@ -610,14 +611,16 @@ const SceneViewportBody = (
           <StaleProbeReconciler />
           <ProbeReadoutSettler />
           <ScaleBar />
-          {/* While Q is held: what the depth hues mean. */}
+          {/* What each colour of the picture shows: target, antibody, dye. */}
+          {full && <ChannelLegend />}
+          {/* While Q is held: what the depth hues mean, in its place. */}
           {full && <DepthCodeLegend />}
           {/* Bottom-left, under the scale bar: both answer "what am I
               actually looking at" — one in world units, one in pixels. */}
           {full && <CenterLodReadout />}
           {full && <DrawSizeReadout />}
           {/* The probe readout and the acquisition metadata are not here:
-              they are the page sidebar's "Probe" tab
+              they are the page sidebar's "Inspect" tab
               (`features/probe/ProbePanel.tsx`,
               `features/annotations/ProbeMetadata.tsx`). */}
           {/* The bottom HUD row: the annotate palette (ANNOTATE only) and the

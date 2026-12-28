@@ -356,29 +356,15 @@ query ChannelLabelling($dataset: ID!) {
   }
 }
 
-# What was done to a sample, and to what it was made from: how each dye came to be in it is read
-# off this (`lib/fluorophores/sampleDyes.ts`), those a reagent carries included, and which
-# it carries itself (a reporter mouse).
-query StepsOnSample($entities: [ID!]!) {
-  sample: entities(filters: { ids: $entities }, pagination: { limit: 200 }) {
-    ...SampleSteps
-  }
-  origins: entities(filters: { ancestorsOf: $entities }, pagination: { limit: 200 }) {
-    ...SampleSteps
-  }
-}
-
-# Kinds a column of one entity names: what Mouse 7 bears of its own.
-query FluorophoreKinds($ids: [ID!]!) {
-  entityKinds(filters: { ids: $ids }, pagination: { limit: 200 }) {
-    ...FluorophoreCarrier
-  }
-}
-
-# Each dye's peaks, and whether its whole spectrum is on record.
+# Each dye's peaks, and its whole spectrum where that is on record.
 query KindCurves($ids: [ID!]!) {
   entityKinds(filters: { ids: $ids }, pagination: { limit: 200 }) {
-    id
+    ...KindRef
+    category
+    identifiers {
+      source
+      accession
+    }
     behaviours {
       id
       type
@@ -387,94 +373,12 @@ query KindCurves($ids: [ID!]!) {
       emission
       excitationCurve {
         wavelength
+        value
       }
       emissionCurve {
         wavelength
+        value
       }
-    }
-  }
-}
-
-fragment SampleSteps on Entity {
-  id
-  name
-  attributes
-  kind {
-    ...FluorophoreCarrier
-  }
-  history(inherited: true) {
-    id
-    event {
-      id
-      category
-      start
-      protocol {
-        id
-        name
-      }
-      participants {
-        id
-        direction
-        kind {
-          ...FluorophoreCarrier
-        }
-        entity {
-          id
-          name
-          attributes
-        }
-      }
-    }
-  }
-}
-
-# A kind with what it bears, and what that bears; what is made from it, where it is DNA.
-fragment FluorophoreCarrier on EntityKind {
-  ...FluorophoreCoding
-  bears {
-    ...FluorophoreCoding
-    bears {
-      ...FluorophoreCoding
-      bears {
-        ...FluorophoreKind
-      }
-    }
-  }
-}
-
-fragment FluorophoreCoding on EntityKind {
-  ...FluorophoreKind
-  encodes {
-    ...FluorophoreKind
-    bears {
-      ...FluorophoreKind
-      bears {
-        ...FluorophoreKind
-      }
-    }
-  }
-}
-
-fragment FluorophoreKind on EntityKind {
-  ...KindRef
-  category
-  identifiers {
-    source
-    accession
-  }
-  behaviours {
-    id
-    type
-    excitation
-    emission
-    perEntity
-    attribute
-    # ENCODES: which one it is made as, and what that was built to need.
-    target {
-      id
-    }
-    needs {
-      ...KindRef
     }
   }
 }
@@ -784,5 +688,42 @@ query MarkableFeatures($annotationKind: AnnotationKind, $markableIn: MarkableInI
     kind {
       ...KindRef
     }
+  }
+}
+
+# One who can take part, as the record dialog lists it: a lot, an animal, a slice.
+fragment ParticipantOption on Entity {
+  id
+  name
+  lastUsed
+  expiresOn
+  kind {
+    ...ParticipantKind
+  }
+  partOf {
+    id
+    name
+  }
+}
+
+# Recording an event, first step: the kinds a role admits (those without a lot yet too).
+query ParticipantKinds($filters: EntityKindFilter) {
+  entityKinds(filters: $filters, ordering: [{ label: ASC }], pagination: { limit: 40 }) {
+    ...ParticipantKind
+    entityCount
+  }
+}
+
+# Second step: the lots (animals, slices) of the kind picked, the last used first.
+query ParticipantsOfKind($kind: ID!, $search: String) {
+  entities(filters: { kind: $kind, search: $search }, ordering: [{ lastUsed: DESC }, { createdAt: DESC }], pagination: { limit: 40 }) {
+    ...ParticipantOption
+  }
+}
+
+# Those a record was opened with, to be called by name.
+query ParticipantsById($ids: [ID!]!) {
+  entities(filters: { ids: $ids }, pagination: { limit: 200 }) {
+    ...ParticipantOption
   }
 }

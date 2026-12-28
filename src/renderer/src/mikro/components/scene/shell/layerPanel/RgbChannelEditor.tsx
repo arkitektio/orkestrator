@@ -15,7 +15,7 @@ import {
 import { getLayerDtypeRange } from "../../platform/layerui/contrast-utils";
 import type { LayerState } from "../../platform/stores/sceneStore";
 import { useViewerStore } from "../../platform/stores/viewerStore";
-import { useBrickStore } from "../../features/bricks/store/brickSlice";
+import { useLayerPool } from "../../features/bricks/store/brickSlice";
 import {
   describePlane,
   intensityExtent,
@@ -173,9 +173,7 @@ export const RgbChannelEditor = ({
 
   // Same fallback ladder as the intensity editor's histogram: a float layer
   // with no server histogram would otherwise window against the dtype's [0,1].
-  const brickSystem = useBrickStore((s) => s.brickSystem);
-  useBrickStore((s) => s.poolsVersion);
-  const pool = brickSystem?.getLayerPool(layer.id) ?? null;
+  const pool = useLayerPool(layer.id);
   const [dtypeMin, dtypeMax] =
     pool?.autoRange && pool.autoRangeInitialized
       ? [pool.minValue, pool.maxValue]

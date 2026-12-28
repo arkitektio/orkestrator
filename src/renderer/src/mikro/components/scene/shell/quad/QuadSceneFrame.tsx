@@ -263,7 +263,7 @@ const QuadSlicePanel = ({ plane, panelViewport }: { plane: ViewPlane; panelViewp
 };
 
 /**
- * What a probe in a slice panel reads, in the panel: the page's Probe tab is
+ * What a probe in a slice panel reads, in the panel: the page's Inspect tab is
  * bound to the 3D scope and cannot see a slice scope's readings.
  */
 const QuadProbeReadout = () => {

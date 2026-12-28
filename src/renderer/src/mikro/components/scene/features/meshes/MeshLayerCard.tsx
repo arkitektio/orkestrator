@@ -1,9 +1,10 @@
 import { effectiveFlatNormals } from "./meshLayerDefaults";
 import { reportErrorAs } from "@/core/notify";
 import { Button } from "@/core/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/core/ui/collapsible";
 import {
   Box,
-  Crosshair,
+  ChevronRight,
   Eye,
   EyeOff,
   FlipHorizontal2,
@@ -22,7 +23,6 @@ import {
 import {
   DEFAULT_INSTANCE_COLORMAP,
   INSTANCE_COLORMAPS,
-  instanceHue,
   type FabriksInstanceColormap,
 } from "../../platform/gpu/instanceColormaps";
 import { perfMonitor } from "../../platform/perf/perfMonitor";
@@ -51,7 +51,9 @@ import { type ColumnOptionSource } from "../../platform/layerui/ColumnOptionPick
 import { colorByEntryToInput, filterByEntryToInput } from "../../platform/layerui/columnOptions";
 import { resolveEntryInputs } from "../../platform/layerui/entryInputs";
 import { useLensRegistry } from "@/mikro/lib/lenses/useLensRegistry";
-import { useMeshStore } from "./store/meshSlice";
+import { hueStyle, objectLabel } from "../../platform/model/selectionFormat";
+import { MeshLayerSection } from "./MeshesPanel";
+import { MeshObjectActions, meshObjectSize, useMeshLayerRef } from "./MeshObjectSummary";
 import { LENS_BUTTON, RemoveLayerButton } from "../../platform/layerui/LayerCardActions";
 import { LensButton } from "../../platform/layerui/LensButton";
 
@@ -166,104 +168,65 @@ const MeshRenderSection = memo(function MeshRenderSection({
   );
 });
 
-/* ---------------------------------------------------------------- instance */
+/* ----------------------------------------------------------------- objects */
 
 /**
- * The instance selection block. It subscribes to the viewer store ITSELF,
- * with a selector narrowed to this layer — another layer's selection maps to
- * the same `null` and never re-renders this card — and it owns the id-query
- * draft, so typing in the input re-renders this section alone.
+ * The selected mesh, under the card's header whether folded or not: a mesh
+ * clicked in the scene must not hide behind a fold. It subscribes to the
+ * viewer store ITSELF, narrowed to this layer, so another layer's selection
+ * never re-renders this card.
  */
-const MeshInstanceSection = memo(function MeshInstanceSection({
-  layerId,
-}: {
-  layerId: string;
-}) {
-  perfMonitor.countRender("MeshInstanceSection"); // no-op unless a perf recording is armed
+const MeshSelectionLine = memo(function MeshSelectionLine({ layerId }: { layerId: string }) {
+  perfMonitor.countRender("MeshSelectionLine"); // no-op unless a perf recording is armed
   const selected = useViewerStore((s) =>
     s.meshSelection?.layerId === layerId ? s.meshSelection : null,
   );
   const setMeshSelection = useViewerStore((s) => s.setMeshSelection);
-  const manager = useMeshStore((s) => s.meshSystems[layerId]);
-  const [idQuery, setIdQuery] = useState("");
-
-  const selectById = () => {
-    const objectId = Number(idQuery);
-    if (!manager || !Number.isFinite(objectId)) return;
-    void manager
-      .identifyObjectId(objectId)
-      .then((entry) => {
-        if (!entry) return;
-        setMeshSelection({
-          layerId,
-          ordinal: entry.ordinal,
-          objectId: entry.objectId,
-          stats: { vertices: entry.vertexCount, indices: entry.indexCount },
-          isolate: selected?.isolate ?? false,
-        });
-      })
-      .catch((error) => console.warn("[fabriks] select-by-id failed:", error));
-  };
-
+  const layerRef = useMeshLayerRef(layerId);
+  if (!selected) return null;
+  const size = meshObjectSize(selected.stats);
   return (
-    <CardSection title="instance">
-      <div className="flex flex-wrap items-center gap-1.5">
-        {selected ? (
-          <>
-            <span
-              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[9px] leading-none text-foreground"
-              style={{
-                background: `hsla(${instanceHue(selected.ordinal) * 360}, 70%, 45%, 0.35)`,
-                border: `1px solid hsla(${instanceHue(selected.ordinal) * 360}, 80%, 60%, 0.6)`,
-              }}
-            >
-              <Crosshair className="h-2.5 w-2.5" />
-              {selected.objectId !== null ? `#${selected.objectId}` : `ord ${selected.ordinal}`}
-            </span>
-            {selected.stats && (
-              <span className="text-[9px] text-foreground/40">
-                {formatCount(selected.stats.vertices)}v ·{" "}
-                {formatCount(Math.round(selected.stats.indices / 3))}t
-              </span>
-            )}
-            <IconToggle
-              active={selected.isolate}
-              title="Show ONLY this instance"
-              onClick={() => setMeshSelection({ ...selected, isolate: !selected.isolate })}
-              icon={<Box className="h-2.5 w-2.5" />}
-              label="isolate"
-            />
-            <button
-              title="Clear selection"
-              onClick={() => setMeshSelection(null)}
-              className="grid h-4 w-4 place-items-center rounded text-foreground/40 transition-colors hover:bg-foreground/10 hover:text-foreground/80"
-            >
-              <X className="h-3 w-3" />
-            </button>
-          </>
-        ) : (
-          <>
-            <input
-              value={idQuery}
-              onChange={(event) => setIdQuery(event.target.value)}
-              onKeyDown={(event) => event.key === "Enter" && selectById()}
-              placeholder="object id"
-              className="h-5 w-16 rounded-md border border-foreground/10 bg-background/30 px-1.5 text-[9px] text-foreground/80 outline-none transition-colors placeholder:text-foreground/25 focus:border-brand/40"
-            />
-            <IconToggle
-              active={false}
-              title="Select by object id"
-              onClick={selectById}
-              icon={<Crosshair className="h-2.5 w-2.5" />}
-              label="select"
-            />
-            <span className="text-[9px] text-foreground/25">or click a mesh in probe mode</span>
-          </>
-        )}
-      </div>
-    </CardSection>
+    <div className="flex items-center gap-1.5 border-t border-foreground/5 px-2 py-1">
+      <span className="size-2.5 shrink-0 rounded-sm" style={hueStyle(selected.ordinal)} />
+      <span className="shrink-0 text-xs font-medium">
+        {objectLabel(selected.objectId, selected.ordinal)}
+      </span>
+      <span className="min-w-0 flex-1 truncate text-[10px] text-muted-foreground">{size}</span>
+      <MeshObjectActions selection={selected} layerRef={layerRef} compact />
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        title="Clear selection"
+        aria-label="Clear selection"
+        onClick={() => setMeshSelection(null)}
+      >
+        <X />
+      </Button>
+    </div>
   );
 });
+
+/**
+ * Every object of the collection, folded: unfolding is what loads the object
+ * catalog and mounts the rows, so opening a card for its opacity costs neither.
+ */
+const MeshObjectsSection = ({ layer }: { layer: MeshLayerVariant }) => {
+  const collection = layer.collection;
+  if (!collection) return null;
+  const count = ((collection.store?.counts ?? {}) as FabriksCounts).objects;
+  return (
+    <Collapsible className="border-t border-foreground/5 px-2 py-2">
+      <CollapsibleTrigger className="group/objects flex w-full items-center gap-1 text-left text-[9px] font-medium uppercase tracking-[0.08em] text-foreground/60 hover:text-foreground">
+        <ChevronRight className="size-2.5 transition-transform group-data-[state=open]/objects:rotate-90" />
+        objects
+        {count !== undefined && <span className="text-foreground/40">{formatCount(count)}</span>}
+      </CollapsibleTrigger>
+      <CollapsibleContent className="pt-1.5">
+        <MeshLayerSection layer={layer} collection={collection} inCard />
+      </CollapsibleContent>
+    </Collapsible>
+  );
+};
 
 /* ------------------------------------------------------------------- stats */
 
@@ -504,6 +467,7 @@ export const MeshLayerCard = memo(
         tile="bg-info/15"
         title={collection ? `Mesh ${collection.id}` : "Mesh (no collection)"}
         hidden={hidden}
+        pinned={<MeshSelectionLine layerId={layerId} />}
         expanded={expanded}
         onToggle={() => onSelect(layerId, expanded)}
         actions={
@@ -545,6 +509,8 @@ export const MeshLayerCard = memo(
           </>
         }
       >
+        <MeshObjectsSection layer={layer} />
+
         {/* Sections hidden without a collection — options are per collection. */}
         {source && (
           <ColorBySection
@@ -575,8 +541,6 @@ export const MeshLayerCard = memo(
           doubleSided={layer.doubleSided}
           slabScale={layer.slabScale}
         />
-
-        <MeshInstanceSection layerId={layerId} />
 
         {collection?.store && <MeshStatsFooter store={collection.store} />}
       </LayerCardShell>

@@ -9,7 +9,8 @@ import { DEFAULT_INSTANCE_COLORMAP, INSTANCE_COLORMAP_SPECS } from "../../platfo
  *
  * `labelRender` is nullable and a never-tuned label layer has none, so every
  * field here has a default that draws something sensible: hashed hues, id 0
- * transparent, fully opaque, no contour, nothing selected.
+ * transparent, a see-through fill in 2D and a solid surface in 3D, no contour,
+ * nothing selected.
  */
 
 /** Defaults matching the server's own, so an untuned layer draws the same. */
@@ -26,16 +27,26 @@ const DEFAULT_BACKGROUND = 0;
  */
 const HUE_SPEC = INSTANCE_COLORMAP_SPECS[DEFAULT_INSTANCE_COLORMAP];
 
+/**
+ * How opaque a 2D fill is while `labelRender.opacity` is unset. A mask is read
+ * AGAINST the image under it, and a solid fill hides exactly that. An outline
+ * already leaves it visible, so it keeps full strength.
+ */
+export const SOFT_FILL_OPACITY = 0.6;
+
 export type LabelUniformData = {
   /** Seeds the id→hue hash; changing it reshuffles every colour. */
   seed: number;
   /** The id painted fully transparent — the mask's background. */
   background: number;
-  /** Layer opacity folded with `labelRender.opacity`. */
+  /** Layer opacity folded with `labelRender.opacity`: a 3D surface. */
   opacity: number;
+  /** The same for the 2D plane, where a FILL whose own opacity nobody chose is
+   * see-through (`SOFT_FILL_OPACITY`). */
+  planeOpacity: number;
   saturation: number;
   value: number;
-  /** Boundary-only drawing, and how wide in base voxels. 2D only. */
+  /** Boundary-only drawing, and how wide in screen pixels. 2D only. */
   contour: boolean;
   contourWidth: number;
   /** Tint applied to a selected object, 0..1 RGB. */
@@ -59,14 +70,16 @@ export const buildLabelUniformData = (layer: LayerState | undefined): LabelUnifo
   // both do so twice, which is what "two independent dimmers" means.
   const layerOpacity = layer?.opacity ?? 1;
   const renderOpacity = render?.opacity ?? 1;
+  const contour = render?.contour ?? false;
   return {
     seed: render?.seed ?? DEFAULT_SEED,
     background: render?.background ?? DEFAULT_BACKGROUND,
     opacity: layerOpacity * renderOpacity,
+    planeOpacity: layerOpacity * (render?.opacity ?? (contour ? 1 : SOFT_FILL_OPACITY)),
     saturation: HUE_SPEC.saturation,
     value: HUE_SPEC.value,
-    contour: render?.contour ?? false,
-    // A contour with no width is a contour one voxel wide, not an absent one.
+    contour,
+    // A contour with no width is a contour one pixel wide, not an absent one.
     contourWidth: render?.contourWidth ?? 1,
     selectionColor: toUnitRgb(render?.selectionColor),
     showUnselected: render?.showUnselected ?? true,
@@ -86,6 +99,7 @@ export const labelDataSignature = (data: LabelUniformData): string =>
     data.seed,
     data.background,
     data.opacity.toFixed(4),
+    data.planeOpacity.toFixed(4),
     data.saturation,
     data.value,
     data.contour ? 1 : 0,

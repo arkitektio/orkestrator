@@ -5,7 +5,6 @@ import { layerVoxelBox } from "../../../platform/coords/layerVoxelBox";
 import {
   boxPlanePolygon,
   polygonTriangles,
-  sliceAxesOf,
   slicePlaneOf,
 } from "../../../platform/coords/slicePlane";
 import type { LayerState } from "../../../platform/model/layerModel";
@@ -66,10 +65,3 @@ export const useSliceCutGeometry = (
   useEffect(() => () => geometry?.dispose(), [geometry]);
   return geometry;
 };
-
-/** The label contour's two neighbour steps on a cut: the screen's x and y in the lattice. */
-export const useSliceCutAxes = (affine: THREE.Matrix4): [THREE.Vector3, THREE.Vector3] =>
-  useMemo(() => {
-    const [u, v] = sliceAxesOf(affine);
-    return [new THREE.Vector3(...u), new THREE.Vector3(...v)];
-  }, [affine]);

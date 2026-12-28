@@ -1,7 +1,7 @@
 import { ErrorNote } from "@/core/ui/error-note";
 import { useGetArrayDatasetChannelsQuery } from "@/mikro/api/graphql";
 import type { RecordedLike } from "@/mikro/lib/recording/recordingAt";
-import { useDatasetRecording, useTableRecording } from "@/mikro/lib/recording/useRecording";
+import { useDatasetRecordingState, useTableRecording } from "@/mikro/lib/recording/useRecording";
 import { useMemo } from "react";
 import { RecordedBoxes } from "../recorded/RecordedBoxes";
 import { WholePlan } from "../recorded/RecordingPlan";
@@ -32,13 +32,19 @@ export const TableAcquisition = ({ table }: { table: { id: string } }) => {
   );
 };
 
-/** How a dataset was acquired: what its recording says. Its own round trip, made when the tab is opened. */
-export const DatasetAcquisition = ({ dataset }: { dataset: { id: string } }) => {
-  const { data, error, loading } = useGetArrayDatasetChannelsQuery({ variables: { id: dataset.id } });
-  const recorded = useDatasetRecording(dataset.id);
-
+/**
+ * How all of a dataset was acquired, for where there is no scene to look into
+ * (with one, the Inspect tab says it per layer). Nothing where nobody recorded it.
+ */
+export const WholeAcquisition = ({ dataset }: { dataset: { id: string } }) => {
+  const { recorded, error: failed } = useDatasetRecordingState(dataset.id);
+  const { data, error = failed } = useGetArrayDatasetChannelsQuery({ variables: { id: dataset.id }, skip: !recorded });
   if (error) return <ErrorNote error={error} title="Couldn't load how this was acquired" />;
-  if (!data) return loading ? <div className="text-xs text-muted-foreground">Loading…</div> : null;
-  if (recorded) return <WholeRecording dataset={recorded} anchors={data.arrayDataset.anchors} />;
-  return <p className="text-xs text-muted-foreground">This dataset has no recording of how it was made.</p>;
+  if (!recorded || !data) return null;
+  return (
+    <div className="flex min-w-0 flex-col gap-4 p-4 pt-0">
+      <div className="text-xs font-semibold">Acquisition</div>
+      <WholeRecording dataset={recorded} anchors={data.arrayDataset.anchors} />
+    </div>
+  );
 };

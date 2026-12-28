@@ -1,74 +1,70 @@
 import { useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { PopoverContent } from "@/core/ui/popover";
 import { PLAN_POPOVER, RecordingPlan, type PlanView } from "@/mikro/components/recorded/RecordingPlan";
-import type { AxisCoords } from "@/mikro/lib/coords/axisPath";
 import { useDatasetRecording } from "@/mikro/lib/recording/useRecording";
-import type { LayerState } from "../../platform/stores/sceneStore";
-import { useSceneStore } from "../../platform/stores/sceneStore";
 import { useViewerStore } from "../../platform/stores/viewerStore";
 import { useBrickStore } from "../bricks/store/brickSlice";
 import { pointCoverage } from "./anchorVisibility";
-import { useLayerDimSelections } from "./layerDimSelections";
-import { onScreen, seenOf } from "./planViews";
+import { onScreen, seenByAll, seenOf } from "./planViews";
+import type { RecordedSection } from "./recordedSections";
 
 /**
- * A layer's recording as code, beside the sidebar and open while the scene is
+ * A dataset's recording as code, beside the sidebar and open while the scene is
  * used: it follows the probe, and says what is on screen while nothing is probed.
  */
 
-export type PlannedReading = { id: string; name: string; color: string; coords: AxisCoords };
-
-const LayerPlan = ({
-  layer,
-  readings,
+const SectionPlan = ({
+  section,
+  dimSelections,
   onClose,
 }: {
-  layer: LayerState;
-  readings: readonly PlannedReading[];
+  section: RecordedSection;
+  /** Where the sliders stand, a layer at a time. */
+  dimSelections: (layerId: string) => Readonly<Record<string, number>>;
   onClose: () => void;
 }) => {
-  const recorded = useDatasetRecording(layer.lens.dataset.id);
-  const dimSelections = useLayerDimSelections(layer.id);
-  const range = useViewerStore((state) => state.layerViewRanges[layer.id]);
-  const slice = useBrickStore((state) => {
-    const plan = state.nodePlans[layer.id];
-    return plan?.mode === "2D" ? plan.slabZ : null;
-  });
+  const { datasetId, layers, looks } = section;
+  const recorded = useDatasetRecording(datasetId);
+  const ranges = useViewerStore(useShallow((state) => layers.map(({ id }) => state.layerViewRanges[id])));
+  const slices = useBrickStore(
+    useShallow((state) =>
+      layers.map(({ id }) => {
+        const plan = state.nodePlans[id];
+        return plan?.mode === "2D" ? plan.slabZ : null;
+      }),
+    ),
+  );
   const views = useMemo((): PlanView[] => {
+    const places = new Map(looks.flatMap(({ place }) => (place ? [[place.id, place] as const] : [])));
     // The live probe is the last of them, and what is wanted while there is one.
-    const probed = [...readings].reverse().map(({ id, name, color, coords }) => ({
-      id,
-      name,
-      color,
-      view: seenOf(pointCoverage(layer, coords)),
+    const probed = [...places.values()].reverse().map((place) => ({
+      ...place,
+      view: seenByAll(
+        looks.flatMap((look) =>
+          look.place?.id === place.id && look.coords ? [seenOf(pointCoverage(look.layer, look.coords))] : [],
+        ),
+      ),
     }));
-    return [...probed, { id: "screen", name: "On screen", view: onScreen(layer, dimSelections, range, slice) }];
-  }, [layer, readings, dimSelections, range, slice]);
+    const screen = seenByAll(
+      layers.map((layer, index) => onScreen(layer, dimSelections(layer.id), ranges[index], slices[index])),
+    );
+    return [...probed, { id: "screen", name: "On screen", view: screen }];
+  }, [layers, looks, dimSelections, ranges, slices]);
   if (!recorded) return null;
   return <RecordingPlan dataset={recorded} views={views} onClose={onClose} />;
 };
 
-export const ProbedPlan = ({
-  layerId,
-  readings,
-  onClose,
-}: {
-  layerId: string;
-  readings: readonly PlannedReading[];
-  onClose: () => void;
-}) => {
-  const layer = useSceneStore((state) => state.layers.find((candidate) => candidate.id === layerId) ?? null);
-  return (
-    <PopoverContent
-      side="left"
-      align="start"
-      sideOffset={12}
-      className={PLAN_POPOVER}
-      // The scene is used while this is open, and keeps the keyboard: P probes.
-      onOpenAutoFocus={(event) => event.preventDefault()}
-      onInteractOutside={(event) => event.preventDefault()}
-    >
-      {layer && <LayerPlan layer={layer} readings={readings} onClose={onClose} />}
-    </PopoverContent>
-  );
-};
+export const ProbedPlan = (props: React.ComponentProps<typeof SectionPlan>) => (
+  <PopoverContent
+    side="left"
+    align="start"
+    sideOffset={12}
+    className={PLAN_POPOVER}
+    // The scene is used while this is open, and keeps the keyboard: P probes.
+    onOpenAutoFocus={(event) => event.preventDefault()}
+    onInteractOutside={(event) => event.preventDefault()}
+  >
+    <SectionPlan {...props} />
+  </PopoverContent>
+);

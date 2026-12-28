@@ -82,8 +82,7 @@ export const R16F_DATA_SCALE = 65535;
  * in-flight fetch keys carry no representation component, so every consumer
  * of one array must agree on the chunk representation. Consumers are audited
  * for Uint16Array reads: CPU repack (generic element loops), the GPU repack's
- * u16 kernel (r32f/f32 GPU kernels reject u16 chunks and fall back to the CPU
- * repack), and the chunk-cache probes (generic reads, raw values per P11).
+ * u16 kernels (every kind a uint16 array can land in has one), and the chunk-cache probes (generic reads, raw values per P11).
  * Was `orkestrator.raw16`, shipped dark; settled ON (OCTREE_RENDERER.md §6.9).
  * Note what settling it changed beyond bytes: `decodedBytesPerVoxel` charges
  * uint16 at 2 B/voxel rather than the widened 4, which deliberately moves
@@ -143,13 +142,20 @@ export const decodedBytesPerVoxel = (dtype: string): number => {
  * multi-chunk normalization; `getChunkWorker` refuses them — keep the
  * promotion table and this function in lockstep.
  */
-export const atlasKindForDtype = (dtype: string, allowHalf = false): AtlasKind => {
+export const atlasKindForDtype = (
+  dtype: string,
+  allowHalf = false,
+  /** `r16unorm` holds a uint16 EXACTLY, so exact-value (label) layers may use
+   * it where a half float is refused. */
+  allowUnorm = allowHalf,
+): AtlasKind => {
   const d = dtype.toLowerCase();
   // Canonical "uint8" contains no "u1"; numpy-style unsigned 8-bit is "|u1".
   const isUnsigned8 = d === "uint8" || d === "uint8clamped" || d.includes("u1");
   if (isUnsigned8) return "r8";
   const isUnsigned16 = d === "uint16" || d.includes("u2");
-  if (isUnsigned16 && allowHalf) return r16UnormAtlases ? "r16" : "r16f";
+  if (isUnsigned16 && allowUnorm && r16UnormAtlases) return "r16";
+  if (isUnsigned16 && allowHalf) return "r16f";
   return "r32f";
 };
 
@@ -158,10 +164,11 @@ export const atlasKindForDtype = (dtype: string, allowHalf = false): AtlasKind =
  * (g, s ∈ [-1, 1] and a mean photon count), so its atlas is float regardless
  * of the source dtype; a layer with EXACT-value semantics (label ids —
  * `geometry.exactValues`) never uses R16F, whose 11-bit significand would
- * corrupt ids above 2048 (nor `r16`: the label shader reads ids from an r32f
- * atlas, unscaled); everything else keys off the base level's dtype
- * with a 16-bit atlas (`r16` or `r16f`) allowed for unsigned 16-bit
- * intensities.
+ * corrupt ids above 2048 — but it does use `r16` where the device has it: the
+ * texel IS the raw uint16, and the label shader rounds `sample · 65535` back
+ * to the id exactly. Half the bytes of the r32f fallback, so twice the bricks
+ * per budget. Everything else keys off the base level's dtype with a 16-bit
+ * atlas (`r16` or `r16f`) allowed for unsigned 16-bit intensities.
  *
  * This is the SINGLE source of truth for slot sizing — the planner's byte
  * accounting (`planLayerNodes`) and the pool's atlas allocation
@@ -175,6 +182,7 @@ export const atlasKindForGeometry = (geometry: LayerLevelGeometry): AtlasKind =>
   const kind = atlasKindForDtype(
     geometry.levels[0].dtype,
     !geometry.exactValues,
+    true,
   );
   // CONTENT-based, not renderKind-based: an intensity layer over the same
   // 3-channel array shares the pool (the tap selects the component), so the

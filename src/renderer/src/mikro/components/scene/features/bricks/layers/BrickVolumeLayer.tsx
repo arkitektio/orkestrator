@@ -9,7 +9,7 @@ import { perfMonitor } from "../../../platform/perf/perfMonitor";
 import { coldOpenTimeline } from "../../../platform/perf/coldOpenTimeline";
 import { climToUnit } from "../../../platform/model/dataRange";
 import { identityOf } from "../../../platform/model/objectIdentity";
-import { layerIndexOf, layerPlanSignature } from "../../../platform/model/layerPlanKey";
+import { layerIndexOf } from "../../../platform/model/layerPlanKey";
 import { intersectLocalVolumeBox, localCropClip } from "../probeMath";
 import { useCropClipUniforms } from "./useCropClipUniforms";
 import { lensSpatialClip } from "../../../platform/coords/layerVoxelBox";
@@ -47,6 +47,7 @@ import {
   createVolumeNodeMaterial,
   updateChannelNodes,
   updateChannelWindows,
+  updateMemberVisibility,
   updateMergedMemberNodes,
   updateCinematicNodes,
 } from "../gpu/brickNodeMaterials";
@@ -54,7 +55,6 @@ import {
   buildChannelDataSignature,
   buildChannelWindowSignature,
 } from "../gpu/channelDataSignature";
-import { buildMergeMembers } from "../gpu/mergeMembers";
 import {
   useStepScaleUniform,
   useVolumePassRegistration,
@@ -66,11 +66,7 @@ import {
   buildMergedChannelWindows,
   fixedMemberUniforms,
 } from "../gpu/mergedChannelUniforms";
-import {
-  findMergeGroup,
-  planVolumeMergeGroups,
-} from "../gpu/volumeMergeGroups";
-import { useBrickStore, useBrickStoreApi } from "../store/brickSlice";
+import { useLayerPool, useBrickStore, useBrickStoreApi } from "../store/brickSlice";
 
 /**
  * Brick-pool replacement for the monolithic `VolumeLayer`/`VolumeTextureMesh`
@@ -95,6 +91,9 @@ import { useBrickStore, useBrickStoreApi } from "../store/brickSlice";
  * instead of one `MeshBasicMaterial` allocated and disposed per member.
  */
 const HIDDEN_RAYCAST_MATERIAL = new THREE.MeshBasicMaterial({ visible: false });
+
+/** What a hidden layer registers as its trackable: it must not be measured. */
+const NO_OBJECT: { current: THREE.Group | null } = { current: null };
 
 const projectionModeToInt = (mode: ProjectionMode | undefined): number => {
   switch (mode) {
@@ -151,9 +150,9 @@ export const BrickVolumeLayer = ({ layerId }: { layerId: string }) => {
   // viewerStoreApi.getState() at call time.
   const planTargetLevel = useBrickStore((s) => s.nodePlans[layerId]?.targetLevel);
   const planMode = useBrickStore((s) => s.nodePlans[layerId]?.mode);
-  // Pool appears/rebuilds/disposes → re-render. NOT residencyVersion: that
-  // bumps per upload batch while streaming and would re-render this component
-  // continuously during a pan for nothing (texture updates are imperative).
+  // NOT residencyVersion: that bumps per upload batch while streaming and would
+  // re-render this component continuously during a pan for nothing (texture
+  // updates are imperative).
   // The VALUE feeds the decode-uniform effect below: range moves (auto-range,
   // occupancy promotions) bump poolsVersion and the shader's decode uniforms
   // must follow the pool's ranges.
@@ -177,43 +176,48 @@ export const BrickVolumeLayer = ({ layerId }: { layerId: string }) => {
   // push below so uStepScale tracks the governor's profile.
 
   const sceneStoreApi = useSceneStoreApi();
-  const pool = brickSystem?.getLayerPool(layerId) ?? null;
-  // `pool.members` is replaced wholesale (a fresh Set) on each reconcile
-  // without bumping poolsVersion, and a swap like {a,b,c,d} → {a,b,c,e}
-  // changes neither the pool identity nor the Set size — so the Set's own
-  // identity is the one safe memo key. memberIds below re-keys on CONTENT, so
-  // an equal-contents replacement still yields a stable array downstream.
-  const memberSet = pool?.members;
-  const memberKey = useMemo(
-    () => (memberSet ? [...memberSet].sort().join(",") : ""),
-    [memberSet],
+  const ownPool = useLayerPool(layerId);
+
+  // --- Merged pass ------------------------------------------------------
+  //
+  // Layers sharing a pool share the atlas, page table, geometry and value
+  // range, so they are raymarched in ONE pass instead of N: the group's
+  // PRIMARY carries the merged material and the rest render nothing. Who that
+  // is comes published (`residency/mergeGroupTracker.ts`), never derived here.
+  // Null = in no group (hidden, not planned yet): the layer stands alone.
+  const mergeGroup = useBrickStore((s) => s.mergeGroups[layerId] ?? null);
+  const isPrimary = mergeGroup === null || mergeGroup.primaryId === layerId;
+  const groupMemberIds = useMemo(
+    () => mergeGroup?.memberIds ?? [layerId],
+    [mergeGroup, layerId],
   );
-  const memberIds = useMemo(
-    () => (memberKey === "" ? [] : memberKey.split(",")),
-    [memberKey],
-  );
+  const groupKey = groupMemberIds.join(",");
+  // The GROUP's pool: a hidden member leaves the pool while its siblings go on
+  // drawing from it, and the pass it may carry must not lose it for a moment
+  // (no pool = no material = a recompile).
+  const groupPool = useBrickStore((s) => {
+    for (const id of groupMemberIds) {
+      const binding = s.layerPools[id];
+      if (binding) return binding.pool;
+    }
+    return null;
+  });
+  const pool = groupPool ?? ownPool;
+  const targetLevel = mergeGroup?.targetLevel ?? planTargetLevel;
 
   // P9c/P17: subscribing to the whole `layers` ARRAY re-rendered every volume
   // layer on ANY layer edit — a contrast drag on one image re-rendered all N
-  // volume components per tick. The merged pass genuinely needs the array
-  // (member grouping + scene positions for the primary tie-break), so
-  // subscribe to a SCALAR key over exactly what grouping reads — each
-  // relevant layer's position and object identity — and read the array itself
-  // through the store api only when the key says something relevant changed.
-  // Unrelated structural changes (insert/remove elsewhere) shift the indices
-  // in the key, so scene-order changes still re-render.
+  // volume components per tick. So: a SCALAR key over the identities of the
+  // layers this pass draws (this one is always among them), and the array read
+  // through the store api only when that key moves.
   const layersKey = useSceneStore((s) => {
     // Runs on EVERY scene-store write, per volume layer: the id→index map is
     // memoized per `layers` array so this is O(members), not O(members×layers).
     const indexOf = layerIndexOf(s.layers);
     let key = "";
-    for (const id of memberIds) {
-      const index = indexOf.get(id) ?? -1;
-      key += `${index}:${identityOf(index >= 0 ? s.layers[index] : undefined)},`;
-    }
-    if (!memberIds.includes(layerId)) {
-      const index = indexOf.get(layerId) ?? -1;
-      key += `${index}:${identityOf(index >= 0 ? s.layers[index] : undefined)}`;
+    for (const id of groupMemberIds) {
+      const index = indexOf.get(id);
+      key += `${id}:${identityOf(index === undefined ? undefined : s.layers[index])},`;
     }
     return key;
   });
@@ -223,6 +227,12 @@ export const BrickVolumeLayer = ({ layerId }: { layerId: string }) => {
     [layersKey, sceneStoreApi],
   );
   const layer = useMemo(() => layers.find((l) => l.id === layerId), [layers, layerId]);
+  /**
+   * A hidden layer is only here as the CARRIER of its group's pass
+   * (`LayerRenderer` mounts no other): it draws its siblings, and otherwise
+   * it is absent. Not measured, not raycast, not probed.
+   */
+  const shown = layer?.visible !== false;
   const interactionMode = useModeStore((s) => s.interactionMode);
   const designTool = useModeStore((s) => s.designTool);
   // Rare-cadence scalars: a deliberate slider drag and a deliberate toggle.
@@ -255,12 +265,12 @@ export const BrickVolumeLayer = ({ layerId }: { layerId: string }) => {
   // tool needs no move handler at all, so it stays out of the per-move
   // raycast set: with a tool always selected, a hover march per pointer move
   // was a standing main-thread cost for the whole mode.
-  const hoverEnabled = hoverProbeEnabled({
+  const hoverEnabled = shown && hoverProbeEnabled({
     ...gate,
     designArmed:
       designTool !== null && DESIGN_TOOL_GESTURES[designTool] === "volume-stroke",
   });
-  const clickEnabled = clickProbeEnabled(gate);
+  const clickEnabled = shown && clickProbeEnabled(gate);
 
   // Event-time resolution — fresh pins and layer list, no render
   // subscription: exactly one layer (the effective hit target) answers.
@@ -278,7 +288,7 @@ export const BrickVolumeLayer = ({ layerId }: { layerId: string }) => {
   );
 
   // Again whenever the group mounts or unmounts, not once: see the hook.
-  useLayerTrackable(layerId, groupRef);
+  useLayerTrackable(layerId, shown ? groupRef : NO_OBJECT);
 
   // VALUE-stable (the NetworkCollectionLayer idiom): a per-tick layer
   // replacement recomputes, but an unchanged placement returns the SAME
@@ -293,60 +303,6 @@ export const BrickVolumeLayer = ({ layerId }: { layerId: string }) => {
     return next;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layer?.affineMatrix]);
-
-  // --- Merged pass ------------------------------------------------------
-  //
-  // Layers sharing a pool share the atlas, page table, geometry and value
-  // range, so they can be raymarched in ONE pass instead of N. Each member
-  // component independently derives the same grouping from the same store
-  // snapshot (planVolumeMergeGroups is pure), then the group's PRIMARY carries
-  // the merged material and the rest render nothing. No provider, no shared
-  // state, no cross-component messaging. (`pool` / `memberIds` are derived
-  // above, before the layers-key subscription that depends on them.)
-  // Scalar selector: a joined string only changes identity when a member's
-  // target level actually moves, so this does not re-render per replan.
-  const memberLevelsKey = useBrickStore((s) => {
-    // Per brick-store write (streaming cadence): a string concat, no array.
-    let key = "";
-    for (const id of memberIds) key += (s.nodePlans[id]?.targetLevel ?? -1) + ",";
-    return key;
-  });
-
-  // STRUCTURAL member key: `buildMergeMembers` reads each member's scene
-  // order, typename (label guard), visibility, placement and target level —
-  // never a window field — so grouping must not re-derive on a contrast
-  // drag's per-tick layer replacement. `layerPlanSignature` covers exactly
-  // those reads (WeakMap-cached per layer object).
-  const memberStructureKey = useMemo(
-    () =>
-      memberIds
-        .map((id) => {
-          const index = layers.findIndex((l) => l.id === id);
-          return `${index}:${index >= 0 ? layerPlanSignature(layers[index]) : ""}`;
-        })
-        .join("|"),
-    [memberIds, layers],
-  );
-
-  const mergeGroup = useMemo(() => {
-    if (!pool) return null;
-    const members = buildMergeMembers({
-      memberIds,
-      layers,
-      targetLevelOf: (id) => viewerStoreApi.getState().nodePlans[id]?.targetLevel,
-    });
-    return findMergeGroup(planVolumeMergeGroups(members), layerId);
-    // `memberStructureKey` stands for every layer field the grouping reads.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pool, memberIds, memberStructureKey, memberLevelsKey, layerId, viewerStoreApi]);
-
-  /** Non-primary members of a merged group draw nothing — the primary does. */
-  const isPrimary = mergeGroup === null || mergeGroup.primaryId === layerId;
-  const groupMemberIds = useMemo(
-    () => mergeGroup?.memberIds ?? [layerId],
-    [mergeGroup, layerId],
-  );
-  const groupKey = groupMemberIds.join(",");
 
   /**
    * Atlas slab this LAYER's first source taps, for the CPU probe march.
@@ -512,7 +468,7 @@ export const BrickVolumeLayer = ({ layerId }: { layerId: string }) => {
 
   // Dynamic uniform-node pushes (no material rebuild).
   useEffect(() => {
-    if (!bundle || !channelData || planTargetLevel === undefined) return;
+    if (!bundle || !channelData || targetLevel === undefined) return;
     const n = bundle.nodes;
     updateChannelNodes(n, channelData);
     n.minValue.value = pool?.minValue ?? 0;
@@ -537,10 +493,23 @@ export const BrickVolumeLayer = ({ layerId }: { layerId: string }) => {
         fixed: fixedMemberUniforms(channelData, m),
       })),
     );
-    viewerStoreApi.getState().volumeInputs.bump("channel-uniforms");
+    viewerStoreApi.getState().volumeInputs.bumpImage("channel-uniforms");
     invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bundle, channelData, planTargetLevel, layer?.projection, isoThreshold, invalidate]);
+  }, [bundle, channelData, targetLevel, layer?.projection, isoThreshold, invalidate]);
+
+  // Which members are switched ON. A channel toggle is this and nothing else:
+  // the group, its material and its bricks all stand (`mergeGroupTracker.ts`).
+  const shownKey = useMemo(
+    () => groupMemberIds.map((id) => (layers.find((l) => l.id === id)?.visible === false ? "0" : "1")).join(""),
+    [groupMemberIds, layers],
+  );
+  useEffect(() => {
+    if (!bundle) return;
+    updateMemberVisibility(bundle.nodes, [...shownKey].map((flag) => flag === "1"));
+    viewerStoreApi.getState().volumeInputs.bumpImage("member-visibility");
+    invalidate();
+  }, [bundle, shownKey, invalidate, viewerStoreApi]);
 
   // WINDOW fast path: a clim/gamma/opacity drag moves only the window
   // signature (buildChannelWindowSignature), which the structure-keyed
@@ -554,7 +523,7 @@ export const BrickVolumeLayer = ({ layerId }: { layerId: string }) => {
   // so it lands last): that push hands `updateChannelNodes` and
   // `fixedMemberUniforms` the STRUCTURE-keyed `channelData`, whose window
   // scalars (clim, and an rgb member's white-balance gains) are stale by
-  // design. A zoom moves `planTargetLevel` and re-runs that push; without
+  // design. A zoom moves `targetLevel` and re-runs that push; without
   // this re-apply the window reverted to the last structural rebuild's.
   const channelWindowKey = useMemo(
     () =>
@@ -580,7 +549,7 @@ export const BrickVolumeLayer = ({ layerId }: { layerId: string }) => {
     updateChannelWindows(bundle.nodes, windows, channelData.members);
     // Same contract as every uniform write: the compositor cache key must
     // move or the cached composite serves the stale window (R1).
-    viewerStoreApi.getState().volumeInputs.bump("channel-window");
+    viewerStoreApi.getState().volumeInputs.bumpImage("channel-window");
     invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -591,7 +560,7 @@ export const BrickVolumeLayer = ({ layerId }: { layerId: string }) => {
     pool?.maxValue,
     invalidate,
     // The full push's triggers — see above.
-    planTargetLevel,
+    targetLevel,
     layer?.projection,
     isoThreshold,
   ]);
@@ -633,7 +602,7 @@ export const BrickVolumeLayer = ({ layerId }: { layerId: string }) => {
   useVolumeRayUniforms(bundle?.nodes, {
     // The FINEST level any member planned: residency is shared and the walk goes
     // coarser from here, so this is the finest data actually resident.
-    desiredLevel: mergeGroup?.targetLevel ?? planTargetLevel,
+    desiredLevel: targetLevel,
     // Merged groups share one affine by construction (quantized affine keys
     // in the merge grouping), so the primary's matrix speaks for the group.
     worldMatrix: affineMatrix,
@@ -659,7 +628,7 @@ export const BrickVolumeLayer = ({ layerId }: { layerId: string }) => {
       ),
       ...lightRig,
     });
-    viewerStoreApi.getState().volumeInputs.bump("cinematic");
+    viewerStoreApi.getState().volumeInputs.bumpImage("cinematic");
     invalidate();
   }, [bundle, lightRig, affineMatrix, invalidate, viewerStoreApi]);
 
@@ -687,6 +656,7 @@ export const BrickVolumeLayer = ({ layerId }: { layerId: string }) => {
     // Event-time read of the full plan — no render subscription needed for it.
     const state = viewerStoreApi.getState();
     const plan = state.nodePlans[layerId];
+    if (!shown) return null;
     if (!mesh || !pool || !plan || !brickSystem) {
       reportLoading(origin, quiet);
       return null;
@@ -882,8 +852,10 @@ export const BrickVolumeLayer = ({ layerId }: { layerId: string }) => {
     [ledger, brushApi, layerId, probeCoalescer],
   );
 
-  if (layer?.visible === false) return null;
-  if (planMode !== "3D" || !pool) return null;
+  // Hidden: only the carrier of a group with something shown still draws.
+  if (!shown && !(isPrimary && mergeGroup)) return null;
+  // A group outlives its members' plans (a layer just shown again has none).
+  if (!pool || (planMode ?? (mergeGroup ? pool.mode : undefined)) !== "3D") return null;
   // The primary must have its material before it can draw; a non-primary
   // renders the invisible placeholder and keeps its interaction surface.
   const meshMaterial = isPrimary ? displayed?.material : hiddenMaterial;
@@ -1115,7 +1087,7 @@ export const BrickVolumeLayer = ({ layerId }: { layerId: string }) => {
         <primitive object={meshMaterial} attach="material" />
       </mesh>
 
-      {isDebug && (
+      {isDebug && shown && (
         <mesh
           scale={volumeSize}
           position={[volumeSize[0] / 2, volumeSize[1] / 2, volumeSize[2] / 2]}

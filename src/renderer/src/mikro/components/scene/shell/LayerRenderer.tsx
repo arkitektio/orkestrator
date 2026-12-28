@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useSceneStore, useSceneStoreApi } from "../platform/stores/sceneStore";
 import { useViewerStore } from "../platform/stores/viewerStore";
+import { mergePrimariesKey, useBrickStore } from "../features/bricks/store/brickSlice";
 import { getInitialVolumeTextureBudgetBytes } from "../platform/quality/lodPlanning";
 import { selectLayersWithinBudget } from "../platform/quality/renderCost";
 import { LAYER_RENDERERS } from "./layerRegistry";
@@ -36,6 +37,7 @@ export const LayerRenderer = ({ mode }: { mode: "2D" | "3D" }) => {
   const visibilityKey = useSceneStore((s) =>
     s.layers.map((layer) => (layer.visible === false ? "" : layer.id)).join("|"),
   );
+  const primariesKey = useBrickStore((s) => (mode === "3D" ? mergePrimariesKey(s.mergeGroups) : ""));
   const setRenderBudget = useViewerStore((s) => s.setRenderBudget);
 
   const selection = useMemo(() => {
@@ -43,14 +45,18 @@ export const LayerRenderer = ({ mode }: { mode: "2D" | "3D" }) => {
     // A layer placed per region is drawn by its region copies, never itself.
     const sceneLayers = [...real, ...regionLayers];
     // Hidden image layers neither render nor consume budget (visibility
-    // lives on the normalized image LayerState). Unplaceable layers — no
+    // lives on the normalized image LayerState) — except one that still
+    // carries the pass its shown siblings are drawn by. Unplaceable layers — no
     // server `asAffine`, the only placement authority — are not dispatched
     // for ANY kind (bricks, labels, points, tracks, meshes, annotations…):
     // there is no world position to draw them at, and drawing them in their
     // own frame would put them somewhere wrong. The layer panel shows why.
     const imageLayerById = new Map(imageLayers.map((layer) => [layer.id, layer]));
+    const carriers = new Set(primariesKey.split("|"));
     const candidates = sceneLayers.filter(
-      (layer) => isPlaceable(layer) && imageLayerById.get(layer.id)?.visible !== false,
+      (layer) =>
+        isPlaceable(layer) &&
+        (imageLayerById.get(layer.id)?.visible !== false || carriers.has(layer.id)),
     );
 
     const entries = candidates.map((layer) => ({ id: layer.id, costBytes: 0, layer }));
@@ -60,9 +66,9 @@ export const LayerRenderer = ({ mode }: { mode: "2D" | "3D" }) => {
       budgetBytes,
       ...selectLayersWithinBudget(entries, budgetBytes, MAX_DISPLAYABLE_LAYERS),
     };
-    // The two keys STAND FOR the arrays the getState() read returns.
+    // The first two keys STAND FOR the arrays the getState() read returns.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dispatchKey, visibilityKey, mode, sceneStoreApi]);
+  }, [dispatchKey, visibilityKey, primariesKey, mode, sceneStoreApi]);
 
   // Surface culling decisions so layers don't silently vanish.
   useEffect(() => {

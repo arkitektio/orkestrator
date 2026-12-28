@@ -371,6 +371,21 @@ describe("createVolumeInputsTracker", () => {
     expect(tracker.version).toBe(2);
     expect(tracker.lastReason).toBe("step-uniforms");
   });
+
+  it("keeps the images' and the masks' cache keys apart", () => {
+    const tracker = createVolumeInputsTracker();
+    tracker.bumpImage("channel-window");
+    expect([tracker.version, tracker.labelVersion]).toEqual([1, 0]);
+    tracker.bumpLabel("label-lut");
+    expect([tracker.version, tracker.labelVersion]).toEqual([1, 1]);
+    // What both are drawn through moves both.
+    tracker.bump("crop-box");
+    expect([tracker.version, tracker.labelVersion]).toEqual([2, 2]);
+    // What both are drawn through may move a surface; a recolouring does not.
+    expect(tracker.labelDepthVersion).toBe(1);
+    tracker.bumpLabelDepth("label-background");
+    expect([tracker.version, tracker.labelVersion, tracker.labelDepthVersion]).toEqual([2, 3, 2]);
+  });
 });
 
 describe("createCompositorStats", () => {

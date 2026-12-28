@@ -198,21 +198,6 @@ export const polygonTriangles = (points: readonly Vec3[]): Float32Array => {
 };
 
 /**
- * One voxel along the screen's x and y, in the lattice: world x and y pulled back
- * through the affine and scaled to unit lattice length. Both lie in the plane (the
- * plane is `z = const`), so they are the label contour's neighbour steps on a cut.
- */
-export const sliceAxesOf = (affine: THREE.Matrix4): [Vec3, Vec3] => {
-  const inverse = affine.clone().invert();
-  const along = (x: number, y: number): Vec3 => {
-    // `transformDirection`: the linear part only, normalized.
-    const d = new THREE.Vector3(x, y, 0).transformDirection(inverse);
-    return [d.x, d.y, d.z];
-  };
-  return [along(1, 0), along(0, 1)];
-};
-
-/**
  * The base voxel under a point of a cut (group-local = lattice): the cell
  * `[k, k + 1)` holding it on every axis. A hit a rounding error past the box's
  * face still counts as on it; anything further is outside the layer (null).
