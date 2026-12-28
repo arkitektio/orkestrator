@@ -1,3 +1,10 @@
+# [8.85.0](https://github.com/arkitektio/orkestrator/compare/v8.84.0...v8.85.0) (2026-12-28)
+
+
+### Features
+
+* channels matched by mikro, and participants no one can name ([eeed15a](https://github.com/arkitektio/orkestrator/commit/eeed15a03a13ab41912c62888333513e76eed3c3))
+
 # [8.84.0](https://github.com/arkitektio/orkestrator/compare/v8.83.1...v8.84.0) (2026-12-26)
 
 
