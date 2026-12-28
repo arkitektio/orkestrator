@@ -33,20 +33,31 @@ export const boxColumns = (columns: readonly BoxColumn[]) => {
   return { key, axes };
 };
 
-/** One label's row: `axis__min`, `axis__max` per bounded axis. Null without a key or a box. */
-export const labelBoxSql = (columns: readonly BoxColumn[], url: string, label: number): string | null => {
+/**
+ * Rows of `label`, `axis__min`, `axis__max`: the one `label` asked for, else the first `limit`
+ * by id. Null without a key or a box.
+ */
+export const labelBoxSql = (
+  columns: readonly BoxColumn[],
+  url: string,
+  ask: { label: number } | { limit: number },
+): string | null => {
   const { key, axes } = boxColumns(columns);
-  if (!key || axes.length === 0 || !Number.isInteger(label)) return null;
+  if (!key || axes.length === 0 || ("label" in ask && !Number.isInteger(ask.label))) return null;
   const select = axes.flatMap(({ axis, min, max }) => [
     `${SQL_IDENTIFIER(min)} AS ${SQL_IDENTIFIER(`${axis}__min`)}`,
     `${SQL_IDENTIFIER(max)} AS ${SQL_IDENTIFIER(`${axis}__max`)}`,
   ]);
-  return `SELECT ${select.join(", ")} FROM read_parquet('${url.replaceAll("'", "''")}') WHERE ${SQL_IDENTIFIER(key)} = ${label} LIMIT 1`;
+  const from = `SELECT ${SQL_IDENTIFIER(key)} AS "label", ${select.join(", ")} FROM read_parquet('${url.replaceAll("'", "''")}')`;
+  return "label" in ask
+    ? `${from} WHERE ${SQL_IDENTIFIER(key)} = ${ask.label} LIMIT 1`
+    : `${from} ORDER BY ${SQL_IDENTIFIER(key)} LIMIT ${ask.limit}`;
 };
 
 export const rowToBox = (row: Record<string, unknown>): LabelBox => {
   const box: LabelBox = {};
   for (const [column, value] of Object.entries(row)) {
+    if (column === "label") continue;
     const [axis, side] = column.split("__");
     (box[axis] ??= [0, 0])[side === "min" ? 0 : 1] = Number(value);
   }

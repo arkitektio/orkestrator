@@ -31,12 +31,13 @@ describe("label boxes", () => {
     const { key, axes } = boxColumns(columns);
     expect(key).toBe("label");
     expect(axes.map((a) => a.axis)).toEqual(["t", "y", "x"]);
-    expect(labelBoxSql(columns, "s3://b'x", 3)).toContain(`WHERE "label" = 3`);
-    expect(labelBoxSql(columns, "u", 1.5)).toBeNull();
+    expect(labelBoxSql(columns, "s3://b'x", { label: 3 })).toContain(`WHERE "label" = 3`);
+    expect(labelBoxSql(columns, "u", { limit: 5 })).toContain(`ORDER BY "label" LIMIT 5`);
+    expect(labelBoxSql(columns, "u", { label: 1.5 })).toBeNull();
   });
 
   it("lands the half-open voxel box on the layer's lattice corners, time as a dim", () => {
-    const box = rowToBox({ t__min: 1n, t__max: 3n, y__min: 2, y__max: 4, x__min: 5, x__max: 7 });
+    const box = rowToBox({ label: 3n, t__min: 1n, t__max: 3n, y__min: 2, y__max: 4, x__min: 5, x__max: 7 });
     const { world, dims } = labelTarget(box, layer);
     expect([world.min.x, world.max.x]).toEqual([12.5, 13.5]);
     expect([world.min.y, world.max.y]).toEqual([21, 22]);

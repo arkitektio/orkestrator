@@ -112,6 +112,7 @@ export const probeAtPixel = (
     anchor,
     world,
     hit,
+    maskObject: flat ? null : maskObjectAlong(input),
     rois,
     layerRun: runLayer ? { layerId: runLayer.id, snapshot } : null,
   };
@@ -145,6 +146,20 @@ const probeVolumes = ({ ray, layers, viewer }: ProbeAtPixelInput): ProbeResult |
     if (probe) return probe;
   }
   return null;
+};
+
+/** The nearest object any visible mask draws along the ray. */
+const maskObjectAlong = ({ ray, layers, viewer }: ProbeAtPixelInput): ProbeMenuRequest["maskObject"] => {
+  let nearest: { layerId: string; label: number; distance: number } | null = null;
+  for (const layer of layers) {
+    if (layer.__typename !== "LabelLayer" || layer.visible === false) continue;
+    const probe = viewer.rayProbes.get(layer.id)?.(ray);
+    const label = probe?.values[0]?.value;
+    if (!probe?.worldPos || label == null) continue;
+    const distance = ray.origin.distanceTo(new THREE.Vector3(...probe.worldPos));
+    if (!nearest || distance < nearest.distance) nearest = { layerId: layer.id, label, distance };
+  }
+  return nearest && { layerId: nearest.layerId, label: nearest.label };
 };
 
 const shapesAt = (

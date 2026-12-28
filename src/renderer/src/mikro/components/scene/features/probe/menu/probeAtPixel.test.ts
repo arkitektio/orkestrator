@@ -62,6 +62,25 @@ describe("probeAtPixel", () => {
     expect(found.hit).toMatchObject({ layerId: "", worldPos: [5, 5, 3], purpose: "readout", strategy: "plane" });
   });
 
+  it("3D: names the nearest visible mask's object, whatever the image volume answers", () => {
+    const at = (z: number, value: number) => () =>
+      ({ ...pointReadout([5, 5, z], "first-hit"), values: [{ channel: 0, value }] }) as ProbeResult;
+    const layer = (id: string, __typename: string, visible = true) => ({ id, __typename, visible }) as never;
+    const base = input();
+    const found = probeAtPixel({
+      ...base,
+      displayMode: "3D",
+      layers: [layer("image", "ImageLayer"), layer("far", "LabelLayer"), layer("near", "LabelLayer"), layer("off", "LabelLayer", false)],
+      viewer: {
+        ...base.viewer,
+        cropPhase: "drag", // no layer row: these layers carry no lens
+        rayProbes: new Map([["image", at(90, 700)], ["far", at(10, 2)], ["near", at(40, 4)], ["off", at(80, 9)]]),
+      },
+    });
+    expect(found.maskObject).toEqual({ layerId: "near", label: 4 });
+    expect(probeAtPixel(input()).maskObject).toBeNull();
+  });
+
   it("lists the shapes at the point, the most specific first", () => {
     expect(probeAtPixel(input()).rois.map((r) => r.id)).toEqual(["small", "big"]);
     expect(probeAtPixel(input({ ray: downAt(30, 5) })).rois.map((r) => r.id)).toEqual(["big"]);
