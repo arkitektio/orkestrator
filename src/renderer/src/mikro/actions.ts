@@ -111,6 +111,7 @@ import { Action } from "@/core/smart/localactions/LocalActionProvider";
 import { getRefetchableQueriesForEntities } from "@/core/smart/localactions/helpers/refetch";
 import { ENTITY_ACTIONS } from "./entityActions";
 import { STORAGE_ACTIONS } from "./storageActions";
+import { HARDWARE_ACTIONS } from "./hardwareActions";
 import { SCHEDULE_ACTIONS } from "./scheduleActions";
 import { lineageRootOf } from "./forms/collaboration/derivedSelection";
 
@@ -245,6 +246,7 @@ export const MIKRO_ACTIONS: Record<string, MikroAction> = {
   ...ENTITY_ACTIONS,
   ...STORAGE_ACTIONS,
   ...SCHEDULE_ACTIONS,
+  ...HARDWARE_ACTIONS,
   'add-to-collaboration': {
     title: 'Add to Collaboration',
     description: 'Put this in a collaboration, to share it with guests',

@@ -416,10 +416,11 @@ export const MIKRO_HELP = {
   ),
   instruments: (
     <PageHelp
-      intro="Instruments are the microscopes data was acquired on, each stored once by its optics, newest first. One nobody has named yet shows a short reference; every row lists the objectives, light sources and detectors it holds and how many datasets were acquired on it."
+      intro="Instruments are the machines data was acquired on, each stored once by its hardware, newest first. When the hardware changes, it is a new instrument; a setup groups those that are one physical machine."
       steps={[
-        <>An instrument is stored when data arrives with the microscope it was acquired on. There is nothing to create here.</>,
-        <>Type into <b>Search instruments…</b> to find one by its name or reference.</>,
+        <>An instrument is stored when data arrives with the machine it was acquired on. There is nothing to create here.</>,
+        <>Type into <b>Search instruments…</b> to find one by its name or reference, or narrow by its sort.</>,
+        <>Press <b>In no setup</b> to see those nobody has put in a setup yet. Right-click one and pick <b>Put in Setup…</b>, or drag it onto a setup.</>,
         <>Click an instrument to see its light path, every part it has and what was acquired on it.</>,
         <>Right-click an instrument and pick <b>Name Instrument…</b> to give it the name your facility calls it by.</>,
       ]}
@@ -427,12 +428,32 @@ export const MIKRO_HELP = {
   ),
   instrument: (
     <PageHelp
-      intro="One instrument: its light path with every part it has, the parts of which only one is used at a time, and the datasets acquired on it. This is the instrument itself, not how it was set for one acquisition."
+      intro="One instrument: its light path with every part it has, which of them are used one at a time, and the datasets acquired on it. This is the instrument itself, not how it was set for one acquisition."
       steps={[
-        <>Press <b>Name</b> (or <b>Rename</b>) to say what your facility calls it. Its optics and its datasets stay as they are.</>,
-        <>Under <b>Acquired on it</b>, click a dataset to open it. Press <b>Show more</b> for older ones.</>,
-        <>Hover a part of the drawing to read what is recorded about it. Click the drawing to open it in 3D.</>,
+        <>Press <b>Put in Setup</b> to say which physical machine it is. Its datasets then count as acquired on that setup.</>,
+        <>Press <b>Name</b> (or <b>Rename</b>) to say what your facility calls it. Its hardware and its datasets stay as they are.</>,
+        <>Hover a part of the drawing to read what is recorded about it. Click a light path to open it in 3D.</>,
+        <>Under <b>Parts</b>, click a part to see every instrument that has it.</>,
         <>To see how it was set for a dataset, open the dataset and its <b>Inspect</b> tab.</>,
+      ]}
+    />
+  ),
+  parts: (
+    <PageHelp
+      intro="Parts are pieces of hardware, such as objectives, lasers and cameras. Each is listed once, whatever instruments have it."
+      steps={[
+        <>A part is stored when data arrives with the hardware it was acquired on. There is nothing to create here.</>,
+        <>Type into <b>Search parts…</b> to find one by its name, model or serial number, or pick its <b>Kind</b>.</>,
+        <>Right-click a part and pick <b>Put in Setup…</b> to say which machine it is on.</>,
+      ]}
+    />
+  ),
+  part: (
+    <PageHelp
+      intro="One part: what it is sold as, what it does to light, the instruments that have it and what was acquired with it."
+      steps={[
+        <>Press <b>Put in Setup</b> to say which machine it is on, and since when. What was acquired with it in that time counts as acquired on the setup.</>,
+        <>When it is swapped, open the setup, press <b>Parts</b> and say until when it was there.</>,
       ]}
     />
   ),
@@ -476,8 +497,10 @@ export const MIKRO_HELP = {
   ),
   setup: (
     <PageHelp
-      intro="One setup: its week, the times it is blocked, and what is planned on it."
+      intro="One setup: its week, the times it is blocked, what is planned on it, the hardware it is made of and what was acquired on it."
       steps={[
+        <>Press <b>Parts</b> to say which parts it has or had, and when. You can also drag a part or an instrument onto the setup.</>,
+        <>Press <b>Add Instruments</b> to say which instruments are this machine. An instrument is new each time the hardware changes.</>,
         <>In <b>Week</b>, grey is closed, coloured is taken (a plan, a recorded event, a block) and green is free. Click a free stretch to plan there.</>,
         <>Press <b>Hours</b> to say when it can be booked each week, in its own time zone. Without hours it can be booked any time.</>,
         <>Press <b>Block Time</b> for maintenance or a service visit. Hover a block and press × to take it away.</>,

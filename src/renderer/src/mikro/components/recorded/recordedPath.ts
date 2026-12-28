@@ -65,7 +65,7 @@ const duration = (value: string | null | undefined) => (value == null ? null : f
 const frequency = (value: string | null | undefined) => (value == null ? null : formatDisplay(value, "frequency"));
 
 /** What a piece is sold as. */
-const nominalDetails = ({ nominal }: PieceLike): ElementDetail[] => {
+export const nominalDetails = ({ nominal }: Pick<PieceLike, "nominal">): ElementDetail[] => {
   if (!nominal) return [];
   const { magnification, bands, width, height, reflects, modes, tunable } = nominal;
   // By the names the server has for them.
@@ -289,6 +289,23 @@ export const recordedPathAt = (recorded: PathLike, reading: PositionReading): Dr
     elements,
     edges: edges.map(({ edge, when }, index) => drawnEdge(edge, index, bands, when)),
     raw: route,
+  };
+};
+
+/**
+ * Every place light can go through and every way it can go, whatever was used:
+ * the instrument itself. `resting` is a reading nothing was said in, so a
+ * changer stands for all that is in its slots.
+ */
+export const wholePath = (recorded: PathLike, resting: PositionReading): DrawnPath => {
+  const elements = recorded.elements.map((place) =>
+    drawnElement({ id: place.id, place, acting: place, slot: null }, resting, null),
+  );
+  const bands = new Map(elements.flatMap(({ id, kind, band }) => (kind === "FILTER" ? [[id, band] as const] : [])));
+  return {
+    elements,
+    edges: (recorded.edges ?? []).map((edge, index) => drawnEdge(edge, index, bands, null)),
+    raw: recorded,
   };
 };
 

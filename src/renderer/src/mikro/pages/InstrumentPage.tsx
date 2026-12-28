@@ -1,33 +1,53 @@
 import { useDialog } from "@/core/dialogs/registry";
 import { asDetailQueryRoute } from "@/core/layout/routes/DetailQueryRoute";
-import { Button } from "@/core/ui/button";
-import { MikroInstrument } from "@/core/linkers";
-import { Microscope, Pencil } from "lucide-react";
-import { useGetInstrumentQuery } from "../api/graphql";
-import { InstrumentDatasets } from "../components/instrument/InstrumentDatasets";
-import { instrumentTitle, inventory, partMake } from "../components/instrument/instrumentFacts";
+import { MikroInstrument, MikroPart, MikroSetup } from "@/core/linkers";
+import { PageAction } from "@/core/ui/page-action";
+import { Pencil, Wrench } from "lucide-react";
+import { useMemo } from "react";
+import { type DetailInstrumentFragment, useGetInstrumentQuery } from "../api/graphql";
+import { InstrumentDatasets } from "../components/instrument/AcquiredDatasets";
+import { hardwareLines, oneAtATime } from "../components/instrument/hardware";
+import { elementsOf, instrumentTitle, inventory, kindLabel, modalityLabel } from "../components/instrument/instrumentFacts";
+import { Used } from "../components/instrument/InstrumentUses";
+import { PartIcon, PartTile } from "../components/instrument/PartTile";
 import { ObjectHeader, PageBody } from "../components/knowledge/ObjectHeader";
 import { Chip, IdChip, None, Panel, When } from "../components/knowledge/parts";
 import { RegistryTable } from "../components/knowledge/RegistryTable";
-import { KIND_LABEL, elementDetails } from "../components/lightpath/lightPathModel";
 import { GraphLightPathSpoke } from "../components/lightpath/LightPathSpoke";
-import { ElementKind } from "../api/graphql";
+import { hardwareDrawings } from "../components/recorded/drawingAt";
+import { RecordedDrawings } from "../components/recorded/RecordedDrawing";
 import { MIKRO_HELP } from "../help";
 
-const InstrumentTile = () => (
-  <div className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-border/50 bg-muted/40">
-    <Microscope className="size-6 text-muted-foreground" />
-  </div>
-);
+/**
+ * The instrument itself, with everything light (or a beam) can take: not how it
+ * was set for one acquisition. Nothing when nobody said what goes where.
+ */
+const Drawn = ({ instrument, title }: { instrument: DetailInstrumentFragment; title: string }) => {
+  const drawings = useMemo(() => hardwareDrawings(instrument), [instrument]);
+  const isLight = drawings.length === 0 || drawings.every(({ kind }) => kind === "light");
+  if (drawings.length === 0 && instrument.graph.elements.length === 0) return null;
+  return (
+    <Panel title={isLight ? "Light path" : "How it is built"}>
+      <div className="mx-auto w-full max-w-4xl text-xs">
+        {drawings.length > 0 ? (
+          <RecordedDrawings drawings={drawings} title={title} />
+        ) : (
+          // Named by states: its light path is its graph.
+          <GraphLightPathSpoke graph={instrument.graph} assets={instrument.assets} title={title} />
+        )}
+      </div>
+    </Panel>
+  );
+};
 
 export const InstrumentPage = asDetailQueryRoute(useGetInstrumentQuery, ({ data }) => {
   const instrument = data.instrument;
   const title = instrumentTitle(instrument);
   const { openDialog } = useDialog();
-  // The sample is where the light goes, not something the instrument has.
-  const parts = instrument.graph.elements.filter((element) => element.kind !== ElementKind.Sample);
-  const labelOf = new Map(instrument.graph.elements.map((element) => [element.id, element.label || KIND_LABEL[element.kind]]));
-  const groups = instrument.graph.groups.filter((group) => group.elements.length > 0);
+  const lines = useMemo(() => hardwareLines(instrument), [instrument]);
+  const choices = useMemo(() => oneAtATime(instrument), [instrument]);
+  const sort = modalityLabel(instrument.modality);
+  const putInSetup = () => openDialog("putinsetup", { instruments: [instrument.id] });
 
   return (
     <MikroInstrument.ModelPage
@@ -38,99 +58,127 @@ export const InstrumentPage = asDetailQueryRoute(useGetInstrumentQuery, ({ data 
       actions={<MikroInstrument.Actions object={instrument} />}
       pageActions={
         <>
-          <Button variant="outline" size="sm" onClick={() => openDialog("nameinstrument", { instrument: instrument.id })}>
-            <Pencil className="mr-1 h-3 w-3" /> {instrument.name ? "Rename" : "Name"}
-          </Button>
+          <PageAction size="sm" icon={<Pencil className="h-4 w-4" />} onClick={() => openDialog("nameinstrument", { instrument: instrument.id })}>
+            {instrument.name ? "Rename" : "Name"}
+          </PageAction>
+          <PageAction alwaysShow size="sm" icon={<Wrench className="h-4 w-4" />} onClick={putInSetup}>
+            {instrument.setup ? "Change Setup" : "Put in Setup"}
+          </PageAction>
           <MikroInstrument.ObjectButton alwaysShow object={instrument} />
         </>
       }
     >
       <PageBody>
         <ObjectHeader
-          tile={<InstrumentTile />}
+          tile={<PartTile kind="BODY" />}
           title={title}
           chips={
             <>
-              {inventory(instrument.graph.elements).map((entry) => (
+              {instrument.setup && (
+                <MikroSetup.DetailLink object={instrument.setup}>
+                  <Chip className="border-primary/30 bg-primary/10 text-foreground hover:bg-primary/15" title="The setup it is a revision of">
+                    <Wrench className="size-3" />
+                    {instrument.setup.name}
+                  </Chip>
+                </MikroSetup.DetailLink>
+              )}
+              {sort && <Chip>{sort}</Chip>}
+              {inventory(elementsOf(instrument)).map((entry) => (
                 <Chip key={entry.kind}>
                   {entry.label}
                   {entry.count > 1 && ` × ${entry.count}`}
                 </Chip>
               ))}
-              <IdChip value={instrument.ref} />
+              <IdChip value={instrument.ref} label={instrument.ref.slice(0, 15)} />
             </>
           }
           meta={
-            <>
-              First stored <When at={instrument.createdAt} />
-            </>
+            instrument.firstUsed || instrument.lastUsed ? (
+              <>
+                Used <Used first={instrument.firstUsed} last={instrument.lastUsed} />
+              </>
+            ) : (
+              <>
+                First stored <When at={instrument.createdAt} />
+              </>
+            )
           }
         />
 
-        <Panel title="Light path">
-          {/* Every element it has and every edge light can take: the instrument
-              itself, not how it was set for one acquisition. */}
-          <div className="mx-auto w-full max-w-3xl">
-            <GraphLightPathSpoke graph={instrument.graph} assets={instrument.assets} title={title} />
-          </div>
-        </Panel>
+        <Drawn instrument={instrument} title={title} />
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <Panel title="Parts" count={parts.length} flush>
+        {lines.length > 0 && (
+          <Panel title="Parts" count={lines.length} flush>
             <RegistryTable
-              rows={parts}
-              rowKey={(element) => element.id}
+              rows={lines}
+              rowKey={(line) => line.key}
               empty="No part recorded."
               columns={[
                 {
                   key: "name",
                   header: "Part",
-                  cell: (element) => <span className="font-medium">{element.label || KIND_LABEL[element.kind]}</span>,
-                },
-                { key: "kind", header: "Kind", className: "w-32", cell: (element) => <Chip>{KIND_LABEL[element.kind]}</Chip> },
-                { key: "make", header: "Make", cell: (element) => partMake(element) ?? <None /> },
-                {
-                  key: "details",
-                  header: "Recorded",
-                  cell: (element) => {
-                    // Maker and model have their own column.
-                    const details = elementDetails(element).filter(
-                      (detail) => detail.label !== "Manufacturer" && detail.label !== "Model",
-                    );
-                    if (details.length === 0) return <None />;
-                    return (
-                      <span className="text-xs text-muted-foreground">
-                        {details.map((detail) => `${detail.label} ${detail.value}`).join(" · ")}
+                  cell: ({ part, name, kind, where }) => {
+                    const label = (
+                      <span className="inline-flex items-center gap-2">
+                        <PartIcon kind={kind} />
+                        <span className="font-medium">{name}</span>
                       </span>
                     );
+                    return (
+                      <>
+                        {part ? (
+                          <MikroPart.Smart object={part}>
+                            <MikroPart.DetailLink object={part} className="hover:underline">
+                              {label}
+                            </MikroPart.DetailLink>
+                          </MikroPart.Smart>
+                        ) : (
+                          label
+                        )}
+                        {where && <div className="pl-5.5 text-xs text-muted-foreground">{where}</div>}
+                      </>
+                    );
                   },
+                },
+                { key: "kind", header: "Kind", className: "w-32", cell: ({ kind }) => <span className="text-muted-foreground">{kindLabel(kind)}</span> },
+                { key: "make", header: "Make", cell: ({ make }) => make ?? <None /> },
+                {
+                  key: "facts",
+                  header: "Known of it",
+                  cell: ({ facts }) =>
+                    facts.length > 0 ? (
+                      <span className="text-xs text-muted-foreground">{facts.map(({ label, value }) => `${label} ${value}`).join(" · ")}</span>
+                    ) : (
+                      <None />
+                    ),
+                },
+                {
+                  key: "serial",
+                  header: "Serial no.",
+                  className: "w-28",
+                  cell: ({ serialNumber }) => (serialNumber ? <span className="font-mono text-xs">{serialNumber}</span> : <None />),
                 },
               ]}
             />
           </Panel>
+        )}
 
-          {/* Beside the parts when it has groups, else the column stays empty. */}
-          {groups.length > 0 && (
-            <div className="grid content-start gap-4">
-              <Panel title="One at a time" count={groups.length}>
-                <div className="flex flex-col gap-3">
-                  {groups.map((group) => (
-                    <div key={group.name} className="min-w-0">
-                      <div className="text-[0.65rem] font-medium uppercase tracking-wide text-muted-foreground">
-                        {group.name}
-                      </div>
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        {group.elements.map((id) => (
-                          <Chip key={id}>{labelOf.get(id) ?? id}</Chip>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
+        {choices.length > 0 && (
+          <Panel title="One at a time" count={choices.length}>
+            <div className="flex flex-col gap-3">
+              {choices.map((group, index) => (
+                <div key={`${group.name}:${index}`} className="min-w-0">
+                  <div className="text-[0.65rem] font-medium uppercase tracking-wide text-muted-foreground">{group.name}</div>
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {group.choices.map((choice) => (
+                      <Chip key={choice}>{choice}</Chip>
+                    ))}
+                  </div>
                 </div>
-              </Panel>
+              ))}
             </div>
-          )}
-        </div>
+          </Panel>
+        )}
 
         <InstrumentDatasets instrument={instrument} />
       </PageBody>

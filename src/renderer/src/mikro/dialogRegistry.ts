@@ -51,6 +51,7 @@ import { EditAtlasForm } from "./forms/atlas/EditAtlasForm";
 import { RegisterInAtlasForm } from "./forms/atlas/RegisterInAtlasForm";
 import { PlanEventForm } from "./forms/schedule/PlanEventForm";
 import { BlockSetupForm, CreateSetupForm, EditSetupForm, SetupHoursForm } from "./forms/schedule/SetupForms";
+import { PutInSetupForm, SetupInstrumentsForm, SetupPartsForm } from "./forms/schedule/SetupHardwareForms";
 import { PlanProtocolDialog } from "./components/protocol/PlanProtocolDialog";
 
 /**
@@ -138,6 +139,10 @@ export const MIKRO_DIALOGS = {
   editsetup: prefersSize("small", EditSetupForm),
   setsetuphours: SetupHoursForm,
   blocksetup: prefersSize("small", BlockSetupForm),
+  // the hardware of a setup: from its page, or from a part's or an instrument's
+  setupparts: prefersSize("medium", SetupPartsForm),
+  setupinstruments: prefersSize("medium", SetupInstrumentsForm),
+  putinsetup: prefersSize("small", PutInSetupForm),
   // a protocol for a person, at a time, on a setup: a rekuest task (needs rekuest)
   planprotocol: prefersSize("medium", PlanProtocolDialog),
 };

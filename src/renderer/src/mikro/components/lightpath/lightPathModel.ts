@@ -410,7 +410,7 @@ export const KIND_LABEL: Record<PartKind, string> = {
 type SurfaceLike = { material?: string | null; reflects?: boolean | null };
 
 /** A prescription in one line: how many surfaces, and what lies between them. */
-const prescription = (surfaces: readonly SurfaceLike[]): string | null => {
+export const prescription = (surfaces: readonly SurfaceLike[]): string | null => {
   if (!surfaces.length) return null;
   const media = surfaces.map((s) => (s.reflects ? "mirror" : s.material)).filter(Boolean);
   const count = `${surfaces.length} surface${surfaces.length === 1 ? "" : "s"}`;

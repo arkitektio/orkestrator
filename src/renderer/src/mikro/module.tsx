@@ -25,6 +25,7 @@ import { ChannelsSection } from "./components/entity/ChannelsSection";
 import { KnowledgeSection } from "./components/entity/KnowledgeSection";
 import { AtlasDisplay } from "./displays/AtlasDisplays";
 import { InstrumentDisplay } from "./displays/InstrumentDisplay";
+import { PartDisplay } from "./displays/PartDisplay";
 import { StorageDisplay } from "./displays/StorageDisplay";
 import { MENTION_IDENTIFIERS } from "./components/entity/mentionTargets";
 import { MIKRO_FILE_DOWNLOADERS } from "./downloads";
@@ -77,6 +78,7 @@ export const MIKRO_MODULE = defineModule({
       "@mikro/scalardataset": ScalarDatasetDisplay,
       "@mikro/atlas": AtlasDisplay,
       "@mikro/instrument": InstrumentDisplay,
+      "@mikro/part": PartDisplay,
       "@mikro/storage": StorageDisplay,
       "@mikro/setup": SetupDisplay,
     },

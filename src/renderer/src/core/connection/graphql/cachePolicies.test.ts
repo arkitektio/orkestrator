@@ -92,6 +92,18 @@ describe("InstrumentElement", () => {
   });
 });
 
+describe("Instrument.elements", () => {
+  it("keeps what the page holds when a list asks for less of the same instrument", () => {
+    const page = parse(`query Page { instrument(id: "1") { id elements { id label kind } } }`);
+    const list = parse(`query List { instruments { id elements { id label } } }`);
+    const cache = new InMemoryCache({ typePolicies: MIKRO_TYPE_POLICIES });
+    const holding = (element: object) => ({ __typename: "Instrument", id: "1", elements: [{ __typename: "InstrumentElement", id: "laser", ...element }] });
+    cache.writeQuery({ query: page, data: { instrument: holding({ label: "old", kind: "LASER" }) } });
+    cache.writeQuery({ query: list, data: { instruments: [holding({ label: "405 nm" })] } });
+    expect(cache.readQuery({ query: page })).toEqual({ instrument: holding({ label: "405 nm", kind: "LASER" }) });
+  });
+});
+
 describe("the parts of a recorded MR scanner or electron microscope", () => {
   it("are named within their recording, as an instrument's are", () => {
     const schema = readFileSync("graphql/schemas/mikro.graphql", "utf8");

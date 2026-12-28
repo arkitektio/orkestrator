@@ -31,8 +31,9 @@ export const manifest: ModuleManifest = {
     { identifier: "@mikro/plannedevent", name: "Plan", datum: false, path: "plans/:id", description: "An event still to happen, on the calendar: a protocol to do, to whom, when, and on which setup. Recording the event does it." },
     // Atlases (RFC-14): a shared frame, its volumes and structure tree. Reference, not data.
     { identifier: "@mikro/atlas", name: "Atlas", datum: false, path: "atlases/:id", description: "An atlas such as the Allen mouse brain: a shared frame, its template and annotation volumes, and its structure tree." },
-    // A microscope by its optics. Reference, not data: data names the instrument it was acquired on.
-    { identifier: "@mikro/instrument", name: "Instrument", datum: false, path: "instruments/:id", description: "A microscope by its optics: every part it has, the paths light can take between them, and the parts of which one is used at a time. Stored once by content, so the same optics are always the same instrument." },
+    // A machine by its hardware. Reference, not data: data names the instrument it was acquired on.
+    { identifier: "@mikro/instrument", name: "Instrument", datum: false, path: "instruments/:id", description: "A microscope or another machine by its hardware: its light path, every part it has, and which of them are used one at a time. Stored once by content, so the same hardware is always the same instrument." },
+    { identifier: "@mikro/part", name: "Part", datum: false, path: "parts/:id", description: "One piece of hardware, such as an objective, a laser or a camera: what it is sold as, the instruments that have it, and what was acquired with it." },
     // One value computed from data, in a space with no axes.
     { identifier: "@mikro/scalardataset", name: "Scalar", datum: true, path: "scalardatasets/:id", description: "One value about one thing, such as a length or a count: a quantity with a unit, or a code, derived from the data it was computed from." },
     { identifier: "@mikro/folder", name: "Folder", datum: true, path: "folders/:id", description: "Folders group your datasets and files together, just like folders in a file system." },

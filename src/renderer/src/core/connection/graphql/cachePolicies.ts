@@ -2,6 +2,7 @@ import type { FieldPolicy, StoreObject, TypePolicies } from "@apollo/client";
 import {
   buildOffsetPaginationPolicies,
   mergeOffsetPage,
+  mergePortsByKey,
   offsetPaginationPolicy,
   portsByKeyPolicy,
   type PaginatedFieldMap,
@@ -370,6 +371,15 @@ export const MIKRO_TYPE_POLICIES: TypePolicies = {
   // An element's `id` is its name within one instrument: every microscope may
   // have a `laser`. Embedded in its recording, never merged with another's.
   InstrumentElement: { keyFields: false },
+  // Embedded, so a list's slim selection of `Instrument.elements` must not wipe
+  // what the page or a recording holds of the same instrument: united by `id`.
+  Instrument: {
+    fields: {
+      elements: {
+        merge: (existing, incoming) => mergePortsByKey<object>(existing, incoming ?? [], (element) => (element as { id?: unknown }).id),
+      },
+    },
+  },
   LightPathElement: { keyFields: false },
   ...Object.fromEntries(NAMED_IN_A_RECORDING.map((type) => [type, { keyFields: false }])),
   Collaboration: { keyFields: collaborationKey },

@@ -47,7 +47,7 @@ import {
 import { merged, textOf } from "@/mikro/lib/recording/route";
 import { shortNumber } from "@/mikro/lib/recording/units";
 import type { DrawnPath } from "../lightpath/lightPathModel";
-import { claimRows, recordedPathAt, settingRows } from "./recordedPath";
+import { claimRows, recordedPathAt, settingRows, wholePath } from "./recordedPath";
 
 /**
  * What a dataset was recorded with, as it was set at one position, ready to be
@@ -701,6 +701,36 @@ export const drawingsAt = (
     if (used) return [used];
     const idle = drawn(one, machines, resting(reading), position);
     return idle ? [{ ...idle, idle: true }] : [];
+  });
+};
+
+/** Nothing was recorded: how an instrument stands by itself. */
+const UNUSED: PositionReading = resting({
+  readout: null,
+  recordedBy: null,
+  start: null,
+  duration: null,
+  repeats: 1,
+  combined: [],
+  calculated: [],
+  parts: [],
+  routines: [],
+  stated: [],
+  unused: [],
+  said: new Map(),
+  ever: new Map(),
+  standings: new Map(),
+  lightWasFor: new Map(),
+  pending: [],
+});
+
+/** An instrument itself, with all it has: a drawing for each machine it is, none of them set. */
+export const hardwareDrawings = (instrument: NonNullable<RecordedLike["recordedWith"]>): Drawing[] => {
+  const machines = machinesOf(instrument);
+  return machines.all.flatMap((one): Drawing[] => {
+    if (one === "light") return machines.light?.elements.length ? [{ kind: "light", path: wholePath(machines.light, UNUSED) }] : [];
+    const drawing = drawn(one, machines, UNUSED, {});
+    return drawing ? [drawing] : [];
   });
 };
 

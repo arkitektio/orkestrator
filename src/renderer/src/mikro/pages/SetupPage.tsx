@@ -1,20 +1,27 @@
 import { useDialog } from "@/core/dialogs/registry";
 import { asDetailQueryRoute } from "@/core/layout/routes/DetailQueryRoute";
 import { Sidebars } from "@/core/layout/Sidebars";
-import { MikroInstrument, MikroSetup } from "@/core/linkers";
+import { MikroPart, MikroSetup } from "@/core/linkers";
 import { reportErrorAs } from "@/core/notify";
 import { Button } from "@/core/ui/button";
 import { PageAction } from "@/core/ui/page-action";
-import { Ban, CalendarPlus, Clock, X } from "lucide-react";
+import { cn } from "@/core/util/utils";
+import { Ban, CalendarPlus, Clock, Cog, Microscope, X } from "lucide-react";
 import { useMemo } from "react";
-import { Ordering, PlanStatus, useDeleteSetupBlockMutation, useGetPlannedEventsQuery, useGetSetupQuery } from "../api/graphql";
-import { shortRef } from "../components/instrument/instrumentFacts";
+import { type DetailSetupFragment, Ordering, PlanStatus, useDeleteSetupBlockMutation, useGetPlannedEventsQuery, useGetSetupQuery, useSetInstrumentSetupMutation } from "../api/graphql";
+import { SetupDatasets } from "../components/instrument/AcquiredDatasets";
+import { instrumentTitle, kindLabel, partMake } from "../components/instrument/instrumentFacts";
+import { InstrumentUses } from "../components/instrument/InstrumentUses";
+import { partTitle } from "../components/instrument/partFacts";
+import { PartIcon } from "../components/instrument/PartTile";
 import { InfoRail } from "../components/knowledge/InfoRail";
 import { PageBody } from "../components/knowledge/ObjectHeader";
 import { Panel, When } from "../components/knowledge/parts";
 import { PlanList } from "../components/schedule/PlanList";
 import { ScheduleStrip } from "../components/schedule/ScheduleStrip";
 import { hoursText, rangeText } from "../components/schedule/scheduleTime";
+import { isThere, stayText, thereFirst } from "../components/schedule/setupHardware";
+import { HARDWARE_REFRESH } from "../forms/schedule/refresh";
 import { SCHEDULE_REFRESH } from "../forms/schedule/SetupForms";
 import { MIKRO_HELP } from "../help";
 import { RekuestGuard } from "@/rekuest/api/hooks";
@@ -56,16 +63,81 @@ const Booked = ({ setup }: { setup: string }) => {
   );
 };
 
+/** The parts it has, and the ones it had: each with its time. Nothing when none was said. */
+const Parts = ({ setup, onEdit }: { setup: DetailSetupFragment; onEdit: () => void }) => {
+  if (setup.parts.length === 0) return null;
+  return (
+    <Panel
+      title="Parts"
+      count={setup.parts.length}
+      flush
+      actions={
+        <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={onEdit}>
+          Change
+        </Button>
+      }
+    >
+      <div className="divide-y divide-border/50">
+        {thereFirst(setup.parts).map((stay) => {
+          const { part } = stay;
+          const make = partMake(part);
+          return (
+            <MikroPart.Smart key={stay.id} object={part}>
+              <div className={cn("flex min-w-0 items-center gap-2 px-3 py-1.5 text-sm", !isThere(stay) && "opacity-60")}>
+                <PartIcon kind={part.kind} />
+                <MikroPart.DetailLink object={part} className="min-w-0 truncate font-medium hover:underline">
+                  {partTitle(part)}
+                </MikroPart.DetailLink>
+                <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                  {[kindLabel(part.kind), make !== partTitle(part) && make].filter(Boolean).join(" · ")}
+                </span>
+                <span className="shrink-0 text-xs text-muted-foreground">{stayText(stay)}</span>
+              </div>
+            </MikroPart.Smart>
+          );
+        })}
+      </div>
+    </Panel>
+  );
+};
+
+/** What it was, each time its hardware changed. Nothing when no instrument was said to be it. */
+const Instruments = ({ setup, onAdd }: { setup: DetailSetupFragment; onAdd: () => void }) => {
+  const [put] = useSetInstrumentSetupMutation({ refetchQueries: HARDWARE_REFRESH });
+  if (setup.revisions.length === 0) return null;
+  return (
+    <Panel
+      title="Instruments"
+      count={setup.revisions.length}
+      flush
+      actions={
+        <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={onAdd}>
+          Add
+        </Button>
+      }
+    >
+      <InstrumentUses
+        instruments={setup.revisions}
+        onTakeOut={(instrument) =>
+          void put({ variables: { input: { instrument: instrument.id, setup: null } } }).catch(reportErrorAs(`Couldn't take ${instrumentTitle(instrument)} out`))
+        }
+      />
+    </Panel>
+  );
+};
+
 /**
  * One setup: its week (closed, taken and free, where a click plans in a free
- * slot), the times it is blocked, and what is planned on it. Its hours and
- * instruments are at the side.
+ * slot), the times it is blocked, what is planned on it, the hardware it is
+ * made of, and what was acquired on it. Its hours are at the side.
  */
 export const SetupPage = asDetailQueryRoute(useGetSetupQuery, ({ data }) => {
   const setup = data.setup;
   const { openDialog } = useDialog();
   const [unblock] = useDeleteSetupBlockMutation({ refetchQueries: SCHEDULE_REFRESH });
   const editHours = () => openDialog("setsetuphours", { setup: setup.id });
+  const editParts = () => openDialog("setupparts", { setup: setup.id });
+  const addInstruments = () => openDialog("setupinstruments", { setup: setup.id });
   return (
     <MikroSetup.ModelPage
       object={setup}
@@ -75,6 +147,12 @@ export const SetupPage = asDetailQueryRoute(useGetSetupQuery, ({ data }) => {
       actions={<MikroSetup.Actions object={setup} />}
       pageActions={
         <>
+          <PageAction size="sm" icon={<Cog className="h-4 w-4" />} onClick={editParts}>
+            Parts
+          </PageAction>
+          <PageAction size="sm" icon={<Microscope className="h-4 w-4" />} onClick={addInstruments}>
+            Add Instruments
+          </PageAction>
           <PageAction size="sm" icon={<Clock className="h-4 w-4" />} onClick={editHours}>
             Hours
           </PageAction>
@@ -101,18 +179,6 @@ export const SetupPage = asDetailQueryRoute(useGetSetupQuery, ({ data }) => {
                 </button>,
               ],
               ["Time zone", setup.hours?.timezone],
-              [
-                "Instruments",
-                setup.revisions.length > 0 && (
-                  <div key="instruments" className="flex flex-col gap-0.5">
-                    {setup.revisions.map((instrument) => (
-                      <MikroInstrument.DetailLink key={instrument.id} object={instrument} className="hover:underline">
-                        {instrument.name ?? <span className="font-mono">{shortRef(instrument.ref)}</span>}
-                      </MikroInstrument.DetailLink>
-                    ))}
-                  </div>
-                ),
-              ],
               ["Datasets", setup.datasetCount > 0 && String(setup.datasetCount)],
               ["Made", <When key="made" at={setup.createdAt} />],
             ]}
@@ -156,6 +222,9 @@ export const SetupPage = asDetailQueryRoute(useGetSetupQuery, ({ data }) => {
           <Booked setup={setup.id} />
         </RekuestGuard>
         <Upcoming setup={setup.id} />
+        <Parts setup={setup} onEdit={editParts} />
+        <Instruments setup={setup} onAdd={addInstruments} />
+        <SetupDatasets setup={setup} />
       </PageBody>
     </MikroSetup.ModelPage>
   );
