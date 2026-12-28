@@ -439,6 +439,7 @@ Input describing a built app image to register (its manifest, image, selectors a
 """
 input AppImageInput {
   appImageId: String!
+  capabilities: [CapabilityInput!] = null
   flavourName: String = null
   image: DockerImageInput!
   inspection: InspectionInput!
@@ -799,8 +800,18 @@ type Backend {
   clientId: String!
   id: ID!
 
+  """
+  What tells this installation of the deployer from others on its device.
+  """
+  instanceId: String
+
   """The kind of backend (its runtime type)."""
   kind: String!
+
+  """
+  When its deployer last declared it. A running one does so about once a minute; when it stops, the statuses of its pods go stale.
+  """
+  lastHeartbeat: DateTime!
 
   """The human-readable name of this backend."""
   name: String!
@@ -991,6 +1002,61 @@ type CPUSelector implements Selector {
   Scoring weight of a preferred (non-required) selector; deployers prefer candidates with the highest sum of satisfied weights.
   """
   weight: Int!
+}
+
+"""
+Something a flavour must be granted where it runs: a device, a folder, shared memory, the internet. Which fields are set depends on the kind.
+"""
+type Capability {
+  """linux_capability: which, without `CAP_`."""
+  cap: String
+
+  """Why the app needs it."""
+  description: String
+
+  """device: video, serial, usb, dri or other."""
+  deviceClass: String
+
+  """
+  internet: the hosts it reaches; none is any. Declared by the app, not enforced.
+  """
+  hosts: [String!]!
+
+  """
+  container_engine, device, folder, host_network, internet, linux_capability or shared_memory; a newer release may name another.
+  """
+  kind: String!
+
+  """shared_memory: how much, in MB."""
+  min: Int
+
+  """What it is called within the flavour."""
+  name: String!
+
+  """folder: whether the app only reads it."""
+  readOnly: Boolean
+
+  """Whether the app does not run without it."""
+  required: Boolean!
+
+  """Where a socket, device or folder appears in the container."""
+  target: String
+}
+
+"""
+Something the app must be granted where it runs (a device, shared memory, the internet).
+"""
+input CapabilityInput {
+  cap: String = null
+  description: String = null
+  deviceClass: String = null
+  hosts: [String!]! = []
+  kind: String!
+  min: Int = null
+  name: String!
+  readOnly: Boolean = null
+  required: Boolean! = true
+  target: String = null
 }
 
 """
@@ -1652,6 +1718,11 @@ scalar DateTime
 
 """Input for declaring (registering or updating) a backend."""
 input DeclareBackendInput {
+  """
+  What tells this installation of the app from others on its device. With it, a new release of the app keeps the backend.
+  """
+  instanceId: String = null
+
   """The kind of backend (its runtime type)."""
   kind: String!
 
@@ -2185,6 +2256,11 @@ type Flavour {
   Blok implementation manifests declared by this flavour's inspection (rekuest_core BlokImplementationInput shape): the app's logo, its actions' logos, panels and scenes.
   """
   bloks: UntypedParams!
+
+  """
+  What the deployer must grant it. Null when its release is from before one could say so.
+  """
+  capabilities: [Capability!]
 
   """The action definitions this flavour provides."""
   definitions(filters: DefinitionFilter, ordering: [DefinitionOrder!]! = [], pagination: OffsetPaginationInput): [Definition!]!
@@ -2843,7 +2919,9 @@ type Mutation {
   """Register a running pod for a deployment on a backend."""
   createPod(input: CreatePodInput!): Pod!
 
-  """Declare (register or update) a backend for the current client."""
+  """
+  Declare (register or update) your backend. Declaring it again is its heartbeat.
+  """
   declareBackend(input: DeclareBackendInput!): Backend!
 
   """Declare (register or update) a resource on one of your backends."""
@@ -3566,12 +3644,17 @@ type Release {
   app: App!
 
   """
-  The digest an approval of this release is pinned to (identity, scopes, requirements, images). Changes whenever the release is re-published differently.
+  The digest an approval of this release is pinned to (identity, scopes, requirements, settings, capabilities, images). Changes whenever the release is re-published differently.
   """
   approvalDigest: String!
 
   """Standing approvals to run this release, newest first."""
   approvals(filters: ReleaseApprovalFilter, pagination: OffsetPaginationInput): [ReleaseApproval!]!
+
+  """
+  What the release's flavours must be granted where they run. Null when the release is from before one could say so: that it needs none is then not known.
+  """
+  capabilities: [Capability!]
 
   """
   The channel this is the latest build of. Null for a release proper, which never changes.
@@ -3636,6 +3719,11 @@ type Release {
   The settings the release's flavours read from Lok, by key: secrets among them are read as whoever installs it.
   """
   settings: [ReleaseSetting!]!
+
+  """
+  The newer release an app running this one can be updated to, and what it asks for besides. Null when this is the newest. By version, without pre-releases; on a channel, its latest build.
+  """
+  update: ReleaseUpdate
 
   """The semantic version of this release."""
   version: String!
@@ -3773,6 +3861,29 @@ type ReleaseSetting {
 
   """A secret (an API key, a license) the app reads as you."""
   secret: Boolean!
+}
+
+"""
+A newer release of an app, and what it asks for that the one before it did not.
+"""
+type ReleaseUpdate {
+  """Whether it asks for anything besides: if not, only the images change."""
+  asksForMore: Boolean!
+
+  """What it must be granted besides, or on other terms."""
+  capabilities: [Capability!]!
+
+  """The newer release."""
+  release: Release!
+
+  """The services it uses besides."""
+  requirements: [Requirement!]!
+
+  """The scopes it asks for besides."""
+  scopes: [String!]!
+
+  """The settings it reads besides, or reads as another kind."""
+  settings: [ReleaseSetting!]!
 }
 
 """

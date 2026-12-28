@@ -301,6 +301,7 @@ export enum AppHardware {
 /** Input describing a built app image to register (its manifest, image, selectors and inspection). */
 export type AppImageInput = {
   appImageId: Scalars['String']['input'];
+  capabilities?: InputMaybe<Array<CapabilityInput>>;
   flavourName?: InputMaybe<Scalars['String']['input']>;
   image: DockerImageInput;
   inspection: InspectionInput;
@@ -521,8 +522,12 @@ export type Backend = {
   /** The OAuth2 client ID of this backend. */
   clientId: Scalars['String']['output'];
   id: Scalars['ID']['output'];
+  /** What tells this installation of the deployer from others on its device. */
+  instanceId?: Maybe<Scalars['String']['output']>;
   /** The kind of backend (its runtime type). */
   kind: Scalars['String']['output'];
+  /** When its deployer last declared it. A running one does so about once a minute; when it stops, the statuses of its pods go stale. */
+  lastHeartbeat: Scalars['DateTime']['output'];
   /** The human-readable name of this backend. */
   name: Scalars['String']['output'];
   /** The organization this backend belongs to. */
@@ -656,6 +661,45 @@ export type CpuSelector = Selector & {
   required: Scalars['Boolean']['output'];
   /** Scoring weight of a preferred (non-required) selector; deployers prefer candidates with the highest sum of satisfied weights. */
   weight: Scalars['Int']['output'];
+};
+
+/** Something a flavour must be granted where it runs: a device, a folder, shared memory, the internet. Which fields are set depends on the kind. */
+export type Capability = {
+  __typename?: 'Capability';
+  /** linux_capability: which, without `CAP_`. */
+  cap?: Maybe<Scalars['String']['output']>;
+  /** Why the app needs it. */
+  description?: Maybe<Scalars['String']['output']>;
+  /** device: video, serial, usb, dri or other. */
+  deviceClass?: Maybe<Scalars['String']['output']>;
+  /** internet: the hosts it reaches; none is any. Declared by the app, not enforced. */
+  hosts: Array<Scalars['String']['output']>;
+  /** container_engine, device, folder, host_network, internet, linux_capability or shared_memory; a newer release may name another. */
+  kind: Scalars['String']['output'];
+  /** shared_memory: how much, in MB. */
+  min?: Maybe<Scalars['Int']['output']>;
+  /** What it is called within the flavour. */
+  name: Scalars['String']['output'];
+  /** folder: whether the app only reads it. */
+  readOnly?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether the app does not run without it. */
+  required: Scalars['Boolean']['output'];
+  /** Where a socket, device or folder appears in the container. */
+  target?: Maybe<Scalars['String']['output']>;
+};
+
+/** Something the app must be granted where it runs (a device, shared memory, the internet). */
+export type CapabilityInput = {
+  cap?: InputMaybe<Scalars['String']['input']>;
+  description?: InputMaybe<Scalars['String']['input']>;
+  deviceClass?: InputMaybe<Scalars['String']['input']>;
+  hosts?: Array<Scalars['String']['input']>;
+  kind: Scalars['String']['input'];
+  min?: InputMaybe<Scalars['Int']['input']>;
+  name: Scalars['String']['input'];
+  readOnly?: InputMaybe<Scalars['Boolean']['input']>;
+  required?: Scalars['Boolean']['input'];
+  target?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** A curated list of repositories the organization reads, e.g. arkitekt.live's default list: the ones the hub's config names (`ensured`) and the ones the organization added (`createCatalog`). */
@@ -1153,6 +1197,8 @@ export type CustomReturnWidgetInput = {
 
 /** Input for declaring (registering or updating) a backend. */
 export type DeclareBackendInput = {
+  /** What tells this installation of the app from others on its device. With it, a new release of the app keeps the backend. */
+  instanceId?: InputMaybe<Scalars['String']['input']>;
   /** The kind of backend (its runtime type). */
   kind: Scalars['String']['input'];
   /** The human-readable name of the backend. */
@@ -1557,6 +1603,8 @@ export type Flavour = {
   blokImplementations: Array<FlavourBlok>;
   /** Blok implementation manifests declared by this flavour's inspection (rekuest_core BlokImplementationInput shape): the app's logo, its actions' logos, panels and scenes. */
   bloks: Scalars['UntypedParams']['output'];
+  /** What the deployer must grant it. Null when its release is from before one could say so. */
+  capabilities?: Maybe<Array<Capability>>;
   /** The action definitions this flavour provides. */
   definitions: Array<Definition>;
   /** The deployments that run this flavour. */
@@ -2016,7 +2064,7 @@ export type Mutation = {
   createGithubRepo: GithubRepo;
   /** Register a running pod for a deployment on a backend. */
   createPod: Pod;
-  /** Declare (register or update) a backend for the current client. */
+  /** Declare (register or update) your backend. Declaring it again is its heartbeat. */
   declareBackend: Backend;
   /** Declare (register or update) a resource on one of your backends. */
   declareResource: Resource;
@@ -2822,10 +2870,12 @@ export type Release = {
   __typename?: 'Release';
   /** The app this release belongs to. */
   app: App;
-  /** The digest an approval of this release is pinned to (identity, scopes, requirements, images). Changes whenever the release is re-published differently. */
+  /** The digest an approval of this release is pinned to (identity, scopes, requirements, settings, capabilities, images). Changes whenever the release is re-published differently. */
   approvalDigest: Scalars['String']['output'];
   /** Standing approvals to run this release, newest first. */
   approvals: Array<ReleaseApproval>;
+  /** What the release's flavours must be granted where they run. Null when the release is from before one could say so: that it needs none is then not known. */
+  capabilities?: Maybe<Array<Capability>>;
   /** The channel this is the latest build of. Null for a release proper, which never changes. */
   channel?: Maybe<Scalars['String']['output']>;
   /** The deployments that run a flavour of this release. */
@@ -2857,6 +2907,8 @@ export type Release = {
   scopes: Array<Scalars['String']['output']>;
   /** The settings the release's flavours read from Lok, by key: secrets among them are read as whoever installs it. */
   settings: Array<ReleaseSetting>;
+  /** The newer release an app running this one can be updated to, and what it asks for besides. Null when this is the newest. By version, without pre-releases; on a channel, its latest build. */
+  update?: Maybe<ReleaseUpdate>;
   /** The semantic version of this release. */
   version: Scalars['String']['output'];
 };
@@ -2982,6 +3034,23 @@ export type ReleaseSetting = {
   optional: Scalars['Boolean']['output'];
   /** A secret (an API key, a license) the app reads as you. */
   secret: Scalars['Boolean']['output'];
+};
+
+/** A newer release of an app, and what it asks for that the one before it did not. */
+export type ReleaseUpdate = {
+  __typename?: 'ReleaseUpdate';
+  /** Whether it asks for anything besides: if not, only the images change. */
+  asksForMore: Scalars['Boolean']['output'];
+  /** What it must be granted besides, or on other terms. */
+  capabilities: Array<Capability>;
+  /** The newer release. */
+  release: Release;
+  /** The services it uses besides. */
+  requirements: Array<Requirement>;
+  /** The scopes it asks for besides. */
+  scopes: Array<Scalars['String']['output']>;
+  /** The settings it reads besides, or reads as another kind. */
+  settings: Array<ReleaseSetting>;
 };
 
 /** A blok a GitHub repository publishes on its own, in its `.arkitekt/bloks.yaml`. Read when its repository is scanned; nothing of it runs here. It is installed by copying it into rekuest as a custom blok (`installInput`), which keeps its `origin`. */
@@ -3688,6 +3757,8 @@ export type ReleaseApprovalFragment = (
   { __typename?: 'ReleaseApproval', backends: Array<{ __typename?: 'Backend', id: string, name: string }> }
   & ListReleaseApprovalFragment
 );
+
+export type CapabilityFragment = { __typename?: 'Capability', kind: string, name: string, description?: string | null, required: boolean, target?: string | null, readOnly?: boolean | null, deviceClass?: string | null, cap?: string | null, min?: number | null, hosts: Array<string> };
 
 export type ApprovableReleaseFragment = { __typename?: 'Release', id: string, name: string, version: string, logo?: string | null, originalLogo?: string | null, scopes: Array<string>, approvalDigest: string, digestPinned: boolean, mandateManifest: any, logoBlok?: (
     { __typename?: 'FlavourBlok' }
@@ -4431,6 +4502,16 @@ export type GetApprovableReleaseQuery = { __typename?: 'Query', release: (
     & ApprovableReleaseFragment
   ) };
 
+export type ReleaseCapabilitiesQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type ReleaseCapabilitiesQuery = { __typename?: 'Query', release: { __typename?: 'Release', id: string, capabilities?: Array<(
+      { __typename?: 'Capability' }
+      & CapabilityFragment
+    )> | null } };
+
 export type ListBackendsQueryVariables = Exact<{
   filters?: InputMaybe<BackendFilter>;
   pagination?: InputMaybe<OffsetPaginationInput>;
@@ -4607,6 +4688,22 @@ export type PodLatestLogsQueryVariables = Exact<{
 
 
 export type PodLatestLogsQuery = { __typename?: 'Query', pod: { __typename?: 'Pod', id: string, latestLogDump?: { __typename?: 'LogDump', logs: string, createdAt: any } | null } };
+
+export type PodUpkeepQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type PodUpkeepQuery = { __typename?: 'Query', pod: { __typename?: 'Pod', id: string, backend: { __typename?: 'Backend', id: string, instanceId?: string | null, lastHeartbeat: any }, deployment: { __typename?: 'Deployment', id: string, approval?: (
+        { __typename?: 'ReleaseApproval' }
+        & ListReleaseApprovalFragment
+      ) | null, flavour: { __typename?: 'Flavour', id: string, release: { __typename?: 'Release', id: string, update?: { __typename?: 'ReleaseUpdate', scopes: Array<string>, asksForMore: boolean, release: (
+              { __typename?: 'Release' }
+              & ApprovableReleaseFragment
+            ), requirements: Array<{ __typename?: 'Requirement', service: string, optional: boolean }>, settings: Array<{ __typename?: 'ReleaseSetting', key: string, secret: boolean }>, capabilities: Array<(
+              { __typename?: 'Capability' }
+              & CapabilityFragment
+            )> } | null } } } } };
 
 export type ListReleasesQueryVariables = Exact<{
   filters?: InputMaybe<ReleaseFilter>;
@@ -4943,6 +5040,20 @@ export const ReleaseApprovalFragmentDoc = gql`
   }
 }
     ${ListReleaseApprovalFragmentDoc}`;
+export const CapabilityFragmentDoc = gql`
+    fragment Capability on Capability {
+  kind
+  name
+  description
+  required
+  target
+  readOnly
+  deviceClass
+  cap
+  min
+  hosts
+}
+    `;
 export const ApprovableReleaseFragmentDoc = gql`
     fragment ApprovableRelease on Release {
   id
@@ -6629,6 +6740,44 @@ export function useGetApprovableReleaseLazyQuery(baseOptions?: ApolloReactHooks.
 export type GetApprovableReleaseQueryHookResult = ReturnType<typeof useGetApprovableReleaseQuery>;
 export type GetApprovableReleaseLazyQueryHookResult = ReturnType<typeof useGetApprovableReleaseLazyQuery>;
 export type GetApprovableReleaseQueryResult = Apollo.QueryResult<GetApprovableReleaseQuery, GetApprovableReleaseQueryVariables>;
+export const ReleaseCapabilitiesDocument = gql`
+    query ReleaseCapabilities($id: ID!) {
+  release(id: $id) {
+    id
+    capabilities {
+      ...Capability
+    }
+  }
+}
+    ${CapabilityFragmentDoc}`;
+
+/**
+ * __useReleaseCapabilitiesQuery__
+ *
+ * To run a query within a React component, call `useReleaseCapabilitiesQuery` and pass it any options that fit your needs.
+ * When your component renders, `useReleaseCapabilitiesQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useReleaseCapabilitiesQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useReleaseCapabilitiesQuery(baseOptions: ApolloReactHooks.QueryHookOptions<ReleaseCapabilitiesQuery, ReleaseCapabilitiesQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<ReleaseCapabilitiesQuery, ReleaseCapabilitiesQueryVariables>(ReleaseCapabilitiesDocument, options);
+      }
+export function useReleaseCapabilitiesLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<ReleaseCapabilitiesQuery, ReleaseCapabilitiesQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<ReleaseCapabilitiesQuery, ReleaseCapabilitiesQueryVariables>(ReleaseCapabilitiesDocument, options);
+        }
+export type ReleaseCapabilitiesQueryHookResult = ReturnType<typeof useReleaseCapabilitiesQuery>;
+export type ReleaseCapabilitiesLazyQueryHookResult = ReturnType<typeof useReleaseCapabilitiesLazyQuery>;
+export type ReleaseCapabilitiesQueryResult = Apollo.QueryResult<ReleaseCapabilitiesQuery, ReleaseCapabilitiesQueryVariables>;
 export const ListBackendsDocument = gql`
     query ListBackends($filters: BackendFilter, $pagination: OffsetPaginationInput) {
   backends(filters: $filters, pagination: $pagination) {
@@ -7344,6 +7493,78 @@ export function usePodLatestLogsLazyQuery(baseOptions?: ApolloReactHooks.LazyQue
 export type PodLatestLogsQueryHookResult = ReturnType<typeof usePodLatestLogsQuery>;
 export type PodLatestLogsLazyQueryHookResult = ReturnType<typeof usePodLatestLogsLazyQuery>;
 export type PodLatestLogsQueryResult = Apollo.QueryResult<PodLatestLogsQuery, PodLatestLogsQueryVariables>;
+export const PodUpkeepDocument = gql`
+    query PodUpkeep($id: ID!) {
+  pod(id: $id) {
+    id
+    backend {
+      id
+      instanceId
+      lastHeartbeat
+    }
+    deployment {
+      id
+      approval {
+        ...ListReleaseApproval
+      }
+      flavour {
+        id
+        release {
+          id
+          update {
+            release {
+              ...ApprovableRelease
+            }
+            scopes
+            requirements {
+              service
+              optional
+            }
+            settings {
+              key
+              secret
+            }
+            capabilities {
+              ...Capability
+            }
+            asksForMore
+          }
+        }
+      }
+    }
+  }
+}
+    ${ListReleaseApprovalFragmentDoc}
+${ApprovableReleaseFragmentDoc}
+${CapabilityFragmentDoc}`;
+
+/**
+ * __usePodUpkeepQuery__
+ *
+ * To run a query within a React component, call `usePodUpkeepQuery` and pass it any options that fit your needs.
+ * When your component renders, `usePodUpkeepQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = usePodUpkeepQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function usePodUpkeepQuery(baseOptions: ApolloReactHooks.QueryHookOptions<PodUpkeepQuery, PodUpkeepQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<PodUpkeepQuery, PodUpkeepQueryVariables>(PodUpkeepDocument, options);
+      }
+export function usePodUpkeepLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<PodUpkeepQuery, PodUpkeepQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<PodUpkeepQuery, PodUpkeepQueryVariables>(PodUpkeepDocument, options);
+        }
+export type PodUpkeepQueryHookResult = ReturnType<typeof usePodUpkeepQuery>;
+export type PodUpkeepLazyQueryHookResult = ReturnType<typeof usePodUpkeepLazyQuery>;
+export type PodUpkeepQueryResult = Apollo.QueryResult<PodUpkeepQuery, PodUpkeepQueryVariables>;
 export const ListReleasesDocument = gql`
     query ListReleases($filters: ReleaseFilter, $pagination: OffsetPaginationInput) {
   releases(filters: $filters, pagination: $pagination) {

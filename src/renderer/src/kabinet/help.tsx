@@ -113,6 +113,7 @@ export const KABINET_HELP = {
         <>The header button reads <b>Installed</b> once you have approved the release. Press it again to approve another deployer.</>,
         <>The menu at the right end of the page header offers the same <b>Install…</b> and <b>Deploy…</b> actions.</>,
         <>Every new version needs its own approval.</>,
+        <>Before you approve, <b>Gets from the machine</b> lists what the app is granted where it runs, such as internet access. The app states this itself.</>,
       ]}
     />
   ),
@@ -164,6 +165,7 @@ export const KABINET_HELP = {
       intro="A pod is one running copy of an app on a backend. Come here to check that it started and to read what it logged."
       steps={[
         <>Read the line under the app name for the pod’s status and the backend it runs on.</>,
+        <>When a newer version is out, a note says so and what it asks for besides. Press <b>Update</b>, or <b>Review and update</b> when there is something to agree to; the running version stays until the new one has signed in.</>,
         <>Under <b>About</b>, read the backend, resource, release, flavour and deployment; click one to open it. The <b>Info</b> tab of the sidebar adds the pod’s ids.</>,
         <>Under <b>Runs as</b>, read the user the app is signed in as, and click the approval link to open the permission this pod runs under.</>,
         <>Read <b>Logs</b> to see what the app printed when its backend last read them; type in <b>Filter lines</b> to narrow them, or press the copy button to copy them.</>,

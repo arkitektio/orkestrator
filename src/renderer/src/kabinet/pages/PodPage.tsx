@@ -20,6 +20,7 @@ import { AppIcon } from "../components/AppIcon";
 import { DetailSection, FactGrid } from "../components/DetailSection";
 import { IconForBackendKind } from "../components/IconForBackendKind";
 import { PodLog } from "../components/PodLog";
+import { PodUpkeep } from "../components/PodUpkeep";
 import { APPROVAL_STATUS_LABEL, approvalStatus } from "../lib/approvals";
 import { POD_STATUS_DOT, podStatusLabel } from "../lib/podStatus";
 import { KABINET_HELP } from "../help";
@@ -135,6 +136,8 @@ const PodPage = asDetailQueryRoute(useGetPodQuery, ({ data }) => {
             </p>
           </div>
         </header>
+
+        <PodUpkeep pod={pod.id} clientId={pod.backend.clientId} />
 
         <DetailSection title="About">
           <FactGrid

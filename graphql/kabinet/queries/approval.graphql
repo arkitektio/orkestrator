@@ -18,3 +18,14 @@ query GetApprovableRelease($id: ID!) {
     ...ApprovableRelease
   }
 }
+
+# Apart from the approvable release, so a kabinet from before capabilities can
+# still have one approved. Null: the release is too old to say.
+query ReleaseCapabilities($id: ID!) {
+  release(id: $id) {
+    id
+    capabilities {
+      ...Capability
+    }
+  }
+}

@@ -2,8 +2,6 @@ import { useSelf } from "@/core/connection/useSelf";
 import type { AwaitedDialogProps } from "@/core/dialogs/DialogProvider";
 import { useDialog } from "@/core/dialogs/registry";
 import { useDialogSubmit } from "@/core/dialogs/useDialogSubmit";
-import { useOperation } from "@/core/modules/hooks/useOperation";
-import type { JSONObject } from "@/core/types";
 import { Alert, AlertDescription } from "@/core/ui/alert";
 import { Badge } from "@/core/ui/badge";
 import { Button } from "@/core/ui/button";
@@ -17,13 +15,7 @@ import { cn } from "@/core/util/utils";
 import { useApprovalInstallersQuery } from "@/rekuest/api/graphql";
 import { CheckCircle2, Rocket, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useMemo, useState } from "react";
-import {
-  type ApprovableReleaseFragment,
-  GetApprovableReleaseDocument,
-  ListReleaseApprovalsDocument,
-  useApproveReleaseMutation,
-  useGetApprovableReleaseQuery,
-} from "../api/graphql";
+import { type ApprovableReleaseFragment, useGetApprovableReleaseQuery } from "../api/graphql";
 import { releaseIdentity } from "../appIdentity";
 import { AppIcon } from "../components/AppIcon";
 import {
@@ -35,9 +27,11 @@ import {
   releaseRequirements,
   reusableApproval,
 } from "../lib/approvals";
+import { useAuthorizeRelease } from "../lib/authorize";
 import { splitByMandate, useMandateStatuses } from "../lib/mandates";
 import { DeployReleaseDialog } from "./DeployReleaseDialog";
 import { NoPluginEngine, Section } from "./parts";
+import { ReleaseCapabilities } from "./ReleaseCapabilities";
 import { ReleaseSecrets, useReleaseSecrets } from "./ReleaseSecrets";
 
 /**
@@ -74,7 +68,8 @@ const DeployerChoice = ({
 
 /**
  * What the approval hands over, for the user to read before saying yes: the
- * scopes the app signs in with, the services it reaches, the images that run.
+ * scopes the app signs in with, the services it reaches, what the machine
+ * grants it, the images that run.
  */
 const Review = ({ release }: { release: ApprovableReleaseFragment }) => {
   const requirements = useMemo(() => releaseRequirements(release.flavours), [release.flavours]);
@@ -116,6 +111,8 @@ const Review = ({ release }: { release: ApprovableReleaseFragment }) => {
           </ul>
         </Section>
       )}
+
+      <ReleaseCapabilities release={release.id} />
 
       {images.length > 0 && (
         <Section title={images.length === 1 ? "Runs the image" : "Runs one of the images"}>
@@ -172,16 +169,7 @@ export const InstallReleaseDialog = (
   const self = useSelf();
   const { data, error } = useGetApprovableReleaseQuery({ variables: { id: props.release } });
   const installersQuery = useApprovalInstallersQuery();
-  const createMandate = useOperation<{ id: string }>("lok.createMandate");
-  const revokeMandate = useOperation("lok.revokeMandate");
-  const [approve] = useApproveReleaseMutation({
-    // Awaited: the deploy step reads the new approval from the refetched release.
-    awaitRefetchQueries: true,
-    refetchQueries: [
-      { query: GetApprovableReleaseDocument, variables: { id: props.release } },
-      ListReleaseApprovalsDocument,
-    ],
-  });
+  const authorizeRelease = useAuthorizeRelease();
 
   const installers = useMemo(
     () => (installersQuery.data?.implementations ?? []).filter(isApprovalInstaller),
@@ -224,44 +212,17 @@ export const InstallReleaseDialog = (
   const maxClientsValue = maxClients.trim() === "" ? null : Number(maxClients);
   const maxClientsInvalid = maxClientsValue !== null && (!Number.isInteger(maxClientsValue) || maxClientsValue < 1);
 
-  const newApproval = async (target: ApprovableReleaseFragment, agentIdentifier: string): Promise<string> => {
-    const mandate = await createMandate({
-      agent: agentIdentifier,
-      manifest: target.mandateManifest as JSONObject,
-      attestation: target.approvalDigest,
-      agentDeviceId: lockedHost?.agent.device?.deviceId ?? null,
-      maxClients: maxClientsValue,
-      expiresInDays,
-      settingPicks: secrets.settingPicks,
-    });
-    try {
-      const result = await approve({
-        variables: {
-          input: {
-            release: target.id,
-            mandate: mandate.id,
-            agent: agentIdentifier,
-            digest: target.approvalDigest,
-          },
-        },
-      });
-      const id = result.data?.approveRelease.id;
-      if (!id) throw new Error("Kabinet did not record the approval");
-      return id;
-    } catch (cause) {
-      // A mandate with no approval is a standing grant nothing tracks: take
-      // it back rather than leave it live in lok.
-      await revokeMandate({ id: mandate.id }).catch(() => undefined);
-      throw cause;
-    }
-  };
-
   // Stays open on success: the deploy step follows in the same dialog, or,
   // awaited, the approval is the answer (and awaitDialog closes it).
   const { submit, submitting: busy } = useDialogSubmit(
     async () => {
       if (!release || !agent) return null;
-      return await newApproval(release, agent);
+      return await authorizeRelease(release, agent, {
+        agentDeviceId: lockedHost?.agent.device?.deviceId ?? null,
+        maxClients: maxClientsValue,
+        expiresInDays,
+        settingPicks: secrets.settingPicks,
+      });
     },
     {
       errorTitle: "Couldn't authorize the release",

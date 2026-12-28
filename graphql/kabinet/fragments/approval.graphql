@@ -39,6 +39,20 @@ fragment ReleaseApproval on ReleaseApproval {
   }
 }
 
+# What an app must be granted on the machine it runs on.
+fragment Capability on Capability {
+  kind
+  name
+  description
+  required
+  target
+  readOnly
+  deviceClass
+  cap
+  min
+  hosts
+}
+
 # What the install dialog reviews before it asks lok for a mandate: the
 # release's reach (scopes, requirements, settings, images), the digest the approval pins,
 # and the manifest lok takes verbatim. Its live approvals let the dialog reuse

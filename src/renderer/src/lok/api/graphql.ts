@@ -3309,7 +3309,7 @@ export type MandateStatusesQueryVariables = Exact<{
 }>;
 
 
-export type MandateStatusesQuery = { __typename?: 'Query', mandates: Array<{ __typename?: 'Mandate', id: string, isLive: boolean, expiresAt?: any | null, revokedAt?: any | null }> };
+export type MandateStatusesQuery = { __typename?: 'Query', mandates: Array<{ __typename?: 'Mandate', id: string, isLive: boolean, expiresAt?: any | null, revokedAt?: any | null, maxClients?: number | null, agentDevice?: { __typename?: 'Device', id: string } | null }> };
 
 export type StandingMandateQueryVariables = Exact<{
   agent: Scalars['AppIdentifier']['input'];
@@ -6350,6 +6350,10 @@ export const MandateStatusesDocument = gql`
     isLive
     expiresAt
     revokedAt
+    maxClients
+    agentDevice {
+      id
+    }
   }
 }
     `;
