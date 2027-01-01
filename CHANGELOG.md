@@ -1,3 +1,16 @@
+# [8.89.0](https://github.com/arkitektio/orkestrator/compare/v8.88.0...v8.89.0) (2027-01-01)
+
+
+### Features
+
+* **alpaka:** a turn keeps its steps, a message can wait or cancel, and standing instructions ([6d67613](https://github.com/arkitektio/orkestrator/commit/6d67613a8040f6563b7c8d4e2bfea92f9934e9f8))
+* **mikro:** a mask's card lists its objects, and a click zooms to one ([bf286d8](https://github.com/arkitektio/orkestrator/commit/bf286d8cabacd50a46c7ba41dab30743427986ff))
+* **mikro:** build on the backend fields that shipped, and drop their asks ([83949f3](https://github.com/arkitektio/orkestrator/commit/83949f36bbf9c4951c1165fd82744e84560e99c7))
+* **mikro:** open a part from the light path diagram ([a12e2b9](https://github.com/arkitektio/orkestrator/commit/a12e2b900071aec2f8ecefe7f2c79a2041751c4e))
+* **mikro:** scene parts for bloks, and scene events that go where they belong ([60598aa](https://github.com/arkitektio/orkestrator/commit/60598aa29d86c61848460a994386680ce161e48a))
+* **rekuest:** bloks that change while their task shows them, and staged drafts ([39ab6d6](https://github.com/arkitektio/orkestrator/commit/39ab6d6417d6381aae655ca55584a5f8945e4a97))
+* **rekuest:** render_blok draws a blok and hands an agent the picture ([e2727d3](https://github.com/arkitektio/orkestrator/commit/e2727d3645fb63c94bc70a4099c197dc9ee8ccf2))
+
 # [8.88.0](https://github.com/arkitektio/orkestrator/compare/v8.87.0...v8.88.0) (2026-12-28)
 
 
