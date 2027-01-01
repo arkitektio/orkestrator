@@ -37,10 +37,16 @@ export type McpLookPlan =
 
 export type McpOpenArgs = { path?: string; identifier?: string; id?: string };
 
+export type McpRenderArgs = { source: string; width?: number; demo?: string };
+
+/** `picture` is a PNG, base64. */
+export type McpRendering = { picture: string; width: number; height: number; found: string };
+
 export type McpBridgeRequest =
   | { id: string; kind: "context" }
   | { id: string; kind: "look"; target: McpLookTarget }
-  | { id: string; kind: "open"; args: McpOpenArgs };
+  | { id: string; kind: "open"; args: McpOpenArgs }
+  | { id: string; kind: "render"; args: McpRenderArgs };
 
 export type McpBridgeResponse =
   | { id: string; ok: true; result: unknown }

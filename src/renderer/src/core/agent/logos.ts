@@ -73,6 +73,16 @@ export const ACTION_LOGOS: Record<string, ActionLogoDeclaration> = {
       '<Path d="M12 7v9M8.5 12.5L12 16l3.5-3.5" />' +
       "</G>",
   ),
+  // A panel of parts, and the eye looking at it.
+  render_blok: actionLogo(
+    "render_blok",
+    "Look at how a blok is drawn",
+    '<Rect x="2.5" y="3" width="19" height="13" rx="1.5" fill="surface" />' +
+      '<Path d="M5.5 6.5h6M5.5 9.5h4" stroke="muted" strokeWidth="1.4" />' +
+      '<Rect x="14" y="6" width="4.5" height="4.5" rx="1" fill="muted" stroke="none" />' +
+      '<Path d="M5.5 17s2.4-3.6 6.5-3.6 6.5 3.6 6.5 3.6-2.4 3.6-6.5 3.6S5.5 17 5.5 17z" fill="brand-soft" stroke="brand-strong" strokeWidth="1.6" />' +
+      '<Circle cx="12" cy="17" r="1.7" fill="brand-strong" stroke="none" animate="blink" />',
+  ),
   // A bell, its dot pulsing.
   notify: actionLogo(
     "notify",

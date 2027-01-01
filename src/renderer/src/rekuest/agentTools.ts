@@ -3,6 +3,7 @@ import type { BlokComponentNode } from "@arkitektio/bsx/renderer/runtime/types";
 import type { ApolloClient } from "@apollo/client";
 import { globalRegistry } from "@/core/agent/registry";
 import { orkestratorCatalogSpec } from "@/core/blok/catalog";
+import { renderBlok } from "@/core/blok/render/renderBlok";
 import {
   ActionKind,
   BlokEditorDocument,
@@ -13,12 +14,14 @@ import {
 import { BSX_GUIDE, componentIndex, componentReference, describeAgents, sourceProblems } from "./components/editor/blokAssist";
 import { dependencyDraft, scopeDependency } from "./components/editor/blokDependencies";
 import { openBlokEditor } from "./components/editor/openBlokEditors";
+import { uploadRekuestMedia } from "./datalayer/mediaUpload";
 
 /**
  * What this app offers an assistant that helps design a blok (a replyer in
  * the chat beside the blok editor, which finds these among its callers by
  * their ports): read the blok as BSX with everything needed to write one,
- * look up a component's props, and put a new source into the open editor.
+ * look up a component's props, look at how a draft is drawn, and put a new
+ * source into the open editor.
  *
  * Writing goes into the EDITOR, never to the server: the person sees it in
  * the preview at once and saves it themselves, or undoes it. A source that
@@ -138,5 +141,52 @@ globalRegistry.register(
       { key: "source", kind: PortKind.String, nullable: false, description: 'The whole blok as BSX, starting with <Blok kind="custom" context="panel">' },
     ],
     returns: [{ key: "result", kind: PortKind.String, nullable: false }],
+  },
+);
+
+globalRegistry.register(
+  "render_blok",
+  async (context) => {
+    const { source, width, demo } = context.args as { source: string; width?: number | null; demo?: string | null };
+    try {
+      const { serviceMap } = context.app.connection ?? {};
+      const client = serviceMap?.rekuest?.client as ApolloClient<unknown> | undefined;
+      const datalayer = (serviceMap?.s3?.client as { url?: string } | undefined)?.url;
+      if (!client || !datalayer) throw new Error("There is nowhere to store the picture: rekuest or its datalayer is not available.");
+      const rendering = await renderBlok({ source, width, demo });
+      const picture = await uploadRekuestMedia(client, datalayer, rendering.picture, "blok.png");
+      context.return({ picture, problems: rendering.problems });
+    } catch (error) {
+      context.error(error instanceof Error ? error.message : String(error));
+    }
+  },
+  {
+    key: "render_blok",
+    version: "1",
+    name: "Render a blok",
+    description:
+      "Draws a BSX draft as this app would show it, out of sight and without running any of its actions, and returns the picture with a list of what is visibly wrong (cut-off text, things past the edge, stretched pictures, parts that failed). Look at the picture before showing a blok to a person.",
+    kind: ActionKind.Function,
+    args: [
+      { key: "source", kind: PortKind.String, nullable: false, description: "The whole blok as BSX" },
+      { key: "width", kind: PortKind.Int, nullable: true, description: "The width it is given, in pixels (160 to 1600); 640 when left out" },
+      {
+        key: "demo",
+        kind: PortKind.String,
+        nullable: true,
+        description:
+          'Sample values as a JSON object with any of deps, args, task, queries, subscriptions. An object is its reference: {"args": {"scene": {"__identifier": "@mikro/scene", "object": "5"}}} draws it on the real scene 5',
+      },
+    ],
+    returns: [
+      { key: "picture", kind: PortKind.Structure, identifier: "@rekuest/mediastore", nullable: false, description: "What it looks like (PNG)" },
+      {
+        key: "problems",
+        kind: PortKind.List,
+        nullable: false,
+        description: "What is visibly wrong with it, a sentence each; empty when nothing was found",
+        children: [{ key: "problem", kind: PortKind.String, nullable: false }],
+      },
+    ],
   },
 );

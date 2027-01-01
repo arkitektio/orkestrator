@@ -116,12 +116,25 @@ describe("McpService", () => {
     expect((await rpc(state, { jsonrpc: "2.0", method: "notifications/initialized" })).status).toBe(202);
 
     const list = await (await rpc(state, { jsonrpc: "2.0", id: 2, method: "tools/list" })).json();
-    expect(list.result.tools.map((tool: { name: string }) => tool.name)).toEqual(["get_context", "look", "open"]);
+    expect(list.result.tools.map((tool: { name: string }) => tool.name)).toEqual(["get_context", "look", "open", "render_blok"]);
 
     const call = await (
       await rpc(state, { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "get_context", arguments: {} } })
     ).json();
     expect(JSON.parse(call.result.content[0].text)).toEqual({ tabs: [], views: [] });
+  });
+
+  it("hands a drawn blok back as a picture, with what is wrong with it", async () => {
+    const { state } = await start((request) =>
+      request.kind === "render" ? { picture: "cG5n", width: 672, height: 90, found: `Found: ${request.args.source}` } : null,
+    );
+    const call = await (
+      await rpc(state, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "render_blok", arguments: { source: "<Blok />" } } })
+    ).json();
+    expect(call.result.content).toEqual([
+      { type: "text", text: "Drawn at 672 × 90 px. Found: <Blok />" },
+      { type: "image", data: "cG5n", mimeType: "image/png" },
+    ]);
   });
 
   it("turns away a request without the token, with the old token, or from a browser", async () => {
@@ -203,7 +216,7 @@ describe("McpService", () => {
       author: { name: "Arkitekt" },
       server: { type: "node", entry_point: "server/index.js", mcp_config: { command: "node", args: ["${__dirname}/server/index.js"] } },
     });
-    expect(manifest.tools.map((tool: { name: string }) => tool.name)).toEqual(["get_context", "look", "open"]);
+    expect(manifest.tools.map((tool: { name: string }) => tool.name)).toEqual(["get_context", "look", "open", "render_blok"]);
     expect(JSON.stringify(manifest)).not.toContain(state.token);
 
     // Run the bundled bridge from somewhere else, as Claude does, with the manifest's env.

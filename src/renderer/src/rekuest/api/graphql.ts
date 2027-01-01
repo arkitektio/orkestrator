@@ -9302,7 +9302,7 @@ export type ClientFragment = { __typename?: 'Client', id: string, clientId: stri
 
 export type ListClientFragment = { __typename?: 'Client', id: string, clientId: string, release?: { __typename?: 'Release', id: string, version: string, app: { __typename?: 'App', id: string, identifier: string } } | null };
 
-export type MediaUploadGrantFragment = { __typename?: 'MediaUploadGrant', accessKey: string, secretKey: string, sessionToken: string, path: string, key: string, bucket: string, expiresIn: number, maxBytes: number, store: string };
+export type MediaUploadGrantFragment = { __typename?: 'MediaUploadGrant', accessKey: string, secretKey: string, sessionToken: string, path: string, key: string, bucket: string, region: string, expiresIn: number, maxBytes: number, store: string };
 
 export type AssetUploadGrantFragment = { __typename?: 'AssetUploadGrant', accessKey: string, secretKey: string, sessionToken: string, path: string, key: string, bucket: string, region: string, expiresIn: number, maxBytes: number, store: string };
 
@@ -14716,6 +14716,7 @@ export const MediaUploadGrantFragmentDoc = gql`
   path
   key
   bucket
+  region
   expiresIn
   maxBytes
   store

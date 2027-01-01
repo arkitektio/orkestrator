@@ -6,6 +6,7 @@ import { defineModule } from "@/core/modules/host/define";
 import { REKUEST_ACTIONS } from "./actions";
 import { ModuleRegistrar } from "./catalog/ModuleRegistrar";
 import { EnhanceButton } from "./components/EnhanceButton";
+import { BlokRenderHost } from "./components/functional/BlokRenderHost";
 import { AgentUpdater } from "./components/functional/AgentUpdater";
 import { TaskUpdater } from "./components/functional/TaskUpdater";
 import { TaskIsland } from "./components/global/TaskIsland";
@@ -23,6 +24,7 @@ import { FiringDisplay } from "./displays/FiringDisplay";
 import { ImplementationDisplay } from "./displays/ImplementationDisplay";
 import { InterfaceDisplay } from "./displays/InterfaceDisplay";
 import { MaterializedBlokDisplay } from "./displays/MaterializedBlokDisplay";
+import { MediaStoreDisplay } from "./displays/MediaStoreDisplay";
 import { MemoryShelveDisplay } from "./displays/MemoryShelveDisplay";
 import { ResolutionDisplay } from "./displays/ResolutionDisplay";
 import { ScheduleDisplay } from "./displays/ScheduleDisplay";
@@ -80,6 +82,7 @@ export const REKUEST_MODULE = defineModule({
       "@rekuest/dependency": DependencyDisplay,
       "@rekuest/resolution": ResolutionDisplay,
       "@rekuest/memoryshelve": MemoryShelveDisplay,
+      "@rekuest/mediastore": MediaStoreDisplay,
       "@rekuest/toolbox": ToolboxDisplay,
       "@rekuest/blok": BlokDisplay,
       "@rekuest/materialized_blok": MaterializedBlokDisplay,
@@ -171,6 +174,7 @@ export const REKUEST_MODULE = defineModule({
       AgentUpdater,
       ModuleRegistrar,
       TaskHookRunner,
+      BlokRenderHost,
     ],
     search: RekuestEntitySearch,
     // What you pinned, on an empty ⌘K.

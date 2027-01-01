@@ -1,8 +1,13 @@
 import { mountedBlokScope } from "@arkitektio/bsx/bsx/index";
 import { describe, expect, it, vi } from "vitest";
 import { globalRegistry } from "@/core/agent/registry";
+import { provideBlokRenderer } from "@/core/blok/render/renderBlok";
+import { FinishMediaUploadDocument, RequestMediaUploadDocument } from "@/rekuest/api/graphql";
 import { registerOpenBlokEditor } from "./components/editor/openBlokEditors";
 import "./agentTools";
+
+const put = vi.hoisted(() => vi.fn());
+vi.mock("aws4fetch", () => ({ AwsClient: class { fetch = put; } }));
 
 const tool = (name: string) => {
   const entry = globalRegistry.entries.find((candidate) => candidate.name === name);
@@ -10,11 +15,11 @@ const tool = (name: string) => {
   return entry;
 };
 
-const call = async (name: string, args: Record<string, unknown>) => {
+const call = async (name: string, args: Record<string, unknown>, app: unknown = {}) => {
   const answered = { returned: undefined as Record<string, unknown> | undefined, error: undefined as string | undefined };
   await tool(name).func({
     args,
-    app: {},
+    app,
     return: (value: Record<string, unknown>) => (answered.returned = value),
     error: (message: string) => (answered.error = message),
   } as never);
@@ -67,5 +72,33 @@ describe("the blok tools an assistant is offered", () => {
     const { returned } = await call("describe_blok_components", { components: "Button, Nope" });
     expect(String(returned?.reference)).toContain("<Button>");
     expect(String(returned?.reference)).toContain("<Nope> does not exist.");
+  });
+
+  it("draw a draft, store the picture in rekuest and return it with what is wrong", async () => {
+    put.mockResolvedValue({ ok: true });
+    const grant = { accessKey: "a", secretKey: "s", sessionToken: "t", region: "r", bucket: "media", key: "k", store: "12", maxBytes: 100 };
+    const mutate = vi.fn(async ({ mutation }: { mutation: unknown }) => ({
+      data:
+        mutation === RequestMediaUploadDocument
+          ? { requestMediaUpload: grant }
+          : mutation === FinishMediaUploadDocument && { finishMediaUpload: { id: "12" } },
+    }));
+    const app = { connection: { serviceMap: { rekuest: { client: { mutate } }, s3: { client: { url: "http://lab/data" } } } } };
+    const draw = vi.fn(async () => ({ picture: new Blob(["png"], { type: "image/png" }), width: 332, height: 90, problems: ["cut off"] }));
+
+    // Nobody to draw it: said, not waited for.
+    expect((await call("render_blok", { source: SOURCE }, app)).error).toMatch(/not connected/);
+
+    const stop = provideBlokRenderer(draw);
+    const query = SOURCE.replace("  <Text", '  <query name="found" service="mikro" document="query { x }" />\n  <Text');
+    const { returned, error } = await call("render_blok", { source: query, width: 300 }, app);
+    const refused = await call("render_blok", { source: "<Blok" }, app);
+    stop();
+
+    expect(error).toBeUndefined();
+    expect(returned).toEqual({ picture: "12", problems: [expect.stringContaining("demo.queries.found"), "cut off"] });
+    expect(draw).toHaveBeenCalledWith(expect.objectContaining({ width: 300, height: null }));
+    expect(put).toHaveBeenCalledWith("http://lab/data/media/k", expect.objectContaining({ method: "PUT" }));
+    expect(refused.error).toMatch(/not BSX that can be drawn/);
   });
 });
