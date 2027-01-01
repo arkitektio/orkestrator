@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { PROBE_WAIT_MS, createProbePinGate } from "../../platform/probe/probePinGate";
+import { followClicks } from "../../platform/probe/followClicks";
 import { usePressLedger } from "../../platform/input/sceneInput";
 import { useModeStoreApi } from "../../platform/stores/modeStore";
 import { useSceneStoreApi } from "../../platform/stores/sceneStore";
@@ -15,7 +15,7 @@ import { createProbePinning } from "./probePinning";
  * a drag follows — so pinning in the emitters would drop a point at the start
  * of every right-drag orbit. The emitters stay as they are; this feeds the
  * probes they publish and the scene's presses to the gate that
- * decides (`platform/probe/probePinGate.ts`), and resolves what the point
+ * decides (`platform/probe/followClicks.ts`), and resolves what the point
  * keeps: every visible layer's reading at the click and where each one's
  * attribute plans are asked.
  */
@@ -29,42 +29,7 @@ export function ProbePointPinner() {
   useEffect(() => {
     const { pin, refresh } = createProbePinning({ viewerStore, sceneStore, modeStore, brickStore });
 
-    const gate = createProbePinGate({
-      now: () => performance.now(),
-      probing: () => modeStore.getState().interactionMode === "PROBE",
-      pin,
-      refresh,
-    });
-
-    let last = viewerStore.getState().probedCoordinate;
-    const unsubscribe = viewerStore.subscribe((state) => {
-      if (state.probedCoordinate === last) return;
-      last = state.probedCoordinate;
-      gate.probe(last);
-    });
-
-    // The press and its end come from the scene's ledger
-    // (`platform/input/pressLedger.ts`), not from the window: it has already
-    // said whose the press is (Space + left button pans, and a press of the
-    // hand never pins), and it ends EVERY press — the drag, the cancelled
-    // pointer and the release that landed elsewhere included, none of which
-    // the browser follows with a `click`.
-    const stopDown = ledger.onDown((press) =>
-      gate.pressDown({ pins: press.button === 0 && press.owner === "tool" && !press.shift }),
-    );
-    const stopEnd = ledger.onEnd((end) =>
-      gate.pressEnd({
-        click: end.click,
-        // A click on data still loading waits for it (`BrickVolumeLayer`):
-        // its probe arrives when the bricks do, and is still this click's.
-        lateMs: viewerStore.getState().loadingClick ? PROBE_WAIT_MS + 200 : undefined,
-      }),
-    );
-    return () => {
-      unsubscribe();
-      stopDown();
-      stopEnd();
-    };
+    return followClicks({ viewerStore, modeStore, ledger, onClick: pin, onRefresh: refresh });
   }, [viewerStore, sceneStore, modeStore, brickStore, ledger]);
 
   return null;

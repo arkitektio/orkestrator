@@ -73,7 +73,8 @@ import { CropBoxGesture } from "../features/crop/CropBoxGesture";
 import { CropOrbitPivot } from "../features/crop/CropOrbitPivot";
 import { ScrollGestureNavigation } from "../platform/camera/ScrollGestureNavigation";
 import { PressLedgerDriver } from "./pointer/PressLedgerDriver";
-import { usePressLedger } from "../platform/input/sceneInput";
+import { usePressLedger, useViewportRef } from "../platform/input/sceneInput";
+import { VIEWPORT_ATTRIBUTE } from "../platform/input/sceneKeys";
 import { CropChip } from "../features/crop/CropChip";
 import { LoadingClickChip } from "../features/probe/LoadingClickChip";
 import { ProbeFloat } from "../features/probe/menu/ProbeFloat";
@@ -456,6 +457,7 @@ const SceneViewportBody = (
   // Light theme: see-through, unless the scene picked a background of its own.
   const seeThrough = useTheme().resolvedTheme === "light" && !status.scene?.backgroundColor;
   const full = props.variant !== "panel";
+  const viewportRef = useViewportRef();
 
   if (status.phase !== "ready") {
     // A missing GPU is an environment problem, not a scene problem — saying
@@ -494,6 +496,8 @@ const SceneViewportBody = (
           too: `color` inherits as a computed value, so without it the page's
           text colour would carry into the canvas. */}
       <div
+        ref={viewportRef}
+        {...{ [VIEWPORT_ATTRIBUTE]: "" }}
         className={cn("relative h-full w-full overflow-hidden rounded-lg text-foreground", !seeThrough && "dark bg-black")}
         style={backgroundStyle(status.scene.backgroundColor)}
       >

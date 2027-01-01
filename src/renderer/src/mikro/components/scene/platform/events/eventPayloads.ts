@@ -70,17 +70,12 @@ export type ScenePickPayload = {
   lens: StructureRef | null;
 };
 
-/** A probe result that is a deliberate pick: a click, for reading, not one placing a vertex. */
+/** What a pick reads of the probe a click made (`platform/probe/followClicks.ts`). */
 export type PickLike = {
   layerId: string;
-  origin: string;
-  purpose: string;
   worldPos: [number, number, number] | null;
   voxelIndex: [number, number, number];
 };
-
-export const isPick = (probe: PickLike | null | undefined): probe is PickLike =>
-  !!probe && probe.origin === "click" && probe.purpose === "readout";
 
 export const pickPayload = (probe: PickLike, layers: readonly PayloadLayer[]): ScenePickPayload => ({
   layer: probe.layerId,

@@ -6,6 +6,8 @@ import { ButtonGroup } from "@/core/ui/button-group";
 import { Slider } from "@/core/ui/slider";
 import { Switch } from "@/core/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/core/ui/toggle-group";
+import { useViewportRef } from "../../../platform/input/sceneInput";
+import { viewportHasKeys } from "../../../platform/input/sceneKeys";
 import { isTypingTarget } from "../../../platform/input/keyboardTarget";
 import { useTabCloseGuard } from "@/core/tabs/closeGuard";
 import { useModeStore, useModeStoreApi } from "../../../platform/stores/modeStore";
@@ -200,6 +202,7 @@ export const MaskDesignToolbar = () => {
   const canRedo = useMaskDesignStore((s) => s.canRedo);
   const maskApi = useMaskDesignStoreApi();
 
+  const viewport = useViewportRef();
   const live = interactionMode === "DESIGN" && target === "mask" && session !== null;
 
   // The mask's keys, while it has DESIGN: undo / redo, a new object, the
@@ -208,7 +211,7 @@ export const MaskDesignToolbar = () => {
   useEffect(() => {
     if (!live) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isTypingTarget(event.target as { tagName?: string; isContentEditable?: boolean } | null)) return;
+      if (isTypingTarget(event.target as { tagName?: string; isContentEditable?: boolean } | null) || !viewportHasKeys(viewport.current)) return;
       const mask = maskApi.getState();
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
         event.preventDefault();
@@ -231,7 +234,7 @@ export const MaskDesignToolbar = () => {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [live, maskApi]);
+  }, [live, maskApi, viewport]);
 
   if (!live) return null;
 

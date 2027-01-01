@@ -224,7 +224,13 @@ export interface RoiDrawingState {
    */
   shapeInProgress: boolean;
   setShapeInProgress: (inProgress: boolean) => void;
-  setActiveTool: (tool: AnnotateTool | null) => void;
+  /**
+   * Who put the active tool in the user's hand, if not the user: a host
+   * (`sceneHost.useDrawingTool`), told of the shapes drawn with it. Goes with
+   * the tool: picking another one ends it, picking the same one again does not.
+   */
+  toolHeldFor: string | null;
+  setActiveTool: (tool: AnnotateTool | null, heldFor?: string | null) => void;
   addDrawnRoi: (roi: DrawnRoi) => void;
   removeDrawnRoi: (id: string) => void;
   clearDrawnRois: () => void;
@@ -277,6 +283,7 @@ export const createRoiDrawingStore = () =>
   createStore<RoiDrawingState>()(
     immer((set) => ({
       activeTool: "RECTANGLE",
+      toolHeldFor: null,
       drawnRois: [],
       pendingPrimitiveAnchor: null,
       primitiveSessionActive: false,
@@ -308,8 +315,10 @@ export const createRoiDrawingStore = () =>
         set((state) => {
           state.enhancerMessage = message;
         }),
-      setActiveTool: (tool) =>
+      setActiveTool: (tool, heldFor) =>
         set((state) => {
+          if (heldFor !== undefined) state.toolHeldFor = heldFor;
+          else if (tool !== state.activeTool) state.toolHeldFor = null;
           state.activeTool = tool;
         }),
       setPendingPrimitiveAnchor: (anchor) =>

@@ -1,3 +1,5 @@
+import { useViewportRef } from "../../../../../platform/input/sceneInput";
+import { viewportHasKeys } from "../../../../../platform/input/sceneKeys";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
@@ -220,6 +222,7 @@ export const BrushStrokeSession = () => {
     if (status === "extracting") void extract();
   }, [status, extract]);
 
+  const viewport = useViewportRef();
   // Disarming the tool mid-session cancels it; Escape cancels while armed.
   useEffect(() => {
     if (!armed) {
@@ -229,14 +232,14 @@ export const BrushStrokeSession = () => {
     // Capture phase: the app's SelectionBox stops Escape on `document`.
     // Taken, the key stops here (`shell/keyboard/escapeOrder.ts`).
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || !viewportHasKeys(viewport.current)) return;
       if (brushApi.getState().status === "idle") return;
       event.stopImmediatePropagation();
       brushApi.getState().clear();
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [armed, brushApi]);
+  }, [armed, brushApi, viewport]);
 
   return (
     <>

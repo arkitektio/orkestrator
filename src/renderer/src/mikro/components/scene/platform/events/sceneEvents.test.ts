@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   drawnPayload,
-  isPick,
   layersKey,
   layersPayload,
   pickPayload,
@@ -60,12 +59,8 @@ describe("payloads", () => {
     expect(selectionPayload([], null).annotation).toBeNull();
   });
 
-  it("is a pick only for a click that reads, never a hover or a vertex being placed", () => {
-    const probe = { layerId: "l1", origin: "click", purpose: "readout", worldPos: [1, 2, 3], voxelIndex: [4, 5, 6] } as const;
-    expect(isPick(probe)).toBe(true);
-    expect(isPick({ ...probe, origin: "hover" })).toBe(false);
-    expect(isPick({ ...probe, purpose: "placement" })).toBe(false);
-    expect(pickPayload({ ...probe, worldPos: [1, 2, 3], voxelIndex: [4, 5, 6] }, [image])).toEqual({
+  it("hands a pick as ids, coordinates and the lens", () => {
+    expect(pickPayload({ layerId: "l1", worldPos: [1, 2, 3], voxelIndex: [4, 5, 6] }, [image])).toEqual({
       layer: "l1",
       world: [1, 2, 3],
       voxel: [4, 5, 6],

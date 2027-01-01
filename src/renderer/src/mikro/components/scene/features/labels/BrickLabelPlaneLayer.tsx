@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { useDrawEffect } from "@/core/data/scene/stores/useDrawEffect";
 import {
   createLabelPlaneNodeMaterial,
+  setLabelSelection,
   updateLabelNodes,
 } from "./labelNodeMaterials";
 import { useLabelColorLut } from "./useLabelColorLut";
@@ -13,6 +14,7 @@ import {
 } from "./labelUniforms";
 import { buildAffineMatrix, sliceToLatticeZ } from "../../platform/coords/worldTransform";
 
+import { useViewerStore } from "../../platform/stores/viewerStore";
 import { useStackOrder } from "../../platform/stores/stackOrder";
 import { perfMonitor } from "../../platform/perf/perfMonitor";
 import { slabBaseZOf, useBrickLayer, useBrickPlaneProbe } from "../bricks/layers/useBrickPlaneProbe";
@@ -85,6 +87,8 @@ export const BrickLabelPlaneLayer = ({ layerId }: { layerId: string }) => {
   // churning every render (same reason `channelDataSignature` exists).
   const labelSignature = labelDataSignature(labelData);
 
+  const selectedId = useViewerStore((s) => (s.labelSelection?.layerId === layerId ? s.labelSelection.objectId : null));
+
   const slabBaseZ = slabBaseZOf(planSlabZ, pool);
 
   // Recreated only when the pool is rebuilt (the mesh remounts on that key);
@@ -100,6 +104,10 @@ export const BrickLabelPlaneLayer = ({ layerId }: { layerId: string }) => {
     if (!bundle || planTargetLevel === undefined) return;
     updateLabelNodes(bundle.nodes, labelData);
   }, [bundle, labelSignature, planTargetLevel, slabBaseZ]);
+
+  useDrawEffect(() => {
+    if (bundle) setLabelSelection(bundle.nodes, selectedId);
+  }, [bundle, selectedId]);
 
   useCropClipUniforms(
     bundle?.nodes,

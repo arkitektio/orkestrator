@@ -124,6 +124,8 @@ export type LabelMaterialNodes = TraversalNodesPublic & ClipUniformNodes & {
   uLutClimMax: UniformNodeLike<number>;
   /** 1 = an object at or below the window's bottom is not drawn (`hideBelowMin`). */
   uLutHideBottom: UniformNodeLike<number>;
+  /** The id drawn picked out, every other object dimmed; negative = none. */
+  uSelectedId: UniformNodeLike<number>;
 };
 
 export type LabelMaterialBundle = { material: NodeMaterial; nodes: LabelMaterialNodes };
@@ -330,6 +332,22 @@ const labelMaterialSettings = (material: NodeMaterial) => {
   material.side = THREE.DoubleSide;
 };
 
+/** What an object that is not the selected one keeps of its strength. */
+const UNSELECTED_STRENGTH = 0.25;
+
+/** 1 for the selected object, and for all of them while none is. */
+const emitSelectionDim = (id: any, uSelectedId: any) =>
+  select(
+    uSelectedId.greaterThan(-0.5).and(id.sub(uSelectedId).abs().greaterThan(0.5)),
+    float(UNSELECTED_STRENGTH),
+    float(1.0),
+  );
+
+/** Pick one object out of a mask, or none. A uniform write in both materials. */
+export function setLabelSelection(nodes: Pick<LabelMaterialNodes, "uSelectedId">, objectId: number | null): void {
+  nodes.uSelectedId.value = objectId ?? -1;
+}
+
 export function createLabelPlaneNodeMaterial(
   pool: LayerBrickPool,
   dataRange: { minValue: number; maxValue: number },
@@ -365,6 +383,7 @@ export function createLabelPlaneNodeMaterial(
   const uLutClimMin = uniform(0, "float");
   const uLutClimMax = uniform(1, "float");
   const uLutHideBottom = uniform(0, "float");
+  const uSelectedId = uniform(-1, "float");
   const identityPalette = createIdentityPalette();
   const lutPalette = texture(identityPalette);
   const identityLut = identityValueLutTexture();
@@ -510,7 +529,7 @@ export function createLabelPlaneNodeMaterial(
     // a table rebuild.
     Discard(uLutHideBottom.greaterThan(0.5).and(atBottom.greaterThan(0.5)));
 
-    return vec4(rgb, uOpacity.mul(coverage));
+    return vec4(rgb, uOpacity.mul(coverage).mul(emitSelectionDim(id, uSelectedId)));
   })();
 
   return {
@@ -538,6 +557,7 @@ export function createLabelPlaneNodeMaterial(
       uLutClimMin,
       uLutClimMax,
       uLutHideBottom,
+      uSelectedId,
       lutPalette,
       lut,
       // Kept on the handle so `setLabelColorLut` can rebind it when the LUT is
@@ -701,6 +721,8 @@ export type LabelVolumeMaterialNodes = TraversalNodesPublic & ClipUniformNodes &
   uLutClimMax: UniformNodeLike<number>;
   /** 1 = an object at or below the window's bottom is not drawn (`hideBelowMin`). */
   uLutHideBottom: UniformNodeLike<number>;
+  /** The id drawn picked out, every other object dimmed; negative = none. */
+  uSelectedId: UniformNodeLike<number>;
 };
 
 export type LabelVolumeMaterialBundle = {
@@ -782,6 +804,7 @@ export function createLabelVolumeNodeMaterial(
   const uLutClimMin = uniform(0, "float");
   const uLutClimMax = uniform(1, "float");
   const uLutHideBottom = uniform(0, "float");
+  const uSelectedId = uniform(-1, "float");
   const identityPalette = createIdentityPalette();
   const lutPalette = texture(identityPalette);
   const identityLut = identityValueLutTexture();
@@ -1118,7 +1141,8 @@ export function createLabelVolumeNodeMaterial(
     // because looking through it would need the LUT read inside the march.
     Discard(uLutHideBottom.greaterThan(0.5).and(atBottom.greaterThan(0.5)));
 
-    return vec4(rgb.mul(shade), uOpacity);
+    // Darkened, not faded: a first hit is opaque, and what is behind it was not marched.
+    return vec4(rgb.mul(shade).mul(emitSelectionDim(hitId, uSelectedId)), uOpacity);
   })();
 
   return {
@@ -1149,6 +1173,7 @@ export function createLabelVolumeNodeMaterial(
       uLutClimMin,
       uLutClimMax,
       uLutHideBottom,
+      uSelectedId,
       lutPalette,
       lut,
       identityLut,

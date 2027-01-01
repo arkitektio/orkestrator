@@ -179,6 +179,11 @@ export interface ProbeSlice {
    * the collection's object catalog — null while in flight. */
   meshSelection: MeshSelectionState | null;
   setMeshSelection: (selection: MeshSelectionState | null) => void;
+  /** The mask object drawn picked out, the others dimmed: a mask's counterpart
+   * of `meshSelection`. Only a host sets it (`sceneHostLayer.ts`); a click in
+   * the scene probes a mask and selects nothing. */
+  labelSelection: { layerId: string; objectId: number } | null;
+  setLabelSelection: (selection: { layerId: string; objectId: number } | null) => void;
   /** Debug-page opt-in: probing a voxel whose attribute plans name a mesh
    * collection (a MeshSample plan) MARKS that instance — highlight + hull. */
   markProbedInstances: boolean;
@@ -330,6 +335,8 @@ export const createProbeSlice = (
     registerFollowAttributeReference: (fn) => set({ followAttributeReference: fn }),
     meshSelection: null,
     setMeshSelection: (selection) => set({ meshSelection: selection }),
+    labelSelection: null,
+    setLabelSelection: (selection) => set({ labelSelection: selection }),
     markProbedInstances: false,
     setMarkProbedInstances: (mark) => set({ markProbedInstances: mark }),
     attributeSelection: loadSelection(),

@@ -3,6 +3,8 @@ import { InteractionMode, useModeStore, useModeStoreApi } from "../../platform/s
 import { designToolByKey } from "../../features/meshDesign/tools/registry";
 import { maskToolByKey } from "../../features/maskDesign/tools/registry";
 import { isTypingTarget } from "../../platform/input/keyboardTarget";
+import { useViewportRef } from "../../platform/input/sceneInput";
+import { noteViewportPress, viewportHasKeys, viewportHovered } from "../../platform/input/sceneKeys";
 import { layersPlanKey } from "../../platform/model/layerPlanKey";
 import { useSceneStore, useSceneStoreApi } from "../../platform/stores/sceneStore";
 import { useViewerStore, useViewerStoreApi } from "../../platform/stores/viewerStore";
@@ -32,6 +34,7 @@ export const KeyboardModeController = () => {
   const displayMode = useModeStore((s) => s.displayMode);
   const setInteractionMode = useModeStore((s) => s.setInteractionMode);
   const modeApi = useModeStoreApi();
+  const viewport = useViewportRef();
   const tabId = useTabId();
   const heldKeyRef = useRef<string | null>(null);
   const restoreModeRef = useRef<InteractionMode | null>(null);
@@ -59,6 +62,13 @@ export const KeyboardModeController = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [displayMode, layersKey, sceneStoreApi],
   );
+
+  // Through a ref, like the setting above: a layer arriving must not rebuild
+  // the listeners, which would forget the key that is down and strand its tool.
+  const zNavigationRef = useRef(zNavigation);
+  useEffect(() => {
+    zNavigationRef.current = zNavigation;
+  }, [zNavigation]);
 
   useEffect(() => {
     // DESIGN's tool keys, hold-to-act, straight from the registry: the key
@@ -91,6 +101,9 @@ export const KeyboardModeController = () => {
         !e.metaKey &&
         !e.ctrlKey &&
         !e.altKey &&
+        // The hand is the pointer's: with it elsewhere, Space scrolls the page
+        // or presses the button that has the focus, a blok's own say.
+        viewportHovered(viewport.current) &&
         !isTypingTarget(e.target as { tagName?: string; isContentEditable?: boolean } | null)
       ) {
         // Before the repeat guard: the held key's auto-repeat must not
@@ -99,6 +112,7 @@ export const KeyboardModeController = () => {
         modeApi.getState().setHandHeld(true);
         return;
       }
+      if (!viewportHasKeys(viewport.current)) return;
       if (e.repeat) return; // Ignore auto-repeat when key is held
       // Without these, Cmd+A flips the scene into a tool mode and so does typing
       // "a" in any panel input.
@@ -196,7 +210,7 @@ export const KeyboardModeController = () => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.metaKey || e.ctrlKey || e.altKey) return;
       if (isTypingTarget(e.target as { tagName?: string; isContentEditable?: boolean } | null)) return;
-      if (inOverlay(e.target)) return;
+      if (inOverlay(e.target) || !viewportHasKeys(viewport.current)) return;
       const viewer = viewerStoreApi.getState();
       const mode = modeApi.getState();
       const action = sceneEscapeAction({
@@ -275,10 +289,12 @@ export const KeyboardModeController = () => {
     };
 
     const handleWheel = (e: WheelEvent) => {
+      const zNavigation = zNavigationRef.current;
       if (!e.shiftKey || !zNavigation) return;
 
+      // This scene's canvas: every mounted scene hears the window's wheel.
       const target = e.target;
-      if (!(target instanceof Element) || !target.closest("canvas")) return;
+      if (!(target instanceof Element) || !target.closest("canvas") || !viewport.current?.contains(target)) return;
 
       // Shift+wheel is the z slider's, and only its. This listener runs in the
       // CAPTURE phase so it can stop the event before it reaches the canvas,
@@ -302,6 +318,9 @@ export const KeyboardModeController = () => {
       }
     };
 
+    const handlePress = (e: PointerEvent) => noteViewportPress(e.target);
+
+    window.addEventListener("pointerdown", handlePress, true);
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keydown", handleEscape, true);
     window.addEventListener("keyup", handleKeyUp);
@@ -309,14 +328,17 @@ export const KeyboardModeController = () => {
     window.addEventListener("wheel", handleWheel, { passive: false, capture: true });
 
     return () => {
+      // No key up will be heard any more: nothing may stay held.
+      handleBlur();
       cancelDeferredRestore();
+      window.removeEventListener("pointerdown", handlePress, true);
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keydown", handleEscape, true);
       window.removeEventListener("keyup", handleKeyUp);
       window.removeEventListener("blur", handleBlur);
       window.removeEventListener("wheel", handleWheel, { capture: true });
     };
-  }, [setCurrentZ, setInteractionMode, modeApi, viewerStoreApi, roiDrawingApi, brushApi, zNavigation, tabId]);
+  }, [setCurrentZ, setInteractionMode, modeApi, viewerStoreApi, roiDrawingApi, brushApi, viewport, tabId]);
 
   return null; // This is a headless component, it renders nothing
 };

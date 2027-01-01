@@ -13,6 +13,8 @@ import { sceneZExtent } from "../../platform/coords/worldTransform";
 import { useModeStoreApi } from "../../platform/stores/modeStore";
 import { useSceneStoreApi } from "../../platform/stores/sceneStore";
 import { useViewerStoreApi } from "../../platform/stores/viewerStore";
+import { useViewportRef } from "../../platform/input/sceneInput";
+import { viewportHasKeys } from "../../platform/input/sceneKeys";
 import { isSceneNavigationTarget } from "../../platform/input/keyboardTarget";
 
 /**
@@ -33,6 +35,7 @@ export const KeyboardSceneNavigation = () => {
   const viewerApi = useViewerStoreApi();
   const sceneApi = useSceneStoreApi();
   const modeApi = useModeStoreApi();
+  const viewport = useViewportRef();
 
   useEffect(() => {
     const ctrl = asNavControls(controls);
@@ -69,7 +72,7 @@ export const KeyboardSceneNavigation = () => {
 
     const handleKeyDown = (e: KeyboardEvent) => {
       // Cmd/Ctrl/Alt+arrow are browser and OS navigation. Shift is ours.
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || !viewportHasKeys(viewport.current)) return;
       if (!isSceneNavigationTarget(e.target as { tagName?: string } | null)) return;
 
       // The mode decides what Shift+←/→ means, so it is part of the map rather
@@ -121,7 +124,7 @@ export const KeyboardSceneNavigation = () => {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
     // Both dimensions: the frame action reads size.width too (ortho fit).
-  }, [camera, controls, size.width, size.height, invalidate, viewerApi, sceneApi, modeApi]);
+  }, [camera, controls, size.width, size.height, invalidate, viewerApi, sceneApi, modeApi, viewport]);
 
   return null; // Headless: a binding, not a control.
 };

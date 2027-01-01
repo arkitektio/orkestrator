@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { useRoiSelectionStore } from "./roiSelectionStore";
 import { useRoiDrawingStoreApi } from "./roiDrawingStore";
 import { useDeleteSelectedRois } from "./useDeleteSelectedRois";
+import { useViewportRef } from "../../platform/input/sceneInput";
+import { viewportHasKeys } from "../../platform/input/sceneKeys";
 import { isTypingTarget } from "../../platform/input/keyboardTarget";
 
 /**
@@ -16,12 +18,14 @@ export const RoiDeleteKeybinding = () => {
   const hasSelection = useRoiSelectionStore((s) => s.selectedRois.length > 0);
   const { deleteSelectedRois } = useDeleteSelectedRois();
   const roiDrawingApi = useRoiDrawingStoreApi();
+  const viewport = useViewportRef();
 
   useEffect(() => {
     if (!hasSelection) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Backspace") return;
+      // A held key that just took back a shape's last point must not go on to the selection.
+      if (event.key !== "Backspace" || event.repeat || !viewportHasKeys(viewport.current)) return;
       if (isTypingTarget(event.target as HTMLElement | null)) return;
       if (roiDrawingApi.getState().shapeInProgress) return;
 
@@ -33,7 +37,7 @@ export const RoiDeleteKeybinding = () => {
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [deleteSelectedRois, hasSelection, roiDrawingApi]);
+  }, [deleteSelectedRois, hasSelection, roiDrawingApi, viewport]);
 
   return null;
 };

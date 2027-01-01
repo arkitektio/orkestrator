@@ -23,6 +23,10 @@ export type SceneDrawnEvent = {
   descriptors?: JSONObject;
   /** The lens under the probe when it was drawn. */
   lens?: string;
+  /** Who held the tool it was drawn with (`roiDrawingStore.toolHeldFor`), as of the draw. */
+  heldFor?: string;
+  /** False when a shape drawn later was saved first and keeps the selection. */
+  selected?: boolean;
 };
 
 type Listener = (event: SceneDrawnEvent) => void;

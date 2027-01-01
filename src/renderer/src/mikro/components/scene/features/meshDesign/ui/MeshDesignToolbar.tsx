@@ -11,6 +11,9 @@ import {
   DropdownMenuTrigger,
 } from "@/core/ui/dropdown-menu";
 import { ToggleGroup, ToggleGroupItem } from "@/core/ui/toggle-group";
+import { inOverlay } from "@/core/data/scene/input/inOverlay";
+import { useViewportRef } from "../../../platform/input/sceneInput";
+import { viewportHasKeys } from "../../../platform/input/sceneKeys";
 import { isTypingTarget } from "../../../platform/input/keyboardTarget";
 import { DESIGN_TOOL_GESTURES, useModeStore } from "../../../platform/stores/modeStore";
 import { useBrushSkeletonStoreApi } from "../brush";
@@ -99,6 +102,7 @@ export const MeshDesignToolbar = () => {
 
   // A mask session has DESIGN (`designTarget`): its own toolbar and keys
   // (`features/maskDesign`) take over — ⌘Z here would undo the mesh session too.
+  const viewport = useViewportRef();
   const inDesign = interactionMode === "DESIGN" && designTarget === "mesh";
 
   // The designer's keys — DESIGN only, never from an input. Lives here
@@ -107,7 +111,7 @@ export const MeshDesignToolbar = () => {
   useEffect(() => {
     if (!inDesign) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isTypingTarget(event.target as { tagName?: string; isContentEditable?: boolean } | null)) return;
+      if (isTypingTarget(event.target as { tagName?: string; isContentEditable?: boolean } | null) || !viewportHasKeys(viewport.current)) return;
       const design = designApi.getState();
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
         event.preventDefault();
@@ -115,16 +119,26 @@ export const MeshDesignToolbar = () => {
         else design.undo();
         return;
       }
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.key === "Escape") {
-        // A gesture in flight is the stroke session's to cancel.
-        if (brushApi.getState().status !== "idle") return;
-        if (design.pendingPoint) design.setPendingPoint(null);
-      }
     };
+    // Capture phase: the app's SelectionBox stops Escape on `document`.
+    // Taken, the key stops here (`shell/keyboard/escapeOrder.ts`).
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (isTypingTarget(event.target as { tagName?: string; isContentEditable?: boolean } | null) || inOverlay(event.target)) return;
+      if (!viewportHasKeys(viewport.current)) return;
+      // A gesture in flight is the stroke session's to cancel.
+      const design = designApi.getState();
+      if (brushApi.getState().status !== "idle" || !design.pendingPoint) return;
+      event.stopImmediatePropagation();
+      design.setPendingPoint(null);
+    };
+    window.addEventListener("keydown", onEscape, true);
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [inDesign, designApi, brushApi]);
+    return () => {
+      window.removeEventListener("keydown", onEscape, true);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [inDesign, designApi, brushApi, viewport]);
 
   if (!inDesign) return null;
 

@@ -574,7 +574,8 @@ const NetworkCollectionGroup = ({
           probe.values[0]?.value == null &&
           probe.voxelIndex.join(",") === hit.voxelIndex.join(",")
         ) {
-          emit(resolved);
+          // In place: a hover that came back here meanwhile stays a hover.
+          viewerApi.getState().setProbedCoordinate({ ...probe, values: [{ channel: 0, value: resolved }] });
         }
         patchSelection(resolved);
       })

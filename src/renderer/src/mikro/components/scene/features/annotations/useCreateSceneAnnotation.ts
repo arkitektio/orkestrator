@@ -12,7 +12,9 @@ import { unremapViewPoint } from "../../platform/model/displayRemap";
 import { upsertSceneAnnotation } from "../../../../lib/annotations/annotationCache";
 import { judgedSources } from "./judgedSources";
 import { inSceneOrder, toStoredVector } from "./sceneVectors";
+import { useRoiDrawingStoreApi } from "./roiDrawingStore";
 import { useRoiSelectionStoreApi } from "./roiSelectionStore";
+import { useModeStoreApi } from "../../platform/stores/modeStore";
 import { useSceneStoreApi } from "../../platform/stores/sceneStore";
 import { useViewerStoreApi } from "../../platform/stores/viewerStore";
 import { layerLensPartner, pairLayerId } from "./hover/annotationActionTarget";
@@ -22,6 +24,10 @@ import { descriptorsOf } from "@/core/smart/structure";
 import { useMarkDrawn } from "./marking/useMarkDrawn";
 
 export type CreatedSceneAnnotation = CreateAnnotationMutation["createAnnotation"];
+
+/** Draws counted as they start, and per scene the latest one that was saved: saves answer in any order. */
+let started = 0;
+const latestSaved = new WeakMap<object, number>();
 
 /**
  * The one path that persists an annotation into the scene, shared by the
@@ -52,6 +58,8 @@ export const useCreateSceneAnnotation = () => {
   const roiSelectionApi = useRoiSelectionStoreApi();
   const viewerStoreApi = useViewerStoreApi();
   const events = useSceneEventsApi();
+  const drawingApi = useRoiDrawingStoreApi();
+  const modeApi = useModeStoreApi();
   const [createAnnotation] = useCreateAnnotationMutation();
   const [createWithCut] = useCreateSceneAnnotationMutation();
   const markDrawn = useMarkDrawn();
@@ -62,6 +70,9 @@ export const useCreateSceneAnnotation = () => {
       worldVectors: [number, number, number][],
       followed: readonly string[] = [],
     ): Promise<CreatedSceneAnnotation | null> => {
+      // As of the draw: by the time it is saved the tool may be anybody's.
+      const order = ++started;
+      const heldFor = modeApi.getState().interactionMode === "ANNOTATE" ? drawingApi.getState().toolHeldFor : null;
       try {
         const { id: sceneId, transformContext, displayRemap, sceneLayers } = sceneStoreApi.getState();
         // The drawing space copies the world's axes, so the world says how
@@ -140,12 +151,18 @@ export const useCreateSceneAnnotation = () => {
         // Whoever composed this scene hears of it (`sceneHost.useSceneEvents`).
         // A draw on a lens also carries the lens and the descriptors the server
         // answered with; without one, the shape alone.
+        const selected = order > (latestSaved.get(events) ?? 0);
+        if (selected) latestSaved.set(events, order);
         events.publishDrawn({
           annotation: answered.id,
           kind: answered.kind,
           descriptors: "descriptors" in answered ? descriptorsOf(answered.descriptors) : undefined,
           lens: lens?.id,
+          heldFor: heldFor ?? undefined,
+          selected,
         });
+        // A shape drawn after this one is already the selection: leave it, and its card.
+        if (!selected) return created;
 
         // Auto-select the confirmed annotation. On the very first annotation
         // the AnnotationLayer does not exist yet (GetScene refetch in flight)
@@ -191,7 +208,7 @@ export const useCreateSceneAnnotation = () => {
         return null;
       }
     },
-    [createAnnotation, createWithCut, sceneStoreApi, viewerStoreApi, roiSelectionApi, events, markDrawn],
+    [createAnnotation, createWithCut, sceneStoreApi, viewerStoreApi, roiSelectionApi, events, markDrawn, drawingApi, modeApi],
   );
 
   const createPointAnnotation = useCallback(

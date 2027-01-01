@@ -37,8 +37,9 @@ export const LandmarkPicker = () => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") api.getState().setPickSide(null);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Capture phase: the app's SelectionBox stops Escape on `document`.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [api, side]);
 
   // The scene can refuse PROBE (no probeable layer — `ModeCompatGuard`); an

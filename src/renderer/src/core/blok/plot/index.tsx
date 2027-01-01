@@ -4,6 +4,7 @@ import * as z from "zod";
 import { classNameSchema, sizeSchema } from "@arkitektio/bsx/catalogs";
 import { createBlokComponent, type BlokComponentDefinition, type BlokRenderArgs } from "@arkitektio/bsx/renderer/runtime/index";
 
+import { SelectableBlok } from "@/core/blok/select";
 import { preloadable } from "@/core/util/preloadable";
 
 /**
@@ -55,4 +56,4 @@ export const PlotBlok = createBlokComponent(
 );
 
 /** The blok components core brings beside the base catalog. */
-export const CORE_BLOKS: readonly BlokComponentDefinition[] = [PlotBlok];
+export const CORE_BLOKS: readonly BlokComponentDefinition[] = [PlotBlok, SelectableBlok];

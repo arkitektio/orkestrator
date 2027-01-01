@@ -12,6 +12,7 @@ import { useSceneScopeStatus, SceneGuard } from "../../platform/stores/sceneScop
 import { useSceneStore, useSceneStoreApi } from "../../platform/stores/sceneStore";
 import { useViewerStore, useViewerStoreApi } from "../../platform/stores/viewerStore";
 import { SceneDock } from "../SceneDock";
+import { VIEWPORT_ATTRIBUTE } from "../../platform/input/sceneKeys";
 import { SceneProvider } from "../SceneProvider";
 import { ZSliderPanel } from "../chrome/ZSliderPanel";
 import { QuadFollowerLink } from "./QuadFollowerLink";
@@ -83,6 +84,7 @@ export const QuadSceneFrame = ({
 
   return (
     <div
+      {...{ [VIEWPORT_ATTRIBUTE]: "" }}
       className={cn(
         "relative h-full w-full",
         enabled &&

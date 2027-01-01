@@ -51,6 +51,16 @@ const Parts = {
   MikroSceneProbe: preloadable<BlokRenderArgs>(() =>
     import("./MikroSceneParts").then((module) => ({ default: module.MikroSceneProbeRender })),
   ),
+  MikroLayer: preloadable<BlokRenderArgs>(() => import("./MikroLayer").then((module) => ({ default: module.MikroLayerRender }))),
+  MikroLayers: preloadable<BlokRenderArgs>(() => import("./MikroLayers").then((module) => ({ default: module.MikroLayersRender }))),
+  MikroLayerName: preloadable<BlokRenderArgs>(() => import("./MikroLayers").then((module) => ({ default: module.MikroLayerNameRender }))),
+  MikroLayerVisible: preloadable<BlokRenderArgs>(() =>
+    import("./MikroLayers").then((module) => ({ default: module.MikroLayerVisibleRender })),
+  ),
+  MikroLayerContrast: preloadable<BlokRenderArgs>(() =>
+    import("./MikroLayers").then((module) => ({ default: module.MikroLayerContrastRender })),
+  ),
+  MikroDrawTool: preloadable<BlokRenderArgs>(() => import("./MikroLayers").then((module) => ({ default: module.MikroDrawToolRender }))),
   MikroSceneMount: preloadable<BlokRenderArgs>(() =>
     import("./MikroSceneMount").then((module) => ({ default: module.MikroSceneMountRender })),
   ),
@@ -65,12 +75,27 @@ const INSIDE = { downstreamOf: ["MikroScene"] } as const;
 const ANNOTATION: SpecPort = { kind: "STRUCTURE", identifier: "@mikro/annotation" };
 const LENS: SpecPort = { kind: "STRUCTURE", identifier: "*" };
 const listOf = (item: SpecPort): SpecPort => ({ kind: "LIST", children: [{ key: "...", ...item }] });
-const LAYERS = listOf({ kind: "STRUCTURE", identifier: "*" });
+const LAYERS = listOf({
+  kind: "MODEL",
+  children: [
+    { key: "layer", kind: "STRING" },
+    { key: "kind", kind: "STRING" },
+    { key: "lens", ...LENS, nullable: true },
+  ],
+});
 const DESCRIPTORS: SpecPort = {
   kind: "DICT",
   nullable: true,
   children: [{ key: "...", kind: "UNION", children: ["STRING", "FLOAT", "BOOL"].map((kind, index) => ({ key: String(index), kind })) }],
 };
+
+/** What a drawn shape is told as, by the scene and by a drawing tool in it. */
+const DRAWN = [
+  { key: "annotation", port: ANNOTATION, description: "The drawn shape, as a structure reference." },
+  { key: "kind", port: { kind: "STRING" }, description: "The kind of shape." },
+  { key: "lens", port: { ...LENS, nullable: true }, description: "The lens under the probe, or null." },
+  { key: "descriptors", port: DESCRIPTORS, description: "The shape's descriptors, or null." },
+] satisfies readonly { key: string; port: SpecPort; description: string }[];
 
 export const mikroSceneSchema = z
   .object({
@@ -108,17 +133,14 @@ export const MikroSceneBlok = createBlokComponent(
     service: MIKRO_SERVICE,
     acceptsChildren: true,
     placement: { notDownstreamOf: ["MikroScene"] },
+    // Each shape drawn is its own request, also while an earlier one is worked on.
+    repeats: ["onAnnotation"],
     // What each callback hands its action (`event.<field>`), as the spec publishes it.
     events: {
-      onAnnotation: [
-        { key: "annotation", port: ANNOTATION, description: "The drawn shape, as a structure reference." },
-        { key: "kind", port: { kind: "STRING" }, description: "The kind of shape." },
-        { key: "lens", port: { ...LENS, nullable: true }, description: "The lens under the probe, or null." },
-        { key: "descriptors", port: DESCRIPTORS, description: "The shape's descriptors, or null." },
-      ],
+      onAnnotation: DRAWN,
       onLayersChange: [
         { key: "layers", port: LAYERS, description: "The layers now drawn." },
-        { key: "added", port: LAYERS, description: "The layers that are new." },
+        { key: "added", port: listOf({ kind: "STRING" }), description: "The ids of the layers that are new." },
       ],
       onPick: [
         { key: "layer", port: { kind: "STRING" }, description: "The layer read." },
@@ -127,7 +149,7 @@ export const MikroSceneBlok = createBlokComponent(
         { key: "lens", port: { ...LENS, nullable: true }, description: "The lens, or null." },
       ],
       onSelect: [
-        { key: "annotation", port: ANNOTATION, description: "The selected annotation." },
+        { key: "annotation", port: { ...ANNOTATION, nullable: true }, description: "The first selected annotation, or null when nothing is selected." },
         { key: "annotations", port: listOf(ANNOTATION), description: "Every selected annotation." },
         { key: "lens", port: { ...LENS, nullable: true }, description: "The lens under the probe, or null." },
       ],
@@ -202,6 +224,94 @@ export const MikroSceneProbeBlok = panel(
   Parts.MikroSceneProbe,
 );
 
+export const mikroLayerSchema = z
+  .object({
+    value: structureValueSchema.describe(
+      "What to draw: an array lens (an image or a mask) or a mesh lens, a structure reference, typically what an action returned (`{run.returns.mask}`). Nothing is drawn while it is empty.",
+    ),
+    visible: boolSchema.describe("Whether it is drawn. Left out, it is as the scene has it."),
+    opacity: z
+      .number()
+      .min(0)
+      .max(1)
+      .optional()
+      .describe("How opaque a mask or a surface is, from 0 to 1. An image has none: its strength is its contrast."),
+  })
+  .describe(
+    "A layer the blok adds to the MikroScene around it: drawn while the blok shows it, saved nowhere. A lens the scene already draws is not drawn twice; `visible` and `opacity` then hold that layer's, here only. Inside a `Selectable parts` the objects of a mask or a surface are selected by their id.",
+  );
+
+export const MikroLayerBlok = createBlokComponent(
+  {
+    name: "MikroLayer",
+    service: MIKRO_SERVICE,
+    placement: INSIDE,
+    schema: mikroLayerSchema,
+  },
+  lazily(Parts.MikroLayer),
+);
+
+export const MikroLayersBlok = createBlokComponent(
+  {
+    name: "MikroLayers",
+    service: MIKRO_SERVICE,
+    acceptsChildren: true,
+    placement: INSIDE,
+    schema: z
+      .object({})
+      .describe(
+        "Renders its children once per image, mask or surface saved in the MikroScene around it: a row the blok lays out from MikroLayerName, MikroLayerVisible and MikroLayerContrast. It draws nothing itself. Shapes are listed by MikroSceneAnnotations, and a layer the blok adds has its own `visible` and `opacity`.",
+      ),
+  },
+  lazily(Parts.MikroLayers),
+);
+
+export const mikroLayerPartSchema = z.object({ className: classNameSchema });
+
+const layerPart = (name: string, description: string, Part: React.ComponentType<BlokRenderArgs>) =>
+  createBlokComponent(
+    { name, service: MIKRO_SERVICE, placement: { downstreamOf: ["MikroLayers"] }, schema: mikroLayerPartSchema.describe(description) },
+    lazily(Part),
+  );
+
+export const MikroLayerNameBlok = layerPart("MikroLayerName", "The layer's name. Placed inside a MikroLayers.", Parts.MikroLayerName);
+export const MikroLayerVisibleBlok = layerPart(
+  "MikroLayerVisible",
+  "A button that shows or hides the layer, here only: nothing is saved. Placed inside a MikroLayers.",
+  Parts.MikroLayerVisible,
+);
+export const MikroLayerContrastBlok = layerPart(
+  "MikroLayerContrast",
+  "A slider over the values the layer draws from dark to bright, here only: nothing is saved. Empty for a mask or a surface, which have none. Placed inside a MikroLayers.",
+  Parts.MikroLayerContrast,
+);
+
+export const mikroDrawToolSchema = z
+  .object({
+    kind: z
+      .enum(["RECTANGLE", "ELLIPSE", "POINT", "LINE", "POLYGON", "PATH", "SPHERE", "CUBE"])
+      .describe("The shape it draws. A sphere and a cube are drawn in 3D only."),
+    active: boolSchema.describe("Whether it is the tool in the user's hand. Defaults to true."),
+    onDraw: actionProp(
+      "Runs when a shape is drawn with this tool. event.annotation, event.kind, event.lens and event.descriptors, as the scene's onAnnotation, which runs too if the blok declares it.",
+    ),
+  })
+  .describe(
+    "Puts a drawing tool in the user's hand while it is active, in the MikroScene around it; what they held before comes back after. It draws no button: the blok's own controls switch `active`. The shape is saved in the scene like any other.",
+  );
+
+export const MikroDrawToolBlok = createBlokComponent(
+  {
+    name: "MikroDrawTool",
+    service: MIKRO_SERVICE,
+    placement: INSIDE,
+    repeats: ["onDraw"],
+    events: { onDraw: DRAWN },
+    schema: mikroDrawToolSchema,
+  },
+  lazily(Parts.MikroDrawTool),
+);
+
 export const mikroSceneMountSchema = z
   .object({
     value: markStructureSchema(
@@ -261,6 +371,12 @@ export const MIKRO_BLOKS: readonly BlokComponentDefinition[] = [
   MikroSceneLayersBlok,
   MikroSceneAnnotationsBlok,
   MikroSceneProbeBlok,
+  MikroLayerBlok,
+  MikroLayersBlok,
+  MikroLayerNameBlok,
+  MikroLayerVisibleBlok,
+  MikroLayerContrastBlok,
+  MikroDrawToolBlok,
   MikroChartMountBlok,
   MikroSceneMountBlok,
   ...MIKRO_TABLE_BLOKS,

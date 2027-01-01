@@ -5,6 +5,7 @@ import {
   renderChildList,
   useControlledValue,
 } from "@arkitektio/bsx/renderer/bloks/shared/index";
+import { useBlokReady, useBlokSnapshotMode } from "@arkitektio/bsx/preview/snapshotMode";
 import { useBinding, useBlok, useEventAction, useValue, type BlokRenderArgs } from "@arkitektio/bsx/renderer/runtime/index";
 import { cn } from "@/core/util/utils";
 import { useGetSceneQuery, type SceneFragment } from "@/mikro/api/graphql";
@@ -14,6 +15,7 @@ import {
   useLiveScene,
   useSceneAnnotationCollections,
   useSceneEvents,
+  useSceneStill,
   type SceneSelectPayload,
 } from "@/mikro/components/scene/sceneHost";
 import { useLiveSceneAnnotations } from "@/mikro/lib/annotations/useLiveSceneAnnotations";
@@ -90,8 +92,8 @@ const SceneWiring = ({ component, sceneId }: { component: BlokRenderArgs["compon
     // A draw selects what it drew: the binding holds it too (a blok can then confirm it before
     // acting on it), though it is reported as onAnnotation, not onSelect.
     onAnnotation: bind || onAnnotation
-      ? (payload) => {
-          if (bind) setSelection({ annotation: payload.annotation, lens: payload.lens });
+      ? (payload, { selected }) => {
+          if (bind && selected) setSelection({ annotation: payload.annotation, lens: payload.lens });
           onAnnotation?.(payload);
         }
       : undefined,
@@ -137,6 +139,15 @@ const LiveCollection = ({ collectionId }: { collectionId: string }) => {
   return null;
 };
 
+/** In a drawing of the blok, the scene's own picture over its canvas, which would be kept blank. */
+const SceneStill = () => {
+  const still = useSceneStill(true);
+  const failed = still === "failed";
+  useBlokReady(failed ? "failed" : still ? "ready" : "pending", "The scene could not be pictured here, so its place is blank. This is not a fault of the blok.");
+  if (still === null || still === "failed") return null;
+  return <img src={still.url} alt="" className="pointer-events-none absolute inset-0 size-full" />;
+};
+
 export const MikroSceneViewportRender = ({ component }: BlokRenderArgs) => {
   const blok = useBlok(component, mikroSceneViewportSchema);
   const scene = React.useContext(MikroSceneContext);
@@ -145,6 +156,7 @@ export const MikroSceneViewportRender = ({ component }: BlokRenderArgs) => {
   const sliders = useValue(blok.sliders) !== false;
   const cards = useValue(blok.cards) === true;
   const className = useValue(blok.className);
+  const pictured = useBlokSnapshotMode();
   if (!scene) return <Notice>Place the viewport inside a MikroScene.</Notice>;
 
   // A viewport fills its box, and nothing above a blok has a height to fill.
@@ -169,6 +181,11 @@ export const MikroSceneViewportRender = ({ component }: BlokRenderArgs) => {
           <></>
         )}
       </Scene.Viewport>
+      {pictured && (
+        <SceneHostGuard>
+          <SceneStill />
+        </SceneHostGuard>
+      )}
     </div>
   );
 };

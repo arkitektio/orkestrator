@@ -16,11 +16,14 @@ import { createPressLedger, type PressLedger } from "./pressLedger";
 export type SceneInput = {
   press: PressLedger;
   camera: CameraInteraction;
+  /** The viewport's element, for whoever listens on `window` (`sceneKeys.ts`). */
+  viewport: { current: HTMLDivElement | null };
 };
 
 export const createSceneInput = (): SceneInput => ({
   press: createPressLedger(),
   camera: createCameraInteraction(),
+  viewport: { current: null },
 });
 
 export const SceneInputContext = createContext<SceneInput | null>(null);
@@ -44,6 +47,9 @@ export const toolPressOpen = (ledger: PressLedger): boolean =>
 
 /** The scene's press ledger. Reading it subscribes to nothing, so the hot paths may. */
 export const usePressLedger = (): PressLedger => useSceneInput().press;
+
+/** The viewport's element; what `viewportHasKeys` is asked about. */
+export const useViewportRef = (): SceneInput["viewport"] => useSceneInput().viewport;
 
 /** Whether a gesture is driving this scene's camera. */
 export const useCameraInteraction = (): CameraInteraction => useSceneInput().camera;

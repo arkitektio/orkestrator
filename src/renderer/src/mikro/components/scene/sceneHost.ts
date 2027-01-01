@@ -18,22 +18,24 @@
  * never a store, a fragment or a three.js object, so nothing behind it becomes
  * public by accident.
  */
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { computeSceneWorldBox } from "./platform/camera/sceneFit";
 import { createRafCoalescer } from "@/core/data/scene/perf/rafCoalesce";
 import { REMAP_BLOCK_REASON, useDisplayRemapActive } from "./platform/stores/sceneDisplayRemap";
 import { hostLayersKey, toHostLayers, type HostLayer } from "./platform/model/hostLayers";
 import { useModeStore, useModeStoreApi, type DisplayMode, type InteractionMode } from "./platform/stores/modeStore";
 import { useSceneStore, useSceneStoreApi, type SceneLayer } from "./platform/stores/sceneStore";
-import { useViewerStoreApi } from "./platform/stores/viewerStore";
+import { useViewerStore, useViewerStoreApi } from "./platform/stores/viewerStore";
+import { AUTO_SNAPSHOT_QUIET_MS, decideAutoSnapshot } from "./features/animation/autoSnapshotGate";
 import { worldViewTriple } from "@/core/data/scene/coords/viewAxes";
 import { GetSceneDocument, useWatchSceneLayersSubscription } from "@/mikro/api/graphql";
 import { useMikro } from "@/mikro/api/funcs";
 import { addSceneLayer, removeSceneLayer } from "@/mikro/lib/scene/sceneLayerCache";
 import { useSceneEventsApi } from "./platform/events/sceneEvents";
+import { usePressLedger } from "./platform/input/sceneInput";
+import { followClicks } from "./platform/probe/followClicks";
 import {
   drawnPayload,
-  isPick,
   layersKey,
   layersPayload,
   pickPayload,
@@ -63,6 +65,10 @@ export { useSceneScopeBridge } from "./shell/SceneProvider";
  * them with it: every layer card then holds its writes instead of sending them.
  */
 export { STAGED_PREFIX as UNSAVED_LAYER_PREFIX } from "./platform/float/stagedLayerStore";
+/** One layer a host draws, holds or links (`sceneHostLayer.ts`). */
+export { useHeldLayer, useLayerObjects, useLensLayer } from "./sceneHostLayer";
+/** Its contrast, and the drawing tool (`sceneHostControls.ts`). */
+export { useDrawingTool, useLayerContrast, type DrawingTool, type LayerContrast } from "./sceneHostControls";
 export type SceneHostLayer = HostLayer<SceneLayer["pathToWorld"]>;
 export type HostBox = { min: [number, number, number]; max: [number, number, number] };
 export type ScenePick = { layerId: string; world: [number, number, number] };
@@ -253,6 +259,7 @@ export const useScenePick = (options: {
   const { enabled, layerId } = options;
   const modeApi = useModeStoreApi();
   const viewerApi = useViewerStoreApi();
+  const ledger = usePressLedger();
   const interactionMode = useModeStore((state) => state.interactionMode);
   const onPick = useRef(options.onPick);
   onPick.current = options.onPick;
@@ -263,12 +270,13 @@ export const useScenePick = (options: {
     modeApi.getState().setInteractionMode("PROBE");
     viewerApi.getState().setPickLayerId(layerId);
 
-    const unsubscribe = viewerApi.subscribe((state, previous) => {
-      const probe = state.probedCoordinate;
-      if (!probe || probe === previous.probedCoordinate) return;
-      // Hover sweeps update the same field; only a deliberate click is a pick.
-      if (probe.origin !== "click" || probe.layerId !== layerId || !probe.worldPos) return;
-      onPick.current({ layerId, world: [...probe.worldPos] });
+    const unsubscribe = followClicks({
+      viewerStore: viewerApi,
+      modeStore: modeApi,
+      ledger,
+      onClick: (probe) => {
+        if (probe.layerId === layerId && probe.worldPos) onPick.current({ layerId, world: [...probe.worldPos] });
+      },
     });
 
     return () => {
@@ -279,7 +287,7 @@ export const useScenePick = (options: {
         modeApi.getState().setInteractionMode(previousMode);
       }
     };
-  }, [enabled, layerId, modeApi, viewerApi]);
+  }, [enabled, layerId, modeApi, viewerApi, ledger]);
 
   return { active: enabled && layerId !== null && interactionMode === "PROBE" };
 };
@@ -293,8 +301,8 @@ export type {
 } from "./platform/events/eventPayloads";
 
 export type SceneEventHandlers = {
-  /** A shape was drawn here. */
-  onAnnotation?: (payload: SceneAnnotationPayload) => void;
+  /** A shape was drawn here. `selected`: it is now the selection (not when a newer shape was saved before it). */
+  onAnnotation?: (payload: SceneAnnotationPayload, told: { selected: boolean }) => void;
   /** The selection changed by the user (a draw's auto-selection is the draw's, not reported). */
   onSelect?: (payload: SceneSelectPayload) => void;
   /** A deliberate click read a voxel (probe readout, not a vertex being placed). */
@@ -315,6 +323,8 @@ export const useSceneEvents = (handlers: SceneEventHandlers): void => {
   const events = useSceneEventsApi();
   const sceneApi = useSceneStoreApi();
   const viewerApi = useViewerStoreApi();
+  const modeApi = useModeStoreApi();
+  const ledger = usePressLedger();
   const selectionApi = useRoiSelectionStoreApi();
   const current = useRef(handlers);
   current.current = handlers;
@@ -329,22 +339,24 @@ export const useSceneEvents = (handlers: SceneEventHandlers): void => {
   useEffect(
     () =>
       events.subscribeDrawn((event) => {
-        drawn.current = event.annotation;
-        current.current.onAnnotation?.(drawnPayload(event));
+        const selected = event.selected !== false;
+        if (selected) drawn.current = event.annotation;
+        current.current.onAnnotation?.(drawnPayload(event), { selected });
       }),
     [events],
   );
 
   useEffect(() => {
     if (!wantsSelect) return;
+    // A draw from before anyone listened excuses no selection made now.
+    drawn.current = null;
     return selectionApi.subscribe((state, previous) => {
       if (state.selectedRois === previous.selectedRois) return;
       const ids = state.selectedRois.map((roi) => roi.id);
       if (ids.join(",") === previous.selectedRois.map((roi) => roi.id).join(",")) return;
-      if (ids.length === 1 && ids[0] === drawn.current) {
-        drawn.current = null;
-        return;
-      }
+      const own = drawn.current;
+      drawn.current = null;
+      if (ids.length === 1 && ids[0] === own) return;
       const layers = sceneApi.getState().sceneLayers;
       current.current.onSelect?.(selectionPayload(ids, dataLens(layers, viewerApi.getState().dataLayerId)));
     });
@@ -352,12 +364,13 @@ export const useSceneEvents = (handlers: SceneEventHandlers): void => {
 
   useEffect(() => {
     if (!wantsPick) return;
-    return viewerApi.subscribe((state, previous) => {
-      const probe = state.probedCoordinate;
-      if (!probe || probe === previous.probedCoordinate || !isPick(probe)) return;
-      current.current.onPick?.(pickPayload(probe, sceneApi.getState().sceneLayers));
+    return followClicks({
+      viewerStore: viewerApi,
+      modeStore: modeApi,
+      ledger,
+      onClick: (probe) => current.current.onPick?.(pickPayload(probe, sceneApi.getState().sceneLayers)),
     });
-  }, [wantsPick, viewerApi, sceneApi]);
+  }, [wantsPick, viewerApi, sceneApi, modeApi, ledger]);
 
   const key = useSceneStore((state) => layersKey(state.sceneLayers));
   const seen = useRef<Set<string> | null>(null);
@@ -431,4 +444,43 @@ export const useSceneAnnotationCollections = (): string[] => {
     ].join(","),
   );
   return useMemo(() => (key ? key.split(",") : []), [key]);
+};
+
+/**
+ * The scene as a picture (an object URL), taken once when `wanted` and
+ * everything it draws has loaded; null until then, and `"failed"` when the
+ * scene could not be captured. For a host that keeps a
+ * drawing of the page: the canvas itself reads as blank once its frame has
+ * been presented.
+ */
+export const useSceneStill = (wanted: boolean): { url: string } | "failed" | null => {
+  const sharp = useViewerStore((s) => s.sharp);
+  const capture = useViewerStore((s) => s.captureScreenshot);
+  const hasVolumetricLayers = useSceneStore((s) => s.layers.length > 0);
+  const [still, setStill] = useState<{ url: string } | "failed" | null>(null);
+  const taken = still !== null;
+
+  useEffect(() => {
+    if (!wanted || !capture || taken) return;
+    const action = decideAutoSnapshot({ enabled: true, hasSnapshot: false, attempted: false, sharp, hasVolumetricLayers, cameraTouched: false });
+    if (action === "skip") return;
+    let cancelled = false;
+    const timer = setTimeout(
+      () =>
+        void capture().then((blob) => {
+          if (!cancelled) setStill(blob ? { url: URL.createObjectURL(blob) } : "failed");
+        }),
+      action === "shoot" ? 0 : AUTO_SNAPSHOT_QUIET_MS,
+    );
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [wanted, capture, sharp, hasVolumetricLayers, taken]);
+
+  useEffect(() => {
+    if (still === null || still === "failed") return;
+    return () => URL.revokeObjectURL(still.url);
+  }, [still]);
+  return still;
 };

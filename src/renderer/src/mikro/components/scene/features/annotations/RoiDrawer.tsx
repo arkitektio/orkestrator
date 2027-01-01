@@ -5,7 +5,8 @@ import { Line } from "@/core/data/scene/draw/Line";
 import { PreviewLine, type PreviewLineHandle } from "../../platform/draw/PreviewLine";
 import { VertexHandles } from "./VertexHandles";
 import { isTypingTarget } from "../../platform/input/keyboardTarget";
-import { usePressLedger } from "../../platform/input/sceneInput";
+import { usePressLedger, useViewportRef } from "../../platform/input/sceneInput";
+import { viewportHasKeys } from "../../platform/input/sceneKeys";
 import type { PressEnd } from "../../platform/input/pressLedger";
 import { useModeStore, useModeStoreApi } from "../../platform/stores/modeStore";
 import {
@@ -235,6 +236,7 @@ export const RoiDrawer = () => {
   // WHOSE a press is, whether it was a click, and that it ended come from
   // here; this plane only says where (`platform/input/pressLedger.ts`).
   const ledger = usePressLedger();
+  const viewport = useViewportRef();
   const camera = useThree((s) => s.camera);
   const canvas = useThree((s) => s.gl.domElement);
   const invalidate = useThree((s) => s.invalidate);
@@ -671,7 +673,7 @@ export const RoiDrawer = () => {
     /** Whether the key was ours: a shape under way to shorten or discard. */
     const onKeyDown = (event: KeyboardEvent): boolean => {
       const undo = event.key === "Backspace";
-      if (event.key !== "Escape" && !undo) return false;
+      if ((event.key !== "Escape" && !undo) || !viewportHasKeys(viewport.current)) return false;
       if (isTypingTarget(event.target as HTMLElement | null)) return false;
       const session = sessionRef.current;
       if (session.phase === "idle" && session.vertices.length === 0 && !session.stroke) {
@@ -725,7 +727,7 @@ export const RoiDrawer = () => {
       window.removeEventListener("keydown", onBackspace);
       window.removeEventListener("keydown", onEscape, true);
     };
-  }, [resetSession, growFrom, paintCoalescer, paint, setTraceMessage, modeStoreApi]);
+  }, [resetSession, growFrom, paintCoalescer, paint, setTraceMessage, modeStoreApi, viewport]);
 
   /**
    * Keep the capture quad under the pointer.

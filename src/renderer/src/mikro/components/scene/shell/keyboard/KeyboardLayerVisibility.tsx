@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 import { regionParentOf } from "../../platform/model/regionCopies";
 import { useSceneStoreApi } from "../../platform/stores/sceneStore";
 import { isTypingTarget } from "../../platform/input/keyboardTarget";
+import { useViewportRef } from "../../platform/input/sceneInput";
+import { viewportHasKeys } from "../../platform/input/sceneKeys";
 import { layerSlotForCode, soloPlan, toggledVisibility } from "./layerVisibilityKeys";
 
 /**
@@ -23,6 +25,7 @@ import { layerSlotForCode, soloPlan, toggledVisibility } from "./layerVisibility
  */
 export const KeyboardLayerVisibility = () => {
   const sceneApi = useSceneStoreApi();
+  const viewport = useViewportRef();
   // What was shown before a solo, so the chord that ends it can put it back.
   const beforeSolo = useRef<Record<string, boolean> | null>(null);
 
@@ -30,7 +33,7 @@ export const KeyboardLayerVisibility = () => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Shift, or Ctrl+Shift to solo. ⌘ and Alt chords are browser and OS
       // bindings, and holding the digit down should not strobe the channel.
-      if (!e.shiftKey || e.metaKey || e.altKey || e.repeat) return;
+      if (!e.shiftKey || e.metaKey || e.altKey || e.repeat || !viewportHasKeys(viewport.current)) return;
       if (isTypingTarget(e.target as { tagName?: string; isContentEditable?: boolean } | null)) {
         return;
       }
@@ -63,7 +66,7 @@ export const KeyboardLayerVisibility = () => {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [sceneApi]);
+  }, [sceneApi, viewport]);
 
   return null; // Headless: this is a binding, not a control.
 };

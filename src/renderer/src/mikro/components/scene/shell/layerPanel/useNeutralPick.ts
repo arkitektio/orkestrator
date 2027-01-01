@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useBrickStore } from "../../features/bricks/store/brickSlice";
 import { useModeStoreApi, type InteractionMode } from "../../platform/stores/modeStore";
+import { usePressLedger } from "../../platform/input/sceneInput";
+import { followClicks } from "../../platform/probe/followClicks";
 import { useViewerStoreApi, type ProbedCoordinate } from "../../platform/stores/viewerStore";
 
 /**
@@ -11,8 +13,8 @@ import { useViewerStoreApi, type ProbedCoordinate } from "../../platform/stores/
  * It adds no pointer code of its own. Arming switches the viewer into PROBE
  * mode with the probe PINNED to this layer, so the existing plane and volume
  * probes answer the click exactly as they do for the probe panel; this hook
- * only waits, imperatively, for the first `origin === "click"` probe on this
- * layer (`probedCoordinate` is a hot field — vanilla subscribe only), then
+ * only waits, imperatively, for the first click on this layer
+ * (`platform/probe/followClicks.ts`: turning the view is not one), then
  * restores the mode and pin it found.
  *
  * The probe's own values are resident-LOD reads, possibly from a coarse level,
@@ -28,6 +30,7 @@ export const useNeutralPick = (
 ) => {
   const modeApi = useModeStoreApi();
   const viewerApi = useViewerStoreApi();
+  const ledger = usePressLedger();
   const brickSystem = useBrickStore((s) => s.brickSystem);
   const [state, setState] = useState<NeutralPickState>("idle");
 
@@ -37,8 +40,11 @@ export const useNeutralPick = (
   latest.current = { slabs, onValues, brickSystem };
 
   const disarmRef = useRef<(() => void) | null>(null);
+  /** Moves on with every arm, cancel and unmount: a voxel read before it answers nobody. */
+  const attempt = useRef(0);
 
   const cancel = useCallback(() => {
+    attempt.current++;
     disarmRef.current?.();
     disarmRef.current = null;
     setState("idle");
@@ -46,6 +52,7 @@ export const useNeutralPick = (
 
   const arm = useCallback(() => {
     disarmRef.current?.();
+    const mine = ++attempt.current;
     const previousMode: InteractionMode = modeApi.getState().interactionMode;
     viewerApi.getState().setPickLayerId(layerId);
     modeApi.getState().setInteractionMode("PROBE");
@@ -63,20 +70,25 @@ export const useNeutralPick = (
       }
     };
 
-    unsubscribe = viewerApi.subscribe((viewer) => {
-      const probe: ProbedCoordinate | null = viewer.probedCoordinate;
-      if (!probe || probe.origin !== "click" || probe.layerId !== layerId) return;
-      disarm();
-      disarmRef.current = null;
-      setState("reading");
-      void readPick(probe).then((raw) => {
-        setState("idle");
-        if (raw) latest.current.onValues(raw);
-      });
+    unsubscribe = followClicks({
+      viewerStore: viewerApi,
+      modeStore: modeApi,
+      ledger,
+      onClick: (probe) => {
+        if (probe.layerId !== layerId) return;
+        disarm();
+        disarmRef.current = null;
+        setState("reading");
+        void readPick(probe).then((raw) => {
+          if (mine !== attempt.current) return;
+          setState("idle");
+          if (raw) latest.current.onValues(raw);
+        });
+      },
     });
     disarmRef.current = disarm;
     setState("armed");
-  }, [layerId, modeApi, viewerApi]);
+  }, [layerId, modeApi, viewerApi, ledger]);
 
   const readPick = async (probe: ProbedCoordinate): Promise<[number, number, number] | null> => {
     const { slabs: current, brickSystem: system } = latest.current;
@@ -93,7 +105,13 @@ export const useNeutralPick = (
   };
 
   // An armed pick must not outlive the card.
-  useEffect(() => () => disarmRef.current?.(), []);
+  useEffect(
+    () => () => {
+      attempt.current++;
+      disarmRef.current?.();
+    },
+    [],
+  );
 
   return { state, arm, cancel };
 };

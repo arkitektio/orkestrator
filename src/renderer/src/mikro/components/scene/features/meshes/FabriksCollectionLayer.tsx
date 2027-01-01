@@ -585,7 +585,8 @@ const FabriksCollectionGroup = ({
           probe.values[0]?.value == null &&
           probe.voxelIndex.join(",") === hit.voxelIndex.join(",")
         ) {
-          emitProbe(entry.objectId);
+          // In place: a hover that came back here meanwhile stays a hover.
+          viewerApi.getState().setProbedCoordinate({ ...probe, values: [{ channel: 0, value: entry.objectId }] });
         }
         patchSelection(entry);
       })

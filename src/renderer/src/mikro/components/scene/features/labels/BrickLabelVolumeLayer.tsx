@@ -4,12 +4,13 @@ import * as THREE from "three";
 
 import {
   createLabelVolumeNodeMaterial,
+  setLabelSelection,
   updateLabelVolumeNodes,
 } from "./labelNodeMaterials";
 import { buildLabelUniformData, labelDataSignature } from "./labelUniforms";
 import { useLabelColorLut } from "./useLabelColorLut";
 import { buildAffineMatrix } from "../../platform/coords/worldTransform";
-import { useViewerStoreApi } from "../../platform/stores/viewerStore";
+import { useViewerStore, useViewerStoreApi } from "../../platform/stores/viewerStore";
 import { useLayerTrackable } from "../../platform/visibility/useLayerTrackable";
 import { LABEL_PASS_OBJECT } from "../../platform/visibility/passVisibility";
 import { perfMonitor } from "../../platform/perf/perfMonitor";
@@ -28,6 +29,7 @@ import {
 import { effectiveHitLayerId, layerAnswersProbe } from "../../platform/probe/probeTargeting";
 import type { ProbeOrigin, ProbeResult } from "../../platform/probe/probeTypes";
 import { createLeadingRafCoalescer } from "@/core/data/scene/perf/rafCoalesce";
+import { usePressLedger } from "../../platform/input/sceneInput";
 import { useSceneStoreApi } from "../../platform/stores/sceneStore";
 import { useBrickMaterialBundle } from "../bricks/layers/useBrickMaterialBundle";
 import {
@@ -98,6 +100,7 @@ export const BrickLabelVolumeLayer = ({ layerId }: { layerId: string }) => {
   const sceneStoreApi = useSceneStoreApi();
   const brickStoreApi = useBrickStoreApi();
   const brushApi = useBrushSkeletonStoreApi();
+  const ledger = usePressLedger();
 
   const interactionMode = useModeStore((s) => s.interactionMode);
   const probeFollowsCursor = useModeStore((s) => s.probeFollowsCursor);
@@ -150,6 +153,14 @@ export const BrickLabelVolumeLayer = ({ layerId }: { layerId: string }) => {
     invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bundle, labelSignature, invalidate, viewerStoreApi]);
+
+  const selectedId = useViewerStore((s) => (s.labelSelection?.layerId === layerId ? s.labelSelection.objectId : null));
+  useEffect(() => {
+    if (!bundle) return;
+    setLabelSelection(bundle.nodes, selectedId);
+    viewerStoreApi.getState().volumeInputs.bumpLabel("label-selection");
+    invalidate();
+  }, [bundle, selectedId, invalidate, viewerStoreApi]);
 
   useCropClipUniforms(
     bundle?.nodes,
@@ -327,6 +338,8 @@ export const BrickLabelVolumeLayer = ({ layerId }: { layerId: string }) => {
           updateProbe(null);
         }}
         onPointerDown={!clickEnabled ? undefined : (e) => {
+          // The camera's press (Space held): no probe, no design click.
+          if (e.button === 0 && ledger.owner() === "camera") return;
           // ONE layer answers, always — the hit target, by default the data
           // layer (`effectiveHitLayerId`). Declining
           // WITHOUT stopPropagation lets the event fall through to it.
