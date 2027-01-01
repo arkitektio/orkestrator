@@ -47,6 +47,8 @@ describe("when an event was", () => {
     expect(onChange).toHaveBeenLastCalledWith({ start, end: new Date(2026, 11, 15, 13, 30) });
     expect(screen.getByRole("button", { name: "End: 13:30" })).toBeTruthy();
 
+    // The closed calendar hands its focus back a tick later, which would close the next one.
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: /^Start/ })));
     await act(async () => fireEvent.click(document.querySelector(`[data-day="${new Date(2026, 11, 10).toLocaleDateString()}"]`)!));
     expect(onChange).toHaveBeenLastCalledWith({ start: new Date(2026, 11, 10, 11, 30), end: new Date(2026, 11, 10, 13, 30) });
