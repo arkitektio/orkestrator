@@ -3,11 +3,11 @@ import { structureTabTarget } from "@/core/smart/tabTargets";
 import { useTabActions } from "@/core/tabs/TabsProvider";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip";
 import { cn } from "@/core/util/utils";
-import { LineageNodeKind, Origin, useGetListArrayDatasetQuery } from "@/mikro/api/graphql";
+import { LineageNodeKind, Origin } from "@/mikro/api/graphql";
 import { WithMikroMediaUrl } from "@/mikro/datalayer/mikroAccess";
 import { Columns2, GitBranch, LucideIcon, PanelLeftOpen } from "lucide-react";
 import React from "react";
-import { IDENTIFIER_BY_KIND, LineageNodeData } from "./lineageGraph";
+import { IDENTIFIER_BY_KIND, LineageNodeData, titleOf } from "./lineageGraph";
 import { STEP_TYPES, type LineageStep } from "./lineageSteps";
 import { type Bundle } from "./lineageBundles";
 
@@ -113,7 +113,7 @@ export const TileDetails = ({
 }) => {
   const { open, openBeside } = useTabActions();
   const identifier = IDENTIFIER_BY_KIND[node.kind];
-  const target = identifier ? structureTabTarget({ identifier, id: node.id, label: node.name || undefined }) : null;
+  const target = identifier ? structureTabTarget({ identifier, id: node.id, label: titleOf(node) || undefined }) : null;
   const rows = rowsOf(node);
 
   return (
@@ -145,34 +145,19 @@ export const TileDetails = ({
   );
 };
 
-/**
- * Over an unfolded array dataset's schematic: the newest picture of the scene
- * it opens in, where it has one. The schematic stays underneath, so a dataset
- * without a picture (most) unfolds to what it showed folded.
- *
- * One query, for the one tile unfolded. A picture on every tile waits on the
- * lineage answer carrying it (SERVER_SIDE_SUGGESTIONS.md).
- */
-export const ScenePicture = ({ id, height }: { id: string; height: number }) => {
-  const { data } = useGetListArrayDatasetQuery({ variables: { id } });
-  const dataset = data?.arrayDataset;
-  const snapshot = dataset?.latestSnapshot;
-  if (!snapshot) return null;
-  return (
-    <WithMikroMediaUrl media={snapshot.store}>
-      {(url) => (
-        <div className="absolute inset-x-0 top-0 overflow-hidden bg-black" style={{ height }}>
-          <img src={url} alt={`Scene ${dataset?.defaultScene?.name ?? ""}`} className="h-full w-full object-cover" />
-          {dataset?.defaultScene?.name && (
-            <span className="absolute bottom-1 left-1.5 max-w-[90%] truncate rounded bg-black/60 px-1 text-[9px] text-white">
-              {dataset.defaultScene.name}
-            </span>
-          )}
-        </div>
-      )}
-    </WithMikroMediaUrl>
-  );
-};
+/** The newest picture of the scene a tile's data opens in, over its schematic while that is drawn. */
+export const ScenePicture = ({ snapshot, height }: { snapshot: NonNullable<LineageNodeData["snapshot"]>; height: number }) => (
+  <WithMikroMediaUrl media={snapshot.store}>
+    {(url) => (
+      <div className="absolute inset-x-0 top-0 overflow-hidden bg-black" style={{ height }}>
+        <img src={url} alt={`Scene ${snapshot.scene.name}`} loading="lazy" className="h-full w-full object-cover" />
+        <span className="absolute bottom-1 left-1.5 max-w-[90%] truncate rounded bg-black/60 px-1 text-[9px] text-white">
+          {snapshot.scene.name}
+        </span>
+      </div>
+    )}
+  </WithMikroMediaUrl>
+);
 
 /** A step in full: from what to what, what kind of derivation, what else was recorded. */
 const StepFacts = ({ nameOf, lensOf, step }: StepDetailsProps & { step: LineageStep }) => {

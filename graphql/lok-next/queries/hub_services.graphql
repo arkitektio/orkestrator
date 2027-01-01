@@ -1,8 +1,7 @@
 # The services the hub this client was granted into runs, with the release of
 # each and the hub's last word on its health: what an app's service
 # requirements are matched against (kabinet's compatibility matrix,
-# `lok.hubServices`). Read off the latest health report, the one place lok
-# lists a hub's instances.
+# `lok.hubServices`). A hub runs its instances whether or not it ever reported.
 query GrantedHubServices {
   mycontext {
     hub {
@@ -10,6 +9,19 @@ query GrantedHubServices {
       name
       online
       lastSeenAt
+      instances(pagination: { limit: 100 }) {
+        id
+        instanceId
+        release {
+          id
+          version
+          service {
+            id
+            identifier
+            name
+          }
+        }
+      }
       latestHealth {
         id
         createdAt
@@ -18,16 +30,6 @@ query GrantedHubServices {
           reason
           instance {
             id
-            instanceId
-            release {
-              id
-              version
-              service {
-                id
-                identifier
-                name
-              }
-            }
           }
         }
       }

@@ -7,10 +7,14 @@ import {
   GaugeIcon,
   ShapesIcon,
   XIcon,
+  ZoomInIcon,
 } from "lucide-react";
 
 import type { SmartSectionSelection } from "@/core/smart/extensions/section";
+import { reportError } from "@/core/notify";
 import { Button } from "@/core/ui/button";
+import { labelBackground } from "@/mikro/components/labels/labelObjects";
+import { useZoomToLabel } from "@/mikro/components/labels/useLabelObjects";
 
 import { FloatMenu, type FloatMenuEntry } from "../../../platform/float/FloatMenu";
 import { FloatRunMenu } from "../../../platform/float/FloatRunMenu";
@@ -18,6 +22,7 @@ import { SceneFloat } from "../../../platform/float/SceneFloat";
 import { useOptionalSceneFloatStoreApi } from "../../../platform/float/floatStore";
 import { clickFloatAnchor } from "../../../platform/float/pointFloatAnchor";
 import { layerDisplayLabel } from "../../../platform/layerui/layerIdentity";
+import { isLabelLayerState, type LayerState } from "../../../platform/model/layerModel";
 import { selectionsFor } from "../../../platform/model/worldSelections";
 import { formatAnnotationKind } from "../../../platform/model/selectionFormat";
 import { readInfoLayers } from "../../../platform/probe/infoReadings";
@@ -69,6 +74,7 @@ const NO_SNAPSHOT: LayerRunSnapshot = {
  *   specific first: its own menu (`AnnotationFloatMenu`: what it is, Run,
  *   Derived, Details). A shape under another one is reachable here, which a
  *   click on the canvas never could.
+ * - **Zoom to the mask object** under the pixel.
  * - **The mesh** under the pixel: what runs on its collection.
  * - **The layer** the scene runs on: what runs on the slice (2D) or the
  *   selection (3D) on screen, what was made from it, what the cut keeps
@@ -195,6 +201,13 @@ const ProbeFloatMenu = ({
   const lead = readings.find((reading) => reading.layerId === hitLayerId) ?? readings[0];
   const leadValue = lead?.values[0];
 
+  const sceneApi = useSceneStoreApi();
+  const zoomToLabel = useZoomToLabel();
+  const maskObject = useMemo(
+    () => request.maskObject ?? maskObjectIn(readings, sceneApi.getState().layers),
+    [request.maskObject, readings, sceneApi],
+  );
+
   const roiRows: FloatMenuEntry[] = request.rois.map((roi) => ({
     id: roiPaneId(roi),
     label: roi.name ? `${formatAnnotationKind(roi.kind)} · ${roi.name}` : formatAnnotationKind(roi.kind),
@@ -227,6 +240,22 @@ const ProbeFloatMenu = ({
               : formatProbeValue(leadValue.value, lead.dtype)
             : undefined,
       content: () => <ValuesPane readings={readings} onDone={onClose} />,
+    },
+    {
+      id: "mask-object",
+      label: maskObject ? `Zoom to object ${maskObject.label}` : "",
+      icon: ZoomInIcon,
+      hidden: !maskObject,
+      hint: maskObject ? layerName.get(maskObject.layerId) : undefined,
+      action: () => {
+        const layer = sceneApi.getState().layers.find(({ id }) => id === maskObject?.layerId);
+        if (!maskObject || !layer) return;
+        zoomToLabel(layer, maskObject.label).catch((error: unknown) =>
+          reportError(error, `Couldn't zoom to object ${maskObject.label}`),
+        );
+        onClose();
+      },
+      content: () => null,
     },
     ...roiRows,
     {
@@ -287,6 +316,17 @@ const ProbeFloatMenu = ({
       autoFocus
     />
   );
+};
+
+/** The object a mask holds at the point, by what was read there. */
+const maskObjectIn = (readings: readonly ProbeResult[], layers: readonly LayerState[]) => {
+  for (const { layerId, values } of readings) {
+    const layer = layers.find(({ id }) => id === layerId);
+    const label = values[0]?.value;
+    if (!layer || !isLabelLayerState(layer) || label == null || label === labelBackground(layer)) continue;
+    return { layerId, label };
+  }
+  return null;
 };
 
 /** A shape's own menu, in a pane of this one, with its own way in and back. */

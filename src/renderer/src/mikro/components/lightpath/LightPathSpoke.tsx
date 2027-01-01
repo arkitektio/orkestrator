@@ -23,7 +23,11 @@ export const LightPathSpoke = ({ path, assets, title, instrument }: Around & { p
 };
 
 /** The same of an instrument's graph. */
-export const GraphLightPathSpoke = ({ graph, ...around }: Around & { graph: LightpathGraphFragment }) => {
-  const path = useMemo(() => fromGraph(graph), [graph]);
+export const GraphLightPathSpoke = ({
+  graph,
+  parts,
+  ...around
+}: Around & { graph: LightpathGraphFragment; parts?: readonly { id: string; key: string }[] }) => {
+  const path = useMemo(() => fromGraph(graph, parts), [graph, parts]);
   return <LightPathSpoke path={path} {...around} />;
 };

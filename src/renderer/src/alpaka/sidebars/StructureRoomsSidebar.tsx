@@ -178,6 +178,14 @@ export const StructureRoomsSidebar = ({
       },
     },
   });
+  // The user's own newest: what the tab opens on.
+  const own = useRecentRoomsQuery({
+    skip: !talkingAbout,
+    variables: {
+      filter: { talkingAbout: talkingAbout ?? undefined, mine: true },
+      pagination: { limit: 1 },
+    },
+  });
   const [createRoom] = useCreateRoomMutation();
   // A room id, NEW_CHAT, or "" (nothing chosen: the default applies).
   const [activeRoomId, setActiveRoomId] = useState<string>(() => {
@@ -205,12 +213,11 @@ export const StructureRoomsSidebar = ({
   const rooms = data?.rooms ?? [];
 
   // The room shown, or null: a new chat, ready to write in, that opens its
-  // room with the first message. Unpicked, the newest conversation about
-  // this; none yet, a new chat. (The user's own newest would be better; it
-  // waits for `RoomFilter.mine`, SERVER_SIDE_SUGGESTIONS.md.)
+  // room with the first message. Unpicked, the user's own newest conversation
+  // about this; none yet, a new chat. Those of others are in the menu.
   const resolvedActiveRoomId = (() => {
     if (activeRoomId === NEW_CHAT) return null;
-    const fallback = rooms[0]?.id ?? null;
+    const fallback = own.data?.rooms[0]?.id ?? null;
 
     if (!activeRoomId) return fallback;
     if (pickedThisSession.current) return activeRoomId;
@@ -304,7 +311,7 @@ export const StructureRoomsSidebar = ({
 
   // Until the list is in, whether there is a room of the user's to open on
   // is not known yet.
-  if (loading && !data) {
+  if ((loading && !data) || (own.loading && !own.data)) {
     return <div className="p-3 text-xs text-muted-foreground">Loading chats…</div>;
   }
 

@@ -5,6 +5,7 @@ import { PlusIcon } from 'lucide-react'
 import { useMemo } from 'react'
 import { type EntityKindFilter, type EntityKindOrder, KindCategory } from '../api/graphql'
 import { useKnowledgeFilters, useUrlPick } from '../components/knowledge/filters'
+import { kindsMeasured, useMeasured } from '../components/knowledge/measured'
 import { CategoryPicker, categoryOf } from '../components/knowledge/pickers'
 import { EntityKindList } from '../components/lists/KnowledgeLists'
 import { MIKRO_HELP } from '../help'
@@ -15,18 +16,25 @@ const NOT_REAGENTS = Object.values(KindCategory).filter((category) => category !
 const Page = () => {
   const { openDialog } = useDialog()
   const category = useUrlPick('category')
+  const measured = useMeasured()
   const { base, ordering, bar } = useKnowledgeFilters({
     placeholder: 'Search kinds…',
-    sorts: { createdAt: 'Date created', label: 'Label', key: 'Key' },
+    sorts: { createdAt: 'Date created', label: 'Label', key: 'Key', entityCount: 'How many', lastMeasured: 'Last measured' },
     defaultSort: 'createdAt',
-    extra: category
+    extra: {
+      active: category.active || measured.extra.active,
+      clear: () => {
+        category.clear()
+        measured.extra.clear()
+      }
+    }
   })
   const chosen = categoryOf(category.value)
   const picked = chosen === KindCategory.Reagent ? undefined : chosen
   const filters: EntityKindFilter = useMemo(
     // Reagents have a list of their own.
-    () => ({ ...base, category: picked ? [picked] : NOT_REAGENTS }),
-    [base, picked]
+    () => ({ ...base, ...kindsMeasured(measured.filter), category: picked ? [picked] : NOT_REAGENTS }),
+    [base, measured.filter, picked]
   )
   return (
     <MikroEntityKind.ListPage
@@ -46,7 +54,12 @@ const Page = () => {
       }
     >
       <div className="flex flex-col gap-3 p-3">
-        {bar(<CategoryPicker pick={category} reagents={false} />)}
+        {bar(
+          <>
+            <CategoryPicker pick={category} reagents={false} />
+            {measured.pills}
+          </>
+        )}
         <EntityKindList filters={filters} ordering={ordering as EntityKindOrder[]} />
       </div>
     </MikroEntityKind.ListPage>

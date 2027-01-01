@@ -1,6 +1,6 @@
 import { DialogDescription, DialogHeader, DialogTitle } from "@/core/ui/dialog";
 import { useDialog } from "@/core/dialogs/registry";
-import { MikroInstrument } from "@/core/linkers";
+import { MikroInstrument, MikroPart } from "@/core/linkers";
 import { instrumentTitle } from "@/mikro/components/instrument/instrumentFacts";
 import { cn } from "@/core/util/utils";
 import { useDatalayerEndpoint } from "@/core/connection/arkitekt/host";
@@ -348,13 +348,22 @@ export const LightPath3DDialog = ({
                   </div>
                 )}
                 <div
-                  className={cn("rounded-md px-2 py-1.5", hovered === entry.id && "bg-muted")}
+                  className={cn("group/part rounded-md px-2 py-1.5", hovered === entry.id && "bg-muted")}
                   onPointerEnter={() => setHovered(entry.id)}
                   onPointerLeave={() => setHovered(null)}
                 >
                   <div className="flex items-baseline gap-1.5">
                     <span className="min-w-0 truncate font-medium">{entry.element.label || KIND_LABEL[entry.kind]}</span>
                     <span className="shrink-0 text-muted-foreground">{KIND_LABEL[entry.kind]}</span>
+                    {entry.element.part && (
+                      <MikroPart.DetailLink
+                        object={{ id: entry.element.part }}
+                        className="ml-auto shrink-0 underline decoration-dotted underline-offset-2 opacity-0 hover:decoration-solid focus-visible:opacity-100 group-hover/part:opacity-100"
+                        onClick={() => closeDialog()}
+                      >
+                        Open part
+                      </MikroPart.DetailLink>
+                    )}
                   </div>
                   {details.length > 0 && (
                     <dl className="mt-0.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">

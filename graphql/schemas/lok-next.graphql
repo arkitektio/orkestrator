@@ -714,6 +714,11 @@ type Hub {
   identifier: ServiceIdentifier!
 
   """
+  The service instances the hub runs, whether or not it ever reported its health. Empty for a guest.
+  """
+  instances(filters: ServiceInstanceFilter, ordering: [ServiceInstanceOrdering!]! = [], pagination: OffsetPaginationInput): [ServiceInstance!]!
+
+  """
   Whether the hub's last health report said it was healthy. Null if it never reported.
   """
   lastHealthy: Boolean

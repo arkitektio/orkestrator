@@ -189,3 +189,14 @@ mutation PinEntityKind($id: ID!, $pin: Boolean!) {
     pinned
   }
 }
+
+# Said once: a thing already in something is never moved.
+mutation SetPartOf($input: SetPartOfInput!) {
+  setPartOf(input: $input) {
+    id
+    partOf {
+      id
+      name
+    }
+  }
+}

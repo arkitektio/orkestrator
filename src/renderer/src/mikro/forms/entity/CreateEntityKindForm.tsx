@@ -106,6 +106,7 @@ export const CreateEntityKindForm = ({ category }: { category?: KindCategory }) 
 
 type EditValues = {
   label: string
+  shortLabel: string
   description: string
   category: KindCategory
   binds: string[]
@@ -117,6 +118,8 @@ type EditValues = {
 
 const valuesOf = (kind: DetailEntityKindFragment): EditValues => ({
   label: kind.label,
+  // Mikro answers the label where nobody said a short one.
+  shortLabel: kind.shortLabel === kind.label ? '' : kind.shortLabel,
   description: kind.description ?? '',
   category: kind.category,
   binds: kind.binds.map((k) => k.id),
@@ -206,6 +209,12 @@ export const EditEntityKindForm = ({ kind }: { kind: DetailEntityKindFragment })
             onChange={(next) => form.setValue('category', next, { shouldDirty: true })}
           />
           <StringField name="label" label="Name" />
+          <StringField
+            name="shortLabel"
+            label="Short name"
+            placeholder={category === KindCategory.Reagent ? 'αNeuN, AF488' : undefined}
+            description="Said where there is no room, as in a picture's legend."
+          />
           <StringField name="description" label="Notes" />
           {acts && (
             <>

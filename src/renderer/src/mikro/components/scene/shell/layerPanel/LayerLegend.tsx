@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { ValueQuantity } from "@/mikro/api/graphql";
 import { channelLight } from "@/mikro/lib/fluorophores/channelLight";
 import { lightText } from "@/mikro/lib/fluorophores/channelName";
 import { useDatasetRecording } from "@/mikro/lib/recording/useRecording";
@@ -10,7 +11,7 @@ import { pinsAt } from "../../platform/model/pinsAt";
 import { layerPins } from "../../platform/layerui/LayerNamePopover";
 import { ChannelLegendHover, LegendHover, useChannelReading } from "../chrome/ChannelLegendCard";
 import { ContrastCard } from "../chrome/ContrastCard";
-import { cascadesOf, dyesOf, isOpen, legendEntries, type LegendEntry, type Reading } from "../chrome/legendEntries";
+import { briefly, cascadesOf, dyesOf, isOpen, legendEntries, stainedBy, type LegendEntry, type Reading } from "../chrome/legendEntries";
 
 const LINE = "block w-fit max-w-full truncate text-[10px] leading-tight text-muted-foreground";
 
@@ -23,8 +24,9 @@ const all = (labels: readonly string[]) => [...new Set(labels)].join(", ");
 
 /** The target, or the dye where the layer is already called by its target. Null: neither is known, or the name says it. */
 export const shownBy = (reading: Reading | undefined, label: string): string | null => {
-  const target = all(cascadesOf(reading).map(([first]) => first!.label));
-  const said = target === label ? all(dyesOf(reading).map((dye) => dye.label)) : target;
+  const targets = cascadesOf(reading).map(([first]) => first!);
+  const named = all(targets.map((target) => target.label)) === label || all(targets.map(briefly)) === label;
+  const said = all((named ? dyesOf(reading) : targets).map(briefly));
   return said && said !== label ? said : null;
 };
 
@@ -33,6 +35,8 @@ const Channel = ({ entry, label, light, dotted }: { entry: LegendEntry; label: s
   const reading = useChannelReading(entry.dataset, entry.channel);
   const shown = shownBy(reading, label);
   const open = isOpen(reading);
+  // Beside the target only: called by its target, the layer's line is the dye already.
+  const stained = shown && shown === all(cascadesOf(reading).map(([first]) => briefly(first!))) ? stainedBy(reading) : null;
   const lit = light === label ? null : light;
   if (!shown && !lit && !open) return null;
   return (
@@ -40,6 +44,7 @@ const Channel = ({ entry, label, light, dotted }: { entry: LegendEntry; label: s
       <span className={LINE}>
         {dotted && <span className="mr-1 inline-block size-1.5 rounded-full" style={{ background: entry.color }} />}
         {shown ? <span className="font-medium text-foreground/80">{shown}</span> : !lit && "Which dye"}
+        {stained && ` (${stained})`}
         {shown && lit && " · "}
         {lit}
         {open && <span className="text-amber-600 dark:text-amber-400"> ?</span>}
@@ -91,7 +96,9 @@ export const LayerLegend = ({ layer, label }: { layer: LayerState; label: string
   const anchors = layer.lens.activeAnchors;
   const picked = pinsOf(layer);
   const contrast = anchorSaying(anchors, picked, (anchor) => anchor.contrast)?.contrast ?? null;
-  const title = contrastTitle(contrast, anchorSaying(anchors, picked, (anchor) => anchor.meaning)?.meaning ?? null);
+  const meaning = anchorSaying(anchors, picked, (anchor) => anchor.meaning)?.meaning ?? null;
+  // How much signal there was (photons, adu) says nothing of what is seen: the dyes do.
+  const title = !contrast && meaning?.quantity === ValueQuantity.Signal ? null : contrastTitle(contrast, meaning);
   if (title) return <Contrasted layer={layer} title={title} label={label} contrast={contrast} />;
   // A hidden layer's row still says what it would show.
   const entries = legendEntries([{ ...layer, visible: true }]);

@@ -33,7 +33,7 @@ const Drawn = ({ instrument, title }: { instrument: DetailInstrumentFragment; ti
           <RecordedDrawings drawings={drawings} title={title} />
         ) : (
           // Named by states: its light path is its graph.
-          <GraphLightPathSpoke graph={instrument.graph} assets={instrument.assets} title={title} />
+          <GraphLightPathSpoke graph={instrument.graph} parts={instrument.parts} assets={instrument.assets} title={title} />
         )}
       </div>
     </Panel>

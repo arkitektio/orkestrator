@@ -8,6 +8,19 @@ fragment LineageGraph on Lineage {
     kind
     id
     name
+    # What the app that made it calls this output: what a derived tile is titled by.
+    derivationKey
+    # The newest picture of the scene it opens in.
+    snapshot {
+      id
+      store {
+        ...MediaStore
+      }
+      scene {
+        id
+        name
+      }
+    }
     depth
     createdAt
     taskId
@@ -114,12 +127,14 @@ fragment MeasuredNode on MeasuredNode {
   kind
   id
   name
+  derivationKey
   root
   source {
     key
     kind
     id
     name
+    derivationKey
   }
 }
 

@@ -8,7 +8,7 @@ import { useMemo } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useDerivedLineageQuery } from "../api/graphql";
 import { matchesOf, parsePath, PathStep, serializePath, stepInputs, stepOptions } from "../components/lineage/derivedPath";
-import { kindFromSegment, KIND_LABEL, lineageLink, mergeLineage } from "../components/lineage/lineageGraph";
+import { kindFromSegment, KIND_LABEL, lineageLink, mergeLineage, titleOf } from "../components/lineage/lineageGraph";
 import { LineageFlow } from "../components/lineage/LineageFlow";
 import { PathEditor } from "../components/lineage/PathEditor";
 import { MIKRO_HELP } from "../help";
@@ -59,7 +59,7 @@ export const DerivedLineagePage = () => {
   if (fallback !== undefined) return <>{fallback}</>;
 
   const root = everything.data!.lineage.nodes.find((node) => node.key === everything.data!.lineage.root);
-  const rootName = root?.name || KIND_LABEL[kind];
+  const rootName = (root && titleOf(root)) || KIND_LABEL[kind];
   // The previous path's picture stays while the next one loads.
   const answer = steps.length === 0 ? everything.data!.lineage : (filtered.data ?? filtered.previousData)?.lineage;
   const found = answer ? matchesOf(answer.nodes, steps) : [];

@@ -28,8 +28,11 @@ export const legendEntries = (layers: readonly LayerState[]): LegendEntry[] => {
   return [...new Map(entries.map((entry) => [entry.key, entry])).values()];
 };
 
-export type Reading = Pick<ChannelLabellingQuery["channelLabelling"]["channels"][number], "index" | "shows" | "fluorophores" | "candidates" | "conflict" | "name">;
-type Kind = { id: string; label: string };
+export type Reading = Pick<ChannelLabellingQuery["channelLabelling"]["channels"][number], "index" | "shows" | "fluorophores" | "candidates" | "conflict" | "name" | "transmitted">;
+type Kind = { id: string; label: string; shortLabel?: string };
+
+/** What a line has room for: the short name, where somebody gave one. */
+export const briefly = ({ label, shortLabel }: Omit<Kind, "id">) => shortLabel || label;
 
 const all = (labels: readonly string[]) => [...new Set(labels)].join(", ");
 
@@ -48,7 +51,7 @@ const lastShown = (reading: Reading | undefined): Reading["shows"] => {
 export const cascadesOf = (reading: Reading | undefined): Kind[][] => {
   const shown = lastShown(reading);
   if (shown.length > 0) return shown.map(({ kind, path }) => [kind, ...[...path].reverse().filter(({ id }) => id !== kind.id)]);
-  return dyesOf(reading).map(({ id, label }) => [{ id, label }]);
+  return dyesOf(reading).map(({ id, label, shortLabel }) => [{ id, label, shortLabel }]);
 };
 
 /** The dyes behind what is shown, each with why mikro says it is this one; with no target, those on the sample. */
@@ -56,7 +59,21 @@ export const dyesOf = (reading: Reading | undefined): (Kind & { reason: string |
   const seen = reading?.fluorophores ?? [];
   const shown = lastShown(reading);
   const dyes = shown.length > 0 ? shown.flatMap(({ via, path }) => via ?? path[0] ?? []) : seen.filter(({ onSample }) => onSample).map(({ kind }) => kind);
-  return [...new Map(dyes.map(({ id, label }) => [id, { id, label, reason: seen.find(({ kind }) => kind.id === id)?.reason ?? null }])).values()];
+  return [...new Map(dyes.map(({ id, label, shortLabel }) => [id, { id, label, shortLabel, reason: seen.find(({ kind }) => kind.id === id)?.reason ?? null }])).values()];
+};
+
+/**
+ * What the target is shown by, as papers write it: "αNeuN · AF488", what binds it
+ * and the dye. Only by short names somebody gave: a line has no room for the others,
+ * which are on hover. Null: none has one.
+ */
+export const stainedBy = (reading: Reading | undefined): string | null => {
+  const stains = cascadesOf(reading).flatMap((steps) => {
+    const ends = steps.length > 1 ? new Map([steps[1]!, steps.at(-1)!].map((kind) => [kind.id, kind])) : new Map<string, Kind>();
+    const short = [...ends.values()].flatMap(({ label, shortLabel }) => (shortLabel && shortLabel !== label ? [shortLabel] : []));
+    return short.length > 0 ? [short.join(" · ")] : [];
+  });
+  return all(stains) || null;
 };
 
 /** Mikro cannot settle it alone: several dyes fit the light, or what is on record disagrees. */
@@ -68,4 +85,4 @@ export const isOpen = (reading: Reading | undefined): boolean => !!reading && (r
  * number while somebody has to say which dye it is. Null: there is nothing to say.
  */
 export const legendText = (reading: Reading | undefined, name: string | null): string | null =>
-  all(cascadesOf(reading).map(([first]) => first!.label)) || name || reading?.name?.trim() || (isOpen(reading) ? `Channel ${reading?.index ?? ""}`.trim() : null);
+  all(cascadesOf(reading).map(([first]) => briefly(first!))) || name || reading?.name?.trim() || (isOpen(reading) ? `Channel ${reading?.index ?? ""}`.trim() : null);

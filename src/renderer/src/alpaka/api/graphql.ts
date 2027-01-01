@@ -1420,6 +1420,8 @@ export type RoomFilter = {
   ids?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** Only what is in this collaboration (its key): put in, or part of what was */
   inCollaboration?: InputMaybe<Scalars['ID']['input']>;
+  /** true: only rooms you opened; false: only those others did */
+  mine?: InputMaybe<Scalars['Boolean']['input']>;
   /** Filter to the objects satisfying every one of these descriptor constraints: the `requires` of a port, handed on unchanged, so a picker offers what the port accepts. Answered from the stored descriptors, in one indexed query */
   requires?: InputMaybe<Array<DescriptorConstraintInput>>;
   /** Search by title: a case-insensitive substring, or semantic similarity of the query to the room's title and description. Substring matches rank first, then by similarity; an explicit `ordering` replaces that ranking. */

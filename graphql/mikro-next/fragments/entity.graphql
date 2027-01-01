@@ -24,6 +24,12 @@ fragment KindRef on EntityKind {
   label
 }
 
+# With what it is called where there is no room; its label where no one said.
+fragment ShortKind on EntityKind {
+  ...KindRef
+  shortLabel
+}
+
 # What can be made from DNA: a protein, with its parts (a fusion protein carries both), and
 # where each of them fluoresces.
 fragment MadeKind on EntityKind {
@@ -126,6 +132,7 @@ fragment KindFeatures on EntityKind {
 
 fragment DetailEntityKind on EntityKind {
   ...ListEntityKind
+  shortLabel
   pinned
   measures {
     ...ReadoutMeasure

@@ -1,3 +1,10 @@
+# [8.88.0](https://github.com/arkitektio/orkestrator/compare/v8.87.0...v8.88.0) (2026-12-28)
+
+
+### Features
+
+* **kabinet:** approving an app shows what the machine grants it, internet access included ([609d19f](https://github.com/arkitektio/orkestrator/commit/609d19f95109ff5c03211b52bda374b958e75a18))
+
 # [8.87.0](https://github.com/arkitektio/orkestrator/compare/v8.86.0...v8.87.0) (2026-12-28)
 
 

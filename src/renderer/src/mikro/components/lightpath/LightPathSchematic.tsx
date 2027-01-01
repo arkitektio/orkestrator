@@ -1,4 +1,5 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/core/ui/tooltip";
+import { MikroPart } from "@/core/linkers";
 import { cn } from "@/core/util/utils";
 import { Maximize2, Ruler } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -132,6 +133,10 @@ const ElementHover = ({ node }: { node: LayoutNode }) => {
     <TooltipContent
       side="top"
       sideOffset={4}
+      // Read out as this, not as a second, hidden copy of the link.
+      aria-label={[element.label || KIND_LABEL[kind], ...details.map(({ label, value }) => `${label} ${value}`)].join(", ")}
+      // The card is in the picture for React: a click in it does not open the 3D view.
+      onClick={(event) => event.stopPropagation()}
       className="max-w-64 space-y-1 border border-border bg-popover text-left text-popover-foreground shadow-md [&_svg.z-50]:!bg-popover [&_svg.z-50]:!fill-popover"
     >
       <div className="flex items-baseline gap-1.5">
@@ -147,6 +152,11 @@ const ElementHover = ({ node }: { node: LayoutNode }) => {
             </div>
           ))}
         </dl>
+      )}
+      {element.part && (
+        <MikroPart.DetailLink object={{ id: element.part }} className="block w-fit underline decoration-dotted underline-offset-2 hover:decoration-solid">
+          Open part
+        </MikroPart.DetailLink>
       )}
     </TooltipContent>
   );

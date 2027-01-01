@@ -11,9 +11,9 @@ export const LABEL_SIZE = { width: 176, height: 38 } as const;
 export const LABEL_LINE_Y = 10;
 
 /**
- * A data tile is its header (`DATA_NODE_SIZE.height`), then a `band` (an
- * array dataset's facts line, with its picture or schematic above when the
- * tile is unfolded; nothing for any other kind),
+ * A data tile is its header (`DATA_NODE_SIZE.height`), then a `band` (its
+ * scene's picture where there is one, an array dataset's facts line, and its
+ * schematic when the tile is unfolded and has no picture),
  * then one row per lens, each row a port. A "+N more" row closes a tile that
  * lists fewer lenses than it has.
  */
@@ -22,7 +22,7 @@ export const LENS_ROWS_PADDING = 6;
 
 /**
  * The array schematic under an array dataset's header: the drawing, then one
- * line of facts. Folded, a tile shows only the line (`SCHEMATIC_CAPTION_HEIGHT`).
+ * line of facts. Folded, without a picture, a tile shows only the line (`SCHEMATIC_CAPTION_HEIGHT`).
  */
 export const SCHEMATIC_DRAWING_HEIGHT = 92;
 export const SCHEMATIC_CAPTION_HEIGHT = 18;

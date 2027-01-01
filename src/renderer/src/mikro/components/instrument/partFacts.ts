@@ -74,12 +74,12 @@ export const nominalLine = (nominal: PartNominalFragment | null | undefined): st
 const BARE: ReadonlySet<string> = new Set(["sold as", "magnification", "immersion", "type", "detector", "emitter", "coil", "electrode"]);
 
 export type Identified = {
-  identifiers?: readonly { app: string; scope: PartScope; value: string }[] | null;
+  identifiers?: readonly { app?: string; scope?: `${PartScope}`; value: string }[] | null;
   partKey?: string | null;
 };
 
 /** Which part an element is. The same app, scope and key is the same part: nothing here is guessed. */
-export const partOf = <P extends Pick<PartRefFragment, "app" | "scope" | "key">>(element: Identified, parts: readonly P[]): P | undefined =>
+export const partOf = <P extends { app: string; scope?: `${PartScope}` | null; key: string }>(element: Identified, parts: readonly P[]): P | undefined =>
   parts.find((part) =>
     element.partKey != null
       ? part.key === element.partKey

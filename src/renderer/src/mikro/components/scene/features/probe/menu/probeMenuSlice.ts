@@ -23,6 +23,9 @@ export type ProbeMenuRequest = {
    * answering, the background).
    */
   hit: ProbeResult | null;
+  /** 3D: the first mask object along the ray, which the volume's `hit` may lie in front of or
+   * behind. In 2D the readings at `hit` say it. */
+  maskObject: { layerId: string; label: number } | null;
   /** Every shape overlapping the point, most specific first (`roisAtPoint`). */
   rois: readonly VisibleRoi[];
   /** The mesh collection under the pixel, when the id-buffer pick hit one. */

@@ -345,6 +345,14 @@ fragment RecordedInstrument on Instrument {
   name
   elements {
     ...InstrumentPart
+    ...ElementIdentity
+  }
+  # Only to link an element to the part it is.
+  parts {
+    id
+    key
+    app
+    scope
   }
   edges {
     source

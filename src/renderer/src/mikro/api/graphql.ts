@@ -2951,6 +2951,8 @@ export type ChannelLabelling = {
   /** When it was acquired; null means unknown, so every event counted */
   acquiredAt?: Maybe<Scalars['DateTime']['output']>;
   channels: Array<ChannelReading>;
+  /** Every fluorophore and stain on the sample then, whether a channel shows it or not. Empty: none is on record */
+  dyes: Array<SampleDye>;
   /** What the dataset measures */
   entities: Array<Entity>;
 };
@@ -4125,7 +4127,7 @@ export type CoordinateAnchor = {
   /** How the values at this coordinate are drawn unless a layer says otherwise (`setDefaultDisplay`) */
   defaultDisplay?: Maybe<DefaultDisplay>;
   id: Scalars['ID']['output'];
-  /** What the values at this coordinate are of. Null: nobody said, or simply how much signal there was */
+  /** What the values at this coordinate are of. Null: how much signal there was, in no known unit */
   meaning?: Maybe<ValueMeaning>;
   phasorCalibrations: Array<PhasorCalibration>;
   phasorHistograms: Array<PhasorHistogram>;
@@ -4830,6 +4832,8 @@ export type CreateHeatmapGridLayerInput = {
 
 /** Acquired data of a SPECIMEN (MEASURES: an anchor or a scalar), or where a thing is (MARKS: a shape or an instance-mask label). The thing is `entity`, or one made with it from `newEntity` */
 export type CreateInstanceMentionInput = {
+  /** (MEASURES) Until when, given with `start` */
+  end?: InputMaybe<Scalars['DateTime']['input']>;
   /** The thing; or `newEntity` */
   entity?: InputMaybe<Scalars['ID']['input']>;
   /** Which feature: `general` (the whole thing), or one the kind declares (`soma`, `ais.start`) */
@@ -4841,6 +4845,8 @@ export type CreateInstanceMentionInput = {
   /** (MARKS) A structure part of nothing yet is placed in the sample the data under the source measures (the nearest, most specific; several are refused). One already placed stays */
   place?: Scalars['Boolean']['input'];
   source: MentionSourceInput;
+  /** (MEASURES) When the data was taken, for data whose recording does not say: the start of the new measurement. Refused when the time is known, or a measurement has the data already */
+  start?: InputMaybe<Scalars['DateTime']['input']>;
   verb: InstanceVerb;
 };
 
@@ -7721,6 +7727,8 @@ export type EnsureEntityKindInput = {
   /** One word, unique per organization: `Cell`, `PyramidalCell`, `MAP2` */
   key: Scalars['String']['input'];
   label?: InputMaybe<Scalars['String']['input']>;
+  /** What it is called where there is no room (`αNeuN`), at most 64 characters; set if it has none yet */
+  shortLabel?: InputMaybe<Scalars['String']['input']>;
   /** Its structure as SMILES, for a small molecule: DAPI is 'C1=CC(=CC=C1C2=CC3=C(N2)C=C(C=C3)C(=N)N)C(=N)N' */
   smiles?: InputMaybe<Scalars['String']['input']>;
   /** The states its molecules can be in; added to what it has. Not of a specimen */
@@ -8174,6 +8182,8 @@ export type EntityKind = {
   pinned: Scalars['Boolean']['output'];
   /** Open proposals that its things hold another kind, newest first: a curator accepts or declines each */
   proposedContains: Array<KindContainsProposal>;
+  /** What it is called where there is no room (`αNeuN`, `AF488`), as someone typed it; its label where no one did */
+  shortLabel: Scalars['String']['output'];
   /** Its structure as SMILES, for a small molecule; formula and weight follow from it */
   smiles?: Maybe<Scalars['String']['output']>;
   /** Whether it stains: a transmitted-light channel shows it */
@@ -13158,6 +13168,8 @@ export type LineageNode = {
   creator?: Maybe<Scalars['ID']['output']>;
   /** Hops from the root along the walk: positive downstream (made from the root), negative upstream (the root was made from it), 0 for the root. The nearest, when several paths reach it */
   depth: Scalars['Int']['output'];
+  /** What the app that made it calls this output (`mask`); `root` on a root. Null for a file, a shape and what carries none */
+  derivationKey?: Maybe<Scalars['DerivationKey']['output']>;
   /** (array dataset) The level-0 array's dtype, where the store reports one */
   dtype?: Maybe<Scalars['String']['output']>;
   /** Whether something made from it is left out of this answer, for the same reasons */
@@ -13182,6 +13194,8 @@ export type LineageNode = {
   origin?: Maybe<Origin>;
   /** Whether it is JUDGED, or something it was made from is, any number of hops up -- past what this answer holds */
   restsOnJudged: Scalars['Boolean']['output'];
+  /** The newest picture of the scene its whole lens nominates, as `ArrayDataset.latestSnapshot`. Null without one, and for what has no lens */
+  snapshot?: Maybe<SceneSnapshot>;
   /** (`derivedLineage`) The steps of the path it matched, counted from 1: empty for a node a path only passes through, and for every node of `lineage` */
   steps: Array<Scalars['Int']['output']>;
   /** The task it was created through, if any: a rekuest task ID. Null for a mesh or network collection, which do not record one */
@@ -13211,6 +13225,8 @@ export enum LineageNodeKind {
 /** A lineage node, named */
 export type LineageRef = {
   __typename?: 'LineageRef';
+  /** What the app that made it calls this output (`mask`); `root` on a root. Null for a file, a shape and what carries none */
+  derivationKey?: Maybe<Scalars['DerivationKey']['output']>;
   /** Its ID, as its own query takes it */
   id: Scalars['ID']['output'];
   /** `<kind>:<id>`, the key `lineage` gives it */
@@ -13748,6 +13764,8 @@ export type MeasuredInput = {
 /** A value measured from data: the child of a MEASURED derivation edge -- a table of per-object intensities, a length, a count, a trace */
 export type MeasuredNode = {
   __typename?: 'MeasuredNode';
+  /** What the app that made it calls this output (`mask`); `root` on a root. Null for a file, a shape and what carries none */
+  derivationKey?: Maybe<Scalars['DerivationKey']['output']>;
   /** Its ID, as its own query takes it */
   id: Scalars['ID']['output'];
   /** `<kind>:<id>`, the key `lineage` gives it */
@@ -18183,6 +18201,8 @@ export type Part = {
   scope?: Maybe<PartScope>;
   /** As first seen */
   serialNumber?: Maybe<Scalars['String']['output']>;
+  /** The setups it, or a part merged into it, was put on (`setSetupParts`), and when. The latest first */
+  setups: Array<SetupPart>;
   /** The part it stands for: the one it was merged into, else itself */
   standsFor: Part;
   /** A display-only blok (BSX) that draws it, given its element */
@@ -22866,6 +22886,16 @@ export enum RuleMode {
   Suggestion = 'SUGGESTION'
 }
 
+/** A fluorophore or stain on the sample when it was imaged, and how it got there */
+export type SampleDye = {
+  __typename?: 'SampleDye';
+  /** What has it without anyone putting it on: the sample, what it is part of, or what that was made from (a mouse whose cells make YFP) */
+  carriedBy: Array<Entity>;
+  /** The events that put it on, by itself or in a reagent, oldest first */
+  events: Array<Event>;
+  kind: EntityKind;
+};
+
 /** The sample */
 export type SampleElement = OpticalElement & {
   __typename?: 'SampleElement';
@@ -24157,6 +24187,8 @@ export type SetupPart = {
   id: Scalars['ID']['output'];
   /** The part */
   part: Part;
+  /** The setup it is or was on */
+  setup: Setup;
   /** From when. Null: always */
   since?: Maybe<Scalars['DateTime']['output']>;
   /** Up to when. Null: still there */
@@ -26775,6 +26807,8 @@ export type UpdateEntityKindInput = {
   /** Its entries in public databases (PubChem, UniProt, FPbase, Antibody Registry); replaces the list, null clears */
   identifiers?: InputMaybe<Array<KindIdentifierInput>>;
   label?: InputMaybe<Scalars['String']['input']>;
+  /** What it is called where there is no room (`αNeuN`), at most 64 characters; null clears */
+  shortLabel?: InputMaybe<Scalars['String']['input']>;
   /** Its structure as SMILES, for a small molecule: DAPI is 'C1=CC(=CC=C1C2=CC3=C(N2)C=C(C=C3)C(=N)N)C(=N)N'; null clears */
   smiles?: InputMaybe<Scalars['String']['input']>;
   /** The states its molecules can be in; replaces the list. One a behaviour holds in stays */
@@ -27277,13 +27311,13 @@ export type ValueMeaning = {
   unit?: Maybe<Scalars['Unit']['output']>;
 };
 
-/** What the values at the anchor's coordinates are of, where they are not simply how much signal there was */
+/** What the values at the anchor's coordinates are of. Left out, they are how much signal there was, in no known unit */
 export type ValueMeaningInput = {
   quantity: ValueQuantity;
   unit?: InputMaybe<Scalars['Unit']['input']>;
 };
 
-/** What the values are of, where they are not simply how much signal there was */
+/** What the values are of. Left out, they are how much signal there was, in no known unit */
 export enum ValueQuantity {
   /** How much of the X-rays was taken away: a CT's values, in Hounsfield units. */
   Attenuation = 'ATTENUATION',
@@ -27299,6 +27333,8 @@ export enum ValueQuantity {
   Phase = 'PHASE',
   /** The real part of a complex signal. */
   Real = 'REAL',
+  /** How much signal there was, said to tell its unit: photons, electrons, or adu, the steps of a camera's converter. */
+  Signal = 'SIGNAL',
   /** How fast something moved. */
   Velocity = 'VELOCITY'
 }
@@ -28919,6 +28955,11 @@ export type KindSymbolRefFragment = { __typename?: 'KindSymbol', hash: string };
 
 export type KindRefFragment = { __typename?: 'EntityKind', id: string, key: string, label: string };
 
+export type ShortKindFragment = (
+  { __typename?: 'EntityKind', shortLabel: string }
+  & KindRefFragment
+);
+
 export type MadeKindFragment = (
   { __typename?: 'EntityKind', category: KindCategory, behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, emission?: Length | null, attribute?: string | null }>, bears: Array<(
     { __typename?: 'EntityKind', behaviours: Array<{ __typename?: 'KindBehaviour', id: string, type: BehaviourType, emission?: Length | null, attribute?: string | null }> }
@@ -28966,7 +29007,7 @@ export type KindFeaturesFragment = (
 );
 
 export type DetailEntityKindFragment = (
-  { __typename?: 'EntityKind', pinned: boolean, createdAt: any, smiles?: string | null, fluoresces: boolean, stains: boolean, containsMode: RuleMode, measures: Array<(
+  { __typename?: 'EntityKind', shortLabel: string, pinned: boolean, createdAt: any, smiles?: string | null, fluoresces: boolean, stains: boolean, containsMode: RuleMode, measures: Array<(
     { __typename?: 'ReadoutMeasure' }
     & ReadoutMeasureFragment
   )>, binds: Array<(
@@ -29416,7 +29457,10 @@ export type DetailPartFragment = (
     )> } | null, files: Array<{ __typename?: 'File', id: string, name: string }>, instruments: Array<(
     { __typename?: 'Instrument' }
     & InstrumentUseFragment
-  )> }
+  )>, setups: Array<{ __typename?: 'SetupPart', id: string, since?: any | null, until?: any | null, setup: (
+      { __typename?: 'Setup' }
+      & SetupRefFragment
+    ) }> }
   & ListPartFragment
 );
 
@@ -31040,7 +31084,8 @@ export type InstrumentPartFragment = { __typename?: 'InstrumentElement', id: str
 export type RecordedInstrumentFragment = { __typename?: 'Instrument', id: string, name?: string | null, elements: Array<(
     { __typename?: 'InstrumentElement' }
     & InstrumentPartFragment
-  )>, edges: Array<{ __typename?: 'InstrumentEdge', source: string, target: string, kind: InstrumentEdgeKind, roles: Array<LightRole>, photons?: number | null, via?: PathVia | null, sourcePort?: string | null, targetPort?: string | null }> };
+    & ElementIdentityFragment
+  )>, parts: Array<{ __typename?: 'Part', id: string, key: string, app: string, scope?: PartScope | null }>, edges: Array<{ __typename?: 'InstrumentEdge', source: string, target: string, kind: InstrumentEdgeKind, roles: Array<LightRole>, photons?: number | null, via?: PathVia | null, sourcePort?: string | null, targetPort?: string | null }> };
 
 export type RelationTypeRefFragment = { __typename?: 'RelationType', id: string, label: string, inverseLabel?: string | null, symmetric: boolean, description?: string | null, targets: Array<(
     { __typename?: 'EntityKind' }
@@ -32235,6 +32280,13 @@ export type PinEntityKindMutationVariables = Exact<{
 
 
 export type PinEntityKindMutation = { __typename?: 'Mutation', pinEntityKind: { __typename?: 'EntityKind', id: string, pinned: boolean } };
+
+export type SetPartOfMutationVariables = Exact<{
+  input: SetPartOfInput;
+}>;
+
+
+export type SetPartOfMutation = { __typename?: 'Mutation', setPartOf: { __typename?: 'Entity', id: string, partOf?: { __typename?: 'Entity', id: string, name: string } | null } };
 
 export type From_File_LikeMutationVariables = Exact<{
   file: Scalars['FileLike']['input'];
@@ -35884,7 +35936,7 @@ export type GetKindCardsQueryVariables = Exact<{
 
 
 export type GetKindCardsQuery = { __typename?: 'Query', entityKinds: Array<(
-    { __typename?: 'EntityKind', entityCount: number }
+    { __typename?: 'EntityKind', entityCount: number, lastMeasured?: any | null }
     & ListEntityKindFragment
   )> };
 
@@ -36205,23 +36257,26 @@ export type ChannelLabellingQueryVariables = Exact<{
 
 export type ChannelLabellingQuery = { __typename?: 'Query', channelLabelling: { __typename?: 'ChannelLabelling', acquiredAt?: any | null, entities: Array<{ __typename?: 'Entity', id: string, name: string, partOf?: { __typename?: 'Entity', id: string, partOf?: { __typename?: 'Entity', id: string, partOf?: { __typename?: 'Entity', id: string } | null } | null } | null }>, channels: Array<{ __typename?: 'ChannelReading', index?: number | null, name?: string | null, transmitted: boolean, conflict?: string | null, anchor?: { __typename?: 'CoordinateAnchor', id: string } | null, fluorophores: Array<{ __typename?: 'DetectedFluorophore', source: ChannelEvidence, reason?: string | null, onSample: boolean, kind: (
           { __typename?: 'EntityKind' }
-          & KindRefFragment
+          & ShortKindFragment
         ) }>, candidates: Array<(
         { __typename?: 'EntityKind' }
-        & KindRefFragment
+        & ShortKindFragment
       )>, shows: Array<{ __typename?: 'ShownKind', source: ChannelEvidence, asserted: boolean, kind: (
           { __typename?: 'EntityKind' }
-          & KindRefFragment
+          & ShortKindFragment
         ), via?: (
           { __typename?: 'EntityKind' }
-          & KindRefFragment
+          & ShortKindFragment
         ) | null, path: Array<(
           { __typename?: 'EntityKind' }
-          & KindRefFragment
+          & ShortKindFragment
         )>, events: Array<{ __typename?: 'Event', id: string, start?: any | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null, participants: Array<{ __typename?: 'Participant', id: string, role: string, direction?: RoleDirection | null, kind: (
               { __typename?: 'EntityKind' }
-              & KindRefFragment
-            ), entity?: { __typename?: 'Entity', id: string, name: string } | null }> }> }> }> } };
+              & ShortKindFragment
+            ), entity?: { __typename?: 'Entity', id: string, name: string } | null }> }> }> }>, dyes: Array<{ __typename?: 'SampleDye', kind: (
+        { __typename?: 'EntityKind' }
+        & ShortKindFragment
+      ), carriedBy: Array<{ __typename?: 'Entity', id: string, name: string }>, events: Array<{ __typename?: 'Event', id: string, start?: any | null, protocol?: { __typename?: 'Protocol', id: string, name: string } | null }> }> } };
 
 export type KindCurvesQueryVariables = Exact<{
   ids: Array<Scalars['ID']['input']> | Scalars['ID']['input'];
@@ -37273,7 +37328,10 @@ export type GetLensNamesQueryVariables = Exact<{
 
 export type GetLensNamesQuery = { __typename?: 'Query', lenses: Array<{ __typename?: 'AnnotationLens', id: string, name?: string | null } | { __typename?: 'ArrayLens', id: string, name?: string | null } | { __typename?: 'FixtureLens', id: string, name?: string | null } | { __typename?: 'MeshLens', id: string, name?: string | null } | { __typename?: 'NetworkLens', id: string, name?: string | null } | { __typename?: 'SparseLens', id: string, name?: string | null } | { __typename?: 'TableLens', id: string, name?: string | null }> };
 
-export type LineageGraphFragment = { __typename?: 'Lineage', root: string, truncated: boolean, nodes: Array<{ __typename?: 'LineageNode', key: string, kind: LineageNodeKind, id: string, name: string, depth: number, createdAt?: any | null, taskId?: string | null, hasMoreUp: boolean, hasMoreDown: boolean, lensCount: number, dtype?: string | null, levels: number, creator?: string | null, origin?: Origin | null, restsOnJudged: boolean, steps: Array<number>, lenses: Array<{ __typename?: 'LineageLens', id: string, label: string, whole: boolean, shape?: Array<number> | null, slices: Array<{ __typename?: 'LineageSlice', axis: string, start: number, stop: number, step: number }> }>, axes: Array<{ __typename?: 'LineageAxis', name: string, type: AxisType, size?: number | null, chunk?: number | null }>, app?: { __typename?: 'LineageApp', identifier?: string | null, version?: string | null, clientId: string } | null }>, edges: Array<{ __typename?: 'LineageEdge', key: string, kind: LineageEdgeKind, source: string, target: string, taskId?: string | null, transformationKind?: TransformKind | null, valueRelation?: ValueRelation | null, role?: string | null, annotationId?: string | null, annotationRelation?: AnnotationRelation | null, primary: boolean, origin?: Origin | null, shapeCount?: number | null, sourceLens?: string | null, action?: { __typename?: 'LineageAction', id?: string | null, hash: string, name?: string | null } | null }> };
+export type LineageGraphFragment = { __typename?: 'Lineage', root: string, truncated: boolean, nodes: Array<{ __typename?: 'LineageNode', key: string, kind: LineageNodeKind, id: string, name: string, derivationKey?: string | null, depth: number, createdAt?: any | null, taskId?: string | null, hasMoreUp: boolean, hasMoreDown: boolean, lensCount: number, dtype?: string | null, levels: number, creator?: string | null, origin?: Origin | null, restsOnJudged: boolean, steps: Array<number>, snapshot?: { __typename?: 'SceneSnapshot', id: string, store: (
+        { __typename?: 'MediaStore' }
+        & MediaStoreFragment
+      ), scene: { __typename?: 'Scene', id: string, name: string } } | null, lenses: Array<{ __typename?: 'LineageLens', id: string, label: string, whole: boolean, shape?: Array<number> | null, slices: Array<{ __typename?: 'LineageSlice', axis: string, start: number, stop: number, step: number }> }>, axes: Array<{ __typename?: 'LineageAxis', name: string, type: AxisType, size?: number | null, chunk?: number | null }>, app?: { __typename?: 'LineageApp', identifier?: string | null, version?: string | null, clientId: string } | null }>, edges: Array<{ __typename?: 'LineageEdge', key: string, kind: LineageEdgeKind, source: string, target: string, taskId?: string | null, transformationKind?: TransformKind | null, valueRelation?: ValueRelation | null, role?: string | null, annotationId?: string | null, annotationRelation?: AnnotationRelation | null, primary: boolean, origin?: Origin | null, shapeCount?: number | null, sourceLens?: string | null, action?: { __typename?: 'LineageAction', id?: string | null, hash: string, name?: string | null } | null }> };
 
 export type GetLineageQueryVariables = Exact<{
   start: LineageRootInput;
@@ -37302,7 +37360,7 @@ export type DerivedLineageQuery = { __typename?: 'Query', lineage: (
     & LineageGraphFragment
   ) };
 
-export type MeasuredNodeFragment = { __typename?: 'MeasuredNode', key: string, kind: LineageNodeKind, id: string, name: string, root: string, source: { __typename?: 'LineageRef', key: string, kind: LineageNodeKind, id: string, name: string } };
+export type MeasuredNodeFragment = { __typename?: 'MeasuredNode', key: string, kind: LineageNodeKind, id: string, name: string, derivationKey?: string | null, root: string, source: { __typename?: 'LineageRef', key: string, kind: LineageNodeKind, id: string, name: string, derivationKey?: string | null } };
 
 export type MeasuredFromQueryVariables = Exact<{
   starts: Array<LineageRootInput> | LineageRootInput;
@@ -40061,6 +40119,12 @@ export const DerivedResidentFragmentDoc = gql`
   }
 }
     `;
+export const ShortKindFragmentDoc = gql`
+    fragment ShortKind on EntityKind {
+  ...KindRef
+  shortLabel
+}
+    ${KindRefFragmentDoc}`;
 export const MadeKindFragmentDoc = gql`
     fragment MadeKind on EntityKind {
   ...KindRef
@@ -40257,6 +40321,7 @@ export const ParameterFragmentDoc = gql`
 export const DetailEntityKindFragmentDoc = gql`
     fragment DetailEntityKind on EntityKind {
   ...ListEntityKind
+  shortLabel
   pinned
   measures {
     ...ReadoutMeasure
@@ -41926,12 +41991,21 @@ export const DetailPartFragmentDoc = gql`
   instruments {
     ...InstrumentUse
   }
+  setups {
+    id
+    since
+    until
+    setup {
+      ...SetupRef
+    }
+  }
 }
     ${ListPartFragmentDoc}
 ${PartRefFragmentDoc}
 ${OpticalCurveFragmentDoc}
 ${OpticalSurfaceFragmentDoc}
-${InstrumentUseFragmentDoc}`;
+${InstrumentUseFragmentDoc}
+${SetupRefFragmentDoc}`;
 export const AcquiredDatasetFragmentDoc = gql`
     fragment AcquiredDataset on ArrayDataset {
   id
@@ -42536,6 +42610,13 @@ export const RecordedInstrumentFragmentDoc = gql`
   name
   elements {
     ...InstrumentPart
+    ...ElementIdentity
+  }
+  parts {
+    id
+    key
+    app
+    scope
   }
   edges {
     source
@@ -42548,7 +42629,8 @@ export const RecordedInstrumentFragmentDoc = gql`
     targetPort
   }
 }
-    ${InstrumentPartFragmentDoc}`;
+    ${InstrumentPartFragmentDoc}
+${ElementIdentityFragmentDoc}`;
 export const ListRelationFragmentDoc = gql`
     fragment ListRelation on Relation {
   id
@@ -44025,6 +44107,17 @@ export const LineageGraphFragmentDoc = gql`
     kind
     id
     name
+    derivationKey
+    snapshot {
+      id
+      store {
+        ...MediaStore
+      }
+      scene {
+        id
+        name
+      }
+    }
     depth
     createdAt
     taskId
@@ -44083,19 +44176,21 @@ export const LineageGraphFragmentDoc = gql`
     }
   }
 }
-    `;
+    ${MediaStoreFragmentDoc}`;
 export const MeasuredNodeFragmentDoc = gql`
     fragment MeasuredNode on MeasuredNode {
   key
   kind
   id
   name
+  derivationKey
   root
   source {
     key
     kind
     id
     name
+    derivationKey
   }
 }
     `;
@@ -47321,6 +47416,43 @@ export function usePinEntityKindMutation(baseOptions?: ApolloReactHooks.Mutation
 export type PinEntityKindMutationHookResult = ReturnType<typeof usePinEntityKindMutation>;
 export type PinEntityKindMutationResult = Apollo.MutationResult<PinEntityKindMutation>;
 export type PinEntityKindMutationOptions = Apollo.BaseMutationOptions<PinEntityKindMutation, PinEntityKindMutationVariables>;
+export const SetPartOfDocument = gql`
+    mutation SetPartOf($input: SetPartOfInput!) {
+  setPartOf(input: $input) {
+    id
+    partOf {
+      id
+      name
+    }
+  }
+}
+    `;
+export type SetPartOfMutationFn = Apollo.MutationFunction<SetPartOfMutation, SetPartOfMutationVariables>;
+
+/**
+ * __useSetPartOfMutation__
+ *
+ * To run a mutation, you first call `useSetPartOfMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useSetPartOfMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [setPartOfMutation, { data, loading, error }] = useSetPartOfMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useSetPartOfMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<SetPartOfMutation, SetPartOfMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<SetPartOfMutation, SetPartOfMutationVariables>(SetPartOfDocument, options);
+      }
+export type SetPartOfMutationHookResult = ReturnType<typeof useSetPartOfMutation>;
+export type SetPartOfMutationResult = Apollo.MutationResult<SetPartOfMutation>;
+export type SetPartOfMutationOptions = Apollo.BaseMutationOptions<SetPartOfMutation, SetPartOfMutationVariables>;
 export const From_File_LikeDocument = gql`
     mutation from_file_like($file: FileLike!, $name: String!, $folder: ID) {
   fromFileLike(input: {file: $file, fileName: $name, folder: $folder}) {
@@ -54953,6 +55085,7 @@ export const GetKindCardsDocument = gql`
   entityKinds(filters: $filters, ordering: $ordering, pagination: $pagination) {
     ...ListEntityKind
     entityCount
+    lastMeasured
   }
 }
     ${ListEntityKindFragmentDoc}`;
@@ -56206,25 +56339,25 @@ export const ChannelLabellingDocument = gql`
       }
       fluorophores {
         kind {
-          ...KindRef
+          ...ShortKind
         }
         source
         reason
         onSample
       }
       candidates {
-        ...KindRef
+        ...ShortKind
       }
       shows {
         kind {
-          ...KindRef
+          ...ShortKind
         }
         source
         via {
-          ...KindRef
+          ...ShortKind
         }
         path {
-          ...KindRef
+          ...ShortKind
         }
         asserted
         events {
@@ -56239,7 +56372,7 @@ export const ChannelLabellingDocument = gql`
             role
             direction
             kind {
-              ...KindRef
+              ...ShortKind
             }
             entity {
               id
@@ -56250,9 +56383,26 @@ export const ChannelLabellingDocument = gql`
       }
       conflict
     }
+    dyes {
+      kind {
+        ...ShortKind
+      }
+      carriedBy {
+        id
+        name
+      }
+      events {
+        id
+        start
+        protocol {
+          id
+          name
+        }
+      }
+    }
   }
 }
-    ${KindRefFragmentDoc}`;
+    ${ShortKindFragmentDoc}`;
 
 /**
  * __useChannelLabellingQuery__

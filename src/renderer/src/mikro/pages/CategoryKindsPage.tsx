@@ -11,6 +11,7 @@ import { type EntityKindFilter, type EntityKindOrder, KindCategory, useMikroOpen
 import { CATEGORY_HINT } from "../components/entity/categories";
 import { useKnowledgeFilters } from "../components/knowledge/filters";
 import { CATEGORY_ICON } from "../components/knowledge/icons";
+import { kindsMeasured, useMeasured } from "../components/knowledge/measured";
 import { EntityKindList } from "../components/lists/KnowledgeLists";
 import { KnowledgeNavSidebar } from "../components/sidebars/KnowledgeNavSidebar";
 import { PinnedKinds } from "../components/knowledge/PinnedKinds";
@@ -91,12 +92,26 @@ export const CategoryKindsPage = ({ category }: { category: KindCategory }) => {
   const { openDialog } = useDialog();
   const navigate = useNavigate();
   const tab = TABS[category];
+  // Data measures specimens: what is found in them, or applied, never is.
+  const measurable = category === KindCategory.Specimen;
+  const measured = useMeasured();
+  const sorts: Record<string, string> = {
+    createdAt: "Date created",
+    label: "Name",
+    key: "Key",
+    entityCount: "How many",
+    ...(measurable ? { lastMeasured: "Last measured" } : {}),
+  };
   const { base, ordering, bar } = useKnowledgeFilters({
     placeholder: tab.placeholder,
-    sorts: { createdAt: "Date created", label: "Name", key: "Key" },
+    sorts,
     defaultSort: "createdAt",
+    extra: measurable ? measured.extra : undefined,
   });
-  const filters: EntityKindFilter = useMemo(() => ({ ...base, category: [category] }), [base, category]);
+  const filters: EntityKindFilter = useMemo(
+    () => ({ ...base, ...(measurable ? kindsMeasured(measured.filter) : {}), category: [category] }),
+    [base, measurable, measured.filter, category],
+  );
   return (
     <PageLayout
       title={tab.title}
@@ -149,7 +164,7 @@ export const CategoryKindsPage = ({ category }: { category: KindCategory }) => {
           <span className="text-xs text-muted-foreground first-letter:uppercase">{CATEGORY_HINT[category]}</span>
           <CommentsLink />
         </div>
-        {bar()}
+        {bar(measurable && measured.pills)}
         <EntityKindList filters={filters} ordering={ordering as EntityKindOrder[]} />
       </div>
     </PageLayout>

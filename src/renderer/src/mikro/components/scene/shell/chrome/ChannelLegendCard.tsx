@@ -1,7 +1,7 @@
 import { useMemo, type ReactElement, type ReactNode } from "react";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/core/ui/hover-card";
 import { BehaviourType, ChannelEvidence, useChannelLabellingQuery, useKindCurvesQuery, type KindCurvesQuery } from "@/mikro/api/graphql";
-import { ByItsLight, Candidates, Conflict } from "@/mikro/components/entity/ChannelAnswers";
+import { ByItsLight, Candidates, Conflict, dyeOrigin } from "@/mikro/components/entity/ChannelAnswers";
 import { SpectraPrompt } from "@/mikro/components/entity/SpectraPrompt";
 import { SpectrumPlot } from "@/mikro/components/entity/SpectrumPlot";
 import { toNanometers } from "@/mikro/components/lightpath/lightPathModel";
@@ -62,13 +62,27 @@ export const ChannelLegendCard = ({ entry, reading, title }: { entry: LegendEntr
   const ids = dyes.map(({ id }) => id);
   const { data } = useKindCurvesQuery({ variables: { ids }, skip: ids.length === 0, fetchPolicy: "cache-first" });
   const recorded = useDatasetRecording(entry.dataset);
+  const { data: labelled } = useChannelLabellingQuery({ variables: { dataset: entry.dataset }, fetchPolicy: "cache-first" });
+  const onSample = labelled?.channelLabelling.dyes ?? [];
+  const origins = onSample.filter(({ kind }) => ids.includes(kind.id)).flatMap((dye) => dyeOrigin(dye) ?? []);
+  // Of a fluorescence channel no dye was found for, on a sample that is known.
+  const unmatched =
+    !!labelled?.channelLabelling.entities.length &&
+    !!reading &&
+    !reading.transmitted &&
+    reading.fluorophores.length + reading.candidates.length + reading.shows.length === 0;
   const light = useMemo(() => channelLight(recorded, entry.channel), [recorded, entry.channel]);
   const spectra = useMemo(() => spectraOf(data?.entityKinds ?? []), [data]);
   const lit = lightText(light);
   // Read off the light alone: somebody confirms it, beside the reason.
   const byLight = reading?.fluorophores.filter(({ source }) => source === ChannelEvidence.Spectrum) ?? [];
   const reasons = dyes.filter(({ id, reason }) => reason && !byLight.some(({ kind }) => kind.id === id));
-  const possible = [...(reading?.fluorophores ?? []).map(({ kind }) => kind.id), ...(reading?.candidates ?? []).map(({ id }) => id)];
+  const possible = [
+    // One the channel was not matched to may be so with its whole spectrum.
+    ...(unmatched ? onSample.map(({ kind }) => kind.id) : []),
+    ...(reading?.fluorophores ?? []).map(({ kind }) => kind.id),
+    ...(reading?.candidates ?? []).map(({ id }) => id),
+  ];
   const called = entry.name ?? reading?.name?.trim();
   return (
     <div className="grid gap-3">
@@ -81,10 +95,18 @@ export const ChannelLegendCard = ({ entry, reading, title }: { entry: LegendEntr
         {called && called !== title && <p className="mt-1 text-muted-foreground">Channel “{called}”</p>}
       </div>
       {(spectra.length > 0 || light) && <SpectrumPlot dyes={spectra} light={light} />}
-      {(lit || reasons.length > 0) && (
+      {(lit || reasons.length > 0 || origins.length > 0 || unmatched) && (
         <div className="grid gap-0.5 text-muted-foreground">
           {lit && <p>{lit}</p>}
           {reasons.map(({ id, reason }) => <p key={id}>{reason}</p>)}
+          {origins.map((origin) => <p key={origin}>{origin}</p>)}
+          {unmatched && (
+            <p>
+              {onSample.length > 0
+                ? `On the sample, but not matched to this channel: ${onSample.map(({ kind }) => kind.label).join(", ")}`
+                : "No dye is on record for the sample."}
+            </p>
+          )}
         </div>
       )}
       {reading && byLight.map((shown) => <ByItsLight key={shown.kind.id} dataset={entry.dataset} reading={reading} shown={shown} />)}

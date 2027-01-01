@@ -1,7 +1,8 @@
 import { useDialog } from "@/core/dialogs/registry";
 import { asDetailQueryRoute } from "@/core/layout/routes/DetailQueryRoute";
-import { MikroFile, MikroPart } from "@/core/linkers";
+import { MikroFile, MikroPart, MikroSetup } from "@/core/linkers";
 import { PageAction } from "@/core/ui/page-action";
+import { cn } from "@/core/util/utils";
 import { FileText, Wrench } from "lucide-react";
 import { useMemo } from "react";
 import { type PartRefFragment, useGetPartQuery } from "../api/graphql";
@@ -15,6 +16,7 @@ import { PartTile } from "../components/instrument/PartTile";
 import { ObjectHeader, PageBody } from "../components/knowledge/ObjectHeader";
 import { Chip, IdChip, Panel, PropertyGrid, When } from "../components/knowledge/parts";
 import { prescription } from "../components/lightpath/lightPathModel";
+import { isThere, stayText, thereFirst } from "../components/schedule/setupHardware";
 import { MIKRO_HELP } from "../help";
 
 const PartLink = ({ part }: { part: PartRefFragment }) => (
@@ -108,6 +110,23 @@ export const PartPage = asDetailQueryRoute(useGetPartQuery, ({ data }) => {
         {part.instruments.length > 0 && (
           <Panel title="Instruments with it" count={part.instruments.length} flush>
             <InstrumentUses instruments={part.instruments} />
+          </Panel>
+        )}
+
+        {part.setups.length > 0 && (
+          <Panel title="Setups it was put on" count={part.setups.length} flush>
+            <div className="divide-y divide-border/50">
+              {thereFirst(part.setups).map((stay) => (
+                <MikroSetup.Smart key={stay.id} object={stay.setup}>
+                  <div className={cn("flex min-w-0 items-center gap-2 px-3 py-1.5 text-sm", !isThere(stay) && "opacity-60")}>
+                    <MikroSetup.DetailLink object={stay.setup} className="min-w-0 flex-1 truncate font-medium hover:underline">
+                      {stay.setup.name}
+                    </MikroSetup.DetailLink>
+                    <span className="shrink-0 text-xs text-muted-foreground">{stayText(stay)}</span>
+                  </div>
+                </MikroSetup.Smart>
+              ))}
+            </div>
           </Panel>
         )}
 

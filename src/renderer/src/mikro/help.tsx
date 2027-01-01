@@ -79,6 +79,7 @@ export const MIKRO_HELP = {
         <>Pick a scene in the dropdown under the title, and press <b>Make default</b> to open the dataset on it from now on.</>,
         <>Open the <b>Layers</b> tab to change contrast, channels and visibility, and to see which part of the data each layer draws.</>,
         <>Press <b>+ Add derived</b> under the layers: what the scene's data was made from, and what was computed from it (a mask, a projection, a measurement table, meshes), as a small lineage graph. Click one and pick how to show it: the way its axes suggest comes first, and the layer is added at once.</>,
+        <>Unfold a mask’s card to see the objects in it, and click one to zoom to it. Or double-click an object in the picture and choose <b>Zoom to object</b>.</>,
         <>Use the folder button in the header (it shows the current folder, or <b>Unfiled</b>) to move the dataset.</>,
         <>Press <b>Dataset</b> in the header for what can be done to the dataset itself, such as deleting or calibrating it.</>,
       ]}
@@ -770,6 +771,7 @@ export const MIKRO_HELP = {
         <>Drag to move around, and press <b>F</b> to frame the whole scene.</>,
         <>Open the <b>Layers</b> tab of the sidebar to show or hide layers and change their contrast and channels.</>,
         <>Press <b>+ Add derived</b> under the layers: what the scene's data was made from, and what was computed from it (a mask, a projection, a measurement table, meshes), as a small lineage graph. Click one and pick how to show it: the way its axes suggest comes first, and the layer is added at once.</>,
+        <>Unfold a mask’s card to see the objects in it, and click one to zoom to it. Or double-click an object in the picture and choose <b>Zoom to object</b>.</>,
         <>Hold <b>A</b> and draw to annotate; the shapes are listed in the <b>Annotations</b> tab.</>,
         <>Hold <b>P</b> to probe the value under the cursor, and click to pin a probe point; the sidebar switches to its <b>Inspect</b> tab, which shows the readings, compares the pinned points, and says how the data was recorded there. With nothing probed it says how every visible layer was recorded.</>,
         <>In 3D, hold <b>Q</b> to colour the volumes by their distance from the camera (warm is near, cool is far), shaded as relief so their shape shows, to tell structures that only overlap on screen from ones that really touch. Hold <b>Shift+Q</b> for the relief shading over the normal colours.</>,
@@ -874,6 +876,7 @@ export const MIKRO_HELP = {
         <>Pick a scene in the dropdown under the title, and press <b>Make default</b> to open this lens on it from now on.</>,
         <>Press <b>Run on lens</b> in the header to run a task on exactly this selection.</>,
         <>Press <b>+ Add derived</b> under the layers: what the scene's data was made from, and what was computed from it (a mask, a projection, a measurement table, meshes), as a small lineage graph. Click one and pick how to show it: the way its axes suggest comes first, and the layer is added at once.</>,
+        <>Unfold a mask’s card to see the objects in it, and click one to zoom to it. Or double-click an object in the picture and choose <b>Zoom to object</b>.</>,
         <>Click the pencil next to the title to name the lens.</>,
         <>Open the <b>Lenses</b> tab to switch to another lens of the same container, or press <b>New lens</b> there to cut a new one.</>,
         <>Click the name above the title to go to the dataset or table the lens was cut from. Mesh, network and annotation collections have no page of their own.</>,

@@ -3,7 +3,7 @@ import { StructureDisplay } from "@/core/smart/display/StructureDisplay";
 import { CARD_FRAME_SIZE, type CardFact, CardFrame } from "@/core/ui/card-frame";
 import { Name } from "@/core/ui/name";
 import Timestamp from "@/core/ui/timestamp";
-import { Boxes, Clock, FlaskConical, GitBranch, Hash, Key, ListChecks, Pin, Tag, Users } from "lucide-react";
+import { Boxes, Clock, FlaskConical, GitBranch, Hash, Key, ListChecks, Pin, Ruler, Tag, Users } from "lucide-react";
 import React from "react";
 import {
   EventCategory,
@@ -65,7 +65,7 @@ export const EntityCard = React.memo(({ item }: { item: ListEntityFragment }) =>
 ));
 
 /** A kind: its category, key and how many there are (when the list asked: `GetKindCards`). */
-export const EntityKindCard = React.memo(({ item }: { item: ListEntityKindFragment & { entityCount?: number } }) => (
+export const EntityKindCard = React.memo(({ item }: { item: ListEntityKindFragment & { entityCount?: number; lastMeasured?: string | null } }) => (
   <MikroEntityKind.Smart object={item} menuButton="top" className={SQUARE}>
     <CardFrame
       tone="geometry"
@@ -84,6 +84,9 @@ export const EntityKindCard = React.memo(({ item }: { item: ListEntityKindFragme
         { icon: Key, content: <span className="font-mono">{item.key}</span>, title: "Key" },
         ...(item.entityCount !== undefined
           ? [{ icon: Hash, content: item.entityCount === 0 ? "None recorded" : `${item.entityCount} recorded`, title: "How many there are" }]
+          : []),
+        ...(item.lastMeasured
+          ? [{ icon: Ruler, content: <>Measured <Timestamp date={item.lastMeasured} relative /></>, title: "When one of them, or a part of one, was last measured" }]
           : []),
         ...(item.description ? [{ content: item.description }] : []),
       ]}

@@ -41,7 +41,7 @@ const channel = (index: number, more: object) => ({
 
 beforeEach(() => {
   state.create.mockReset()
-  state.labelling = { acquiredAt: null, entities: [{ id: 's', name: 'Slice' }], channels: [
+  state.labelling = { acquiredAt: null, entities: [{ id: 's', name: 'Slice' }], dyes: [], channels: [
       channel(0, { candidates: [glow('DAPI'), glow('Hoechst')] }),
       channel(1, { fluorophores: [{ kind: glow('A568'), source: ChannelEvidence.Spectrum, reason: 'The 561 nm laser excites it', onSample: true }] })
     ]
@@ -65,6 +65,13 @@ describe('ChannelsSection', () => {
   it('says so when no channel is matched', () => {
     state.labelling = { ...(state.labelling as object), channels: [channel(0, {})] }
     render(<ChannelsSection identifier="@mikro/arraydataset" object={{ id: 'd' }} />)
-    expect(screen.getByText(/Nothing fluorescent on record/)).toBeTruthy()
+    expect(screen.getByText('Nothing fluorescent is on record for the sample.')).toBeTruthy()
+  })
+  it('tells a dye that fits no channel from none, and says how it got there', () => {
+    const dyes = [{ kind: glow('YFP'), carriedBy: [{ id: 'm', name: 'Mouse 7' }], events: [] }]
+    state.labelling = { ...(state.labelling as object), channels: [channel(0, {})], dyes }
+    render(<ChannelsSection identifier="@mikro/arraydataset" object={{ id: 'd' }} />)
+    expect(screen.getByText(/fits the light of these channels/)).toBeTruthy()
+    expect(screen.getByText('YFP: carried by Mouse 7')).toBeTruthy()
   })
 })

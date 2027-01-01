@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CurveKind, PartScope } from "@/mikro/api/graphql";
-import { hardwareDrawings } from "../recorded/drawingAt";
+import { recordingAt } from "@/mikro/lib/recording/recordingAt";
+import { drawingsAt, hardwareDrawings, type Drawing } from "../recorded/drawingAt";
 import { CONFOCAL, MPRAGE, PATCHED, STEM } from "../recorded/recorded.fixtures";
 import { buildLightPath } from "../lightpath/lightPathModel";
 import { hardwareLines, oneAtATime } from "./hardware";
@@ -49,6 +50,26 @@ describe("an instrument by itself", () => {
     expect(oneAtATime(instrument)).toEqual([{ name: "Emission wheel", choices: ["1: 450/50", "2: 600/50"] }]);
     const other = { identifiers: [{ app: "zen", scope: PartScope.Unit, value: "421462" }] };
     expect(partOf(other, instrument.parts)).toBeUndefined();
+  });
+
+  it("draws each element as the part it is: in a changer, what was in the beam", () => {
+    const keys: Record<string, string> = { obj: "421462", f450: "450", f600: "600" };
+    const recordedWith = {
+      ...CONFOCAL.recordedWith!,
+      elements: CONFOCAL.recordedWith!.elements.map((one) =>
+        keys[one.id] ? { ...one, identifiers: [{ app: "zen", scope: PartScope.Product, value: keys[one.id] }] } : one,
+      ),
+      parts: Object.entries(keys).map(([id, key]) => part(`part-${id}`, key)),
+    };
+    const partsOf = ([drawing]: Drawing[]) => {
+      if (drawing?.kind !== "light") throw new Error("expected a light path");
+      return Object.fromEntries(drawing.path.elements.flatMap(({ id, part }) => (part ? [[id, part]] : [])));
+    };
+    expect(partsOf(hardwareDrawings(recordedWith))).toEqual({ obj: "part-obj" });
+    const dataset = { ...CONFOCAL, recordedWith };
+    const recorded = partsOf(drawingsAt(dataset, recordingAt(dataset, { c: 0 })[0], { c: 0 }));
+    expect(recorded.obj).toBe("part-obj");
+    expect(recorded.wheel).toMatch(/^part-f(450|600)$/);
   });
 
   it("falls back to the graph of one that states name", () => {

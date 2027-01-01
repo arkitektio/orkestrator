@@ -22,6 +22,7 @@ import {
 } from "../../api/graphql";
 import { CURATOR_ROLES, featureKeyOf, featureLabel, GENERAL_FEATURE, linkableOf, offeredFeatures, type Place, placeOf } from "./features";
 import { KindTile } from "./kindIcons";
+import type { EventTime } from "../protocol/eventTime";
 import { MarkingSearch } from "./MarkingSearch";
 import { instanceVerbOf, type MentionTarget, resolveSource } from "./mentionTargets";
 import { useKindPicker } from "./pickers";
@@ -128,11 +129,21 @@ const LinkData = ({
 }) => {
   const curator = useHasRoles(CURATOR_ROLES);
   const place = placeOf(target);
-  const link = useLinkData(target, onLinked);
+  // When it was taken, said here where the recording does not.
+  const [taken, setTaken] = useState<EventTime>({});
+  const link = useLinkData(
+    target,
+    (linked) => {
+      // The measurement it is in now has the time.
+      setTaken({});
+      onLinked?.(linked);
+    },
+    taken,
+  );
   const recent = useRecentSamples(target);
   return (
     <div className="grid gap-2">
-      <RecordedTime target={target} />
+      <RecordedTime target={target} taken={taken} onTaken={setTaken} />
       <DrillSearch place={place} id={target.id} link={link} curator={curator} recent={recent} expanded={expanded} />
     </div>
   );
@@ -140,16 +151,22 @@ const LinkData = ({
 
 /**
  * Link this data to a feature of a thing (`NEW`: a thing made with the link), through the
- * anchor its container speaks with; what it now names goes to `onLinked`.
+ * anchor its container speaks with; what it now names goes to `onLinked`. `taken`: when the
+ * data was taken, for data whose recording does not say.
  */
-export const useLinkData = (target: MentionTarget, onLinked?: (linked: Linked) => void): Link => {
+export const useLinkData = (target: MentionTarget, onLinked?: (linked: Linked) => void, taken?: EventTime): Link => {
   const client = useMikro();
   const verb = instanceVerbOf(target);
   const [mention] = useCreateInstanceMentionMutation({ refetchQueries: AFTER_LINK });
   return async (entity, feature, kind, name) => {
     const source = await resolveSource(client, target);
-    const input: CreateInstanceMentionInput =
-      entity === NEW ? { verb, source, feature, newEntity: { kind, name } } : { verb, entity, source, feature };
+    const input: CreateInstanceMentionInput = {
+      verb,
+      source,
+      feature,
+      ...(entity === NEW ? { newEntity: { kind, name } } : { entity }),
+      ...(taken?.start ? { start: taken.start.toISOString(), end: taken.end?.toISOString() } : {}),
+    };
     const { data } = await mention({ variables: { input } });
     if (!data) throw new Error("The link wasn't made");
     const linked = data.createInstanceMention.entity;

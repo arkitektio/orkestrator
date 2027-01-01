@@ -9,7 +9,7 @@ const state = vi.hoisted(() => ({ channels: [] as object[], light: null as strin
 
 vi.mock("@/mikro/api/graphql", async (original) => ({
   ...(await original<object>()),
-  useChannelLabellingQuery: () => ({ data: { channelLabelling: { channels: state.channels } } }),
+  useChannelLabellingQuery: () => ({ data: { channelLabelling: { entities: [], dyes: [], channels: state.channels } } }),
   useKindCurvesQuery: () => ({}),
   useCreateClassMentionMutation: () => [vi.fn()],
   useEnsureEntityKindMutation: () => [vi.fn()],
@@ -40,6 +40,21 @@ describe("LayerLegend", () => {
   it("says the target before the light, also of a hidden layer", () => {
     const { container } = render(<LayerLegend layer={layer([0], { visible: false })} label="Ch 0" />);
     expect(container.textContent).toBe("NeuN · 488 nm → 500–550 nm");
+  });
+
+  it("adds what shows the target by the short names somebody gave", () => {
+    const [dye, stain] = [{ ...kind("Alexa Fluor 488"), shortLabel: "AF488" }, { ...kind("rabbit anti-NeuN"), shortLabel: "αNeuN" }];
+    const plain = { ...kind("goat anti-rabbit"), shortLabel: "goat anti-rabbit" };
+    state.light = null;
+    state.channels = [reading(0, { shows: [{ kind: kind("NeuN"), via: dye, path: [dye, plain, stain], events: [] }] })];
+    expect(render(<LayerLegend layer={layer([0])} label="Ch 0" />).container.textContent).toBe("NeuN (αNeuN · AF488)");
+    cleanup();
+    expect(render(<LayerLegend layer={layer([0])} label="NeuN" />).container.textContent).toBe("AF488");
+  });
+
+  it("says the dye, not the unit, where the values are how much signal there was", () => {
+    const counted = layer([0], { lens: { activeAnchors: [{ id: "a", coordinates: {}, meaning: { quantity: "SIGNAL", unit: "photon" } }], dataset: { id: "d", name: "scan" } } });
+    expect(render(<LayerLegend layer={counted} label="Ch 0" />).container.textContent).toContain("NeuN");
   });
 
   it("says the dye where the layer is called by its target", () => {

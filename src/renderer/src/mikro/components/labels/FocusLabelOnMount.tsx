@@ -1,32 +1,26 @@
 import { useEffect, useState } from "react";
-import * as THREE from "three";
-import { applyFitToCamera, padDegenerateAxes } from "@/core/data/scene/camera/cameraFit";
-import { useGetLabelBoxTablesQuery } from "@/mikro/api/graphql";
-import {
-  AttributeServiceProvider,
-  useAttributeServiceOrNull,
-} from "@/mikro/lib/attributes/AttributeServiceProvider";
-import { regionParentOf } from "../scene/platform/model/regionCopies";
+import { describeError } from "@/core/notify";
 import { isLabelLayerState, type LayerState } from "../scene/platform/model/layerModel";
+import { regionParentOf } from "../scene/platform/model/regionCopies";
+import { selectionsFor } from "../scene/platform/model/worldSelections";
 import { SceneGuard } from "../scene/platform/stores/sceneScope";
-import { useModeStoreApi } from "../scene/platform/stores/modeStore";
 import { useSceneStore } from "../scene/platform/stores/sceneStore";
 import { useViewerStoreApi, type ViewerState } from "../scene/platform/stores/viewerStore";
-import { labelBoxSql, labelTarget, rowToBox, type LabelBox } from "./labelBox";
+import type { LabelBox } from "./labelBox";
+import { findLabelBox, labelPins } from "./labelObjects";
+import { useLabelDeps, useZoomToBox } from "./useLabelObjects";
 
 type Props = { mask: string; label: number };
 
 /**
- * Opens a mask's scene zoomed in on one label, by the box a BOXED table the mask keys
- * holds for it. Fits once; the camera is the user's afterwards. Drop it anywhere under
- * `Scene.Provider`: it renders only its status chip.
+ * Opens a mask's scene zoomed in on one label (`labelObjects.ts` finds its box). Fits once; the
+ * camera is the user's afterwards. Drop it anywhere under `Scene.Provider`: it renders only its
+ * status chip.
  */
 export const FocusLabelOnMount = (props: Props) => (
-  <AttributeServiceProvider>
-    <SceneGuard fallback={<Status>Label {props.label}: zooms in once a scene of this mask is open</Status>}>
-      <FocusBody {...props} />
-    </SceneGuard>
-  </AttributeServiceProvider>
+  <SceneGuard fallback={<Status>Label {props.label}: zooms in once a scene of this mask is open</Status>}>
+    <FocusBody {...props} />
+  </SceneGuard>
 );
 
 const Status = ({ children, warn }: { children: React.ReactNode; warn?: boolean }) => (
@@ -43,106 +37,57 @@ const canvasReady = (state: ViewerState) => state.canvas !== null && state.canva
 
 /** The parent layer drawing the mask, a label layer before any other. */
 const maskLayer = (layers: readonly LayerState[], mask: string) => {
-  const drawing = layers.filter(
-    (layer) => layer.lens.dataset?.id === mask && regionParentOf(layer.id) === null,
-  );
+  const drawing = layers.filter((layer) => layer.lens.dataset?.id === mask && regionParentOf(layer.id) === null);
   return drawing.find(isLabelLayerState) ?? drawing[0];
 };
 
-const useLabelBox = (mask: string, label: number, active: boolean) => {
-  const tables = useGetLabelBoxTablesQuery({ variables: { mask }, skip: !active });
-  const engine = useAttributeServiceOrNull()?.engine ?? null;
-  const table = tables.data?.tableDatasets[0];
-  const [read, setRead] = useState<{ key: string; box?: LabelBox | null; error?: unknown }>();
-  const key = `${table?.id}:${label}`;
+const FocusBody = ({ mask, label }: Props) => {
+  const deps = useLabelDeps();
+  const layer = useSceneStore((state) => maskLayer(state.layers, mask));
+  const layerId = layer?.id ?? null;
+  const viewerApi = useViewerStoreApi();
+  const zoomToBox = useZoomToBox();
+  /** `undefined`: still looking. */
+  const [box, setBox] = useState<LabelBox | null>();
+  const [error, setError] = useState<unknown>();
 
+  // Once per layer: a re-derived layer object must neither read again nor yank the camera back.
   useEffect(() => {
-    if (!active || !table || !engine) return;
+    if (!deps || !layer) return;
     let alive = true;
-    engine
-      .readAcross([{ id: table.store.id }], (urlOf) => {
-        const sql = labelBoxSql(table.columns, urlOf(table.store.id), label);
-        if (!sql) throw new Error(`'${table.name}' declares no row key or no box`);
-        return sql;
-      })
-      .then(
-        (rows) => alive && setRead({ key, box: rows[0] ? rowToBox(rows[0]) : null }),
-        (error) => alive && setRead({ key, error }),
-      );
+    findLabelBox(deps, layer, labelPins(layer, selectionsFor(viewerApi.getState(), layer.id)), label).then(
+      (found) => alive && setBox(found),
+      (reason: unknown) => alive && setError(reason),
+    );
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, active, table?.store.id, engine]);
-
-  const current = read?.key === key ? read : undefined;
-  return { tables, table, box: current?.box, error: current?.error ?? tables.error };
-};
-
-export type FocusStatus = { text: string; warn?: boolean };
-
-/**
- * Zooms the scene to `label` of `mask` once it, the layer drawing the mask and the canvas
- * are there; once per (layer, box). Needs an `AttributeServiceProvider` and a ready scene.
- */
-export const useFocusLabel = (
-  mask: string,
-  label: number | null,
-  /** Bump to zoom to the same label again. */
-  attempt = 0,
-): FocusStatus | null => {
-  const { tables, table, box, error } = useLabelBox(mask, label ?? -1, label !== null);
-  const layer = useSceneStore((state) => maskLayer(state.layers, mask));
-  const viewerApi = useViewerStoreApi();
-  const modeApi = useModeStoreApi();
-  const layerId = layer?.id ?? null;
+  }, [deps, layerId, label, viewerApi]);
 
   useEffect(() => {
     if (!box || !layer) return;
-    let cancelled = false;
     let frame = 0;
-    let unsubscribe: (() => void) | null = null;
+    // After `InitialCameraFit`, which frames the whole scene in the commit installing the controls.
     const focus = () => {
-      const viewer = viewerApi.getState();
-      const { world, dims } = labelTarget(box, layer);
-      for (const [axis, index] of Object.entries(dims)) viewer.setDimSelection(axis, index);
-      if (modeApi.getState().displayMode !== "3D") viewer.setCurrentZ((world.min.z + world.max.z) / 2);
-      // After `InitialCameraFit`, which frames the whole scene in the commit installing the controls.
-      frame = requestAnimationFrame(() => {
-        const canvas = viewerApi.getState().canvas;
-        if (cancelled || !canvas) return;
-        const margin = world.getSize(new THREE.Vector3()).multiplyScalar(0.15);
-        const minHalfExtent = Math.max(viewer.worldUnitsPerPixel * 40, 1e-3);
-        applyFitToCamera(padDegenerateAxes(world.clone().expandByVector(margin), minHalfExtent), canvas);
-      });
+      frame = requestAnimationFrame(() => zoomToBox(box, layer));
     };
+    let unsubscribe = () => {};
     if (canvasReady(viewerApi.getState())) focus();
     else
       unsubscribe = viewerApi.subscribe((state) => {
-        if (cancelled || !canvasReady(state)) return;
-        unsubscribe?.();
-        unsubscribe = null;
+        if (!canvasReady(state)) return;
+        unsubscribe();
         focus();
       });
     return () => {
-      cancelled = true;
       cancelAnimationFrame(frame);
-      unsubscribe?.();
+      unsubscribe();
     };
-    // Once per (layer, box): a re-derived layer object must not yank the camera back.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layerId, box, attempt, viewerApi, modeApi]);
+  }, [layerId, box, viewerApi, zoomToBox]);
 
-  if (label === null) return null;
-  if (error) return { text: `Label ${label}: ${(error as Error).message ?? String(error)}`, warn: true };
-  if (tables.data && !table)
-    return { text: `No box table for this mask: run "Box labels" on it to zoom to a label.`, warn: true };
-  if (box === null) return { text: `Label ${label} is not in ${table?.name}.`, warn: true };
-  if (box && !layer) return { text: "This scene draws no layer of the mask.", warn: true };
-  return { text: box ? `Label ${label}` : `Finding label ${label}…` };
-};
-
-const FocusBody = ({ mask, label }: Props) => {
-  const status = useFocusLabel(mask, label);
-  return status && <Status warn={status.warn}>{status.text}</Status>;
+  if (error) return <Status warn>{`Label ${label}: ${describeError(error).message}`}</Status>;
+  if (box === null) return <Status warn>{`Label ${label} was not found in this mask.`}</Status>;
+  return <Status>{box ? `Label ${label}` : `Finding label ${label}…`}</Status>;
 };
