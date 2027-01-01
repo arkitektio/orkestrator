@@ -62,6 +62,10 @@ export const provideBlokRenderer = (render: BlokRenderer): (() => void) => {
   };
 };
 
+/** The width a blok asked for at `width` is drawn at. */
+export const drawnWidth = (width: number | null | undefined): number =>
+  Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width ?? DEFAULT_WIDTH)));
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -99,7 +103,7 @@ export const prepareDrawing = (request: BlokRenderRequest): { drawing: BlokDrawi
     ...unanswered("subscriptions", treeSubscriptions(roots).map((subscription) => subscription.key)),
   );
 
-  const width = Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, request.width ?? DEFAULT_WIDTH)));
+  const width = drawnWidth(request.width);
   const context = blokHeader(parsed.tree)?.context;
   const height = context === "LOGO" ? width : context === "SCENE" ? Math.round((width * 5) / 8) : null;
   return { drawing: { roots, state: demoModel(roots, { demo }), width, height, refused: new Set(preflight.invalidNodes.keys()) }, problems };

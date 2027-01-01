@@ -2,7 +2,7 @@
 // (the generated rekuest API module reads `window` on import)
 import { describe, expect, it } from "vitest";
 import { TaskEventKind } from "../api/graphql";
-import { askClosed, decisionFromEvent, holdFromEvent, holdKey, informFromEvent, pendingHolds } from "./holds";
+import { askClosed, decisionFromEvent, holdFromEvent, holdKey, informFromEvent, pendingHolds, withInform } from "./holds";
 
 const ev = (kind: TaskEventKind, value: unknown, createdAt: string, message: string | null = null) => ({
   kind,
@@ -61,6 +61,14 @@ describe("bloks a task shows", () => {
       message: "Halfway",
     });
     expect(informFromEvent(ev(TaskEventKind.Log, { blok: "m4" }, "1"))).toBeNull();
+  });
+
+  it("shows a live inform once, and says how it ended", () => {
+    const shown = informFromEvent(ev(TaskEventKind.Inform, { blok: "m4", live: true }, "1", "Scanning"));
+    const ended = informFromEvent(ev(TaskEventKind.Inform, { blok: "m4", ended: "STOPPED" }, "2"));
+    expect(withInform(withInform([], shown!), ended!)).toEqual([
+      { task: "root", blok: "m4", message: "Scanning", live: true, ended: "STOPPED" },
+    ]);
   });
 });
 

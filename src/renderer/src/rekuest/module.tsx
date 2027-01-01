@@ -24,7 +24,6 @@ import { FiringDisplay } from "./displays/FiringDisplay";
 import { ImplementationDisplay } from "./displays/ImplementationDisplay";
 import { InterfaceDisplay } from "./displays/InterfaceDisplay";
 import { MaterializedBlokDisplay } from "./displays/MaterializedBlokDisplay";
-import { MediaStoreDisplay } from "./displays/MediaStoreDisplay";
 import { MemoryShelveDisplay } from "./displays/MemoryShelveDisplay";
 import { ResolutionDisplay } from "./displays/ResolutionDisplay";
 import { ScheduleDisplay } from "./displays/ScheduleDisplay";
@@ -32,6 +31,7 @@ import { ServiceDisplay } from "./displays/ServiceDisplay";
 import { ShortcutDisplay } from "./displays/ShortcutDisplay";
 import { SignalDisplay } from "./displays/SignalDisplay";
 import { SpaceDisplay } from "./displays/SpaceDisplay";
+import { StagedBlokDisplay } from "./displays/StagedBlokDisplay";
 import { StateDisplay } from "./displays/StateDisplay";
 import { StructureDisplay } from "./displays/StructureDisplay";
 import { StructurePackageDisplay } from "./displays/StructurePackageDisplay";
@@ -82,9 +82,9 @@ export const REKUEST_MODULE = defineModule({
       "@rekuest/dependency": DependencyDisplay,
       "@rekuest/resolution": ResolutionDisplay,
       "@rekuest/memoryshelve": MemoryShelveDisplay,
-      "@rekuest/mediastore": MediaStoreDisplay,
       "@rekuest/toolbox": ToolboxDisplay,
       "@rekuest/blok": BlokDisplay,
+      "@rekuest/stagedblok": StagedBlokDisplay,
       "@rekuest/materialized_blok": MaterializedBlokDisplay,
       "@rekuest/space": SpaceDisplay,
       "@rekuest/structure": StructureDisplay,

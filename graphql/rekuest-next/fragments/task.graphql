@@ -540,3 +540,55 @@ fragment InboxTask on Task {
     }
   }
 }
+
+# A replyer's run as the room it answered in keeps it: what it said it was doing,
+# the calls it made, and the message it answered with (latestReturns). Found by
+# the message it was given (args).
+fragment RoomTurn on Task {
+  id
+  reference
+  args
+  isDone
+  latestEventKind
+  latestMessage
+  latestProgress
+  latestReturns
+  createdAt
+  finishedAt
+  caller {
+    id
+    user {
+      sub
+    }
+  }
+  action {
+    id
+    name
+  }
+  events(filters: { kind: [PROGRESS, HELD, DECIDED, INFORM] }, ordering: { createdAt: ASC }) {
+    id
+    kind
+    message
+    value
+    createdAt
+    task {
+      id
+    }
+  }
+  children(ordering: { createdAt: ASC }) {
+    id
+    isDone
+    latestEventKind
+    latestMessage
+    createdAt
+    finishedAt
+    action {
+      id
+      name
+    }
+    agent {
+      id
+      name
+    }
+  }
+}

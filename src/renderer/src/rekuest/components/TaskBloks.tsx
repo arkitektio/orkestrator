@@ -97,6 +97,8 @@ export const TaskBlokView = ({
         materialized={blok.materializedBlok}
         alongside={alongside}
         compact={compact}
+        live={blok.live}
+        ended={blok.ended}
         ask={
           asks
             ? {

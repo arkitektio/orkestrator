@@ -518,6 +518,8 @@ fragment TaskBlok on TaskBlok {
   values
   decidedBy
   createdAt
+  live
+  ended
   materializedBlok {
     ...MaterializedBlok
   }

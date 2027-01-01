@@ -4,6 +4,7 @@ import {act, fireEvent, render, screen} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import MaterializedBlokRenderer from './MaterializedBlokRenderer';
 import {installAppBlokCatalog} from '@/core/blok/testing';
+import {parseBsx} from '@arkitektio/bsx/bsx/index';
 
 installAppBlokCatalog();
 
@@ -71,5 +72,28 @@ describe('a blok opened for an item', () => {
     fireEvent.change(screen.getByRole('textbox'), {target: {value: 'beta'}});
     await frame();
     expect(onArgsChange).toHaveBeenLastCalledWith({note: 'beta'});
+  });
+
+  it('keeps what was typed when its task redraws it', async () => {
+    const drawn = (source: string) => {
+      const root = parseBsx(source).tree;
+      const local = root.children?.find(child => child.component === 'local');
+      return {
+        id: '14',
+        blok: {componentTree: [root], resolvedLocals: [{key: 'note', kind: 'STRING', node: local?.id ?? ''}], dependencies: [], args: []},
+        agentMappings: [],
+      };
+    };
+    const first = drawn('<Blok kind="task" context="panel"><local name="note" default="" /><Input bind={note} /></Blok>');
+    const second = drawn('<Blok kind="task" context="panel"><local name="note" default="" /><Input bind={note} /><Text text="Redrawn" /></Blok>');
+    const view = render(<MaterializedBlokRenderer surfaceId="live" materializedBlok={first} />);
+    await frame();
+    fireEvent.change(screen.getByRole('textbox'), {target: {value: 'typed'}});
+    await frame();
+
+    view.rerender(<MaterializedBlokRenderer surfaceId="live" materializedBlok={second} />);
+    await frame();
+    expect(view.container.textContent).toContain('Redrawn');
+    expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('typed');
   });
 });

@@ -1,0 +1,5 @@
+mutation StageBlok($input: StageBlokInput!) {
+  stageBlok(input: $input) {
+    ...StagedBlok
+  }
+}

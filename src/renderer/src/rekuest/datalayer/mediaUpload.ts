@@ -9,7 +9,7 @@ import {
   type RequestMediaUploadMutationVariables,
 } from "@/rekuest/api/graphql";
 
-/** Upload a picture to rekuest's own media store and return its id: an `@rekuest/mediastore`. */
+/** Upload a picture to rekuest's own media store and return its id. */
 export const uploadRekuestMedia = async (
   client: ApolloClient<unknown>,
   datalayer: string,

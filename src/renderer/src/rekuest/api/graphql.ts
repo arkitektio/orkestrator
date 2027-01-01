@@ -2484,6 +2484,30 @@ export type CreateScheduleInput = {
   timezone?: Scalars['String']['input'];
 };
 
+/** A new script, with its first revision. */
+export type CreateScriptInput = {
+  /** What it takes. */
+  args?: InputMaybe<Array<ArgPortInput>>;
+  /** The bloks of the action it is deployed as, one per context and phase: how a client shows a run of it, and starts one. They name its dependencies by key. */
+  bloks?: InputMaybe<Array<ActionBlokInput>>;
+  /** The agents it needs, as demands. */
+  dependencies?: InputMaybe<Array<AgentDependencyInput>>;
+  /** What it is for. */
+  description?: InputMaybe<Scalars['String']['input']>;
+  /** The functions its source calls by name, each an action of a dependency. */
+  functions?: InputMaybe<Array<ScriptFunctionInput>>;
+  /** What changed and why, in a sentence; kept with the revision. */
+  message?: InputMaybe<Scalars['String']['input']>;
+  /** A human-readable name. */
+  name: Scalars['String']['input'];
+  /** What it returns. */
+  returns?: InputMaybe<Array<ReturnPortInput>>;
+  /** The script: Python with an `async def main`. It is kept, never run here. */
+  source: Scalars['String']['input'];
+  /** The task that writes this, one the calling client's agent runs. */
+  task?: InputMaybe<Scalars['ID']['input']>;
+};
+
 /** The input for creating a shortcut. */
 export type CreateShortcutInput = {
   /** The action ID to create a shortcut for */
@@ -2739,9 +2763,19 @@ export type DeleteMaterializedBlokInput = {
   id: Scalars['ID']['input'];
 };
 
+/** Input for deleting a script. */
+export type DeleteScriptInput = {
+  id: Scalars['ID']['input'];
+};
+
 /** The input for deleting a shortcut. */
 export type DeleteShortcutInput = {
   /** The shortcut ID to delete. This is used to identify the shortcut in the system. */
+  id: Scalars['ID']['input'];
+};
+
+/** Input for deleting a staged blok. */
+export type DeleteStagedBlokInput = {
   id: Scalars['ID']['input'];
 };
 
@@ -4077,6 +4111,8 @@ export type Mutation = {
   createResource: Resource;
   /** Create a recurring assignment of an action. Its next run is planned immediately. */
   createSchedule: Schedule;
+  /** Keep a script: Python that calls actions, with what it takes, returns and needs. Nothing is run. */
+  createScript: Script;
   /** Create a shortcut to an action. */
   createShortcut: Shortcut;
   /** A slot of a room (a bench position) or of a thing (a rack's 3); replaces one of that name. An app's agents declare theirs. Coordinators only. */
@@ -4109,10 +4145,14 @@ export type Mutation = {
   deleteResource: Scalars['ID']['output'];
   /** Delete a schedule. Its waiting run is cancelled; history is kept. */
   deleteSchedule: Scalars['ID']['output'];
+  /** Delete a script and all its revisions. */
+  deleteScript: Scalars['ID']['output'];
   /** Delete a shortcut. */
   deleteShortcut: Scalars['ID']['output'];
   /** Forget a room's or a thing's slot. What was in it keeps its pose. Coordinators only. */
   deleteSlot: Scalars['ID']['output'];
+  /** Delete a staged blok and its picture. */
+  deleteStagedBlok: Scalars['ID']['output'];
   /** Delete a trigger; its runs are kept. */
   deleteTrigger: Scalars['ID']['output'];
   /** Delete a wiregram and the rules it owns. */
@@ -4189,6 +4229,8 @@ export type Mutation = {
   resume: Task;
   /** Make an earlier revision's content a custom blok's head again, as a new revision. */
   revertBlok: BlokRevision;
+  /** Write a script's next revision, whole, on top of the head it was made from: refused when the script changed since. Content equal to the head's writes nothing. */
+  reviseScript: Script;
   /** Take an allowance off your auto list: the action is asked for again. */
   revokeAllowance: Scalars['ID']['output'];
   /** Keep where an agent stands in a space (a room), for everyone: the space a blok's `room` names, made when none has it yet. */
@@ -4203,6 +4245,8 @@ export type Mutation = {
   shareWorkflow: WorkflowShare;
   /** Shelve data into a memory drawer. */
   shelveInMemoryDrawer: MemoryDrawer;
+  /** Keep a draft of a blok and the picture of it, in place of the caller's draft of the same name. The picture before it is deleted. Nothing is checked, and no blok is made. */
+  stageBlok: StagedBlok;
   /** Say you are on a task in your inbox. */
   startHumanTask: Task;
   /** Do a held move of your run yourself instead of the robot it waits for: it goes to your inbox, and the workflow carries on when you complete it. With `restOfRun`, you are that dependency until the run ends. Refused as `doItMyself` is. */
@@ -4229,6 +4273,8 @@ export type Mutation = {
   updateResource: Resource;
   /** Change a schedule; a waiting run is re-planned. */
   updateSchedule: Schedule;
+  /** Rename a script, or say anew what it is for. */
+  updateScript: Script;
   /** Rename a thing, or change its label, description or model. Coordinators only. */
   updateThing: Agent;
   /** Change a trigger. */
@@ -4369,6 +4415,12 @@ export type MutationCreateScheduleArgs = {
 
 
 /** Root mutation type for executing write operations on the API. */
+export type MutationCreateScriptArgs = {
+  input: CreateScriptInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
 export type MutationCreateShortcutArgs = {
   input: CreateShortcutInput;
 };
@@ -4465,6 +4517,12 @@ export type MutationDeleteScheduleArgs = {
 
 
 /** Root mutation type for executing write operations on the API. */
+export type MutationDeleteScriptArgs = {
+  input: DeleteScriptInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
 export type MutationDeleteShortcutArgs = {
   input: DeleteShortcutInput;
 };
@@ -4473,6 +4531,12 @@ export type MutationDeleteShortcutArgs = {
 /** Root mutation type for executing write operations on the API. */
 export type MutationDeleteSlotArgs = {
   id: Scalars['ID']['input'];
+};
+
+
+/** Root mutation type for executing write operations on the API. */
+export type MutationDeleteStagedBlokArgs = {
+  input: DeleteStagedBlokInput;
 };
 
 
@@ -4699,6 +4763,12 @@ export type MutationRevertBlokArgs = {
 
 
 /** Root mutation type for executing write operations on the API. */
+export type MutationReviseScriptArgs = {
+  input: ReviseScriptInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
 export type MutationRevokeAllowanceArgs = {
   input: RevokeAllowanceInput;
 };
@@ -4737,6 +4807,12 @@ export type MutationShareWorkflowArgs = {
 /** Root mutation type for executing write operations on the API. */
 export type MutationShelveInMemoryDrawerArgs = {
   input: ShelveInMemoryDrawerInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
+export type MutationStageBlokArgs = {
+  input: StageBlokInput;
 };
 
 
@@ -4815,6 +4891,12 @@ export type MutationUpdateResourceArgs = {
 /** Root mutation type for executing write operations on the API. */
 export type MutationUpdateScheduleArgs = {
   input: UpdateScheduleInput;
+};
+
+
+/** Root mutation type for executing write operations on the API. */
+export type MutationUpdateScriptArgs = {
+  input: UpdateScriptInput;
 };
 
 
@@ -5275,6 +5357,12 @@ export type Query = {
   schedule: Schedule;
   /** All schedules in the organization. */
   schedules: Array<Schedule>;
+  /** Fetch a script by ID. */
+  script: Script;
+  /** Fetch one revision of a script by ID. */
+  scriptRevision: ScriptRevision;
+  /** The scripts the organization keeps: Python that calls actions, run by an agent. */
+  scripts: Array<Script>;
   /** Fetch a service of this hub by ID. Hub-wide. */
   service: Service;
   /** The services of this hub: what each hosts and emits. Hub-wide; a service is not an agent. */
@@ -5305,6 +5393,10 @@ export type Query = {
   spaceByReference?: Maybe<Space>;
   /** List all spaces. */
   spaces: Array<Space>;
+  /** Fetch a staged blok by ID. */
+  stagedBlok: StagedBlok;
+  /** The drafts of bloks staged to be looked at, last changed first. */
+  stagedBloks: Array<StagedBlok>;
   /** Get a specific state by ID. */
   state: State;
   /** Get state at global revision. */
@@ -5722,6 +5814,21 @@ export type QuerySchedulesArgs = {
 };
 
 
+export type QueryScriptArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryScriptRevisionArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryScriptsArgs = {
+  pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
 export type QueryServiceArgs = {
   id: Scalars['ID']['input'];
 };
@@ -5810,6 +5917,16 @@ export type QuerySpaceByReferenceArgs = {
 export type QuerySpacesArgs = {
   filters?: InputMaybe<SpaceFilter>;
   ordering?: Array<SpaceOrder>;
+  pagination?: InputMaybe<OffsetPaginationInput>;
+};
+
+
+export type QueryStagedBlokArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryStagedBloksArgs = {
   pagination?: InputMaybe<OffsetPaginationInput>;
 };
 
@@ -6340,6 +6457,30 @@ export type RevertBlokInput = {
   to: Scalars['ID']['input'];
 };
 
+/** A new revision of a script, written whole, on top of the head it was made from. */
+export type ReviseScriptInput = {
+  /** What it takes. */
+  args?: InputMaybe<Array<ArgPortInput>>;
+  /** The revision this was made from. Refused unless it is still the head. */
+  base: Scalars['ID']['input'];
+  /** The bloks of the action it is deployed as, one per context and phase: how a client shows a run of it, and starts one. They name its dependencies by key. */
+  bloks?: InputMaybe<Array<ActionBlokInput>>;
+  /** The agents it needs, as demands. */
+  dependencies?: InputMaybe<Array<AgentDependencyInput>>;
+  /** The functions its source calls by name, each an action of a dependency. */
+  functions?: InputMaybe<Array<ScriptFunctionInput>>;
+  /** What changed and why, in a sentence; kept with the revision. */
+  message?: InputMaybe<Scalars['String']['input']>;
+  /** What it returns. */
+  returns?: InputMaybe<Array<ReturnPortInput>>;
+  /** The script to revise. */
+  script: Scalars['ID']['input'];
+  /** The script: Python with an `async def main`. It is kept, never run here. */
+  source: Scalars['String']['input'];
+  /** The task that writes this, one the calling client's agent runs. */
+  task?: InputMaybe<Scalars['ID']['input']>;
+};
+
 /** A dependency as a blok revision declares it. */
 export type RevisionDependency = {
   __typename?: 'RevisionDependency';
@@ -6581,6 +6722,96 @@ export enum SchedulePolicy {
   AllowSchedule = 'ALLOW_SCHEDULE',
   NowOnly = 'NOW_ONLY'
 }
+
+/** Python that calls actions, kept to run again: what it says is its head. It runs in an agent, never on the server. */
+export type Script = {
+  __typename?: 'Script';
+  createdAt: Scalars['DateTime']['output'];
+  /** The user it was first saved as. */
+  creator?: Maybe<User>;
+  /** What it is for. */
+  description?: Maybe<Scalars['String']['output']>;
+  /** The latest revision. */
+  head?: Maybe<ScriptRevision>;
+  id: Scalars['ID']['output'];
+  name: Scalars['String']['output'];
+  /** Its history. */
+  revisions: Array<ScriptRevision>;
+  updatedAt: Scalars['DateTime']['output'];
+};
+
+/** An agent a script needs, said as demands. */
+export type ScriptDependency = {
+  __typename?: 'ScriptDependency';
+  /** The actions the agent must have. */
+  actionDependencies: Array<ActionDependency>;
+  /** Only agents of this app may be bound to it. */
+  app?: Maybe<Scalars['String']['output']>;
+  /** Whether the server may pick the agent; otherwise whoever starts the script does. */
+  autoResolvable: Scalars['Boolean']['output'];
+  description?: Maybe<Scalars['String']['output']>;
+  /** What the script calls it: a parameter of its `main`, or what its functions name. */
+  key: Scalars['String']['output'];
+  maxViableInstances?: Maybe<Scalars['Int']['output']>;
+  minViableInstances?: Maybe<Scalars['Int']['output']>;
+  optional: Scalars['Boolean']['output'];
+  /** The states the agent must have. */
+  stateDependencies: Array<StateDependency>;
+  /** Only agents of this version may be bound to it. */
+  version?: Maybe<Scalars['String']['output']>;
+};
+
+/** A function a script's source calls by name, and the action of a dependency it is. */
+export type ScriptFunction = {
+  __typename?: 'ScriptFunction';
+  /** The key of the action among the dependency's action dependencies. */
+  action: Scalars['String']['output'];
+  /** The key of the dependency. */
+  dependency: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+};
+
+/** A function a script's source calls by name, and the action of a dependency it is. */
+export type ScriptFunctionInput = {
+  /** The key of the action among that dependency's action dependencies. */
+  action: Scalars['String']['input'];
+  /** The key of the dependency whose agent runs it. */
+  dependency: Scalars['String']['input'];
+  /** What the source calls it. */
+  name: Scalars['String']['input'];
+};
+
+/** One state of a script, never changed once written. */
+export type ScriptRevision = {
+  __typename?: 'ScriptRevision';
+  /** What it takes. */
+  args: Array<ArgPort>;
+  /** The user it was written as. */
+  author?: Maybe<User>;
+  /** sha256 of everything this revision says: source, ports, dependencies, functions and bloks. */
+  contentHash: Scalars['String']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  /** The agents it needs, as demands: what fits them runs it. */
+  dependencies: Array<ScriptDependency>;
+  /** Its args, returns, dependencies, functions and bloks as one JSON value, in the wire spelling (snake_case keys, nulls left out): what an agent runs it from, and a deployment declares. */
+  document: Scalars['AnyDefault']['output'];
+  /** The functions its source calls by name. */
+  functions: Array<ScriptFunction>;
+  id: Scalars['ID']['output'];
+  /** What changed and why, in a sentence. */
+  message?: Maybe<Scalars['String']['output']>;
+  /** The place of this revision in its script's history, from 1. */
+  number: Scalars['Int']['output'];
+  /** The revision this one was made from; null for the first. */
+  parent?: Maybe<ScriptRevision>;
+  /** What it returns. */
+  returns: Array<ReturnPort>;
+  script: Script;
+  /** The script: Python with an `async def main`. */
+  source: Scalars['String']['output'];
+  /** The task that wrote it, e.g. the turn that ran it first. */
+  task?: Maybe<Task>;
+};
 
 export type SearchAssignWidget = AssignWidget & {
   __typename?: 'SearchAssignWidget';
@@ -7078,6 +7309,39 @@ export type SpaceOrder =
   { createdAt: Ordering; name?: never; updatedAt?: never; }
   |  { createdAt?: never; name: Ordering; updatedAt?: never; }
   |  { createdAt?: never; name?: never; updatedAt: Ordering; };
+
+/** A draft of a blok and its picture. */
+export type StageBlokInput = {
+  /** The sample values it was drawn with. */
+  demo?: InputMaybe<Scalars['AnyDefault']['input']>;
+  /** What the draft is called. Staging under a name again replaces the caller's draft of that name, its picture included. */
+  name: Scalars['String']['input'];
+  /** The media store holding its picture, uploaded by the caller for this draft. */
+  preview: Scalars['ID']['input'];
+  /** The draft as BSX. It is kept as it is: one that would not save can be staged too. */
+  source: Scalars['String']['input'];
+  /** The width it was drawn at, in CSS pixels. */
+  width?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** A draft of a blok, staged to be looked at, and the one picture of it. Staging it again replaces both; nothing of it is a blok until it is created as one. */
+export type StagedBlok = {
+  __typename?: 'StagedBlok';
+  createdAt: Scalars['DateTime']['output'];
+  /** The user whose draft it is. */
+  creator: User;
+  /** The sample values it was drawn with. */
+  demo: Scalars['AnyDefault']['output'];
+  id: Scalars['ID']['output'];
+  name: Scalars['String']['output'];
+  /** What it looks like. */
+  preview: MediaStore;
+  /** The draft as BSX, kept as sent: it may not check. */
+  source: Scalars['String']['output'];
+  updatedAt: Scalars['DateTime']['output'];
+  /** The width it was drawn at, in CSS pixels. */
+  width?: Maybe<Scalars['Int']['output']>;
+};
 
 /** A state an agent keeps up to date and shares, such as a stage's position. */
 export type State = {
@@ -7773,6 +8037,10 @@ export type TaskBlok = {
   createdAt: Scalars['DateTime']['output'];
   /** The user (sub) who answered or dismissed an ask. */
   decidedBy?: Maybe<Scalars['String']['output']>;
+  /** How a live inform ended: as its task said, else as the task itself did. Null while it is live, and for a blok that never was. */
+  ended?: Maybe<TaskBlokEnd>;
+  /** Whether the task keeps changing it: follow takt's `blok:<materializedBlok>` session topic while it has not `ended`. */
+  live: Scalars['Boolean']['output'];
   /** What it shows: a materialization of scope TASK, opened on its args. */
   materializedBlok: MaterializedBlok;
   /** What the task said with it. */
@@ -7784,6 +8052,13 @@ export type TaskBlok = {
   /** The answer to an ask, by the blok's returns. */
   values?: Maybe<Scalars['Args']['output']>;
 };
+
+/** How a live inform ended: DONE, FAILED (what showed it failed) or STOPPED (it was cancelled). */
+export enum TaskBlokEnd {
+  Done = 'DONE',
+  Failed = 'FAILED',
+  Stopped = 'STOPPED'
+}
 
 /** Why a task showed a blok: ASK holds the task until a person answers through it, INFORM shows it while the task carries on. */
 export enum TaskBlokRole {
@@ -8642,6 +8917,13 @@ export type UpdateScheduleInput = {
   timezone?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** What to call a script; a part left out stays. */
+export type UpdateScriptInput = {
+  description?: InputMaybe<Scalars['String']['input']>;
+  id: Scalars['ID']['input'];
+  name?: InputMaybe<Scalars['String']['input']>;
+};
+
 /** Rename a thing, or change its label. */
 export type UpdateThingInput = {
   agent: Scalars['ID']['input'];
@@ -9276,7 +9558,7 @@ export type BlokEditorFragment = { __typename?: 'Blok', id: string, name: string
 
 export type BlokRevisionListItemFragment = { __typename?: 'BlokRevision', id: string, number: number, message?: string | null, createdAt: any, hash: string, author?: { __typename?: 'User', sub: string } | null, task?: { __typename?: 'Task', id: string } | null, parent?: { __typename?: 'BlokRevision', id: string } | null };
 
-export type TaskBlokFragment = { __typename?: 'TaskBlok', role: TaskBlokRole, status: TaskBlokStatus, message?: string | null, values?: any | null, decidedBy?: string | null, createdAt: any, materializedBlok: (
+export type TaskBlokFragment = { __typename?: 'TaskBlok', role: TaskBlokRole, status: TaskBlokStatus, message?: string | null, values?: any | null, decidedBy?: string | null, createdAt: any, live: boolean, ended?: TaskBlokEnd | null, materializedBlok: (
     { __typename?: 'MaterializedBlok' }
     & MaterializedBlokFragment
   ) };
@@ -9917,6 +10199,11 @@ export type SpaceFragment = { __typename?: 'Space', id: string, name: string, re
 
 export type ListSpaceFragment = { __typename?: 'Space', id: string, name: string, reference?: string | null };
 
+export type StagedBlokFragment = { __typename?: 'StagedBlok', id: string, name: string, source: string, demo: any, width?: number | null, preview: (
+    { __typename?: 'MediaStore' }
+    & MediaStoreFragment
+  ) };
+
 export type StateFragment = { __typename?: 'State', id: string, interface: string, updatedAt: any, agent: { __typename?: 'Agent', id: string }, definition: { __typename?: 'StateDefinition', hash: string, name: string, ports: Array<(
       { __typename?: 'ReturnPort' }
       & ReturnPortFragment
@@ -10072,6 +10359,8 @@ export type InboxTaskFragment = { __typename?: 'Task', id: string, createdAt: an
       { __typename?: 'Blok' }
       & BlokLogoFragment
     ) | null, returns: Array<{ __typename?: 'ReturnPort', key: string, kind: PortKind, label?: string | null, identifier?: any | null }> }, implementation?: { __typename?: 'Implementation', id: string, interface: string } | null, agent?: { __typename?: 'Agent', id: string } | null, caller?: { __typename?: 'Caller', id: string, user: { __typename?: 'User', id: string, sub: string } } | null };
+
+export type RoomTurnFragment = { __typename?: 'Task', id: string, reference?: string | null, args: any, isDone: boolean, latestEventKind: TaskEventKind, latestMessage?: string | null, latestProgress?: number | null, latestReturns?: any | null, createdAt: any, finishedAt?: any | null, caller?: { __typename?: 'Caller', id: string, user: { __typename?: 'User', sub: string } } | null, action: { __typename?: 'Action', id: string, name: string }, events: Array<{ __typename?: 'TaskEvent', id: string, kind: TaskEventKind, message?: string | null, value?: any | null, createdAt: any, task: { __typename?: 'Task', id: string } }>, children: Array<{ __typename?: 'Task', id: string, isDone: boolean, latestEventKind: TaskEventKind, latestMessage?: string | null, createdAt: any, finishedAt?: any | null, action: { __typename?: 'Action', id: string, name: string }, agent?: { __typename?: 'Agent', id: string, name: string } | null }> };
 
 export type TestCaseFragment = { __typename?: 'TestCase', id: string, name: string, description: string, results: Array<(
     { __typename?: 'TestResult' }
@@ -10785,6 +11074,16 @@ export type CreateSpaceMutationVariables = Exact<{
 export type CreateSpaceMutation = { __typename?: 'Mutation', createSpace: (
     { __typename?: 'Space' }
     & ListSpaceFragment
+  ) };
+
+export type StageBlokMutationVariables = Exact<{
+  input: StageBlokInput;
+}>;
+
+
+export type StageBlokMutation = { __typename?: 'Mutation', stageBlok: (
+    { __typename?: 'StagedBlok' }
+    & StagedBlokFragment
   ) };
 
 export type DeleteImplementationMutationVariables = Exact<{
@@ -12078,6 +12377,16 @@ export type SpaceBodiesQueryVariables = Exact<{
 
 export type SpaceBodiesQuery = { __typename?: 'Query', space: { __typename?: 'Space', id: string, placements: Array<{ __typename?: 'Placement', id: string, range?: { __typename?: 'AgentRange', extent: Array<number>, affineMatrix?: Array<Array<number>> | null } | null, agent: { __typename?: 'Agent', id: string, movable: boolean, body?: { __typename?: 'Body', id: string, affineMatrix?: any | null, state: string, movingTo?: any | null } | null, slots: Array<{ __typename?: 'Slot', id: string, anchor?: string | null }>, reach?: { __typename?: 'AgentReach', outer?: number | null, inner?: number | null, extent?: Array<number> | null, affineMatrix?: Array<Array<number>> | null } | null } }> } };
 
+export type GetStagedBlokQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+
+export type GetStagedBlokQuery = { __typename?: 'Query', stagedBlok: (
+    { __typename?: 'StagedBlok' }
+    & StagedBlokFragment
+  ) };
+
 export type GetStateQueryVariables = Exact<{
   id: Scalars['ID']['input'];
 }>;
@@ -12304,6 +12613,16 @@ export type TaskBloksQuery = { __typename?: 'Query', task: { __typename?: 'Task'
       { __typename?: 'TaskBlok' }
       & TaskBlokFragment
     )> } };
+
+export type RoomTurnsQueryVariables = Exact<{
+  messages: Array<Scalars['String']['input']>;
+}>;
+
+
+export type RoomTurnsQuery = { __typename?: 'Query', tasks: Array<(
+    { __typename?: 'Task' }
+    & RoomTurnFragment
+  )> };
 
 export type SpaceTaughtRoutesQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -14530,6 +14849,8 @@ export const TaskBlokFragmentDoc = gql`
   values
   decidedBy
   createdAt
+  live
+  ended
   materializedBlok {
     ...MaterializedBlok
   }
@@ -14756,13 +15077,6 @@ export const MediaAccessGrantFragmentDoc = gql`
   expiresIn
   region
   path
-  key
-  bucket
-}
-    `;
-export const MediaStoreFragmentDoc = gql`
-    fragment MediaStore on MediaStore {
-  id
   key
   bucket
 }
@@ -15782,6 +16096,25 @@ export const ListSpaceFragmentDoc = gql`
   reference
 }
     `;
+export const MediaStoreFragmentDoc = gql`
+    fragment MediaStore on MediaStore {
+  id
+  key
+  bucket
+}
+    `;
+export const StagedBlokFragmentDoc = gql`
+    fragment StagedBlok on StagedBlok {
+  id
+  name
+  source
+  demo
+  width
+  preview {
+    ...MediaStore
+  }
+}
+    ${MediaStoreFragmentDoc}`;
 export const StateEventFragmentDoc = gql`
     fragment StateEvent on State {
   id
@@ -16430,6 +16763,59 @@ export const InboxTaskFragmentDoc = gql`
   }
 }
     ${BlokLogoFragmentDoc}`;
+export const RoomTurnFragmentDoc = gql`
+    fragment RoomTurn on Task {
+  id
+  reference
+  args
+  isDone
+  latestEventKind
+  latestMessage
+  latestProgress
+  latestReturns
+  createdAt
+  finishedAt
+  caller {
+    id
+    user {
+      sub
+    }
+  }
+  action {
+    id
+    name
+  }
+  events(
+    filters: {kind: [PROGRESS, HELD, DECIDED, INFORM]}
+    ordering: {createdAt: ASC}
+  ) {
+    id
+    kind
+    message
+    value
+    createdAt
+    task {
+      id
+    }
+  }
+  children(ordering: {createdAt: ASC}) {
+    id
+    isDone
+    latestEventKind
+    latestMessage
+    createdAt
+    finishedAt
+    action {
+      id
+      name
+    }
+    agent {
+      id
+      name
+    }
+  }
+}
+    `;
 export const TestResultFragmentDoc = gql`
     fragment TestResult on TestResult {
   id
@@ -19203,6 +19589,39 @@ export function useCreateSpaceMutation(baseOptions?: ApolloReactHooks.MutationHo
 export type CreateSpaceMutationHookResult = ReturnType<typeof useCreateSpaceMutation>;
 export type CreateSpaceMutationResult = Apollo.MutationResult<CreateSpaceMutation>;
 export type CreateSpaceMutationOptions = Apollo.BaseMutationOptions<CreateSpaceMutation, CreateSpaceMutationVariables>;
+export const StageBlokDocument = gql`
+    mutation StageBlok($input: StageBlokInput!) {
+  stageBlok(input: $input) {
+    ...StagedBlok
+  }
+}
+    ${StagedBlokFragmentDoc}`;
+export type StageBlokMutationFn = Apollo.MutationFunction<StageBlokMutation, StageBlokMutationVariables>;
+
+/**
+ * __useStageBlokMutation__
+ *
+ * To run a mutation, you first call `useStageBlokMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useStageBlokMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [stageBlokMutation, { data, loading, error }] = useStageBlokMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useStageBlokMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<StageBlokMutation, StageBlokMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<StageBlokMutation, StageBlokMutationVariables>(StageBlokDocument, options);
+      }
+export type StageBlokMutationHookResult = ReturnType<typeof useStageBlokMutation>;
+export type StageBlokMutationResult = Apollo.MutationResult<StageBlokMutation>;
+export type StageBlokMutationOptions = Apollo.BaseMutationOptions<StageBlokMutation, StageBlokMutationVariables>;
 export const DeleteImplementationDocument = gql`
     mutation DeleteImplementation($id: ID!) {
   deleteImplementation(input: {implementation: $id})
@@ -24225,6 +24644,41 @@ export function useSpaceBodiesLazyQuery(baseOptions?: ApolloReactHooks.LazyQuery
 export type SpaceBodiesQueryHookResult = ReturnType<typeof useSpaceBodiesQuery>;
 export type SpaceBodiesLazyQueryHookResult = ReturnType<typeof useSpaceBodiesLazyQuery>;
 export type SpaceBodiesQueryResult = Apollo.QueryResult<SpaceBodiesQuery, SpaceBodiesQueryVariables>;
+export const GetStagedBlokDocument = gql`
+    query GetStagedBlok($id: ID!) {
+  stagedBlok(id: $id) {
+    ...StagedBlok
+  }
+}
+    ${StagedBlokFragmentDoc}`;
+
+/**
+ * __useGetStagedBlokQuery__
+ *
+ * To run a query within a React component, call `useGetStagedBlokQuery` and pass it any options that fit your needs.
+ * When your component renders, `useGetStagedBlokQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useGetStagedBlokQuery({
+ *   variables: {
+ *      id: // value for 'id'
+ *   },
+ * });
+ */
+export function useGetStagedBlokQuery(baseOptions: ApolloReactHooks.QueryHookOptions<GetStagedBlokQuery, GetStagedBlokQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<GetStagedBlokQuery, GetStagedBlokQueryVariables>(GetStagedBlokDocument, options);
+      }
+export function useGetStagedBlokLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<GetStagedBlokQuery, GetStagedBlokQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<GetStagedBlokQuery, GetStagedBlokQueryVariables>(GetStagedBlokDocument, options);
+        }
+export type GetStagedBlokQueryHookResult = ReturnType<typeof useGetStagedBlokQuery>;
+export type GetStagedBlokLazyQueryHookResult = ReturnType<typeof useGetStagedBlokLazyQuery>;
+export type GetStagedBlokQueryResult = Apollo.QueryResult<GetStagedBlokQuery, GetStagedBlokQueryVariables>;
 export const GetStateDocument = gql`
     query GetState($id: ID!) {
   state(id: $id) {
@@ -25001,6 +25455,45 @@ export function useTaskBloksLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHo
 export type TaskBloksQueryHookResult = ReturnType<typeof useTaskBloksQuery>;
 export type TaskBloksLazyQueryHookResult = ReturnType<typeof useTaskBloksLazyQuery>;
 export type TaskBloksQueryResult = Apollo.QueryResult<TaskBloksQuery, TaskBloksQueryVariables>;
+export const RoomTurnsDocument = gql`
+    query RoomTurns($messages: [String!]!) {
+  tasks(
+    filters: {actedOn: $messages, rootIsnull: true}
+    ordering: {createdAt: DESC}
+    pagination: {limit: 100}
+  ) {
+    ...RoomTurn
+  }
+}
+    ${RoomTurnFragmentDoc}`;
+
+/**
+ * __useRoomTurnsQuery__
+ *
+ * To run a query within a React component, call `useRoomTurnsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useRoomTurnsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useRoomTurnsQuery({
+ *   variables: {
+ *      messages: // value for 'messages'
+ *   },
+ * });
+ */
+export function useRoomTurnsQuery(baseOptions: ApolloReactHooks.QueryHookOptions<RoomTurnsQuery, RoomTurnsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<RoomTurnsQuery, RoomTurnsQueryVariables>(RoomTurnsDocument, options);
+      }
+export function useRoomTurnsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<RoomTurnsQuery, RoomTurnsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<RoomTurnsQuery, RoomTurnsQueryVariables>(RoomTurnsDocument, options);
+        }
+export type RoomTurnsQueryHookResult = ReturnType<typeof useRoomTurnsQuery>;
+export type RoomTurnsLazyQueryHookResult = ReturnType<typeof useRoomTurnsLazyQuery>;
+export type RoomTurnsQueryResult = Apollo.QueryResult<RoomTurnsQuery, RoomTurnsQueryVariables>;
 export const SpaceTaughtRoutesDocument = gql`
     query SpaceTaughtRoutes($id: ID!) {
   space(id: $id) {

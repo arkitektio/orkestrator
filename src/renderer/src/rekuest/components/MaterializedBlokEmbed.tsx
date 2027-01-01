@@ -10,6 +10,7 @@ import {
   ArgPortFragment,
   ComponentContext,
   MaterializedBlokFragment,
+  TaskBlokEnd,
   TaskBlokStatus,
   useMaterializedBlokQuery,
 } from "../api/graphql";
@@ -19,6 +20,8 @@ import MaterializedBlokRenderer from "./MaterializedBlokRenderer";
 import { RekuestBlokPreview } from "./preview/RekuestBlokPreview";
 import { PortValue } from "./task/PortValue";
 import { idleTaskRecord, withTaskStatus, type BlokTaskRecord } from "@arkitektio/bsx/renderer/runtime/index";
+import { useLastDrawable } from "../hooks/useLastDrawable";
+import { useLiveBlok } from "../hooks/useLiveBlok";
 import { BlokServiceChips, BlokServicesGuard, blokServicesOf } from "./BlokServices";
 import { useEntryState } from "@/core/tabs/entryMemory";
 
@@ -85,6 +88,12 @@ const AnswerLine = ({ ask, returns }: { ask: BlokAsk; returns: readonly ArgPortF
   );
 };
 
+/** How a live inform was left short; one that is done says nothing. */
+const LIVE_END_LINES: Partial<Record<TaskBlokEnd, string>> = {
+  [TaskBlokEnd.Failed]: "Failed here",
+  [TaskBlokEnd.Stopped]: "Stopped here",
+};
+
 /**
  * A materialization shown in the flow of another surface (a chat message, a
  * held task's card): its name and a link to its page over the blok itself,
@@ -95,14 +104,18 @@ const AnswerLine = ({ ask, returns }: { ask: BlokAsk; returns: readonly ArgPortF
  * `task` (`task.ask` while it waits, `task.answer` once answered); while the
  * ask waits `task.answer(...)` goes to `onReturn`, and once settled the blok is
  * frozen with the answer under it. `compact`: a settled ask shows only its
- * answer line, the frozen blok behind "Show".
+ * answer line, the frozen blok behind "Show". `live`: its task changes it while
+ * it is shown, so what it opens on is where it stands; `ended` how that ended,
+ * where the page knows. A redraw with errors leaves the last drawing without.
  */
 export const MaterializedBlokEmbed = ({
-  materialized,
+  materialized: newest,
   alongside,
   ask,
   onReturn,
   compact = false,
+  live = false,
+  ended,
   className,
 }: {
   materialized: MaterializedBlokFragment;
@@ -110,8 +123,11 @@ export const MaterializedBlokEmbed = ({
   ask?: BlokAsk;
   onReturn?: (values: Record<string, unknown>) => unknown;
   compact?: boolean;
+  live?: boolean;
+  ended?: TaskBlokEnd | null;
   className?: string;
 }) => {
+  const { drawn: materialized, behind } = useLastDrawable(newest, live);
   const { blok } = materialized;
   const given = materialized.args as BlokArgs | null | undefined;
   // Kept here, not in the renderer: scrolled away and back, the blok opens on
@@ -125,6 +141,8 @@ export const MaterializedBlokEmbed = ({
   // A chat holds many: only the bloks on screen run their tasks and subscriptions, the rest show their preview.
   const box = React.useRef<HTMLDivElement>(null);
   const onScreen = useOnScreen(box);
+  const now = useLiveBlok(newest, live && onScreen, (changed) => setArgs({ ...args, ...changed }));
+  const endLine = live ? LIVE_END_LINES[ended ?? now?.ended ?? TaskBlokEnd.Done] : undefined;
   const agents = React.useMemo(
     () => new Map(materialized.agentMappings.map((mapping) => [mapping.key, mapping.agent.id])),
     [materialized.agentMappings],
@@ -210,6 +228,10 @@ export const MaterializedBlokEmbed = ({
           <AnswerLine ask={ask} returns={blok.returns as unknown as readonly ArgPortFragment[]} />
         </div>
       )}
+      {behind && (
+        <div className="px-1 text-[11px] text-muted-foreground">The newest version cannot be drawn: this is the one before</div>
+      )}
+      {endLine && <div className="px-1 text-[11px] text-muted-foreground">{endLine}</div>}
     </div>
   );
 };

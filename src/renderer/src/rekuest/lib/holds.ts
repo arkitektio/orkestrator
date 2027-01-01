@@ -1,4 +1,4 @@
-import { HoldRemember, TaskEventKind } from "../api/graphql";
+import { HoldRemember, TaskEventKind, type TaskBlokEnd } from "../api/graphql";
 
 /**
  * What waits for a person's decision, read off a HELD event.
@@ -119,14 +119,34 @@ export interface TaskInform {
   /** The materialization it shows. */
   blok: string;
   message?: string | null;
+  /** The task changes it while it is shown. */
+  live?: boolean;
+  /** How a live one ended. */
+  ended?: TaskBlokEnd;
 }
 
-/** What an INFORM event shows, or null for any other event. */
+/** What an INFORM event shows, or the live one it says ended; null for any other event. */
 export const informFromEvent = (event: HoldEvent): TaskInform | null => {
   if (event.kind !== TaskEventKind.Inform) return null;
-  const blok = record(event.value)?.blok;
-  return blok != null ? { task: event.task.id, blok: String(blok), message: event.message ?? null } : null;
+  const value = record(event.value);
+  if (value?.blok == null) return null;
+  const ended = value.ended as TaskBlokEnd | undefined;
+  return {
+    task: event.task.id,
+    blok: String(value.blok),
+    message: event.message ?? null,
+    ...(value.live || ended ? { live: true } : {}),
+    ...(ended ? { ended } : {}),
+  };
 };
+
+/** `informs` with `next`: shown after them, or the one it is about as it says it is now. */
+export const withInform = (informs: readonly TaskInform[], next: TaskInform): readonly TaskInform[] =>
+  informs.some((shown) => shown.blok === next.blok)
+    ? informs.map((shown) =>
+        shown.blok === next.blok && next.live ? { ...next, message: next.message ?? shown.message } : shown,
+      )
+    : [...informs, next];
 
 /** The held task a DECIDED event answers, or null for any other event. */
 export const decidedTaskOf = (event: HoldEvent): string | null =>

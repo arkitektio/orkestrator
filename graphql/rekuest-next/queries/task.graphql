@@ -83,3 +83,14 @@ query TaskBloks($id: ID!) {
     }
   }
 }
+
+# The replyer runs on the messages a room shows, newest first.
+query RoomTurns($messages: [String!]!) {
+  tasks(
+    filters: { actedOn: $messages, rootIsnull: true }
+    ordering: { createdAt: DESC }
+    pagination: { limit: 100 }
+  ) {
+    ...RoomTurn
+  }
+}

@@ -34,7 +34,7 @@ import {RekuestAssetHost} from '@/rekuest/scene/RekuestAssetHost';
 import {RekuestSceneHost} from '@/rekuest/scene/RekuestSceneHost';
 import {BlokTruncationNotice, useBlokDocument} from './blokDocument';
 import {BLOK_ARGS_ROOT, seededBlokArgs, type BlokArgs} from './blokArgs';
-import type {BlokPersistence} from '@arkitektio/bsx/renderer/persist';
+import type {BlokLocal, BlokPersistence} from '@arkitektio/bsx/renderer/persist';
 import {useBlokComponentStore, useBlokPersistence} from './useBlokPersistence';
 import {BlokEntryMemorySync, useBlokEntryMemory} from './useBlokEntryMemory';
 import {useBlokViewer} from './useBlokViewer';
@@ -415,6 +415,29 @@ const BlokArgsSync = (props: {args: BlokArgs; onArgsChange?: (args: BlokArgs) =>
   return null;
 };
 
+/**
+ * The `<local>`s whose value outlives a new tree, by node: the persisted ones, and when the same
+ * materialization is drawn anew (its task redrew it, its author edits it) those the tree still has
+ * where they were, so what was typed stays.
+ */
+const useKeptLocals = (
+  materialized: string,
+  locals: readonly BlokLocal[],
+  persisted: ReadonlySet<string> | undefined,
+): ReadonlySet<string> | undefined => {
+  const [drawn, setDrawn] = React.useState<{materialized: string; locals: readonly BlokLocal[]; stay: readonly string[] | null}>({
+    materialized,
+    locals,
+    stay: null,
+  });
+  if (drawn.materialized !== materialized || drawn.locals !== locals) {
+    const had = drawn.materialized === materialized ? drawn.locals : [];
+    const same = locals.filter(local => had.some(old => old.node === local.node && old.key === local.key && old.kind === local.kind));
+    setDrawn({materialized, locals, stay: same.map(local => local.node)});
+  }
+  return React.useMemo(() => (drawn.stay ? new Set([...(persisted ?? []), ...drawn.stay]) : persisted), [drawn.stay, persisted]);
+};
+
 /** Keeps `assign` on the run being prepared, as its arguments are filled in. */
 const AssignRecordSync = ({assign}: {assign: BlokAssignRecord}) => {
   const store = useBlokRuntimeStoreApi();
@@ -724,6 +747,7 @@ const MaterializedBlokView = (
   // Back to this page shows the blok as it was left: its locals and what its components own.
   const locals = React.useMemo(() => declaredLocals(shown), [shown]);
   const entryMemory = useBlokEntryMemory(materializedBlok.id, rendererProps.surfaceId, locals);
+  const keptLocals = useKeptLocals(materializedBlok.id, locals, persistence?.locals);
   const unavailableDependencies = React.useMemo(
     () => unavailableDependenciesOf(materializedBlok),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -793,7 +817,7 @@ const MaterializedBlokView = (
         statuses={statuses}
         // Read when the renderer mounts: what this history entry had, over what the device keeps.
         keptValues={entryMemory ? entryMemory.keptValues(persistence?.initial) : persistence?.initial}
-        keptLocals={persistence?.locals}
+        keptLocals={keptLocals}
         dispatchAction={dispatchAction}
         refuseAction={refuseAction}
         unavailableDependencies={unavailableDependencies}

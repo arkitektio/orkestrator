@@ -3365,6 +3365,45 @@ input CreateScheduleInput {
   timezone: String! = "UTC"
 }
 
+"""A new script, with its first revision."""
+input CreateScriptInput {
+  """What it takes."""
+  args: [ArgPortInput!] = []
+
+  """
+  The bloks of the action it is deployed as, one per context and phase: how a client shows a run of it, and starts one. They name its dependencies by key.
+  """
+  bloks: [ActionBlokInput!] = []
+
+  """The agents it needs, as demands."""
+  dependencies: [AgentDependencyInput!] = []
+
+  """What it is for."""
+  description: String = null
+
+  """
+  The functions its source calls by name, each an action of a dependency.
+  """
+  functions: [ScriptFunctionInput!] = []
+
+  """What changed and why, in a sentence; kept with the revision."""
+  message: String = null
+
+  """A human-readable name."""
+  name: String!
+
+  """What it returns."""
+  returns: [ReturnPortInput!] = []
+
+  """
+  The script: Python with an `async def main`. It is kept, never run here.
+  """
+  source: String!
+
+  """The task that writes this, one the calling client's agent runs."""
+  task: ID = null
+}
+
 """The input for creating a shortcut."""
 input CreateShortcutInput {
   """The action ID to create a shortcut for"""
@@ -3751,11 +3790,21 @@ input DeleteMaterializedBlokInput {
   id: ID!
 }
 
+"""Input for deleting a script."""
+input DeleteScriptInput {
+  id: ID!
+}
+
 """The input for deleting a shortcut."""
 input DeleteShortcutInput {
   """
   The shortcut ID to delete. This is used to identify the shortcut in the system.
   """
+  id: ID!
+}
+
+"""Input for deleting a staged blok."""
+input DeleteStagedBlokInput {
   id: ID!
 }
 
@@ -5742,6 +5791,11 @@ type Mutation {
   """
   createSchedule(input: CreateScheduleInput!): Schedule!
 
+  """
+  Keep a script: Python that calls actions, with what it takes, returns and needs. Nothing is run.
+  """
+  createScript(input: CreateScriptInput!): Script!
+
   """Create a shortcut to an action."""
   createShortcut(input: CreateShortcutInput!): Shortcut!
 
@@ -5804,6 +5858,9 @@ type Mutation {
   """Delete a schedule. Its waiting run is cancelled; history is kept."""
   deleteSchedule(input: ScheduleIdInput!): ID!
 
+  """Delete a script and all its revisions."""
+  deleteScript(input: DeleteScriptInput!): ID!
+
   """Delete a shortcut."""
   deleteShortcut(input: DeleteShortcutInput!): ID!
 
@@ -5811,6 +5868,9 @@ type Mutation {
   Forget a room's or a thing's slot. What was in it keeps its pose. Coordinators only.
   """
   deleteSlot(id: ID!): ID!
+
+  """Delete a staged blok and its picture."""
+  deleteStagedBlok(input: DeleteStagedBlokInput!): ID!
 
   """Delete a trigger; its runs are kept."""
   deleteTrigger(input: TriggerIdInput!): ID!
@@ -5970,6 +6030,11 @@ type Mutation {
   """
   revertBlok(input: RevertBlokInput!): BlokRevision!
 
+  """
+  Write a script's next revision, whole, on top of the head it was made from: refused when the script changed since. Content equal to the head's writes nothing.
+  """
+  reviseScript(input: ReviseScriptInput!): Script!
+
   """Take an allowance off your auto list: the action is asked for again."""
   revokeAllowance(input: RevokeAllowanceInput!): ID!
 
@@ -6000,6 +6065,11 @@ type Mutation {
 
   """Shelve data into a memory drawer."""
   shelveInMemoryDrawer(input: ShelveInMemoryDrawerInput!): MemoryDrawer!
+
+  """
+  Keep a draft of a blok and the picture of it, in place of the caller's draft of the same name. The picture before it is deleted. Nothing is checked, and no blok is made.
+  """
+  stageBlok(input: StageBlokInput!): StagedBlok!
 
   """Say you are on a task in your inbox."""
   startHumanTask(input: HumanTaskInput!): Task!
@@ -6049,6 +6119,9 @@ type Mutation {
 
   """Change a schedule; a waiting run is re-planned."""
   updateSchedule(input: UpdateScheduleInput!): Schedule!
+
+  """Rename a script, or say anew what it is for."""
+  updateScript(input: UpdateScriptInput!): Script!
 
   """
   Rename a thing, or change its label, description or model. Coordinators only.
@@ -6786,6 +6859,17 @@ type Query {
   """All schedules in the organization."""
   schedules(filters: ScheduleFilter, ordering: [ScheduleOrder!]! = [], pagination: OffsetPaginationInput): [Schedule!]!
 
+  """Fetch a script by ID."""
+  script(id: ID!): Script!
+
+  """Fetch one revision of a script by ID."""
+  scriptRevision(id: ID!): ScriptRevision!
+
+  """
+  The scripts the organization keeps: Python that calls actions, run by an agent.
+  """
+  scripts(pagination: OffsetPaginationInput): [Script!]!
+
   """Fetch a service of this hub by ID. Hub-wide."""
   service(id: ID!): Service!
 
@@ -6847,6 +6931,12 @@ type Query {
 
   """List all spaces."""
   spaces(filters: SpaceFilter, ordering: [SpaceOrder!]! = [], pagination: OffsetPaginationInput): [Space!]!
+
+  """Fetch a staged blok by ID."""
+  stagedBlok(id: ID!): StagedBlok!
+
+  """The drafts of bloks staged to be looked at, last changed first."""
+  stagedBloks(pagination: OffsetPaginationInput): [StagedBlok!]!
 
   """Get a specific state by ID."""
   state(id: ID!): State!
@@ -7441,6 +7531,47 @@ input RevertBlokInput {
   to: ID!
 }
 
+"""
+A new revision of a script, written whole, on top of the head it was made from.
+"""
+input ReviseScriptInput {
+  """What it takes."""
+  args: [ArgPortInput!] = []
+
+  """The revision this was made from. Refused unless it is still the head."""
+  base: ID!
+
+  """
+  The bloks of the action it is deployed as, one per context and phase: how a client shows a run of it, and starts one. They name its dependencies by key.
+  """
+  bloks: [ActionBlokInput!] = []
+
+  """The agents it needs, as demands."""
+  dependencies: [AgentDependencyInput!] = []
+
+  """
+  The functions its source calls by name, each an action of a dependency.
+  """
+  functions: [ScriptFunctionInput!] = []
+
+  """What changed and why, in a sentence; kept with the revision."""
+  message: String = null
+
+  """What it returns."""
+  returns: [ReturnPortInput!] = []
+
+  """The script to revise."""
+  script: ID!
+
+  """
+  The script: Python with an `async def main`. It is kept, never run here.
+  """
+  source: String!
+
+  """The task that writes this, one the calling client's agent runs."""
+  task: ID = null
+}
+
 """A dependency as a blok revision declares it."""
 type RevisionDependency {
   """Only agents of this app may be bound to it."""
@@ -7772,6 +7903,129 @@ What an assign does when what it books is taken. NOW_ONLY: refuse a task that sh
 enum SchedulePolicy {
   ALLOW_SCHEDULE
   NOW_ONLY
+}
+
+"""
+Python that calls actions, kept to run again: what it says is its head. It runs in an agent, never on the server.
+"""
+type Script {
+  createdAt: DateTime!
+
+  """The user it was first saved as."""
+  creator: User
+
+  """What it is for."""
+  description: String
+
+  """The latest revision."""
+  head: ScriptRevision
+  id: ID!
+  name: String!
+
+  """Its history."""
+  revisions: [ScriptRevision!]!
+  updatedAt: DateTime!
+}
+
+"""An agent a script needs, said as demands."""
+type ScriptDependency {
+  """The actions the agent must have."""
+  actionDependencies: [ActionDependency!]!
+
+  """Only agents of this app may be bound to it."""
+  app: String
+
+  """
+  Whether the server may pick the agent; otherwise whoever starts the script does.
+  """
+  autoResolvable: Boolean!
+  description: String
+
+  """
+  What the script calls it: a parameter of its `main`, or what its functions name.
+  """
+  key: String!
+  maxViableInstances: Int
+  minViableInstances: Int
+  optional: Boolean!
+
+  """The states the agent must have."""
+  stateDependencies: [StateDependency!]!
+
+  """Only agents of this version may be bound to it."""
+  version: String
+}
+
+"""
+A function a script's source calls by name, and the action of a dependency it is.
+"""
+type ScriptFunction {
+  """The key of the action among the dependency's action dependencies."""
+  action: String!
+
+  """The key of the dependency."""
+  dependency: String!
+  name: String!
+}
+
+"""
+A function a script's source calls by name, and the action of a dependency it is.
+"""
+input ScriptFunctionInput {
+  """The key of the action among that dependency's action dependencies."""
+  action: String!
+
+  """The key of the dependency whose agent runs it."""
+  dependency: String!
+
+  """What the source calls it."""
+  name: String!
+}
+
+"""One state of a script, never changed once written."""
+type ScriptRevision {
+  """What it takes."""
+  args: [ArgPort!]!
+
+  """The user it was written as."""
+  author: User
+
+  """
+  sha256 of everything this revision says: source, ports, dependencies, functions and bloks.
+  """
+  contentHash: String!
+  createdAt: DateTime!
+
+  """The agents it needs, as demands: what fits them runs it."""
+  dependencies: [ScriptDependency!]!
+
+  """
+  Its args, returns, dependencies, functions and bloks as one JSON value, in the wire spelling (snake_case keys, nulls left out): what an agent runs it from, and a deployment declares.
+  """
+  document: AnyDefault!
+
+  """The functions its source calls by name."""
+  functions: [ScriptFunction!]!
+  id: ID!
+
+  """What changed and why, in a sentence."""
+  message: String
+
+  """The place of this revision in its script's history, from 1."""
+  number: Int!
+
+  """The revision this one was made from; null for the first."""
+  parent: ScriptRevision
+
+  """What it returns."""
+  returns: [ReturnPort!]!
+  script: Script!
+
+  """The script: Python with an `async def main`."""
+  source: String!
+
+  """The task that wrote it, e.g. the turn that ran it first."""
+  task: Task
 }
 
 type SearchAssignWidget implements AssignWidget {
@@ -8465,6 +8719,55 @@ input SpaceOrder @oneOf {
   createdAt: Ordering
   name: Ordering
   updatedAt: Ordering
+}
+
+"""A draft of a blok and its picture."""
+input StageBlokInput {
+  """The sample values it was drawn with."""
+  demo: AnyDefault = null
+
+  """
+  What the draft is called. Staging under a name again replaces the caller's draft of that name, its picture included.
+  """
+  name: String!
+
+  """
+  The media store holding its picture, uploaded by the caller for this draft.
+  """
+  preview: ID!
+
+  """
+  The draft as BSX. It is kept as it is: one that would not save can be staged too.
+  """
+  source: String!
+
+  """The width it was drawn at, in CSS pixels."""
+  width: Int = null
+}
+
+"""
+A draft of a blok, staged to be looked at, and the one picture of it. Staging it again replaces both; nothing of it is a blok until it is created as one.
+"""
+type StagedBlok {
+  createdAt: DateTime!
+
+  """The user whose draft it is."""
+  creator: User!
+
+  """The sample values it was drawn with."""
+  demo: AnyDefault!
+  id: ID!
+  name: String!
+
+  """What it looks like."""
+  preview: MediaStore!
+
+  """The draft as BSX, kept as sent: it may not check."""
+  source: String!
+  updatedAt: DateTime!
+
+  """The width it was drawn at, in CSS pixels."""
+  width: Int
 }
 
 """
@@ -9353,6 +9656,16 @@ type TaskBlok {
   """The user (sub) who answered or dismissed an ask."""
   decidedBy: String
 
+  """
+  How a live inform ended: as its task said, else as the task itself did. Null while it is live, and for a blok that never was.
+  """
+  ended: TaskBlokEnd
+
+  """
+  Whether the task keeps changing it: follow takt's `blok:<materializedBlok>` session topic while it has not `ended`.
+  """
+  live: Boolean!
+
   """What it shows: a materialization of scope TASK, opened on its args."""
   materializedBlok: MaterializedBlok!
 
@@ -9369,6 +9682,15 @@ type TaskBlok {
 
   """The answer to an ask, by the blok's returns."""
   values: Args
+}
+
+"""
+How a live inform ended: DONE, FAILED (what showed it failed) or STOPPED (it was cancelled).
+"""
+enum TaskBlokEnd {
+  DONE
+  FAILED
+  STOPPED
 }
 
 """
@@ -10429,6 +10751,13 @@ input UpdateScheduleInput {
   """
   policy: TaskPolicy = null
   timezone: String = null
+}
+
+"""What to call a script; a part left out stays."""
+input UpdateScriptInput {
+  description: String = null
+  id: ID!
+  name: String = null
 }
 
 """Rename a thing, or change its label."""

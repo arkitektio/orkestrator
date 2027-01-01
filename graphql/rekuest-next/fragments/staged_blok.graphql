@@ -1,0 +1,10 @@
+fragment StagedBlok on StagedBlok {
+  id
+  name
+  source
+  demo
+  width
+  preview {
+    ...MediaStore
+  }
+}

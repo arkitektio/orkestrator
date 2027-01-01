@@ -6,15 +6,16 @@ import {CodeBlock} from '@/core/ui/markdown';
 import {ErrorNote} from '@/core/ui/error-note';
 import {DemoBlokRenderer} from './DemoBlokRenderer';
 
-/** A draft declares nothing: it is drawn against an empty demo, bound to no agent, running nothing. */
-const NO_DECLARATIONS = {resolvedLocals: [], demo: null, queries: [], subscriptions: []} as const;
+/** A draft declares nothing: it is drawn bound to no agent, running nothing. */
+const NO_DECLARATIONS = {resolvedLocals: [], queries: [], subscriptions: []} as const;
 
 /**
  * A blok's BSX source in a message (a ```bsx fence), drawn as a live preview:
  * while a model is still streaming it, as far as it goes (`parseBsxPartial`).
- * A demo only -- no agent is bound and no action runs. The source folds below.
+ * A demo only, against `demo`'s sample values when it has some -- no agent is
+ * bound and no action runs. The source folds below.
  */
-export const BsxDraftPreview = ({source}: {source: string}) => {
+export const BsxDraftPreview = ({source, demo = null, title = 'Draft preview'}: {source: string; demo?: unknown; title?: string}) => {
   const surfaceId = `bsx-draft-${React.useId()}`;
   const parsed = React.useMemo(() => parseBsxPartial(source), [source]);
   // While the source arrives a prefix can stop parsing for a moment: keep what was drawn.
@@ -25,16 +26,16 @@ export const BsxDraftPreview = ({source}: {source: string}) => {
   return (
     <div className="my-3 overflow-hidden rounded-lg border border-border/60">
       <div className="flex items-center justify-between border-b border-border/40 bg-muted/40 px-3 py-1.5 text-[10px] text-muted-foreground">
-        <span>Draft preview</span>
+        <span>{title}</span>
         <span>{parsed.complete ? 'demo' : parsed.error && !parsed.tree ? parsed.error.message : 'drafting…'}</span>
       </div>
       <div className="p-3">
         {tree ? (
           <ErrorBoundary
-            resetKeys={[tree]}
+            resetKeys={[tree, demo]}
             fallbackRender={({error}) => <ErrorNote error={error} title="The preview could not draw this" />}
           >
-            <DemoBlokRenderer surfaceId={surfaceId} blok={{id: 'draft', componentTree: [tree], ...NO_DECLARATIONS}} chrome="none" />
+            <DemoBlokRenderer surfaceId={surfaceId} blok={{id: 'draft', componentTree: [tree], demo, ...NO_DECLARATIONS}} chrome="none" />
           </ErrorBoundary>
         ) : (
           <p className="text-xs text-muted-foreground">The preview shows once the source starts to parse.</p>

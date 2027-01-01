@@ -3,13 +3,16 @@ import type { BlokComponentNode } from "@arkitektio/bsx/renderer/runtime/types";
 import type { ApolloClient } from "@apollo/client";
 import { globalRegistry } from "@/core/agent/registry";
 import { orkestratorCatalogSpec } from "@/core/blok/catalog";
-import { renderBlok } from "@/core/blok/render/renderBlok";
+import { drawnWidth, renderBlok } from "@/core/blok/render/renderBlok";
 import {
   ActionKind,
   BlokEditorDocument,
   type BlokEditorQuery,
   type BlokEditorQueryVariables,
   PortKind,
+  StageBlokDocument,
+  type StageBlokMutation,
+  type StageBlokMutationVariables,
 } from "@/rekuest/api/graphql";
 import { BSX_GUIDE, componentIndex, componentReference, describeAgents, sourceProblems } from "./components/editor/blokAssist";
 import { dependencyDraft, scopeDependency } from "./components/editor/blokDependencies";
@@ -147,15 +150,21 @@ globalRegistry.register(
 globalRegistry.register(
   "render_blok",
   async (context) => {
-    const { source, width, demo } = context.args as { source: string; width?: number | null; demo?: string | null };
+    const { name, source, width, demo } = context.args as { name: string; source: string; width?: number | null; demo?: string | null };
     try {
       const { serviceMap } = context.app.connection ?? {};
       const client = serviceMap?.rekuest?.client as ApolloClient<unknown> | undefined;
       const datalayer = (serviceMap?.s3?.client as { url?: string } | undefined)?.url;
       if (!client || !datalayer) throw new Error("There is nowhere to store the picture: rekuest or its datalayer is not available.");
       const rendering = await renderBlok({ source, width, demo });
-      const picture = await uploadRekuestMedia(client, datalayer, rendering.picture, "blok.png");
-      context.return({ picture, problems: rendering.problems });
+      const preview = await uploadRekuestMedia(client, datalayer, rendering.picture, "blok.png");
+      const staged = await client.mutate<StageBlokMutation, StageBlokMutationVariables>({
+        mutation: StageBlokDocument,
+        // Drawn, so `demo` is an object: the renderer refuses anything else.
+        variables: { input: { name, source, preview, width: drawnWidth(width), demo: demo?.trim() ? JSON.parse(demo) : null } },
+      });
+      if (!staged.data) throw new Error("Rekuest did not keep the draft.");
+      context.return({ blok: staged.data.stageBlok.id, problems: rendering.problems });
     } catch (error) {
       context.error(error instanceof Error ? error.message : String(error));
     }
@@ -165,9 +174,10 @@ globalRegistry.register(
     version: "1",
     name: "Render a blok",
     description:
-      "Draws a BSX draft as this app would show it, out of sight and without running any of its actions, and returns the picture with a list of what is visibly wrong (cut-off text, things past the edge, stretched pictures, parts that failed). Look at the picture before showing a blok to a person.",
+      "Draws a BSX draft as this app would show it, out of sight and without running any of its actions, and stages it: returns the draft, which holds its picture, with a list of what is visibly wrong (cut-off text, things past the edge, stretched pictures, parts that failed). Rendering under the same name replaces the draft and its picture, so keep one name while you work on one blok. Look at the picture before showing a blok to a person.",
     kind: ActionKind.Function,
     args: [
+      { key: "name", kind: PortKind.String, nullable: false, description: "What the draft is called; the same name replaces it" },
       { key: "source", kind: PortKind.String, nullable: false, description: "The whole blok as BSX" },
       { key: "width", kind: PortKind.Int, nullable: true, description: "The width it is given, in pixels (160 to 1600); 640 when left out" },
       {
@@ -179,7 +189,7 @@ globalRegistry.register(
       },
     ],
     returns: [
-      { key: "picture", kind: PortKind.Structure, identifier: "@rekuest/mediastore", nullable: false, description: "What it looks like (PNG)" },
+      { key: "blok", kind: PortKind.Structure, identifier: "@rekuest/stagedblok", nullable: false, description: "The staged draft; its preview is what it looks like (PNG)" },
       {
         key: "problems",
         kind: PortKind.List,
