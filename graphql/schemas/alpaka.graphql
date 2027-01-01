@@ -585,6 +585,25 @@ type ImageResponse {
 }
 
 """
+What a person wants every assistant that answers them to follow, in their own words
+"""
+type Instructions {
+  id: ID!
+
+  """The instructions, as Markdown"""
+  text: String!
+  updatedAt: DateTime!
+}
+
+"""Your standing instructions"""
+input InstructionsInput {
+  """
+  What every assistant that answers you should follow, as Markdown; empty for none
+  """
+  text: String!
+}
+
+"""
 The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf).
 """
 scalar JSON @specifiedBy(url: "https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf")
@@ -883,6 +902,11 @@ type Mutation {
   send(input: SendMessageInput!): Message!
 
   """
+  Replace your own standing instructions, which every assistant that answers you reads. Refused in a task
+  """
+  setMyInstructions(input: InstructionsInput!): Instructions!
+
+  """
   Put what a workflow (its root task) created in alpaka in a collaboration, as it is now: the rooms it opened, with their messages. A message posted into a room made before the workflow, and not shared, is left out and reported; providers, models and collections never go in. `dryRun` only says what would be put in
   """
   shareWorkflow(input: ShareWorkflowInput!): WorkflowShare!
@@ -1107,6 +1131,11 @@ type Query {
   """Search a collection for the documents most similar to some text"""
   documents(input: QueryInput!): [Document!]!
 
+  """
+  The standing instructions of the person who assigned the task this request is made for, if they wrote any. Needs the task's provenance token
+  """
+  instructions: Instructions
+
   """Get a single LLM model by ID"""
   llmModel(id: ID!): LLMModel!
 
@@ -1126,6 +1155,9 @@ type Query {
 
   """List the messages in this organization's rooms"""
   messages(filters: MessageFilter, ordering: [MessageOrder!]! = [], pagination: OffsetPaginationInput): [Message!]!
+
+  """Your own standing instructions, if you wrote any. Refused in a task"""
+  myInstructions: Instructions
 
   """Get a single provider by ID"""
   provider(id: ID!): Provider!

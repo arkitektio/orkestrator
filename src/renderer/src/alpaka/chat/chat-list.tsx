@@ -7,18 +7,20 @@ import { cn } from "@/core/util/utils";
 import { useSelf } from "@/core/connection/useSelf";
 import { StructureDisplay } from "@/core/smart/display/StructureDisplay";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Loader2, AlertCircle, XCircle, X, RefreshCw, Hand } from "lucide-react";
+import { Loader2, AlertCircle, ChevronRight, XCircle, X, RefreshCw, Hand } from "lucide-react";
 import { agentDisplayName, displayInitials } from "@/alpaka/agentName";
 import { ActiveTask, isLive } from "./activeTasks";
+import { TurnStepList, TurnSteps } from "./TurnSteps";
+import { turnsByMessage, turnSteps, type RoomTurn } from "./roomTurns";
 import { HoldCard, HoldDecisionLine } from "@/rekuest/components/task/HoldCard";
 import type { HoldRequest, TaskInform } from "@/rekuest/lib/holds";
 import { MaterializedBlokEmbedById } from "@/rekuest/components/MaterializedBlokEmbed";
 import { isUnconfirmed, settlePending, type PendingMessage } from "./pendingMessages";
-import React, { useCallback, useRef } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import { preloadable } from "@/core/util/preloadable";
 import { useLatestRef } from "@/core/util/hooks/useLatestRef";
 import { Avatar, AvatarFallback } from "@/core/ui/avatar";
-import ChatBottombar from "./chat-bottombar";
+import ChatBottombar, { type SendMode } from "./chat-bottombar";
 import { LoadEarlierMessages } from "./roomHistory";
 import { Markdown, type CodeRenderers } from "@/core/ui/markdown";
 
@@ -36,16 +38,20 @@ interface ChatListProps {
   messages?: ListMessageFragment[];
   /** The name this client joined the room under — its messages are "yours". */
   currentAgentName: string;
-  sendMessage: (message: string) => void;
+  sendMessage: (message: string, mode?: SendMode) => void;
   isMobile: boolean;
   stagedStructures: StructureInput[];
   onRemoveStructure: (index: number) => void;
   prefillText?: string;
   activeTasks?: ActiveTask[];
+  /** The replyer runs on these messages, as their tasks tell it. */
+  turns?: readonly RoomTurn[];
   onDismissTask?: (reference: string) => void;
   onCancelTask?: (id: string, reference: string) => void;
   onRereply?: (messageId: string) => void;
   replyerControl?: React.ReactNode;
+  /** The replyer that is still at work, when another message would start one too. */
+  busy?: string;
   /** Sent, not yet delivered back by the room. Rendered after `messages`. */
   pendingMessages?: readonly PendingMessage[];
   /** Shown while there is nothing in the conversation yet. */
@@ -339,7 +345,7 @@ const InformRow = ({ inform, asker }: { inform: TaskInform; asker: string }) => 
       </Avatar>
       <div className="flex min-w-0 max-w-[85%] flex-1 flex-col gap-1 rounded-2xl border border-border/60 bg-card p-3 shadow-sm">
         {inform.message && <div className="px-1 text-xs text-muted-foreground">{inform.message}</div>}
-        <MaterializedBlokEmbedById id={inform.blok} />
+        <MaterializedBlokEmbedById id={inform.blok} live={inform.live} ended={inform.ended} />
       </div>
     </motion.div>
   );
@@ -347,20 +353,25 @@ const InformRow = ({ inform, asker }: { inform: TaskInform; asker: string }) => 
 
 /**
  * A replyer at work, as one quiet line where its answer will appear: what it is,
- * what it says it is doing, how far along. No box and no stack over the composer:
- * the answer, when it comes, is the message itself, so a finished run leaves no
- * line behind. A failure stays, small and red, until it is dismissed.
+ * what it says it is doing, how far along, and on a click what it did so far.
+ * No box and no stack over the composer: the answer, when it comes, is the
+ * message itself, with its steps under it. A failure stays, small and red, until
+ * it is dismissed.
  */
 export const TaskActivityRow = ({
   task,
+  turn,
   onCancel,
   onDismiss,
 }: {
   task: ActiveTask;
+  turn?: RoomTurn;
   onCancel?: (id: string, reference: string) => void;
   onDismiss?: (reference: string) => void;
 }) => {
   const reduceMotion = useReducedMotion();
+  const [open, setOpen] = useState(false);
+  const hasSteps = turn !== undefined && turnSteps(turn).length > 0;
   const live = isLive(task.status);
   const failed = task.status === "ERROR";
   const name = task.delegatedName ?? task.actionName;
@@ -377,11 +388,14 @@ export const TaskActivityRow = ({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.15 }}
-      className={cn(
-        "group flex min-w-0 items-center gap-2 pl-[52px] text-[11px]",
-        failed ? "text-destructive" : "text-muted-foreground",
-      )}
+      className="flex min-w-0 flex-col gap-1 pl-[52px]"
     >
+      <div
+        className={cn(
+          "flex min-w-0 items-center gap-2 text-[11px]",
+          failed ? "text-destructive" : "text-muted-foreground",
+        )}
+      >
       {task.status === "HELD" ? (
         <Hand className="h-3 w-3 shrink-0 text-warning" />
       ) : live ? (
@@ -393,6 +407,17 @@ export const TaskActivityRow = ({
       )}
       <span className="shrink-0 font-medium text-foreground/70">{name}</span>
       {detail && <span className="min-w-0 truncate">{detail}</span>}
+      {hasSteps && (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="shrink-0 rounded hover:text-foreground"
+          title="What it did so far"
+        >
+          <ChevronRight className={cn("h-3 w-3 transition-transform", open && "rotate-90")} />
+        </button>
+      )}
       {live && task.progress != null && (
         <span className="shrink-0 tabular-nums">{Math.round(task.progress)}%</span>
       )}
@@ -401,7 +426,7 @@ export const TaskActivityRow = ({
           <button
             type="button"
             onClick={() => onCancel?.(task.id, task.reference)}
-            className="shrink-0 rounded px-1 opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
+            className="shrink-0 rounded border border-border/60 px-1.5 leading-4 hover:border-destructive/40 hover:text-destructive"
             title="Stop this replyer"
           >
             Stop
@@ -417,9 +442,13 @@ export const TaskActivityRow = ({
           <X className="h-3 w-3" />
         </button>
       )}
+      </div>
+      {open && turn && <TurnStepList turn={turn} />}
     </motion.div>
   );
 };
+
+const NO_TURNS: readonly RoomTurn[] = [];
 
 export function ChatList({
   messages,
@@ -430,10 +459,12 @@ export function ChatList({
   onRemoveStructure,
   prefillText,
   activeTasks = [],
+  turns = NO_TURNS,
   onDismissTask,
   onCancelTask,
   onRereply,
   replyerControl,
+  busy,
   pendingMessages = [],
   emptyText,
 }: ChatListProps) {
@@ -514,11 +545,12 @@ export function ChatList({
     (ass.informs ?? []).map((inform) => ({ key: `${ass.reference}:inform:${inform.blok}`, inform, asker: ass.actionName })),
   );
   // What is still worth a line: a run at work, failed or stopped. A finished one
-  // says nothing (its answer is in the conversation), and neither does one whose
-  // hold card is there to say it waits.
-  const activityRows = activeTasks.filter(
-    (task) => task.status !== "DONE" && !(task.status === "HELD" && task.holds?.length),
-  );
+  // says nothing: its answer is in the conversation. One that waits keeps its
+  // line beside the hold card, since that is where it is stopped.
+  const activityRows = activeTasks.filter((task) => task.status !== "DONE");
+  // A turn has one line: the activity row while it is up, then the one under its message.
+  const atWork = new Set(activityRows.map((task) => task.id));
+  const turnsOf = useMemo(() => turnsByMessage(turns), [turns]);
   // A new hold, or a run starting, is followed down to like a new message.
   const holdCount = holdRows.length + activityRows.length + informRows.length;
 
@@ -572,7 +604,7 @@ export function ChatList({
             const senderName = isOwn
               ? ownName
               : agentDisplayName(message.agent, "Unknown");
-            return (
+            return [
               <ChatMessage
                 key={message.id}
                 layoutId={message.id}
@@ -584,8 +616,11 @@ export function ChatList({
                 }
                 ownAvatar={isOwn ? ownAvatar : undefined}
                 onRereply={rereplyHandler}
-              />
-            );
+              />,
+              ...(turnsOf.get(message.id) ?? [])
+                .filter((turn) => !atWork.has(turn.id))
+                .map((turn) => <TurnSteps key={`turn:${turn.id}`} turn={turn} />),
+            ];
           })}
           {pendingRows.map(({ pending, message }) => (
             <ChatMessage
@@ -629,6 +664,7 @@ export function ChatList({
             <TaskActivityRow
               key={`${task.reference}:activity`}
               task={task}
+              turn={turns.find((turn) => turn.id === task.id)}
               onCancel={onCancelTask}
               onDismiss={onDismissTask}
             />
@@ -645,6 +681,7 @@ export function ChatList({
           onRemoveStructure={onRemoveStructure}
           prefillText={prefillText}
           replyerControl={replyerControl}
+          busy={busy}
         />
         </div>
       </div>

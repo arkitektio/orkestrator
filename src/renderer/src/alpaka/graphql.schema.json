@@ -3789,6 +3789,94 @@
         "possibleTypes": null
       },
       {
+        "kind": "OBJECT",
+        "name": "Instructions",
+        "description": "What a person wants every assistant that answers them to follow, in their own words",
+        "isOneOf": null,
+        "fields": [
+          {
+            "name": "id",
+            "description": null,
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "ID",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "text",
+            "description": "The instructions, as Markdown",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "String",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "updatedAt",
+            "description": null,
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "DateTime",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "inputFields": null,
+        "interfaces": [],
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "INPUT_OBJECT",
+        "name": "InstructionsInput",
+        "description": "Your standing instructions",
+        "isOneOf": false,
+        "fields": null,
+        "inputFields": [
+          {
+            "name": "text",
+            "description": "What every assistant that answers you should follow, as Markdown; empty for none",
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "String",
+                "kind": "SCALAR",
+                "ofType": null
+              }
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "interfaces": null,
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
         "kind": "SCALAR",
         "name": "Int",
         "description": "The `Int` scalar type represents non-fractional signed whole numeric values. Int can represent values between -(2^31) and 2^31 - 1.",
@@ -6093,6 +6181,39 @@
             "deprecationReason": null
           },
           {
+            "name": "setMyInstructions",
+            "description": "Replace your own standing instructions, which every assistant that answers you reads. Refused in a task",
+            "args": [
+              {
+                "name": "input",
+                "description": null,
+                "type": {
+                  "kind": "NON_NULL",
+                  "name": null,
+                  "ofType": {
+                    "name": "InstructionsInput",
+                    "kind": "INPUT_OBJECT",
+                    "ofType": null
+                  }
+                },
+                "defaultValue": null,
+                "isDeprecated": false,
+                "deprecationReason": null
+              }
+            ],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "name": "Instructions",
+                "kind": "OBJECT",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "shareWorkflow",
             "description": "Put what a workflow (its root task) created in alpaka in a collaboration, as it is now: the rooms it opened, with their messages. A message posted into a room made before the workflow, and not shared, is left out and reported; providers, models and collections never go in. `dryRun` only says what would be put in",
             "args": [
@@ -7812,6 +7933,18 @@
             "deprecationReason": null
           },
           {
+            "name": "instructions",
+            "description": "The standing instructions of the person who assigned the task this request is made for, if they wrote any. Needs the task's provenance token",
+            "args": [],
+            "type": {
+              "kind": "OBJECT",
+              "name": "Instructions",
+              "ofType": null
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "llmModel",
             "description": "Get a single LLM model by ID",
             "args": [
@@ -8125,6 +8258,18 @@
                   }
                 }
               }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "myInstructions",
+            "description": "Your own standing instructions, if you wrote any. Refused in a task",
+            "args": [],
+            "type": {
+              "kind": "OBJECT",
+              "name": "Instructions",
+              "ofType": null
             },
             "isDeprecated": false,
             "deprecationReason": null

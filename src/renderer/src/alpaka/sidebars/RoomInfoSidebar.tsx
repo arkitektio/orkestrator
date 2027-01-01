@@ -1,6 +1,8 @@
+import { useDialog } from "@/core/dialogs/registry";
+import { Button } from "@/core/ui/button";
 import { Badge } from "@/core/ui/badge";
 import Timestamp from "@/core/ui/timestamp";
-import { Bot, MessageSquare, Users } from "lucide-react";
+import { Bot, MessageSquare, NotebookPen, Users } from "lucide-react";
 import { RoomFragment } from "../api/graphql";
 import { agentDisplayName } from "../agentName";
 
@@ -18,6 +20,7 @@ type RoomAgent = RoomFragment["agents"][number];
  * trip.
  */
 export const RoomInfoSidebar = ({ room }: { room: RoomFragment }) => {
+  const { openDialog } = useDialog();
   const participants = new Map<string, RoomAgent[]>();
   for (const agent of room.agents) {
     const list = participants.get(agent.user.id) ?? [];
@@ -123,6 +126,22 @@ export const RoomInfoSidebar = ({ room }: { room: RoomFragment }) => {
             </span>
           </div>
         )}
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center gap-2 text-xs font-semibold">
+          <NotebookPen className="h-3.5 w-3.5" />
+          Your instructions
+          <Button
+            variant="outline"
+            size="sm"
+            className="ml-auto h-6 text-xs"
+            onClick={() => openDialog("myinstructions", {})}
+          >
+            Edit
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">What assistants should follow when they answer you, in any room.</p>
       </div>
 
       <div className="flex flex-col gap-1">

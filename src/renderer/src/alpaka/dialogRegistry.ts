@@ -1,5 +1,6 @@
 import { prefersSize } from "@/core/modules/host/dialogNeeds";
 import { ChatDialog } from "./dialogs/ChatDialog";
+import { InstructionsDialog } from "./dialogs/InstructionsDialog";
 import { UseModelForDialog } from "./dialogs/UseModelForDialog";
 
 /**
@@ -10,4 +11,5 @@ import { UseModelForDialog } from "./dialogs/UseModelForDialog";
 export const ALPAKA_DIALOGS = {
   chat: prefersSize("large", ChatDialog),
   usemodelfor: UseModelForDialog,
+  myinstructions: InstructionsDialog,
 };

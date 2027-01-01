@@ -539,6 +539,21 @@ export type ImageResponse = {
   image: Scalars['Base64EncodedString']['output'];
 };
 
+/** What a person wants every assistant that answers them to follow, in their own words */
+export type Instructions = {
+  __typename?: 'Instructions';
+  id: Scalars['ID']['output'];
+  /** The instructions, as Markdown */
+  text: Scalars['String']['output'];
+  updatedAt: Scalars['DateTime']['output'];
+};
+
+/** Your standing instructions */
+export type InstructionsInput = {
+  /** What every assistant that answers you should follow, as Markdown; empty for none */
+  text: Scalars['String']['input'];
+};
+
 /** A LLM model to chage with */
 export type LlmModel = {
   __typename?: 'LLMModel';
@@ -775,6 +790,8 @@ export type Mutation = {
   removeFromCollaboration: Collaboration;
   /** Post a complete message into a room */
   send: Message;
+  /** Replace your own standing instructions, which every assistant that answers you reads. Refused in a task */
+  setMyInstructions: Instructions;
   /** Put what a workflow (its root task) created in alpaka in a collaboration, as it is now: the rooms it opened, with their messages. A message posted into a room made before the workflow, and not shared, is left out and reported; providers, models and collections never go in. `dryRun` only says what would be put in */
   shareWorkflow: WorkflowShare;
   /** Open a message to stream text into. Only the starting agent (same user and client) can append to or finish it. */
@@ -929,6 +946,12 @@ export type MutationRemoveFromCollaborationArgs = {
 /** The root mutation type */
 export type MutationSendArgs = {
   input: SendMessageInput;
+};
+
+
+/** The root mutation type */
+export type MutationSetMyInstructionsArgs = {
+  input: InstructionsInput;
 };
 
 
@@ -1137,6 +1160,8 @@ export type Query = {
   defaultUses: Array<DefaultUse>;
   /** Search a collection for the documents most similar to some text */
   documents: Array<Document>;
+  /** The standing instructions of the person who assigned the task this request is made for, if they wrote any. Needs the task's provenance token */
+  instructions?: Maybe<Instructions>;
   /** Get a single LLM model by ID */
   llmModel: LlmModel;
   /** List the LLM models reachable through this organization's providers */
@@ -1149,6 +1174,8 @@ export type Query = {
   message: Message;
   /** List the messages in this organization's rooms */
   messages: Array<Message>;
+  /** Your own standing instructions, if you wrote any. Refused in a task */
+  myInstructions?: Maybe<Instructions>;
   /** Get a single provider by ID */
   provider: Provider;
   /** List the LLM providers configured for this organization */
@@ -1949,6 +1976,13 @@ export type GenerateImageMutationVariables = Exact<{
 
 export type GenerateImageMutation = { __typename?: 'Mutation', generateImage: { __typename?: 'ImageResponse', image: any } };
 
+export type SetMyInstructionsMutationVariables = Exact<{
+  input: InstructionsInput;
+}>;
+
+
+export type SetMyInstructionsMutation = { __typename?: 'Mutation', setMyInstructions: { __typename?: 'Instructions', id: string, text: string, updatedAt: any } };
+
 export type SendMessageMutationVariables = Exact<{
   input: SendMessageInput;
 }>;
@@ -2059,6 +2093,11 @@ export type HomePageStatsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
 export type HomePageStatsQuery = { __typename?: 'Query', roomStats: { __typename?: 'RoomStats', count: number } };
+
+export type MyInstructionsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type MyInstructionsQuery = { __typename?: 'Query', myInstructions?: { __typename?: 'Instructions', id: string, text: string, updatedAt: any } | null };
 
 export type GetLlmModelQueryVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -2568,6 +2607,41 @@ export function useGenerateImageMutation(baseOptions?: ApolloReactHooks.Mutation
 export type GenerateImageMutationHookResult = ReturnType<typeof useGenerateImageMutation>;
 export type GenerateImageMutationResult = Apollo.MutationResult<GenerateImageMutation>;
 export type GenerateImageMutationOptions = Apollo.BaseMutationOptions<GenerateImageMutation, GenerateImageMutationVariables>;
+export const SetMyInstructionsDocument = gql`
+    mutation SetMyInstructions($input: InstructionsInput!) {
+  setMyInstructions(input: $input) {
+    id
+    text
+    updatedAt
+  }
+}
+    `;
+export type SetMyInstructionsMutationFn = Apollo.MutationFunction<SetMyInstructionsMutation, SetMyInstructionsMutationVariables>;
+
+/**
+ * __useSetMyInstructionsMutation__
+ *
+ * To run a mutation, you first call `useSetMyInstructionsMutation` within a React component and pass it any options that fit your needs.
+ * When your component renders, `useSetMyInstructionsMutation` returns a tuple that includes:
+ * - A mutate function that you can call at any time to execute the mutation
+ * - An object with fields that represent the current status of the mutation's execution
+ *
+ * @param baseOptions options that will be passed into the mutation, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options-2;
+ *
+ * @example
+ * const [setMyInstructionsMutation, { data, loading, error }] = useSetMyInstructionsMutation({
+ *   variables: {
+ *      input: // value for 'input'
+ *   },
+ * });
+ */
+export function useSetMyInstructionsMutation(baseOptions?: ApolloReactHooks.MutationHookOptions<SetMyInstructionsMutation, SetMyInstructionsMutationVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useMutation<SetMyInstructionsMutation, SetMyInstructionsMutationVariables>(SetMyInstructionsDocument, options);
+      }
+export type SetMyInstructionsMutationHookResult = ReturnType<typeof useSetMyInstructionsMutation>;
+export type SetMyInstructionsMutationResult = Apollo.MutationResult<SetMyInstructionsMutation>;
+export type SetMyInstructionsMutationOptions = Apollo.BaseMutationOptions<SetMyInstructionsMutation, SetMyInstructionsMutationVariables>;
 export const SendMessageDocument = gql`
     mutation SendMessage($input: SendMessageInput!) {
   send(input: $input) {
@@ -3017,6 +3091,42 @@ export function useHomePageStatsLazyQuery(baseOptions?: ApolloReactHooks.LazyQue
 export type HomePageStatsQueryHookResult = ReturnType<typeof useHomePageStatsQuery>;
 export type HomePageStatsLazyQueryHookResult = ReturnType<typeof useHomePageStatsLazyQuery>;
 export type HomePageStatsQueryResult = Apollo.QueryResult<HomePageStatsQuery, HomePageStatsQueryVariables>;
+export const MyInstructionsDocument = gql`
+    query MyInstructions {
+  myInstructions {
+    id
+    text
+    updatedAt
+  }
+}
+    `;
+
+/**
+ * __useMyInstructionsQuery__
+ *
+ * To run a query within a React component, call `useMyInstructionsQuery` and pass it any options that fit your needs.
+ * When your component renders, `useMyInstructionsQuery` returns an object from Apollo Client that contains loading, error, and data properties
+ * you can use to render your UI.
+ *
+ * @param baseOptions options that will be passed into the query, supported options are listed on: https://www.apollographql.com/docs/react/api/react-hooks/#options;
+ *
+ * @example
+ * const { data, loading, error } = useMyInstructionsQuery({
+ *   variables: {
+ *   },
+ * });
+ */
+export function useMyInstructionsQuery(baseOptions?: ApolloReactHooks.QueryHookOptions<MyInstructionsQuery, MyInstructionsQueryVariables>) {
+        const options = {...defaultOptions, ...baseOptions}
+        return ApolloReactHooks.useQuery<MyInstructionsQuery, MyInstructionsQueryVariables>(MyInstructionsDocument, options);
+      }
+export function useMyInstructionsLazyQuery(baseOptions?: ApolloReactHooks.LazyQueryHookOptions<MyInstructionsQuery, MyInstructionsQueryVariables>) {
+          const options = {...defaultOptions, ...baseOptions}
+          return ApolloReactHooks.useLazyQuery<MyInstructionsQuery, MyInstructionsQueryVariables>(MyInstructionsDocument, options);
+        }
+export type MyInstructionsQueryHookResult = ReturnType<typeof useMyInstructionsQuery>;
+export type MyInstructionsLazyQueryHookResult = ReturnType<typeof useMyInstructionsLazyQuery>;
+export type MyInstructionsQueryResult = Apollo.QueryResult<MyInstructionsQuery, MyInstructionsQueryVariables>;
 export const GetLlmModelDocument = gql`
     query GetLLMModel($id: ID!) {
   llmModel(id: $id) {

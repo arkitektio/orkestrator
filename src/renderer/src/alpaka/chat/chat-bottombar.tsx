@@ -23,8 +23,13 @@ import { EmojiPicker } from "@/core/ui/emoji-picker";
 import { Button } from "@/core/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/core/ui/popover";
 
+/** What happens to the replyer still at work: stopped first, or left to finish before the new turn. */
+export type SendMode = "stop" | "queue";
+
 interface ChatBottombarProps {
-  sendMessage: (text: string) => void;
+  sendMessage: (text: string, mode?: SendMode) => void;
+  /** The replyer still at work: sending then asks what is to become of it. */
+  busy?: string;
   isMobile: boolean;
   stagedStructures: StructureInput[];
   onRemoveStructure: (index: number) => void;
@@ -45,8 +50,12 @@ export default function ChatBottombar({
   onRemoveStructure,
   prefillText,
   replyerControl,
+  busy,
 }: ChatBottombarProps) {
   const [hasContent, setHasContent] = useState(false);
+  const [asking, setAsking] = useState(false);
+  // Finished while it was asked: there is nothing left to choose.
+  if (asking && !busy) setAsking(false);
 
   const editor = usePlateEditor({
     plugins: [BoldPlugin, UnderlinePlugin, CodePlugin, ItalicPlugin],
@@ -87,10 +96,15 @@ export default function ChatBottombar({
     checkContent();
   }, [stagedStructures, editor.children, checkContent]);
 
-  const handleSend = () => {
+  const handleSend = (mode?: SendMode) => {
     const message = serialize(editor.children);
     if (message.trim() || stagedStructures.length > 0) {
-      sendMessage(message.trim());
+      if (busy && !mode) {
+        setAsking(true);
+        return;
+      }
+      sendMessage(message.trim(), mode);
+      setAsking(false);
       editor.tf.setValue([{ type: "p", children: [{ text: "" }] }]);
       setHasContent(false);
     }
@@ -100,6 +114,8 @@ export default function ChatBottombar({
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       handleSend();
+    } else if (event.key === "Escape") {
+      setAsking(false);
     }
   };
 
@@ -163,6 +179,40 @@ export default function ChatBottombar({
                 placeholder="Write a message..."
                 onKeyDown={handleKeyPress}
               />
+              {asking && (
+                <div role="group" className="flex flex-wrap items-center gap-2 border-t px-4 py-2 text-xs">
+                  <span className="min-w-0 flex-1 text-muted-foreground">{busy} is still working.</span>
+                  <Button
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                    className="h-7 text-xs"
+                    title="Stop it, then send this"
+                    onClick={() => handleSend("stop")}
+                  >
+                    Stop it and send
+                  </Button>
+                  <Button
+                    size="sm"
+                    type="button"
+                    autoFocus
+                    className="h-7 text-xs"
+                    title="Send this now; it is answered when the current turn is over"
+                    onClick={() => handleSend("queue")}
+                  >
+                    Queue
+                  </Button>
+                  <Button
+                    size="sm"
+                    type="button"
+                    variant="ghost"
+                    className="h-7 text-xs"
+                    onClick={() => setAsking(false)}
+                  >
+                    Keep writing
+                  </Button>
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-1 border-t bg-muted/20 px-2 py-2 @container">
                 {replyerControl && (
                   <>
@@ -241,7 +291,7 @@ export default function ChatBottombar({
                   type="button"
                   variant="default"
                   disabled={!hasContent}
-                  onClick={handleSend}
+                  onClick={() => handleSend()}
                   className=" rounded-xl"
                 >
                   <Send className="mr-1.5 h-4 w-4" />

@@ -1,0 +1,7 @@
+mutation SetMyInstructions($input: InstructionsInput!) {
+  setMyInstructions(input: $input) {
+    id
+    text
+    updatedAt
+  }
+}

@@ -13,7 +13,9 @@ import { KabinetGuard } from "@/kabinet/api/hooks";
 import { useRekuest } from "@/rekuest/api/hooks";
 import { buildAssignInput, canTakeWork } from "@/rekuest/assign";
 import { StructureDisplay } from "@/core/smart/display/StructureDisplay";
-import { trackTask } from "@/rekuest/lib/taskTracker";
+import { followTracked, trackTask } from "@/rekuest/lib/taskTracker";
+import { useRekuestSession } from "@/rekuest/session/hooks";
+import { useSelf } from "@/core/connection/useSelf";
 import { useDialog } from "@/core/dialogs/registry";
 import { useSmartDrop } from "@/core/smart/hooks";
 import {
@@ -72,9 +74,11 @@ import { useTasks } from "@/rekuest/hooks/useTasks";
 import {
   ActiveTask,
   DISMISS_AFTER_MS,
+  adoptTask,
   applyTaskEvent,
   bindTask,
   failTask,
+  isLive,
   isSettled,
   settleFromTasks,
   startTask,
@@ -86,6 +90,8 @@ import {
   startPending,
   type PendingMessage,
 } from "./pendingMessages";
+import type { SendMode } from "./chat-bottombar";
+import { turnsToAdopt, useRoomTurns } from "./roomTurns";
 import { reportError, toast } from "@/core/notify";
 import { v4 as uuidv4 } from "uuid";
 import { assignErrorMessage } from "@/rekuest/lib/assignError";
@@ -767,6 +773,46 @@ export function Chat({
     return () => clearTimeout(timer);
   }, [messageCount, rekuest]);
 
+  // What the replyers did, from their tasks; read again when one the chat follows moves.
+  const turns = useRoomTurns(
+    messages,
+    activeTasks.map((task) => `${task.id}:${task.status}:${task.message ?? ""}`).join("|"),
+  );
+
+  // A run of the user's that outlived this view (a reload, another page) gets its
+  // pill back: its Stop, and the cards of what it waits for. `followed` remembers
+  // every run this chat had a pill for, so a settled one does not come back while
+  // the list still has it running.
+  const session = useRekuestSession();
+  const { userId } = useSelf();
+  const followed = useRef(new Set<string>());
+  const untracks = useRef<(() => void)[]>([]);
+  useEffect(() => {
+    activeTasks.forEach((task) => {
+      followed.current.add(task.reference);
+      if (task.id) followed.current.add(task.id);
+    });
+    turnsToAdopt(turns, userId, followed.current).forEach((turn) => {
+      if (!turn.reference) return;
+      const reference = turn.reference;
+      followed.current.add(reference);
+      setActiveTasks((prev) =>
+        adoptTask(prev, { id: turn.id, reference, actionName: turn.action.name }),
+      );
+      untracks.current.push(
+        trackTask(reference, (event) => setActiveTasks((prev) => applyTaskEvent(prev, event))),
+      );
+      followTracked(session, turn.id, reference);
+    });
+  }, [activeTasks, turns, userId, session]);
+  useEffect(
+    () => () => {
+      untracks.current.forEach((untrack) => untrack());
+      untracks.current = [];
+    },
+    [],
+  );
+
   // Every settled pill leaves on its own. One timer per pill, started when it
   // settles and left alone after: restarting them on each state change let the
   // progress events of another reply keep a finished pill up indefinitely.
@@ -959,13 +1005,22 @@ export function Chat({
     overwrites: formOverwrites,
   });
 
-  const sendMessage = async (text: string) => {
+  const working = activeTasks.filter((task) => isLive(task.status));
+  const replies = selectedActionId !== "none";
+
+  const sendMessage = async (text: string, mode?: SendMode) => {
     if (selectedActionId && selectedActionId !== "none") {
       const isValid = await form.trigger();
       if (!isValid) {
         toast.error("Please fill in all required arguments for the selected replyer.");
         return;
       }
+    }
+
+    // Queued, the turn starts at once as a task like any other: the replyer lets
+    // the one before it in this room finish first.
+    if (mode === "stop") {
+      await Promise.all(working.map((task) => handleCancelTask(task.id, task.reference)));
     }
 
     // Staged structures are cleared with the same tick that puts the row in
@@ -1092,6 +1147,8 @@ export function Chat({
         }}
         prefillText={prefillText}
         activeTasks={activeTasks}
+        turns={turns}
+        busy={replies ? working[0]?.actionName : undefined}
         onDismissTask={dismissTask}
         onCancelTask={handleCancelTask}
         onRereply={selectedActionId !== "none" ? handleRereply : undefined}

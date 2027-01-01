@@ -1,5 +1,5 @@
 import { TaskEventFragment, TaskEventKind } from "@/rekuest/api/graphql";
-import { applyHoldEvent, decisionFromEvent, HoldDecision, HoldRequest, informFromEvent, TaskInform } from "@/rekuest/lib/holds";
+import { applyHoldEvent, decisionFromEvent, HoldDecision, HoldRequest, informFromEvent, TaskInform, withInform } from "@/rekuest/lib/holds";
 import { isTaskLive, isTerminalEvent } from "@/rekuest/lib/taskTracker";
 
 /**
@@ -99,6 +99,18 @@ export const startTask = (
   },
 ];
 
+/**
+ * Follow a run this chat did not start (it was reloaded, or opened again): its
+ * own topic then tells it from its first event on, holds included.
+ */
+export const adoptTask = (
+  tasks: ActiveTask[],
+  task: { id: string; reference: string; actionName: string },
+): ActiveTask[] =>
+  tasks.some((known) => known.reference === task.reference)
+    ? tasks
+    : [...tasks, { ...task, status: "RUNNING", progress: null, message: null }];
+
 export const applyTaskEvent = (
   tasks: ActiveTask[],
   event: TaskEventFragment,
@@ -116,9 +128,7 @@ export const applyTaskEvent = (
       ...task,
       holds,
       informs:
-        inform && !(task.informs ?? []).some((shown) => shown.blok === inform.blok)
-          ? [...(task.informs ?? []), inform]
-          : task.informs,
+        inform ? withInform(task.informs ?? [], inform) : task.informs,
       // Only what was shown: an auto-mode decision of a hold nobody saw has nothing to recall.
       decided: answered ? [...(task.decided ?? []), { ...decision, hold: answered }] : task.decided,
       // Waiting stays waiting through whatever else the task reports, until the

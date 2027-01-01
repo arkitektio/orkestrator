@@ -1,7 +1,8 @@
 import { Explainer } from "@/core/layout/Explainer";
 import { PageAction } from "@/core/ui/page-action";
 import { AlpakaRoom } from "@/core/linkers";
-import { UploadIcon } from "lucide-react";
+import { useDialog } from "@/core/dialogs/registry";
+import { NotebookPen, UploadIcon } from "lucide-react";
 import React from "react";
 import RoomList from "../components/lists/RoomList";
 import { ALPAKA_HELP } from "../help";
@@ -9,12 +10,20 @@ import { ALPAKA_HELP } from "../help";
 export type IRepresentationScreenProps = {};
 
 const ImagesPage: React.FC<IRepresentationScreenProps> = () => {
+  const { openDialog } = useDialog();
   return (
     <AlpakaRoom.ListPage
       help={ALPAKA_HELP.rooms}
       title="Rooms"
       pageActions={
         <>
+          <PageAction
+            size="sm"
+            icon={<NotebookPen className="h-4 w-4" />}
+            onClick={() => openDialog("myinstructions", {})}
+          >
+            Your instructions
+          </PageAction>
           <AlpakaRoom.NewButton alwaysShow collapse="icon">
             <PageAction size="sm" icon={<UploadIcon className="h-4 w-4" />}>
               New
