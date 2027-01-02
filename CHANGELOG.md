@@ -1,3 +1,10 @@
+# [8.90.0-beta.2](https://github.com/arkitektio/orkestrator/compare/v8.90.0-beta.1...v8.90.0-beta.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* **build:** smaller installers, and dependencies with known flaws updated ([2328bf2](https://github.com/arkitektio/orkestrator/commit/2328bf2bc7c59aed2619fc034cb7241b8c7e98be))
+
 # [8.90.0-beta.1](https://github.com/arkitektio/orkestrator/compare/v8.89.0...v8.90.0-beta.1) (2027-01-02)
 
 
