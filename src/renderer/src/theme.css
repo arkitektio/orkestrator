@@ -29,7 +29,7 @@
 @custom-variant can-drop (:root[data-dnd-active] &[data-drop-target]);
 /* A blok component's own state (blok language v2 `data_attributes`): its call
    is running, or a value it shows is stale. shadcn's `data-open:` & co. come
-   from `shadcn/tailwind.css` in the build and from the runtime compiler's
+   from `shadcn.css` in the build and from the runtime compiler's
    entry (`core/blok/tailwind/runtimeTailwind.ts`); these are not shadcn's. */
 @custom-variant data-busy (&:where([data-busy]:not([data-busy="false"])));
 @custom-variant data-stale (&:where([data-stale]:not([data-stale="false"])));

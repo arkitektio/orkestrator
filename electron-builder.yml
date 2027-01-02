@@ -13,6 +13,9 @@ generateUpdatesFilesForAllChannels: true
 
 directories:
   buildResources: build
+# `dependencies` in package.json are packed as they are, so only what the main and
+# preload processes load at run time belongs there. Everything the interface uses is
+# bundled into out/ and is a devDependency.
 files:
   - "out/**/*"
   - "!**/locales/*"

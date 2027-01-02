@@ -25,8 +25,13 @@ overrides:
 
   # monaco-editor 0.56.0 pins dompurify to exactly 3.4.8, which has eight open
   # advisories (sanitizer bypasses). 3.4.x is patch-compatible; drop this once
-  # monaco ships a dompurify >= 3.4.17.
-  dompurify: ^3.4.17
+  # monaco ships a dompurify >= 3.5.0.
+  dompurify: ^3.5.0
+
+  # Held back with open advisories by the AWS SDK (exact pin) and by the old
+  # graphql-codegen plugins (~4.17). Drop each once `pnpm why` shows it fixed.
+  fast-xml-parser: ^5.12.2
+  lodash: ^4.18.1
 
 # pnpm 10+ blocks dependency lifecycle scripts unless they are listed here.
 # Written by `pnpm approve-builds`; keep it that way rather than hand-editing.

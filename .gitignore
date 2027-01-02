@@ -4,6 +4,7 @@ out
 .DS_Store
 *.log*
 coverage
+*.tsbuildinfo
 
 # design-sync
 .ds-sync/
