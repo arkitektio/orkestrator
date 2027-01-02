@@ -1,3 +1,10 @@
+# [8.90.0-beta.3](https://github.com/arkitektio/orkestrator/compare/v8.90.0-beta.2...v8.90.0-beta.3) (2027-01-02)
+
+
+### Bug Fixes
+
+* **build:** update electron-builder to 26.18 ([ac0ad0a](https://github.com/arkitektio/orkestrator/commit/ac0ad0a375a2a5968988c654be8aeb1ca7037a37))
+
 # [8.90.0-beta.2](https://github.com/arkitektio/orkestrator/compare/v8.90.0-beta.1...v8.90.0-beta.2) (2027-01-02)
 
 
