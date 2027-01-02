@@ -43,6 +43,14 @@ asarUnpack:
   - "node_modules/@webbluetooth/**"
 win:
   executableName: orkestrator
+  # Stable releases are signed: the app, its uninstaller and the installer. Each
+  # signature counts against a yearly allowance, hence one hash and no helpers.
+  signtoolOptions:
+    sign: ./scripts/sign-windows.cjs
+    signingHashAlgorithms: [sha256]
+    # With a name here, a signed install refuses the unsigned builds of Next.
+    publisherName: null
+  signExts: ["!elevate.exe", "!meshd.exe"]
 nsis:
   artifactName: ${name}-${version}-setup.${ext}
   shortcutName: ${productName}

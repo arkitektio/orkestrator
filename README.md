@@ -90,9 +90,10 @@ context menu.
 ### Releases
 
 Releases are cut by [semantic-release](https://semantic-release.gitbook.io) from
-[Conventional Commits](https://www.conventionalcommits.org) (`feat(mikro): …`, `fix: …`). A push to `main` publishes a
-stable release; a push to `next` publishes a prerelease for the Next channel. GitHub Actions then builds and uploads
-the installers for every platform.
+[Conventional Commits](https://www.conventionalcommits.org) (`feat(mikro): …`, `fix: …`). A push to `main` publishes
+a beta for the Next channel. Once a week, or when the "Release and Publish" workflow is started by hand, everything since
+the last stable release becomes the next stable one. GitHub Actions then builds and uploads the installers for every
+platform; the Windows build of a stable release is signed.
 
 ## Contributing
 

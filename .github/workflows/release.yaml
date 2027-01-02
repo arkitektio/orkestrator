@@ -1,9 +1,15 @@
 name: Release and Publish
 
+# A push to main cuts a beta for the Next channel. Once a week, or when started
+# by hand, everything since the last stable release becomes the next stable one.
 on:
   push:
-    branches: [main, next]
+    branches: [main]
+  schedule:
+    - cron: "42 3 * * 2" # Tuesdays, 03:42 UTC
   workflow_dispatch: {}
+
+concurrency: release
 
 permissions:
   contents: write
@@ -54,6 +60,15 @@ jobs:
         run: pnpm e2e
       - name: Run semantic-release
         id: semantic-release
+        shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.PAT_TOKEN }} # needs to be pat token
-        run: pnpm exec semantic-release
+          RELEASE_CHANNEL: ${{ github.event_name == 'push' && 'next' || 'stable' }}
+        run: |
+          pnpm exec semantic-release | tee release.log
+          # Exits 0 when main moved meanwhile. For a beta the next push makes up for
+          # it; a stable release would be skipped for a week without a word.
+          if [ "$RELEASE_CHANNEL" = stable ] && grep -q "is behind the remote one" release.log; then
+            echo "::error::main moved during this run: start it again"
+            exit 1
+          fi

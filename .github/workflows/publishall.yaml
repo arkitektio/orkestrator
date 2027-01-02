@@ -1,9 +1,10 @@
 name: Publish a Release
 on:
   release:
-    types: [published, prereleased] # stable from main, prerelease from next
+    types: [published] # stable releases and the betas of Next
   # Lets the packaging matrix be dry-run on a branch, or one platform's packages of
-  # the current version be built again (`os`), e.g. after its runner broke.
+  # the current version be built again (`os`), e.g. after its runner broke. Run it on
+  # the release's tag then: only a stable tag gets a signed Windows build.
   workflow_dispatch:
     inputs:
       os:
@@ -15,6 +16,8 @@ permissions: write-all
 
 env:
   GH_TOKEN: ${{ github.token }} # electron-builder reads GH_TOKEN
+  # A stable tag (v8.90.0), not a beta (v8.90.0-beta.1) and not a branch.
+  SIGN_WINDOWS: ${{ github.ref_type == 'tag' && !contains(github.ref_name, '-') }}
   # Notarization (Auto-detected by electron-builder)
   APPLE_ID: ${{ secrets.APPLE_ID }}
   APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_ID_PASSWORD }} # Map your secret to this specific var name
@@ -121,8 +124,29 @@ jobs:
           NODE_OPTIONS: "--max_old_space_size=4096"
         run: pnpm run build:mac
 
+      - name: Set up Java for CodeSignTool
+        if: matrix.os == 'windows-latest' && env.SIGN_WINDOWS == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Download CodeSignTool
+        if: matrix.os == 'windows-latest' && env.SIGN_WINDOWS == 'true'
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o codesigntool.zip https://github.com/SSLcom/CodeSignTool/releases/download/v1.3.2/CodeSignTool-v1.3.2.zip
+          echo "f14b1e1ef14bfa1fd00279c363aab0debbf5dcfba0e4bcdce5d22bb771de0e3a  codesigntool.zip" | sha256sum -c -
+          unzip -q codesigntool.zip -d codesigntool
+          echo "CODE_SIGN_TOOL_PATH=$RUNNER_TEMP/codesigntool" >> "$GITHUB_ENV"
+
       - name: build-win
         if: matrix.os == 'windows-latest'
         env:
           NODE_OPTIONS: "--max_old_space_size=4096"
+          ES_USERNAME: ${{ secrets.ES_USERNAME }}
+          ES_PASSWORD: ${{ secrets.ES_PASSWORD }}
+          ES_CREDENTIAL_ID: ${{ secrets.ES_CREDENTIAL_ID }}
+          ES_TOTP_SECRET: ${{ secrets.ES_TOTP_SECRET }}
         run: pnpm run build:win

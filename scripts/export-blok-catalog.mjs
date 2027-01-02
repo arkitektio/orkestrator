@@ -1,6 +1,6 @@
 /**
  * Emits the blok catalog as JSON into `dist/catalog/`, for the release job to
- * attach to the GitHub release (see `.releaserc.json`).
+ * attach to the GitHub release (see `release.config.cjs`).
  *
  * `catalog.tsx` reaches into `.tsx` component modules and through them into
  * CommonJS packages (Apollo, react, react-lazy-load-image-component), so plain
