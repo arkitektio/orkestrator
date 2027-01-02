@@ -1,3 +1,10 @@
+# [8.90.0-beta.1](https://github.com/arkitektio/orkestrator/compare/v8.89.0...v8.90.0-beta.1) (2027-01-02)
+
+
+### Features
+
+* **release:** signed weekly stable releases, betas in between ([4b5ea51](https://github.com/arkitektio/orkestrator/commit/4b5ea51c56b67fad1e1ae4e9ee6a957708fab962))
+
 # [8.89.0](https://github.com/arkitektio/orkestrator/compare/v8.88.0...v8.89.0) (2027-01-01)
 
 
