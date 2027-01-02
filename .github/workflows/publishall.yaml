@@ -95,7 +95,7 @@ jobs:
         run: pnpm run build:linux
 
       # Import the signing cert ourselves instead of passing CSC_LINK.
-      # electron-builder 26.9's importCerts calls `security set-key-partition-list
+      # electron-builder before 26.16.1 called `security set-key-partition-list
       # -k <CSC_KEY_PASSWORD>`, but -k wants the *keychain* password, not the
       # p12 password -> "SecKeychainUnlock: passphrase not correct" on macOS 26
       # runners. Pointing it at a prepared keychain via CSC_KEYCHAIN skips that.
